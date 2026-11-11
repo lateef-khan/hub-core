@@ -8,11 +8,14 @@ import pytest
 from hub_erp.shipping.stage import (
 	AWAITING_PAYMENT,
 	BACK_ORDERED,
+	COLLECTED,
 	NOT_IN_QUEUE,
 	ON_HOLD,
 	PICKING,
 	READY,
+	READY_FOR_PICKUP,
 	SHIPPED,
+	TYPE_STAGES,
 	WITH_PARTNER,
 	order_stage,
 	queue_order,
@@ -210,6 +213,46 @@ def test_a_partner_point_shows_ready_and_picking_as_with_partner(stage, partner_
 	assert stage_for_type(stage, "Ship") == stage
 
 
+# The Pickup stages come from the fulfillment model design (section 3.6): a Pickup point has Ship's stages, plus Ready
+# for pickup (the sheet is picked and packed and waits for the buyer) and Collected where Ship has Shipped.
+def test_a_pickup_point_has_the_stages_the_design_lists():
+	assert sorted(TYPE_STAGES["Pickup"]) == sorted(
+		[
+			"Awaiting payment",
+			"Back ordered",
+			"Ready",
+			"Picking",
+			"Ready for pickup",
+			"On hold",
+			"Collected",
+		]
+	)
+
+
+@pytest.mark.parametrize(
+	("stage", "packed", "pickup_stage"),
+	[
+		(PICKING, True, READY_FOR_PICKUP),
+		(PICKING, False, PICKING),
+		(SHIPPED, False, COLLECTED),
+		(READY, False, READY),
+		(BACK_ORDERED, False, BACK_ORDERED),
+		(AWAITING_PAYMENT, False, AWAITING_PAYMENT),
+		(ON_HOLD, False, ON_HOLD),
+		(NOT_IN_QUEUE, False, NOT_IN_QUEUE),
+	],
+)
+def test_a_pickup_point_shows_a_packed_sheet_as_ready_for_pickup_and_shipped_as_collected(
+	stage, packed, pickup_stage
+):
+	assert stage_for_type(stage, "Pickup", packed=packed) == pickup_stage
+
+
+@pytest.mark.parametrize("fulfillment_type", ["Ship", "Partner"])
+def test_a_packed_sheet_is_ready_for_pickup_only_on_a_pickup_point(fulfillment_type):
+	assert stage_for_type(PICKING, fulfillment_type, packed=True) != READY_FOR_PICKUP
+
+
 # An order with lines on two points shows the stage of its least advanced work (docs/fulfillment-points.md).
 @pytest.mark.parametrize(
 	("works", "stage"),
@@ -218,6 +261,9 @@ def test_a_partner_point_shows_ready_and_picking_as_with_partner(stage, partner_
 		([SHIPPED, BACK_ORDERED], BACK_ORDERED),
 		([WITH_PARTNER, READY], READY),
 		([PICKING, WITH_PARTNER], PICKING),
+		([READY_FOR_PICKUP, PICKING], PICKING),
+		([READY_FOR_PICKUP, COLLECTED], READY_FOR_PICKUP),
+		([COLLECTED, SHIPPED], SHIPPED),
 		([NOT_IN_QUEUE, SHIPPED], SHIPPED),
 		([NOT_IN_QUEUE], NOT_IN_QUEUE),
 		([], NOT_IN_QUEUE),

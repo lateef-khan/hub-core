@@ -1,7 +1,8 @@
 // License: MIT
-// The ship queue's two bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
-// "Print pick sheets" for orders in Ready and "Reserve stock" for orders in Back ordered, and with "Allow part
-// shipments" also for partly reserved orders in Ready (shipping/actions.py). In a fulfillment point's tab the list
+// The ship queue's three bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
+// "Print pick sheets" for orders in Ready, "Reserve stock" for orders in Back ordered, and with "Allow part shipments"
+// also for partly reserved orders in Ready, and "Hand over" for a Pickup point's orders in Ready for pickup
+// (shipping/actions.py). In a fulfillment point's tab the list
 // filters on the point of the order's lines; the actions then work on that point's lines only.
 // Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
 (() => {
@@ -13,8 +14,10 @@
 		"Back ordered": "orange",
 		Ready: "blue",
 		Picking: "purple",
+		"Ready for pickup": "light-blue",
 		"With partner": "cyan",
 		Shipped: "green",
+		Collected: "green",
 	};
 
 	settings.add_fields = [...(settings.add_fields || []), "ship_stage", "ship_priority"];
@@ -34,6 +37,9 @@
 		}
 		if (frappe.model.can_write("Sales Order")) {
 			listview.page.add_action_item(__("Reserve stock"), () => reserve_stock(listview));
+		}
+		if (frappe.model.can_submit("Delivery Note")) {
+			listview.page.add_action_item(__("Hand over"), () => hand_over(listview));
 		}
 	};
 
@@ -101,6 +107,26 @@
 					...not_done(message, __("nothing to reserve in this stage")),
 				];
 				frappe.msgprint({ title: __("Reserve stock"), message: lines.join("<br>") });
+			});
+	}
+
+	function hand_over(listview) {
+		const orders = ticked(listview);
+		if (!orders.length) return;
+		frappe
+			.call({
+				method: "hub_erp.shipping.actions.hand_over",
+				args: { orders, point: tab_point(listview) },
+				freeze: true,
+				freeze_message: __("Handing over..."),
+			})
+			.then(({ message }) => {
+				listview.refresh();
+				const lines = [
+					__("{0} orders handed over.", [message.handed_over.length]),
+					...not_done(message, __("not in Ready for pickup")),
+				];
+				frappe.msgprint({ title: __("Hand over"), message: lines.join("<br>") });
 			});
 	}
 

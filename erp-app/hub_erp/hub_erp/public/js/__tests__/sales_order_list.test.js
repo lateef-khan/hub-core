@@ -11,7 +11,7 @@ function loadList(answers, filters = []) {
 		globals: { URLSearchParams },
 		frappe: {
 			listview_settings: { "Sales Order": { onload: erpnext_onload } },
-			model: { can_create: () => true, can_write: () => true },
+			model: { can_create: () => true, can_write: () => true, can_submit: () => true },
 			call,
 			msgprint,
 		},
@@ -68,6 +68,23 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		expect(msgprint.mock.calls[0][0].message).toBe(
 			"Stock reserved for {0} orders; {1} of them are Ready.<br>SO-2: not enough free stock"
 		);
+	});
+
+	it("hands over the pick sheets of the orders in Ready for pickup and says which it left", async () => {
+		const { actions, call, msgprint } = loadList(
+			{
+				"hub_erp.shipping.actions.hand_over": {
+					handed_over: [{ order: "SO-1", stage: "Collected", delivery_notes: ["DN-1"] }],
+					skipped: [{ order: "SO-2", stage: "Picking", reason: "" }],
+					failed: [],
+				},
+			},
+			[["Sales Order Item", "fulfillment_point", "=", "Counter", false]]
+		);
+		actions["Hand over"]();
+		await settle();
+		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"], point: "Counter" });
+		expect(msgprint.mock.calls[0][0].message).toBe("{0} orders handed over.<br>SO-2: not in Ready for pickup (Picking)");
 	});
 
 	it("in a fulfillment point's tab, works on that point's lines only", async () => {

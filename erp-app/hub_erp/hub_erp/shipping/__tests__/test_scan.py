@@ -239,13 +239,26 @@ def test_a_part_comes_before_a_sheet_of_the_same_name(site, erpnext_scan):
 	assert "open_sheet" not in module.scan_part("MAT-DN-2")
 
 
-def sheet(site, *rows, doctype="Delivery Note", name="MAT-DN-1", is_open=True, may_write=True, others=()):
+def sheet(
+	site,
+	*rows,
+	doctype="Delivery Note",
+	name="MAT-DN-1",
+	is_open=True,
+	may_write=True,
+	others=(),
+	hand_over=False,
+):
 	"""A pick sheet `name` with `rows` for the fake site: a draft in the pack flow when `is_open`, and `others` are
-	the names of more open pick sheets. The user may write it when `may_write`."""
+	the names of more open pick sheets. The user may write it when `may_write`. It waits for hand-over when
+	`hand_over`."""
 	line_doctype = f"{doctype} Item"
 
 	def get_value(dt, filters, fieldname=None, as_dict=False, **kwargs):
 		if dt == doctype:
+			if "ship_queue_hand_over" in filters:
+				return name if hand_over else None
+
 			return filters["name"] if is_open and filters["name"] in (name, *others) else None
 		if dt == line_doctype:
 			is_here = filters["parent"] == name and filters["parenttype"] == doctype
@@ -281,6 +294,31 @@ def test_the_save_answers_with_the_new_count_and_the_lines_still_short(site):
 def test_a_line_scanned_in_full_is_no_longer_short(site):
 	sheet(site, line("R1", "BOLT", 4, 3), line("R2", "NUT", 2, 2), line("R3", "SERVICE", 1))
 	assert module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)["short"] == []
+
+
+def test_the_last_scan_into_a_note_that_waits_for_hand_over_works_its_order_out_again(site):
+	# The save is a light write, so no `on_change` runs: without this the order would stay in Picking.
+	sheet(site, line("R1", "BOLT", 4, 3), hand_over=True)
+	site.get_all.side_effect = lambda doctype, **kwargs: (
+		["SO-1", "SO-1"] if kwargs.get("pluck") else [line("R1", "BOLT", 4, 3)]
+	)
+	with mock.patch.object(module, "refresh_orders") as refresh_orders:
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)
+	refresh_orders.assert_called_once_with(["SO-1", "SO-1"])
+
+
+def test_a_scan_that_leaves_a_part_short_works_nothing_out_again(site):
+	sheet(site, line("R1", "BOLT", 4, 1), hand_over=True)
+	with mock.patch.object(module, "refresh_orders") as refresh_orders:
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)
+	refresh_orders.assert_not_called()
+
+
+def test_the_last_scan_into_an_ordinary_pick_sheet_works_nothing_out_again(site):
+	sheet(site, line("R1", "BOLT", 4, 3))
+	with mock.patch.object(module, "refresh_orders") as refresh_orders:
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)
+	refresh_orders.assert_not_called()
 
 
 def test_a_scan_past_the_line_is_refused_and_writes_nothing(site):

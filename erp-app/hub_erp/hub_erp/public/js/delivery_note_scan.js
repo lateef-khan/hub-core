@@ -9,6 +9,9 @@
 // into "Scan Tracking", which fills ERPNext's Transport Receipt No, and the note is submitted by itself when every part
 // is scanned and tracking is in, or the "No tracking" code was scanned.
 //
+// A Pickup point's pick sheet (`ship_queue_hand_over`) is scanned the same way but is not submitted by the finish and has
+// no tracking: the Hand over button (`delivery_note.js`) submits it when the buyer collects the goods.
+//
 // A note made any other way keeps ERPNext's own scan box and is left as ERPNext has it.
 (() => {
 	const in_flow = (doc) => doc.docstatus === 0 && Boolean(doc.ship_queue_scan);
@@ -21,6 +24,7 @@
 		number_field: "lr_no",
 		carrier_field: "transporter",
 		carrier_name_field: "transporter_name",
+		waits_for_hand_over: (doc) => Boolean(doc.ship_queue_hand_over),
 	});
 
 	hub_erp.part_scan.attach({

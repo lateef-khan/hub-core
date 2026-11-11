@@ -184,6 +184,35 @@ describe("saving each scan", () => {
 	});
 });
 
+// A Pickup point's pick sheet is picked and packed by the same scans, but the buyer collects it: only Hand over submits it
+// (shipping/actions.py), so the finish never does, with or without tracking.
+describe("a pick sheet that waits for hand-over", () => {
+	const pickup = () => note({ ship_queue_hand_over: 1 }, [line("BOLT", 1, 1), line("NUT", 1)]);
+
+	it("is not submitted when the last part is scanned, and the packer is told it is packed", async () => {
+		const frm = pickup();
+		serverTakes(frm);
+		await scanPart(frm, NUT);
+		expect(submitted(frm)).toBe(0);
+		expect(show_alert).toHaveBeenCalledWith({ message: "Packed. Press Hand over when the buyer collects it.", indicator: "green" });
+	});
+
+	it("is not submitted by a tracking number or the No tracking code either", async () => {
+		const frm = pickup();
+		serverTakes(frm);
+		await scanTracking(frm, "TRACK-1");
+		await scanPart(frm, NUT);
+		await scanPart(frm, NO_TRACKING);
+		expect(submitted(frm)).toBe(0);
+	});
+
+	it("has no Finish without tracking button", () => {
+		const frm = pickup();
+		handlers(frm).refresh(frm);
+		expect(frm.add_custom_button).not.toHaveBeenCalled();
+	});
+});
+
 describe("the Scan Tracking box", () => {
 	it("puts the number on the note, at once, and empties the box", async () => {
 		const frm = note();

@@ -9,6 +9,7 @@ partner's point, from the start.
 | Type | Who does the work | Stages (`shipping/stage.py`) |
 | --- | --- | --- |
 | Ship | We pick, pack and send | Awaiting payment, Back ordered, On hold, Picking, Ready, Shipped |
+| Pickup | We pick and pack, the buyer collects | Awaiting payment, Back ordered, Ready, Picking, **Ready for pickup**, On hold, **Collected** |
 | Partner | A partner ships with our stock and tells us when it ships | Awaiting payment, Back ordered, On hold, **With partner**, Shipped |
 
 A Partner point's work is **With partner** where a Ship point's would be Ready or Picking: the stock is ours and held
@@ -16,6 +17,13 @@ for the order, and the partner picks it. The rest of the rules are the ship queu
 "Print pick sheets" makes a pick sheet only for work in Ready, so a Partner point's work never gets one. The stock
 leaves when the partner's Delivery Note (made by the integration, with the tracking number) is submitted, and the work
 moves to Shipped.
+
+A Pickup point's work is **Ready for pickup** where a Ship point's would be Picking once its pick sheet is packed (every
+part scanned), and **Collected** where a Ship point's is Shipped. The stages are fixed, the same for every Pickup point.
+The stock leaves at **Hand over**, not when the sheet is packed: the pick sheet is a draft Delivery Note that waits, and
+Hand over (the button on the note, or Actions > Hand over in the list) submits it when the buyer collects the goods. The
+ship flow's auto finish never submits it, and it asks for no tracking. A buyer who never comes needs no return: the
+stock was never booked out. See [Ship queue](ship-queue.md#ship-queue) for the pick sheet and the scan.
 
 ## The Fulfillment Point record
 
@@ -25,11 +33,12 @@ every user, which Frappe lets only a System Manager change.
 | Field | What it does |
 | --- | --- |
 | Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". It cannot be renamed |
-| Fulfillment Type | Ship or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
+| Fulfillment Type | Ship, Pickup or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
 | Partner | The Supplier who does the work, on a Partner point. A label for now |
+| Warehouse | Where the point's stock is picked from, optional. When set, a draft Sales Order's stock lines on this point take it as their warehouse (see **A point's warehouse** below) |
 | Default | The point of a line that gets no other point. One point at most: marking one unmarks the others |
 | Disabled | Takes no new lines, and its tabs go away. Lines that have it keep it. A disabled point cannot be the default |
-| Scan Parts On Pick Sheets | A Ship point's one optional step. On (the default): a pick sheet from "Print pick sheets" has the part scan check, the Scan Part and Scan Tracking boxes, the Short button and auto finish. Off: the pick sheet is a plain draft Delivery Note that the packer submits |
+| Scan Parts On Pick Sheets | The one optional step of a Ship or Pickup point. On (the default): a pick sheet from "Print pick sheets" has the part scan check, the Scan Part and Scan Tracking boxes, the Short button and auto finish. Off: the pick sheet is a plain draft Delivery Note that the packer submits (a Pickup point's is submitted by Hand over, and with the scan off its work stays in Picking until then) |
 | Tabs | One row per stage of the type: the tab's name, and **Show As Tab**. Drag the rows to order the tabs. Rows cannot be added or deleted: the stages are fixed |
 
 Every site gets one point, **Ship queue**, of type Ship and the default, from the shipping setup that runs on every
@@ -47,10 +56,30 @@ On each save of a Sales Order, a line with no point gets one (`shipping/fulfillm
    `(sales_order, line, proposed_point)` that return a point name, or None to keep the proposal. They run in install
    order for each line still without a point; the first name wins. Hub Core ships no function and no routing
    strategy.
-4. **The default point** (`proposed_point`). A site with none leaves the line with no point: it is in no tab.
+4. **The proposal** (`proposed_point`): the **Fulfillment Point of the order's Shipping Rule** (the delivery method the
+   buyer chose), when its rule has one that is not disabled; else the **default point**. A site with neither leaves the
+   line with no point: it is in no tab.
 
 The point can change after submit (staff move open work to another point, as SAP allows). A line added with ERPNext's
 Update Items gets its point the same way. A line that gets a new point must name one that exists and is not disabled.
+
+## The delivery method: the Shipping Rule's point
+
+A buyer picks a delivery method: "Ground", "Pick up at the store". ERPNext's **Shipping Rule** is that method (the shop's
+checkout lists the rules, and the tax service reads them). Hub Core adds one field to it, **Fulfillment Point** (Link),
+so "Pick up at the store" names the pickup point and the order's lines land in its queue with no other step. A rule that
+names no point leaves the default point. The rule's point only proposes: a line's own point, the order's Set Fulfillment
+Point and the company hook all come first. An order that is not made through a method (an integration, staff) names the
+point on its lines or its Set Fulfillment Point, and needs no rule. A Shipping Rule always adds a charge row and needs an
+account, as ERPNext has it; give a free pickup rule a Fixed amount of 0.
+
+## A point's warehouse
+
+A point may name a **Warehouse**. On each save of a **draft** Sales Order (after the lines have their points), each
+stock line takes the warehouse of its own point, so its stock is reserved and picked there (Odoo's click and collect
+does the same). The order's **Set Source Warehouse** (`set_warehouse`) follows when every stock line ends in one
+warehouse; with lines in two, it is left as it is. A line with no point, a point with no warehouse, a service line and a
+drop ship line keep their own warehouse. A submitted order is not changed: its stock is reserved where its lines say.
 
 ## The queue: an order's lines on one point
 
@@ -67,16 +96,18 @@ record of Hub Core's:
 - each **pick sheet** is a draft Delivery Note of the work's reserved lines only.
 
 So an order with lines on two points is in both points' tabs, each by the stage of its own lines: its "Ship queue" lines
-can be Ready while its "Partner ships" lines are With partner. An order whose lines all share one point has one work: its
-stage, tabs, pick sheet and reserve are the ship queue's for the whole order.
+can be Ready while its "Partner ships" lines are With partner, or while its "Counter" lines (a Pickup point) are Ready for
+pickup. Each work has its own pick sheet with only its own lines, and a Pickup work's sheet waits for Hand over while the
+Ship work's is submitted by the finish. An order whose lines all share one point has one work: its stage, tabs, pick sheet
+and reserve are the ship queue's for the whole order.
 
 The order's own **Ship Stage** (the list column and filter) is the stage of its least advanced work, in this order:
-On hold, Awaiting payment, Back ordered, Ready, Picking, With partner, Shipped. On hold and Awaiting payment are the
+On hold, Awaiting payment, Back ordered, Ready, Picking, With partner, Ready for pickup, Shipped, Collected. On hold and Awaiting payment are the
 order's (a hold or an unpaid order holds every work).
 
-In a point's tab, **Print pick sheets** and **Reserve stock** work on that point's lines of each ticked order. With no
+In a point's tab, **Print pick sheets**, **Reserve stock** and **Hand over** work on that point's lines of each ticked order. With no
 point filter (for example the Ship Stage filter alone) they work on each work of the order: one pick sheet for each
-work in Ready, one reserve for each work that waits. The automatic reserve takes each waiting work on its own, in queue
+work in Ready, one reserve for each work that waits, one hand over for each work in Ready for pickup. The automatic reserve takes each waiting work on its own, in queue
 order. With "Allow part shipments", a partly reserved Partner work (With partner) is topped up as a Ready one is.
 
 ## Tabs come from the point
@@ -92,11 +123,16 @@ point makes no tab with the name of another shared layout, so it never makes a s
 - **Warehouse** is the location, but it has no type or partner, and one warehouse can need two points (we ship our
   own orders and a partner ships others from the same stock). So the point is a DocType of its own, as Odoo's
   operation type and SAP's shipping point are.
-- **Shipping Rule** is the delivery method, but it links to no point. Linking it is phase 2; an integration names the
-  point directly and needs no rule.
+- **Shipping Rule** is the delivery method (priced, with countries, in the shop's checkout), but it linked to no point.
+  It gets one custom field, **Fulfillment Point**, and no new record. An integration names the point directly and needs
+  no rule.
+- **Warehouse** also fills the order: a point's warehouse becomes the stock lines' warehouse through the order's own
+  `set_warehouse` and line `warehouse`.
+- **Delivery Note** is the pickup's fulfillment document too: submitted at hand-over, so ERPNext's own stock posting, payment
+  hold and reservation clean-up apply unchanged.
 - **Drop ship** (`delivered_by_supplier`) stays as ERPNext has it: the supplier ships its own stock, so it is not a point.
 - **Delivery Note**, **List Filter** and **Sales Order Item** carry the work, the queue and the stage: no Hub Core record
   per order and point is needed.
 
-Not yet: the Pickup type and its hand-over (phase 2), a point's warehouse (phase 2), the Shipping Rule's point (phase 2),
-and sending work to a partner by API (phase 3).
+Not yet: sending work to a partner by API (phase 3), and paying at pickup (the payment hold refuses a Delivery Note until
+the order is paid).

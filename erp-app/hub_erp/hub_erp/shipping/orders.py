@@ -26,7 +26,7 @@ from frappe.utils import flt
 
 from hub_erp.shipping.fulfillment_points import POINT_FIELD, point_type
 from hub_erp.shipping.settings import part_shipments_allowed
-from hub_erp.shipping.stage import order_stage, queue_order, ship_stage, stage_for_type
+from hub_erp.shipping.stage import PICKUP, TOLERANCE, order_stage, queue_order, ship_stage, stage_for_type
 from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
@@ -40,6 +40,8 @@ STAGE_FIELD = "ship_stage"
 ORDER_FIELD = "ship_queue_order"
 PRIORITY_FIELD = "ship_priority"
 SHIPPED_ON_FIELD = "last_shipped_on"
+# Set on a draft Delivery Note that waits for Hand over: the pick sheet of a Pickup point's work (`actions.py`).
+HAND_OVER_FIELD = "ship_queue_hand_over"
 # A line's stage and last ship date: those of its work. They are not named as the order's, because Frappe's list puts a
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
@@ -192,12 +194,50 @@ def last_shipped_on(shipped: dict, lines: list):
 	return max(dates) if dates else None
 
 
+def draft_rows(name: str) -> list:
+	"""The lines of the order's draft Delivery Notes, with what was scanned into each."""
+	return frappe.get_all(
+		DELIVERY_NOTE_ITEM,
+		filters={"against_sales_order": name, "docstatus": 0},
+		fields=["parent", "so_detail", "item_code", "stock_qty", "scanned_qty"],
+	)
+
+
+def waiting_notes(rows: list) -> set[str]:
+	"""Which of the draft notes of `rows` are marked for hand-over."""
+	notes = sorted({row.parent for row in rows})
+	if not notes:
+		return set()
+
+	return set(
+		frappe.get_all(DELIVERY_NOTE, filters={"name": ("in", notes), HAND_OVER_FIELD: 1}, pluck="name")
+	)
+
+
+def is_packed(lines: list, rows: list, waiting: set[str]) -> bool:
+	"""True when the work has a draft Delivery Note and every draft note that holds its lines (`rows`) waits for
+	hand-over (`waiting`) with every stock line of the work scanned: it is picked and packed, so a Pickup point shows it
+	as Ready for pickup."""
+	names = {row.name for row in lines}
+	mine = [row for row in rows if row.so_detail in names]
+	return (
+		bool(mine)
+		and all(row.parent in waiting for row in mine)
+		and all(
+			flt(row.scanned_qty) >= flt(row.stock_qty) - TOLERANCE
+			for row in mine
+			if is_stock_item(row.item_code)
+		)
+	)
+
+
 def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, str]:
 	"""Works out the stage and last ship date of each work of the order (its lines for one point), and the order's own
 	stage, sort key and last ship date. Stores those that changed. Returns each point's stage.
 
 	One point's lines are one work: the stage rules (`stage.py`) run on them alone, with the order's own status and
-	payment, and the point's type says how the stage shows. Each line stores its work's stage and last ship date, which
+	payment, and the point's type says how the stage shows (a Pickup work is Ready for pickup when its pick sheet is
+	packed: see `is_packed`). Each line stores its work's stage and last ship date, which
 	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work.
 	"""
 	order = frappe.db.get_value(
@@ -221,9 +261,10 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 
 	rows = order_lines(name)
 	works = works_of(rows)
-	drafts = frappe.get_all(
-		DELIVERY_NOTE_ITEM, filters={"against_sales_order": name, "docstatus": 0}, pluck="so_detail"
-	)
+	draft_lines = draft_rows(name)
+	drafts = [row.so_detail for row in draft_lines]
+	types = {point: point_type(point) for point in works}
+	waiting = waiting_notes(draft_lines) if PICKUP in types.values() else set()
 	shipped = ship_dates(name)
 	invoiced = invoice_totals(name)
 	stages = {}
@@ -231,7 +272,8 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 		# With one work the order's own per_delivered is that work's.
 		delivered = flt(order.per_delivered) if len(works) == 1 else delivered_percent(lines)
 		state = state_of(order, stock_lines(lines), delivered, holds(lines, drafts), invoiced)
-		stages[point] = stage_for_type(ship_stage(state, part_shipments), point_type(point))
+		packed = types[point] == PICKUP and is_packed(lines, draft_lines, waiting)
+		stages[point] = stage_for_type(ship_stage(state, part_shipments), types[point], packed)
 		store_line_values(lines, stages[point], last_shipped_on(shipped, lines))
 
 	stage = order_stage(stages.values())

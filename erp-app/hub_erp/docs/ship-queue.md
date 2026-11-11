@@ -7,8 +7,10 @@ sheet printed from the Ready stage has its stock. `apply_shipping` runs on every
 
 **Fulfillment points.** Each line of a Sales Order goes to a fulfillment point, and each point has its own tabs (see
 [Fulfillment points](fulfillment-points.md)). The stage below is worked out for each point's lines of the order; a
-Partner point shows **With partner** where this table says Ready or Picking. Every site has the point "Ship queue",
-and an order whose lines are all on one point is staged exactly as this page says.
+Partner point shows **With partner** where this table says Ready or Picking, and a Pickup point shows **Ready for
+pickup** for a packed pick sheet where this table says Picking, and **Collected** where it says Shipped (see **Hand
+over** below). Every site has the point "Ship queue", and an order whose lines are all on one point is staged exactly as
+this page says.
 
 **The stages** (`shipping/stage.py`). Nobody sets a stage by hand; the hooks work it out again whenever what it reads
 changes (`shipping/orders.py`). First match wins:
@@ -59,8 +61,9 @@ that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock
 
 **The tabs.** The tabs of the point "Ship queue": six list layouts of Sales Order for everyone, in the list's layout
 menu: "Ship queue: Awaiting payment", "Ship queue: Back ordered", "Ship queue: On hold", "Ship queue: Picking",
-"Ship queue: Ready" (each in queue order), and "Ship queue: Shipped (7 days)". Each filters on the point and the stage of
-the order's lines. Shipped counts its 7 days from the last ship date of the point's lines (`fulfillment_shipped_on`, read
+"Ship queue: Ready" (each in queue order), and "Ship queue: Shipped (7 days)". A Pickup point also has "Ready for pickup",
+and "Collected (7 days)" in place of Shipped (see [Fulfillment points](fulfillment-points.md)). Each
+filters on the point and the stage of the order's lines. Shipped and Collected count their 7 days from the last ship date of the point's lines (`fulfillment_shipped_on`, read
 only): the posting date of the latest submitted Delivery Note with one of them, kept up to date with the stage. It does
 not count from `modified`, so an edit or an invoice on an old order does not bring it back. The point makes its tabs
 when it is saved: rename, order or hide them on the Fulfillment Point (see [Fulfillment points](fulfillment-points.md)).
@@ -81,6 +84,18 @@ the reservation.
 ERPNext 16 refuses a Pick List for an order that has reserved stock (`create_pick_list` and the Pick List's
 `before_submit`), so the pick sheet is the draft Delivery Note.
 
+**Hand over** (a Pickup point). The buyer collects a Pickup point's order, so its stock leaves when the buyer takes the
+goods, not when the sheet is packed. Its pick sheet is a draft Delivery Note marked **Waits For Hand Over**
+(`ship_queue_hand_over`). The packer scans its parts as on any pick sheet, but the finish never submits it and no
+tracking is asked: when the last part is scanned the work is **Ready for pickup**, and the packer is told it is packed.
+When the buyer collects the goods, someone presses **Hand over**: the button on the note, or Actions > Hand over in the
+Sales Order list on the ticked orders of "<point>: Ready for pickup" (each work in that stage; others are left and named).
+It submits the work's Delivery Note, which is when ERPNext uses up the reservation, and the work is **Collected**. ERPNext's
+own checks stay the gate: a note of an unpaid order is refused (`payment_hold.py`), and the order is left as it was.
+A Pickup point whose scan step is off has no scan to say a sheet is packed, so its work stays in Picking until Hand
+over. A Pick List for a Pickup point finishes by making the note and leaving it unsubmitted, marked as fully scanned
+(its parts were scanned into the list), so it is Ready for pickup at once.
+
 **The part scan check.** The scan is written once (`public/js/part_scan.js`, server side `shipping/scan.py`) and
 works on two documents, through one small "plug" each: the values that say where the scan counts.
 
@@ -93,7 +108,7 @@ works on two documents, through one small "plug" each: the values that say where
 | Prompt Qty | Hub Core's switch on the note | ERPNext's own Prompt Qty |
 | Scan box | Hub Core's **Scan Part** | Hub Core's **Scan Part** |
 | Submit refused until all is scanned | Hub Core's check (`check_scanned`) | ERPNext's own Scan Mode check |
-| Finish | Submit the note | Submit the list, make the note, put the tracking on it, submit it (**The Pick List finish**) |
+| Finish | Submit the note (a Pickup point's note waits for Hand over) | Submit the list, make the note, put the tracking on it, submit it (**The Pick List finish**) |
 | Plug | `public/js/delivery_note_scan.js` | `public/js/pick_list_scan.js` |
 
 A Delivery Note made any other way, and a Pick List for another purpose or with Scan Mode off, is left as ERPNext has
@@ -176,7 +191,8 @@ all, from server code (so Desk's "Permanently Submit?" question is not asked):
    draft note for each customer and address set of the list, so a list of orders for two customers makes two notes.
 3. **Puts the tracking on each new note and submits it.** The note gets the Transport Receipt No and the Transporter
    (Supplier) that were on the list. With "No tracking" it gets no number; a Transporter the packer chose still goes on
-   it. The one scan covers every note the list made.
+   it. The one scan covers every note the list made. A note for a Pickup point is not submitted: it is marked for
+   hand-over and as fully scanned, and waits for **Hand over**.
 
 A Pick List has no field for tracking, so Hub Core adds three to it, shown while the list is in the flow:
 **Scan Tracking** (the box, as on a note), **Transporter** (a Supplier marked Transporter; choose it on the list,

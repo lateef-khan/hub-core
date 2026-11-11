@@ -9,6 +9,7 @@
   "point_name",
   "fulfillment_type",
   "partner",
+  "warehouse",
   "column_break_main",
   "is_default",
   "disabled",
@@ -29,13 +30,13 @@
   },
   {
    "default": "Ship",
-   "description": "Ship: we pick, pack and send. Partner: a partner does the work with our stock and tells us when it ships. The type fixes the stages; changing it puts the tabs back to the type's own.",
+   "description": "Ship: we pick, pack and send. Pickup: we pick and pack, the buyer collects, and Hand over submits the Delivery Note. Partner: a partner does the work with our stock and tells us when it ships. The type fixes the stages; changing it puts the tabs back to the type's own.",
    "fieldname": "fulfillment_type",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Fulfillment Type",
-   "options": "Ship\nPartner",
+   "options": "Ship\nPickup\nPartner",
    "reqd": 1
   },
   {
@@ -45,6 +46,13 @@
    "fieldtype": "Link",
    "label": "Partner",
    "options": "Supplier"
+  },
+  {
+   "description": "Where this point's stock is picked from. When set, a draft Sales Order's stock lines on this point take it as their warehouse (and the order's Set Source Warehouse, when all its stock lines share one).",
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Warehouse",
+   "options": "Warehouse"
   },
   {
    "fieldname": "column_break_main",
@@ -67,7 +75,7 @@
    "label": "Disabled"
   },
   {
-   "depends_on": "eval:doc.fulfillment_type == \"Ship\"",
+   "depends_on": "eval:doc.fulfillment_type != \"Partner\"",
    "fieldname": "steps_section",
    "fieldtype": "Section Break",
    "label": "Steps"
@@ -96,7 +104,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-11 09:00:00.000000",
+ "modified": "2026-11-12 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Fulfillment Point",

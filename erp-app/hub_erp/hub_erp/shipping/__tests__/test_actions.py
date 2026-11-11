@@ -522,3 +522,125 @@ def test_with_part_shipments_a_partly_reserved_partner_work_is_topped_up(two_poi
 	result = module.reserve_stock(["SO-1"], point="Partner ships")
 	assert result["reserved"] == [{"order": "SO-1", "stage": "With partner"}]
 	assert reserved == {"SO-1-line-2": 3}
+
+
+# A mixed order: BOLT (line 1) is shipped by us from "Ship queue", NUT (line 2) is collected at "Counter". Both are
+# reserved. A Pickup point's pick sheet waits for hand-over.
+@pytest.fixture
+def mixed_order(site, erpnext):
+	frappe, state = site
+	selling, _reservation = erpnext
+	rows = [
+		Row(name="SO-1-line-1", fulfillment_point="Ship queue", stock_reserved_qty=1),
+		Row(name="SO-1-line-2", fulfillment_point="Counter", stock_reserved_qty=1),
+	]
+	frappe.get_all.side_effect = lambda doctype, **kwargs: (
+		[Row(name="SO-1", ship_priority=0, delivery_date="2026-10-20")] if doctype == "Sales Order" else rows
+	)
+
+	def make(name, kwargs):
+		note = mock.Mock(
+			items=[
+				Row(item_code="BOLT", so_detail="SO-1-line-1", idx=1, warehouse="Bin A"),
+				Row(item_code="NUT", so_detail="SO-1-line-2", idx=2, warehouse="Store"),
+			]
+		)
+		note.name = f"DN-{len(notes) + 1}"
+		notes.append(note)
+		return note
+
+	notes = []
+	selling.make_delivery_note.side_effect = make
+	types = {"Ship queue": "Ship", "Counter": "Pickup"}
+	with (
+		mock.patch.object(
+			module,
+			"refresh_works",
+			side_effect=lambda name, part_shipments=None: {"Ship queue": "Ready", "Counter": "Ready"},
+		),
+		mock.patch.object(module, "point_type", side_effect=lambda point: types.get(point, "Ship")),
+	):
+		yield notes
+
+
+def test_a_mixed_order_gets_one_pick_sheet_for_each_point_with_only_its_own_lines(mixed_order):
+	result = module.make_pick_sheets(["SO-1"])
+	assert result["delivery_notes"] == ["DN-1", "DN-2"]
+	assert [[row.item_code for row in note.items] for note in mixed_order] == [["BOLT"], ["NUT"]]
+
+
+def test_only_a_pickup_points_pick_sheet_waits_for_hand_over(mixed_order):
+	module.make_pick_sheets(["SO-1"])
+	ship_note, pickup_note = mixed_order
+	assert ("ship_queue_hand_over", 1) not in [call.args for call in ship_note.set.call_args_list]
+	assert ("ship_queue_hand_over", 1) in [call.args for call in pickup_note.set.call_args_list]
+
+
+class HandOverSite:
+	"""Two orders with a pick sheet at the pickup point "Counter": SO-1's sheet DN-1 is packed and waits for hand-over
+	(Ready for pickup), SO-2's is still being picked. Submitting a note is what makes the work Collected."""
+
+	def __init__(self, frappe):
+		self.frappe = frappe
+		self.stages = {"SO-1": "Ready for pickup", "SO-2": "Picking"}
+		self.notes = {"DN-1": mock.Mock(name="DN-1"), "DN-2": mock.Mock(name="DN-2")}
+		self.sheet = {"SO-1": "DN-1", "SO-2": "DN-2"}
+		for name, note in self.notes.items():
+			note.submit.side_effect = lambda order=name: self.submitted(order)
+		self.done = set()
+
+	def submitted(self, note):
+		self.done.add(note)
+
+	def stage(self, name):
+		return "Collected" if self.sheet[name] in self.done else self.stages[name]
+
+	def get_all(self, doctype, **kwargs):
+		filters = kwargs["filters"]
+		if doctype == "Sales Order":
+			return [
+				Row(name=name, ship_priority=0, delivery_date="2026-10-20") for name in filters["name"][1]
+			]
+		if doctype == "Sales Order Item":
+			return [Row(name=f"{filters['parent']}-line-1", fulfillment_point="Counter")]
+		if doctype == "Delivery Note Item":
+			order = filters["against_sales_order"]
+			return [Row(parent=self.sheet[order], so_detail=f"{order}-line-1")]
+		return list(filters["name"][1])
+
+
+@pytest.fixture
+def hand_over_site(site):
+	frappe, _state = site
+	handover = HandOverSite(frappe)
+	frappe.get_all.side_effect = handover.get_all
+	frappe.get_doc.side_effect = lambda doctype, name: handover.notes[name]
+	with mock.patch.object(
+		module,
+		"refresh_works",
+		side_effect=lambda name, part_shipments=None: {"Counter": handover.stage(name)},
+	):
+		yield handover
+
+
+def test_hand_over_submits_the_pick_sheet_of_a_work_in_ready_for_pickup_and_the_work_is_collected(
+	hand_over_site,
+):
+	result = module.hand_over(["SO-1"], "Counter")
+	hand_over_site.notes["DN-1"].submit.assert_called_once_with()
+	assert result["handed_over"] == [{"order": "SO-1", "stage": "Collected", "delivery_notes": ["DN-1"]}]
+
+
+def test_hand_over_leaves_a_work_that_is_not_ready_for_pickup_alone(hand_over_site):
+	result = module.hand_over(["SO-1", "SO-2"], "Counter")
+	hand_over_site.notes["DN-2"].submit.assert_not_called()
+	assert result["skipped"] == [{"order": "SO-2", "stage": "Picking", "reason": ""}]
+
+
+def test_a_note_erpnext_refuses_is_rolled_back_and_the_work_is_not_collected(hand_over_site, site):
+	frappe, _state = site
+	hand_over_site.notes["DN-1"].submit.side_effect = Refused("Order SO-1 must be paid first")
+	result = module.hand_over(["SO-1"], "Counter")
+	assert result["failed"] == [{"order": "SO-1", "error": "Order SO-1 must be paid first"}]
+	assert result["handed_over"] == []
+	frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)

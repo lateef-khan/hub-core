@@ -1,8 +1,8 @@
 # License: MIT
 """Which fulfillment point each line of a Sales Order goes to (docs/fulfillment-points.md).
 
-A fulfillment point is one kind of outbound work: Ship (we pick, pack and send) or Partner (a partner does the work
-with our stock and tells us when it ships). Each point has its own queue. The point is set per line, as SAP sets a
+A fulfillment point is one kind of outbound work: Ship (we pick, pack and send), Pickup (we pick and pack, the buyer
+collects) or Partner (a partner does the work with our stock and tells us when it ships). Each point has its own queue. The point is set per line, as SAP sets a
 shipping point on each order item, so one order can have lines on two points. The order's `set_fulfillment_point` is
 the default for its lines, as ERPNext's `set_warehouse` (Set Source Warehouse) is for the lines' `warehouse`.
 
@@ -12,7 +12,9 @@ with no point gets one. First match wins:
 1. the order's default point;
 2. the company hook `hub_erp_fulfillment_point`: functions `(sales_order, line, proposed_point)` that return a point
    name or None, in install order. The first name wins. Hub Core ships no function and no routing strategy;
-3. the site's default point (`proposed_point`). A site with none leaves the line with no point, so it is in no tab.
+3. the proposal (`proposed_point`): the point of the order's Shipping Rule (the delivery method the buyer chose, with
+   its `fulfillment_point` field), when it has one that is not disabled, else the site's default point. A site with
+   none leaves the line with no point, so it is in no tab.
 
 A line that already has a point keeps it, and the hook is not asked. A line that gets a new point must name one that
 exists and is not disabled; a line keeps its old point when the point is disabled later.
@@ -22,7 +24,7 @@ import frappe
 from frappe import _
 
 from hub_erp.shared.company_hooks import hook_functions
-from hub_erp.shipping.stage import SHIP
+from hub_erp.shipping.stage import PICKUP, SHIP
 
 FULFILLMENT_POINT = "Fulfillment Point"
 # The line's point, and the order's default for its lines. They have different names, as ERPNext's `warehouse` and
@@ -30,7 +32,7 @@ FULFILLMENT_POINT = "Fulfillment Point"
 POINT_FIELD = "fulfillment_point"
 ORDER_POINT_FIELD = "set_fulfillment_point"
 HOOK = "hub_erp_fulfillment_point"
-POINT_FIELDS = ["fulfillment_type", "disabled", "scan_parts"]
+POINT_FIELDS = ["fulfillment_type", "disabled", "scan_parts", "warehouse"]
 # The point every site starts with, with the ship queue's six tabs.
 SHIP_QUEUE = "Ship queue"
 MADE = "hub_erp_ship_queue_point_made"
@@ -42,11 +44,20 @@ def set_points(doc, method=None) -> None:
 	if empty:
 		default = doc.get(ORDER_POINT_FIELD)
 		functions = [] if default else hook_functions(HOOK)
-		proposed = default or default_point()
+		proposed = default or rule_point(doc) or default_point()
 		for row in empty:
 			row.fulfillment_point = chosen_point(functions, doc, row, proposed) or ""
 
 	check_new_points(doc)
+
+
+def rule_point(doc) -> str | None:
+	"""The point of the order's Shipping Rule, or None when it has no rule, the rule names no point, or the point is
+	disabled (it takes no new lines)."""
+	rule = doc.get("shipping_rule")
+	point = rule and frappe.db.get_value("Shipping Rule", rule, POINT_FIELD)
+	values = point_values(point)
+	return point if values and not values.disabled else None
 
 
 def chosen_point(functions, doc, row, proposed: str | None) -> str | None:
@@ -88,6 +99,16 @@ def point_type(point: str) -> str:
 	"""The point's type. A line with no point, or a point that is gone, is shipped by us."""
 	values = point_values(point)
 	return (values and values.fulfillment_type) or SHIP
+
+
+def holds_pickup_line(so_details) -> bool:
+	"""True when one of the Sales Order Item lines `so_details` is on a Pickup point."""
+	names = sorted({name for name in so_details if name})
+	if not names:
+		return False
+
+	points = frappe.get_all("Sales Order Item", filters={"name": ("in", names)}, pluck=POINT_FIELD)
+	return any(point_type(point) == PICKUP for point in set(points))
 
 
 def scans_parts(point: str) -> bool:

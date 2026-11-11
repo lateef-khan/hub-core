@@ -61,11 +61,15 @@ def site():
 		"draft": False,
 		# The order lines on draft Delivery Notes.
 		"drafts": [],
+		# The draft Delivery Notes marked for hand-over (a Pickup point's pick sheets), and the stock units of each
+		# order line scanned into its draft note.
+		"hand_over_notes": [],
+		"scanned": {},
 		# Posting dates of submitted Delivery Notes of the order, each with every line of the order.
 		"shipped_on": [],
 		# Submitted Delivery Notes by name: their posting date and the order lines they ship.
 		"notes": {},
-		"types": {"Ship queue": "Ship", "Partner ships": "Partner"},
+		"types": {"Ship queue": "Ship", "Partner ships": "Partner", "Counter": "Pickup"},
 		# Submitted Sales Invoices of the order.
 		"invoices": [],
 		# Sales Invoice Item rows, by invoice: the orders they bill.
@@ -86,7 +90,17 @@ def site():
 
 		def note_lines(kwargs):
 			if kwargs["filters"]["docstatus"] == 0:
-				return state["drafts"]
+				stock_qty = {row.name: row.stock_qty for row in state["lines"]}
+				return [
+					Row(
+						parent=f"DN-{line}",
+						so_detail=line,
+						item_code="BOLT",
+						stock_qty=stock_qty[line],
+						scanned_qty=state["scanned"].get(line, 0),
+					)
+					for line in state["drafts"]
+				]
 			return [
 				Row(parent=note, so_detail=line)
 				for note, (_date, lines) in notes().items()
@@ -96,9 +110,11 @@ def site():
 		frappe.get_all.side_effect = lambda doctype, **kwargs: {
 			"Sales Order Item": lambda: state["lines"],
 			"Delivery Note Item": lambda: note_lines(kwargs),
-			"Delivery Note": lambda: [
-				Row(name=note, posting_date=date) for note, (date, _lines) in notes().items()
-			],
+			"Delivery Note": lambda: (
+				state["hand_over_notes"]
+				if kwargs.get("pluck")
+				else [Row(name=note, posting_date=date) for note, (date, _lines) in notes().items()]
+			),
 			"Sales Invoice": lambda: state["invoices"],
 			"Sales Invoice Item": lambda: [
 				order
@@ -382,3 +398,49 @@ def test_an_order_on_one_partner_point_is_with_partner(site):
 		row["fulfillment_point"] = "Partner ships"
 	assert module.refresh_order("SO-1") == "With partner"
 	assert stored(frappe)["ship_stage"] == "With partner"
+
+
+@pytest.fixture
+def ship_and_pickup(two_points):
+	"""SO-1 with BOLT (reserved) on "Ship queue" and a second BOLT line (2, reserved) on the pickup point "Counter"."""
+	frappe, state = two_points
+	state["lines"][2]["fulfillment_point"] = "Counter"
+	return frappe, state
+
+
+def test_a_mixed_order_stores_each_lines_own_stage_and_shows_the_least_advanced(ship_and_pickup):
+	# Both works have a pick sheet. The Counter's is marked for hand-over and fully scanned; the Ship queue's is not.
+	frappe, state = ship_and_pickup
+	state["drafts"] = ["SO-1-line-1", "SO-1-line-3"]
+	state["hand_over_notes"] = ["DN-SO-1-line-3"]
+	state["scanned"] = {"SO-1-line-3": 2}
+	assert module.refresh_works("SO-1") == {"Ship queue": "Picking", "Counter": "Ready for pickup"}
+	assert stored_on_lines(frappe)["SO-1-line-1"]["fulfillment_stage"] == "Picking"
+	assert stored_on_lines(frappe)["SO-1-line-3"]["fulfillment_stage"] == "Ready for pickup"
+	assert stored(frappe)["ship_stage"] == "Picking"
+
+
+def test_a_pickup_sheet_with_a_part_still_to_scan_is_picking(ship_and_pickup):
+	_frappe, state = ship_and_pickup
+	state["drafts"] = ["SO-1-line-3"]
+	state["hand_over_notes"] = ["DN-SO-1-line-3"]
+	state["scanned"] = {"SO-1-line-3": 1}
+	assert module.refresh_works("SO-1")["Counter"] == "Picking"
+
+
+def test_a_pickup_sheet_not_marked_for_hand_over_is_picking_even_when_scanned(ship_and_pickup):
+	_frappe, state = ship_and_pickup
+	state["drafts"] = ["SO-1-line-3"]
+	state["scanned"] = {"SO-1-line-3": 2}
+	assert module.refresh_works("SO-1")["Counter"] == "Picking"
+
+
+def test_a_handed_over_pickup_is_collected_on_the_date_of_its_note(ship_and_pickup):
+	frappe, state = ship_and_pickup
+	state["lines"][2]["delivered_qty"] = 2
+	state["notes"] = {"DN-9": ("2026-11-12", ["SO-1-line-3"])}
+	assert module.refresh_works("SO-1") == {"Ship queue": "Ready", "Counter": "Collected"}
+	assert stored_on_lines(frappe)["SO-1-line-3"] == {
+		"fulfillment_stage": "Collected",
+		"fulfillment_shipped_on": "2026-11-12",
+	}

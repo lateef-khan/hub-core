@@ -9,8 +9,10 @@ from hub_erp.shipping.layouts import remove_tabs, sync_tabs, tab_rows
 
 
 class FulfillmentPoint(Document):
-	"""One kind of outbound work, with its own queue: Ship (we pick, pack and send) or Partner (a partner ships with
-	our stock). Each line of a Sales Order goes to one point (`shipping/fulfillment_points.py`).
+	"""One kind of outbound work, with its own queue: Ship (we pick, pack and send), Pickup (we pick and pack, the buyer
+	collects) or Partner (a partner ships with our stock). Each line of a Sales Order goes to one point
+	(`shipping/fulfillment_points.py`). Its warehouse, when it has one, is the warehouse of the stock lines that go to
+	it (`shipping/point_warehouses.py`).
 
 	Its type fixes its stages (`shipping/stage.py`). It chooses its steps (the part scan check of its pick sheets), and
 	which stages show as tabs, their names and their order (`shipping/layouts.py`). Saving it makes its tabs again.

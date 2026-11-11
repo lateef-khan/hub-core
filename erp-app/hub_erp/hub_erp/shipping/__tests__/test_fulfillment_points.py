@@ -21,27 +21,35 @@ class Refused(Exception):
 	"""Stands in for frappe.ValidationError."""
 
 
-def sales_order(*points, default=None, before=None):
+def sales_order(*points, default=None, before=None, shipping_rule=None):
 	order = mock.Mock()
 	order.items = [Row(name=f"line-{idx}", fulfillment_point=point) for idx, point in enumerate(points, 1)]
-	order.get.side_effect = lambda field, fallback=None: (
-		order.items if field == "items" else default if field == "set_fulfillment_point" else fallback
-	)
+	fields = {"items": order.items, "set_fulfillment_point": default, "shipping_rule": shipping_rule}
+	order.get.side_effect = lambda field, fallback=None: fields.get(field, fallback)
 	order.get_doc_before_save.return_value = before
 	return order
 
 
 @pytest.fixture
 def site():
-	"""Three points: "Ship queue" (the default), "Partner ships" (a partner) and "Old dock" (disabled)."""
+	"""Four points: "Ship queue" (the default), "Partner ships" (a partner), "Counter" (a pickup) and "Old dock"
+	(disabled). Two Shipping Rules: "Store pickup" names the counter, "Ground" names no point."""
 	points = {
 		"Ship queue": Row(fulfillment_type="Ship", disabled=0, is_default=1),
 		"Partner ships": Row(fulfillment_type="Partner", disabled=0, is_default=0),
+		"Counter": Row(fulfillment_type="Pickup", disabled=0, is_default=0),
 		"Old dock": Row(fulfillment_type="Ship", disabled=1, is_default=0),
 	}
-	state = {"points": points, "hooks": []}
+	state = {
+		"points": points,
+		"hooks": [],
+		"rules": {"Store pickup": "Counter", "Ground": None, "Dock pickup": "Old dock"},
+	}
 
 	def get_value(doctype, name, fields=None, **kwargs):
+		if doctype == "Shipping Rule":
+			return state["rules"].get(name)
+
 		if isinstance(name, dict):
 			return next(
 				(key for key, point in state["points"].items() if point.is_default and not point.disabled),
@@ -110,6 +118,41 @@ def test_the_first_hook_that_names_a_point_wins(site):
 	second.assert_not_called()
 
 
+# Step 2 of the design's determination (section 3.4), per line: after the line's own point and the order's default, the
+# Shipping Rule's point is the proposal for a line that has none, in place of the default point.
+def test_the_shipping_rules_point_is_the_proposal_for_a_line_with_no_point(site):
+	order = sales_order(None, "Partner ships", shipping_rule="Store pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Counter", "Partner ships"]
+
+
+def test_a_shipping_rule_with_no_point_leaves_the_default_point(site):
+	order = sales_order(None, shipping_rule="Ground")
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue"]
+
+
+def test_the_orders_default_point_comes_before_the_shipping_rules_point(site):
+	order = sales_order(None, default="Partner ships", shipping_rule="Store pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Partner ships"]
+
+
+def test_the_hook_may_replace_the_shipping_rules_point_and_is_told_it(site):
+	hook = mock.Mock(return_value="Partner ships")
+	site["hooks"] = [hook]
+	order = sales_order(None, shipping_rule="Store pickup")
+	module.set_points(order)
+	assert hook.call_args.args[2] == "Counter"
+	assert points_of(order) == ["Partner ships"]
+
+
+def test_a_shipping_rule_whose_point_is_disabled_proposes_the_default_point(site):
+	order = sales_order(None, shipping_rule="Dock pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue"]
+
+
 def test_the_hook_is_told_the_default_point(site):
 	hook = mock.Mock(return_value=None)
 	site["hooks"] = [hook]
@@ -146,7 +189,8 @@ def test_a_point_that_does_not_exist_is_refused(site):
 
 
 @pytest.mark.parametrize(
-	("point", "kind"), [("Partner ships", "Partner"), ("Ship queue", "Ship"), ("", "Ship")]
+	("point", "kind"),
+	[("Partner ships", "Partner"), ("Counter", "Pickup"), ("Ship queue", "Ship"), ("", "Ship")],
 )
 def test_a_line_with_no_point_is_shipped_by_us(site, point, kind):
 	assert module.point_type(point) == kind
