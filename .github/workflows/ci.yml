@@ -184,10 +184,20 @@ jobs:
         working-directory: erp-app/hub_erp
         run: ruff format --check . && ruff check .
 
+      # The plain-JavaScript logic of the Item Explorer grid and the Exploded View viewer
+      # (public/js/item_explorer/__tests__, public/js/exploded_view/__tests__), tested with Vitest.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            erp-app/hub_erp/package-lock.json
+            erp-app/hub_erp/frontend/package-lock.json
+
       # The tests run on a mock of Frappe and ERPNext that accepts any name, and Ruff does not read them, so an
       # import of a name the pinned ERPNext lacks passed both (get_default_warehouse did). This step downloads
       # the Frappe and ERPNext source at the pinned versions (files only: no install, no bench, no site) and has
-      # Pyright report each Frappe or ERPNext import or attribute that is not there, with the file and line.
+      # Pyright (an npm package, so it runs after Node is set up below) report each Frappe or ERPNext import or attribute that is not there, with the file and line.
       # The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
       # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
       # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
@@ -213,16 +223,6 @@ jobs:
           jq -e .summary "$RUNNER_TEMP/pyright.json" > /dev/null
           jq -r '.generalDiagnostics[] | select(.message | test("is unknown import symbol|is not a known attribute of module \"(frappe|erpnext)")) | "\(.file):\(.range.start.line + 1): \(.message | split("\n")[0])"' "$RUNNER_TEMP/pyright.json" | tee "$RUNNER_TEMP/names.txt"
           test ! -s "$RUNNER_TEMP/names.txt"
-
-      # The plain-JavaScript logic of the Item Explorer grid and the Exploded View viewer
-      # (public/js/item_explorer/__tests__, public/js/exploded_view/__tests__), tested with Vitest.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            erp-app/hub_erp/package-lock.json
-            erp-app/hub_erp/frontend/package-lock.json
 
       - name: JavaScript tests
         working-directory: erp-app/hub_erp
