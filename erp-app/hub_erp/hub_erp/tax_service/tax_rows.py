@@ -9,6 +9,12 @@ def rows_on(doc, account: str) -> list:
 	return [row for row in doc.get("taxes") if account and row.account_head == account]
 
 
+def taxed_rows(doc, settings) -> list:
+	"""The rows the service prices: the document's rows on its company's Tax Account. None when the service is off
+	for that company. Every hook asks this one question."""
+	return rows_on(doc, settings.tax_account) if settings.enabled else []
+
+
 def is_exempt(doc) -> bool:
 	"""The document, or its Customer, is ticked "exempt from sales tax" (ERPNext's own field). No call is made for it."""
 	if doc.get("exempt_from_sales_tax"):

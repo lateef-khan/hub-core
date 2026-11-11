@@ -60,13 +60,13 @@ def fill_warehouses(doc, method=None) -> None:
 
 
 def erpnext_warehouse(item_code: str, company: str) -> str | None:
-	"""The warehouse ERPNext gives a new line of the item: its item, item group or brand default, else the company's."""
+	"""The warehouse ERPNext gives a new line of the item: its item, item group or brand default, else the default of Stock Settings (Company has no such field in v16)."""
 	for defaults_of in (get_item_defaults, get_item_group_defaults, get_brand_defaults):
 		warehouse = defaults_of(item_code, company).get("default_warehouse")
 		if warehouse:
 			return warehouse
 
-	return frappe.get_cached_value("Company", company, "default_warehouse")
+	return frappe.db.get_single_value("Stock Settings", "default_warehouse")
 
 
 def point_warehouse(point: str | None) -> str | None:

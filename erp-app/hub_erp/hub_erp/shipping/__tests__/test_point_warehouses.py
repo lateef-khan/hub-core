@@ -37,7 +37,7 @@ def sales_order(*lines, docstatus=0, set_warehouse="Stores - X", before=None):
 def site():
 	"""Points "Counter" and "Dock" have warehouses; "Back room" has none. SERVICE is no stock item."""
 	warehouses = {"Counter": "Store - X", "Dock": "Dock - X", "Back room": None, "Ship queue": None}
-	# ERPNext's own defaults: BOLT's Item Default is "Stores - X"; NUT has none, so the company's "Main - X" is used.
+	# ERPNext's own defaults: BOLT's Item Default is "Stores - X"; NUT has none, so Stock Settings' "Main - X" is used.
 	item_defaults = {"BOLT": "Stores - X"}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
@@ -51,7 +51,7 @@ def site():
 		mock.patch.object(module, "get_brand_defaults", return_value={}),
 	):
 		frappe.db.get_value.side_effect = lambda doctype, name, field, **kwargs: warehouses.get(name)
-		frappe.get_cached_value.side_effect = lambda doctype, name, field: "Main - X"
+		frappe.db.get_single_value.side_effect = lambda doctype, field: "Main - X"
 		yield
 
 
@@ -128,7 +128,7 @@ def test_a_warehouse_a_person_changed_stays_when_the_line_leaves_the_store_point
 	assert order.set_warehouse == "Aisle 4 - X"
 
 
-# The warehouse ERPNext gives a new line: the item's default, then its item group's, then its brand's, then the company's.
+# The warehouse ERPNext gives a new line: the item's default, then its item group's, then its brand's, then Stock Settings'.
 @pytest.mark.parametrize(
 	("item", "group", "brand", "expected"),
 	[
@@ -138,7 +138,7 @@ def test_a_warehouse_a_person_changed_stays_when_the_line_leaves_the_store_point
 		("", "", "", "Main - X"),
 	],
 )
-def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_company_default(
+def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_stock_settings_default(
 	item, group, brand, expected
 ):
 	with (
@@ -147,6 +147,6 @@ def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_company_defau
 		mock.patch.object(module, "get_item_group_defaults", return_value={"default_warehouse": group}),
 		mock.patch.object(module, "get_brand_defaults", return_value={"default_warehouse": brand}),
 	):
-		frappe.get_cached_value.return_value = "Main - X"
+		frappe.db.get_single_value.return_value = "Main - X"
 
 		assert module.erpnext_warehouse("BOLT", "X") == expected
