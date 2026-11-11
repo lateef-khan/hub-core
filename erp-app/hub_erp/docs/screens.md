@@ -8,7 +8,7 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 
 | Sidebar | Section | Screens |
 | --- | --- | --- |
-| Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
+| Stock | main screens, after Delivery Note | Partner Request, Item Explorer, Exploded View |
 | Stock | Reports | Same Spec Items |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, Contractor Explorer, Assignment Offer |

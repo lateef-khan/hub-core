@@ -43,12 +43,14 @@ class Placement(NamedTuple):
 # The sidebars are named by the Module Def that holds them. Each module's rows go in the order given.
 PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	STOCK: (
-		# Beside Item, Stock Entry and the other main screens, ahead of the Reports section.
+		# Beside Item, Stock Entry and the other main screens, ahead of the Reports section. A Partner Request is outbound
+		# work as a Delivery Note is, so it comes first, right after it.
 		Placement(
 			"DocType",
 			"Delivery Note",
 			False,
 			(
+				Row("DocType", "Partner Request", "Partner Request", "send"),
 				Row("Page", "item-explorer", "Item Explorer", "package-search"),
 				Row("DocType", "Exploded View", "Exploded View", "boxes"),
 			),

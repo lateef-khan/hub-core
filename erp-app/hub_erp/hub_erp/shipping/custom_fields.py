@@ -9,8 +9,10 @@
 - Sales Order Item `fulfillment_point`: the point that ships the line. `fulfillment_stage` and
   `fulfillment_shipped_on`: the stage and the last ship date of the line's work (the order's lines on its point),
   read only. A point's tabs filter on them (`layouts.py`); the "Shipped (7 days)" tab counts from
-  `fulfillment_shipped_on`. No line field has the name of an order field, because Frappe's list puts a filter into
-  the order's filter box of the same name, even a filter on a line.
+  `fulfillment_shipped_on`. `fulfillment_partner_request`: the Partner Request that holds the line at its point's partner,
+  set before the send, so the line is not sent twice (`partner_send.py`). No line
+  field has the name of an order field, because Frappe's list puts a filter into the order's filter box of the same
+  name, even a filter on a line.
 - Shipping Rule `fulfillment_point`: the point its orders propose for a line that has none (`fulfillment_points.py`): the
   link from the delivery method the buyer chose to the work that serves it.
 - Delivery Note `ship_queue_hand_over`: set on the draft notes of a Pickup point's work, which wait for Hand over: the
@@ -42,6 +44,7 @@ from hub_erp.shipping.orders import (
 	HAND_OVER_FIELD,
 	LINE_SHIPPED_ON_FIELD,
 	LINE_STAGE_FIELD,
+	REQUEST_FIELD,
 	SALES_ORDER,
 	SALES_ORDER_ITEM,
 )
@@ -194,6 +197,17 @@ def sales_order_item_fields() -> list[dict]:
 			"read_only": 1,
 			"allow_on_submit": 1,
 			"no_copy": 1,
+		},
+		{
+			"fieldname": REQUEST_FIELD,
+			"fieldtype": "Link",
+			"options": "Partner Request",
+			"label": "Partner Request",
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"no_copy": 1,
+			"description": "The request that sent this line to its point's partner. Cancel it there before you change "
+			"or remove the line.",
 		},
 	]
 

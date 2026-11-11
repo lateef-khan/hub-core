@@ -28,6 +28,9 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         company pays a flat rate (service/contractors/portal.py)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
+#   hub_erp_partner_send  the functions that send a Partner point's reserved lines to its partner (shipping/partner_send.py);
+#                         none: nothing is sent
+#   hub_erp_partner_cancel  the functions that cancel a request at its partner (shipping/partner_send.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
@@ -109,6 +112,7 @@ doc_events = {
 	},
 	"Sales Order": {
 		"validate": [
+			"hub_erp.shipping.partner_send.check_held_lines",
 			"hub_erp.shipping.fulfillment_points.set_points",
 			"hub_erp.shipping.point_warehouses.fill_warehouses",
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
@@ -117,7 +121,10 @@ doc_events = {
 			"hub_erp.tax_service.estimate.set_tax",
 		],
 		"before_submit": "hub_erp.tax_service.reporting.check_submit",
+		# The partner decides first: an order whose work the partner may hold is not cancelled until it is cancelled there.
+		"before_cancel": "hub_erp.shipping.partner_send.check_order_cancel",
 		"before_update_after_submit": [
+			"hub_erp.shipping.partner_send.check_held_lines",
 			"hub_erp.shipping.fulfillment_points.set_points",
 			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 			"hub_erp.price_floor.check.check_changed_lines",
@@ -129,9 +136,11 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	# Update Items saves each line before the order: a free line's stock quantity raised after an approved submit needs the
-	# Warranty Approver Role (service/warranty_gate.py).
+	# Warranty Approver Role (service/warranty_gate.py). It deletes a removed line before the order saves too, so a line the
+	# partner holds is kept here (shipping/partner_send.py).
 	"Sales Order Item": {
-		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line"
+		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line",
+		"on_trash": "hub_erp.shipping.partner_send.check_held_line_delete",
 	},
 	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
 	# The tax service (tax_service/): a document with a row on the Tax Account gets its tax from the provider.
@@ -450,6 +459,8 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 #
 # Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {
+	# Failed partner sends and cancels whose next try is due (shipping/partner_send.py).
+	"cron": {"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"]},
 	"hourly": ["hub_erp.service.offer_rules.runner.expire_offers"],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",

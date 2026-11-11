@@ -46,6 +46,8 @@ HAND_OVER_FIELD = "ship_queue_hand_over"
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
 LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
+# The line's current Partner Request: the request to its point's partner that holds it (`partner_send.py`).
+REQUEST_FIELD = "fulfillment_partner_request"
 # The Sales Order header values `order_state` reads.
 STATE_FIELDS = (
 	"docstatus",
@@ -72,6 +74,7 @@ def order_lines(name: str) -> list:
 			"name",
 			"item_code",
 			"qty",
+			"uom",
 			"stock_qty",
 			"delivered_qty",
 			"conversion_factor",
@@ -80,6 +83,7 @@ def order_lines(name: str) -> list:
 			POINT_FIELD,
 			LINE_STAGE_FIELD,
 			LINE_SHIPPED_ON_FIELD,
+			REQUEST_FIELD,
 		],
 	)
 
@@ -238,7 +242,8 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 	One point's lines are one work: the stage rules (`stage.py`) run on them alone, with the order's own status and
 	payment, and the point's type says how the stage shows (a Pickup work is Ready for pickup when its pick sheet is
 	packed: see `is_packed`). Each line stores its work's stage and last ship date, which
-	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work.
+	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work. The
+	reserved lines of a Partner work in With partner are sent to its partner (`partner_send.ask_to_send`).
 	"""
 	order = frappe.db.get_value(
 		SALES_ORDER,
@@ -275,6 +280,11 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 		packed = types[point] == PICKUP and is_packed(lines, draft_lines, waiting)
 		stages[point] = stage_for_type(ship_stage(state, part_shipments), types[point], packed)
 		store_line_values(lines, stages[point], last_shipped_on(shipped, lines))
+
+	# Here, not at the top: partner_send reads this module.
+	from hub_erp.shipping.partner_send import ask_to_send
+
+	ask_to_send(name, works, stages)
 
 	stage = order_stage(stages.values())
 	key = queue_order(bool(order.get(PRIORITY_FIELD)), order.delivery_date, name) if stage else ""
