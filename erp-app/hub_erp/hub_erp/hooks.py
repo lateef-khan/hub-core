@@ -388,6 +388,7 @@ after_install = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.shipping_percent.apply.apply_shipping_percent",
 	"hub_erp.geolocation.apply.apply_geolocation",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
@@ -408,6 +409,7 @@ after_migrate = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.shipping_percent.apply.apply_shipping_percent",
 	"hub_erp.geolocation.apply.apply_geolocation",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
@@ -606,6 +608,8 @@ extend_doctype_class = {
 	"Assignment Rule": ["hub_erp.service.offer_rules.offer_rule.OfferInTurn"],
 	# A Workflow with "Submit only through the Workflow" ticked needs every role on a submit transition to have Submit (workflow_guards/).
 	"Workflow": ["hub_erp.workflow_guards.guarded_workflow.GuardedWorkflow"],
+	# A Shipping Rule band with a Shipping % charges that percent of the net total (shipping_percent/).
+	"Shipping Rule": ["hub_erp.shipping_percent.percent_shipping_rule.PercentShippingRule"],
 }
 
 # One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).

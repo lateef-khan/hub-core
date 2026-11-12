@@ -114,6 +114,7 @@ One file for each topic, in `docs/`.
 - [Fulfillment points](docs/fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
 - [Price floor](docs/price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](docs/workflow-guards.md): Two boxes on Frappe's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts
+- [Shipping %](docs/shipping-percent.md): A percent of the net total as the charge of a Shipping Rule band, for "over 100 is 15%"
 - [Tax service](docs/tax-service.md): A tax provider (Avalara first) fills the tax row of a quote, order or invoice
 
 ### Purchasing
