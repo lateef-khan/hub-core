@@ -54,7 +54,9 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -0.03em; font-weight: 600; }
 // Cart on a phone. Webshop's cart page is a table with a Net Total row of five cells (colspan 1 + 3 + a blank), but below
 // 992px its own sheet hides two of the four columns, so that row pulls the table wider than the card and the totals are
 // cut off. Its rules start with #page-cart, so these do too. The width on each cell is an inline style, hence !important.
+// A flex row inside a table sits in the first column only, so the footer becomes a bottom caption to span the full width.
 @media (max-width: 991.98px) {
+	#page-cart .cart-container .cart-table .cart-tax-items { display: table-caption; caption-side: bottom; }
 	#page-cart .cart-container .cart-table .cart-tax-items tr { display: flex; justify-content: space-between; gap: 1rem; }
 	#page-cart .cart-container .cart-table .cart-tax-items th { padding-left: 0; padding-right: 0; }
 	#page-cart .cart-container .cart-table .cart-tax-items th:empty { display: none; }
