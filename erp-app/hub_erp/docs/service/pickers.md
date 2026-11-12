@@ -21,10 +21,12 @@ The button **Register a serial** shows only when the serial typed in the search 
 and spaces do not count), for a brand-new unit. It opens the Register dialog with that serial typed.
 
 The **Serial No** box of the Issue form is not filtered either: it lists every serial whose number starts with what is typed, the exact
-one first, and each one shows its model and customer under the number. Every Serial No link box and "Pick a serial" use one search,
+one first, and each one shows its model and customer under the number. Every Serial No box on the site now matches the serial number
+from its start, the exact match first, and no longer matches item or customer text. Every Serial No link box and "Pick a serial" use one search,
 `serial_no_query` (`service/desk/serial_search.py`), which hooks.py `standard_queries` gives to Serial No. It matches the number only,
 from its start (`name LIKE 'text%'`, which reads the primary key and answers in milliseconds on a table of 470,000 serials), and
-keeps the caller's filters, page and rights (`get_list`). Frappe's own search matches the text anywhere in the number, the model, the
+keeps the caller's filters, page and rights (`get_list`). It searches Serial No only, and it skips User Permissions only for a link
+field marked "Ignore User Permissions", the same check Frappe's link search makes. Frappe's own search matches the text anywhere in the number, the model, the
 model name and the customer, which reads the whole table (about 4.8 seconds a call). The model and the customer are shown, not
 searched: a customer's name or the middle of a number finds nothing here (the Customer list's search box finds a customer by serial).
 The columns shown are the Serial No search fields, to which `service/desk/serial_search.py` adds `item_code`, `item_name` and `customer`

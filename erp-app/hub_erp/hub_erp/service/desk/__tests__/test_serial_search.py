@@ -157,11 +157,29 @@ def test_spaces_around_what_is_typed_do_not_count(lookup):
 	assert lookup.asked["filters"] == [["Serial No", "name", "like", "T85%"]]
 
 
-def test_the_rights_of_the_person_are_the_ones_of_the_call(lookup):
-	find("T85", ignore_user_permissions=True, reference_doctype="Issue")
+def test_user_permissions_are_skipped_only_for_a_link_field_marked_to_skip_them(lookup):
+	with mock.patch.object(module, "validate_ignore_user_permissions", return_value=True) as validate:
+		find("T85", ignore_user_permissions=True, reference_doctype="Issue", link_fieldname="serial_no")
 
+	validate.assert_called_once_with("Issue", "serial_no", "Serial No")
 	assert lookup.asked["ignore_user_permissions"] is True
 	assert lookup.asked["reference_doctype"] == "Issue"
+
+
+def test_a_call_that_names_no_link_field_keeps_the_user_permissions(lookup):
+	with mock.patch.object(module, "validate_ignore_user_permissions", return_value=True):
+		find("", page_len=100000, ignore_user_permissions=True)
+
+	assert lookup.asked["ignore_user_permissions"] is False
+
+
+def test_a_doctype_other_than_serial_no_is_refused(lookup):
+	module.frappe.throw.side_effect = PermissionError
+
+	with pytest.raises(PermissionError):
+		module.serial_no_query("Customer", "", "name", 0, 10, {})
+
+	assert lookup.asked is None
 
 
 def test_the_rows_are_dicts_when_the_caller_asks_for_dicts(lookup):

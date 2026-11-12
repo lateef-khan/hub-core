@@ -14,6 +14,8 @@ stays out, and a field a user added stays in.
 """
 
 import frappe
+from frappe import _
+from frappe.desk.search import validate_ignore_user_permissions
 
 from hub_erp.shared.ensure_document import ensure_document
 
@@ -85,7 +87,20 @@ def serial_no_query(
 	The serial that is exactly `txt` is the first of them, as a number sorts before every longer number it starts. The caller's
 	filters, page and rights are Frappe's own (`get_list`: User Permissions and role permissions). The columns after the number
 	are the site's search fields, shown under it.
+
+	The function is also its own endpoint, so it checks what `search_widget` checks before it calls a standard query: it
+	searches Serial No only, and User Permissions are skipped only for a link field that is marked to skip them.
 	"""
+	if doctype != SERIAL_NO:
+		frappe.throw(_("This search finds a Serial No only."), frappe.PermissionError)
+
+	if ignore_user_permissions:
+		ignore_user_permissions = bool(
+			reference_doctype
+			and link_fieldname
+			and validate_ignore_user_permissions(reference_doctype, link_fieldname, doctype)
+		)
+
 	meta = frappe.get_meta(doctype)
 	shown = [
 		name for name in split_fields(meta.search_fields or "") if name != "name" and meta.has_field(name)
