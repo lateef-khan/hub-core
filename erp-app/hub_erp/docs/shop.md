@@ -120,7 +120,8 @@ a custom page. Nothing in it names a company, a logo or a colour of one.
   Add to Cart draws a black icon on a black button unless `--icon-stroke` is white, which `custom.scss` sets.
 - The cart page fits a phone through `custom.scss` only. Webshop hides two of the Items table's four columns below
   992px, but its Net Total row still has five cells, so the table grew wider than the card and cut off the amounts.
-  Below 992px the Net Total row is a flex row; below 576px each item stacks (item, then quantity and amount). Webshop's
+  Below 992px the Net Total footer is a bottom caption that spans the full table width, with a flex row inside, so
+  its amount lines up with the item amounts; below 576px each item stacks (item, then quantity and amount). Webshop's
   own rules start with `#page-cart` and the cell widths are inline styles, so these rules start with `#page-cart` and
   use `!important` on the width. There is no unit test for the CSS (it has no source of truth outside itself);
   the check is the phone screen in the release test.
