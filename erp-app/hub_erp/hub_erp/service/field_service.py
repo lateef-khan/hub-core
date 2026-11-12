@@ -34,6 +34,29 @@ def has_app_permission() -> bool:
 	return any(row.get("route") == PAGE and row.get("role") in roles for row in rows)
 
 
+def update_website_context(context) -> None:
+	"""`update_website_context` hook: a person with both roles of the Field Service rows sees one row. Frappe adds each row whose
+	role the person has and does not merge rows with one route (`get_portal_sidebar_items`, frappe/website/utils.py), and a Portal
+	Settings row holds one role. Frappe builds the page's sidebar before it runs this hook, so this drops the repeats of the row
+	and leaves every other row, and every page with no sidebar, as it is."""
+	rows = context.get("sidebar_items")
+	if not rows:
+		return
+
+	seen = False
+	kept = []
+	for row in rows:
+		if row.get("route") == PAGE:
+			if seen:
+				continue
+
+			seen = True
+
+		kept.append(row)
+
+	context.sidebar_items = kept
+
+
 def login_url(path: str | None) -> str:
 	"""The login page, which brings the person back to `path` (the page or one of its jobs) once they sign in."""
 	back = path if path and (path == PAGE or path.startswith(f"{PAGE}/")) else PAGE

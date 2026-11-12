@@ -509,7 +509,8 @@ add_to_apps_screen = [
 
 # A contractor user (service/contractors/contractor_user.py) is a website user with the role Supplier, so ERPNext's portal menu
 # gets a "Field Service" row for that role. Portal Settings adds the row on migrate (its `sync_menu`); it drops a row whose
-# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay.
+# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay. A person with Supplier and
+# Projects User gets both Field Service rows from Frappe, so `update_website_context` (below) keeps one.
 standard_portal_menu_items = [
 	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
 ]
@@ -517,6 +518,7 @@ standard_portal_menu_items = [
 # A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
 # Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. It comes from the hook, not
 # Portal Settings, so no migrate is needed; Frappe caches each user's menu, so it shows after a cache clear. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
+# A person with both roles would see this row and the one above, so `service/field_service.update_website_context` keeps the first.
 portal_menu_items = [
 	{
 		"title": "Field Service",
@@ -530,7 +532,11 @@ portal_menu_items = [
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
 boot_session = ["hub_erp.app_drawer.app_brands.extend_boot", "hub_erp.maps.tiles.extend_boot"]
-update_website_context = ["hub_erp.maps.tiles.update_website_context"]
+# The first website hook is the tile setting; the second makes the portal menu show one "Field Service" row to a person with both roles of its rows.
+update_website_context = [
+	"hub_erp.maps.tiles.update_website_context",
+	"hub_erp.service.field_service.update_website_context",
+]
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
