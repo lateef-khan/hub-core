@@ -7,6 +7,9 @@ function load({ with_phone_control = true } = {}) {
 	class ControlPhone {
 		constructor(opts) {
 			this.opts = opts;
+			// Frappe's constructor builds the wrapper and stamps it with the field's own type ("Data" here).
+			this.attrs = { "data-fieldtype": opts.df.fieldtype };
+			this.$wrapper = { attr: (name, value) => (this.attrs[name] = value) };
 		}
 	}
 	const stock = vi.fn((opts) => ({ stock: opts }));
@@ -30,6 +33,14 @@ describe("phone_control", () => {
 		expect(control).toBeInstanceOf(ControlPhone);
 		expect(control.opts).toBe(opts);
 		expect(stock).not.toHaveBeenCalled();
+	});
+
+	it("marks the box's wrapper as a Phone field, the type Frappe's own style for the flag inside the box is keyed on", () => {
+		const { make } = load();
+
+		const control = make({ df: field("Data", "Phone"), frm: FRM });
+
+		expect(control.attrs["data-fieldtype"]).toBe("Phone");
 	});
 
 	it("does the same for the field of a row in a form's table, which Frappe makes with the form too", () => {
