@@ -61,7 +61,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by the start of a number. A whole number
     is not read from the index, so it is found at once. Names and emails have no such fallback.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
-  customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
+  customer's latest case that has one; http and https only), **Register a serial** (see above) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
   **Machines** (the heading counts all the customer's units, by a count query): each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, **New case on this serial** (a new Issue with the customer and that unit), and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
