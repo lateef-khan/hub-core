@@ -64,7 +64,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
   profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
   the roles of the Field Service rows from the hooks. Frappe adds every row whose role the person has, so a person with both roles would get two rows: the `update_website_context` hook
-  (`service/field_service.update_website_context`) runs after Frappe builds a page's sidebar and keeps one "Field Service" row, and no other row. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
+  (`navigation/portal_menu.update_website_context`) runs after Frappe builds a page's sidebar and keeps the first row of each route, so the person sees one "Field Service" row. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
 
 ## A contractor's Field Service

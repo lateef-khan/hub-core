@@ -7,6 +7,7 @@ from unittest import mock
 import pytest
 
 from hub_erp import hooks
+from hub_erp.navigation import portal_menu
 from hub_erp.service import field_service
 from hub_erp.service.desk import role_profile
 
@@ -40,7 +41,7 @@ def _field_service_rows(roles):
 	"""The rows the sidebar of a portal page shows: Frappe builds the menu from the roles, then runs the `update_website_context`
 	hooks on the page's context (frappe/website/page_renderers/base_template_page.py), which is where the page gets its final say."""
 	context = Context(sidebar_items=_menu_for(roles))
-	field_service.update_website_context(context)
+	portal_menu.update_website_context(context)
 
 	return [row for row in context.sidebar_items if row["route"] == FIELD_SERVICE_ROUTE]
 
@@ -82,17 +83,29 @@ def test_neither_the_row_nor_the_tile_shows_to_anyone_else(roles):
 	assert _tile_shows_for(roles) is False
 
 
-def test_the_hook_leaves_every_other_row_as_it_was():
-	other = {"title": "Orders", "route": "/orders", "role": "Customer"}
-	context = Context(sidebar_items=[other, *_menu_for(("Supplier", *role_profile.TECHNICIAN_ROLES)), other])
-	field_service.update_website_context(context)
+def test_the_hook_keeps_the_first_row_of_every_repeated_route_and_leaves_the_rest_in_order():
+	orders = {"title": "Orders", "route": "/orders", "role": "Customer"}
+	invoices = {"title": "Invoices", "route": "/invoices"}
+	orders_again = {"title": "My orders", "route": "/orders", "role": "Supplier"}
+	invoices_again = {"title": "Bills", "route": "/invoices"}
+	addresses = {"title": "Addresses", "route": "/addresses"}
+	context = Context(sidebar_items=[orders, invoices, orders_again, addresses, invoices_again])
+	portal_menu.update_website_context(context)
 
-	assert context.sidebar_items.count(other) == 2
-	assert [row["title"] for row in context.sidebar_items].count("Field Service") == 1
+	assert context.sidebar_items == [orders, invoices, addresses]
+
+
+def test_the_hook_keeps_every_row_with_no_route():
+	heading = {"title": "Account"}
+	other_heading = {"title": "Help"}
+	context = Context(sidebar_items=[heading, other_heading])
+	portal_menu.update_website_context(context)
+
+	assert context.sidebar_items == [heading, other_heading]
 
 
 def test_the_hook_leaves_a_page_with_no_sidebar_alone():
 	context = Context()
-	field_service.update_website_context(context)
+	portal_menu.update_website_context(context)
 
 	assert context.get("sidebar_items") is None
