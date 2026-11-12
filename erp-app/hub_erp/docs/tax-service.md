@@ -12,7 +12,7 @@ entries, the print and the payment schedule. The code is in `hub_erp/tax_service
 | Tax Rule and Sales Taxes and Charges Template | They give a fixed rate per template. They stay: they decide when the row is on a document. They cannot ask a service for a rate that depends on the address and the goods |
 | Item Tax Template and Tax Category | They change a rate or exempt an item for ERPNext's own rates. They carry no code a service understands, so they stay as they are and the Tax Group below carries the code |
 | `exempt_from_sales_tax` on Customer, Quotation, Sales Order and Sales Invoice | Used as it is: a document or a customer ticked exempt gets 0 and makes no call |
-| Shipping Rule | Used as it is: its charge is sent to the provider as a line of its own |
+| Shipping Rule | Used as it is: its charge is sent to the provider as a line of its own, whether the band charges a fixed amount or a [Shipping %](shipping-percent.md#shipping-) |
 | ERPNext's company-wise child table (Mode of Payment Account, Party Account, Item Default; India Compliance's GST Settings credentials) | Used as it is: a Companies table with a `company` column and that company's values. A Single with one set of values would share one provider account and one Tax Account (an Account belongs to one company) between all companies |
 | Frappe's Geolocation Settings (a provider picked from a list) | The shape of the shared Provider field of Tax Service Settings. It is for addresses, not tax |
 | ERPNext v16's TaxJar code (removed) and Frappe's `taxjar_integration` app | They write an Actual tax row and let ERPNext total it. This does the same for any provider |
