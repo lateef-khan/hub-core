@@ -1,5 +1,5 @@
 # The only tools the mail drafter may call, one regex per line (ms-365-mcp-server --enabled-tools-file).
-# Read one folder's messages, read one message, make a reply draft to the sender. Nothing sends, moves,
+# Read one folder's messages, read one message, make a reply draft. Nothing sends, moves,
 # edits or deletes, and graph-batch (any Graph URL) is left out. The test checks the server lists
 # exactly these three.
 ^list-shared-mailbox-folder-messages$
