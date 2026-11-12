@@ -49,7 +49,8 @@ old number in another form is rewritten on that save.
 
 In a Desk form, every **Data** field with the option **Phone** is shown as Frappe's own Phone control: the flag, the country picker, set to the country of System Settings,
 and the number box. It includes the phone rows of a table. The field type stays Data, so no stored value, import or report changes, and no new picker was written: the script only
-asks Frappe's `make_control` for `ControlPhone` in place of `ControlData`. A box outside a form (the list's filter row, a dialog) stays as it is, since a filter is text to match.
+asks Frappe's `make_control` for `ControlPhone` in place of `ControlData`, and marks the box's wrapper as type Phone, because Frappe's style that puts the flag inside
+the box is keyed on that type. A box outside a form (the list's filter row, a dialog) stays as it is, since a filter is text to match.
 
 Limits of Frappe's control that remain: it joins what a person types to the country's code with a dash and splits a saved value at its dash, so an old number typed as `(512) 555-0142`
 shows as `0142` until the clean-up (below) rewrites it; and it loads the flags from `flagcdn.com`.
