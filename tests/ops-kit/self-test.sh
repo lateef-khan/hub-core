@@ -311,8 +311,8 @@ run_configurator() {
     || fail "the configurator changed a webserver_host and webserver_port the company set"
 printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
-# Open WebUI v0.13.0 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
-[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.13.0-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
+# Open WebUI v0.13.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
+[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.13.3-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
     || fail "the production Open WebUI names: $(just open-webui _names)"
 # How the Hub uses files and memories, and the two ports of the hub program with the address Open WebUI
 # reaches its knowledge search at. Open WebUI v0.13.0 reads the first two only on a new database, so

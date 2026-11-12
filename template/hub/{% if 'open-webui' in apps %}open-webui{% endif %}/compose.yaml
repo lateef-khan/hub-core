@@ -11,8 +11,8 @@
 # `just open-webui up` starts), and its uploaded files on a local volume. Production keeps the files
 # in an S3 bucket instead (compose.prod.yaml).
 #
-# Names of the settings: Open WebUI v0.13.0's own (backend/open_webui/env.py and config.py, tag
-# v0.13.0). The Hub's are in rust/README.md.
+# Names of the settings: Open WebUI v0.13.3's own (backend/open_webui/env.py and config.py, tag
+# v0.13.3). The Hub's are in rust/README.md.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 
@@ -32,7 +32,7 @@ x-program: &program
 
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.13.0-slim
+    image: ghcr.io/open-webui/open-webui:v0.13.3-slim
     # The sign-in button and the app name, when the brand has a name (env.sh). Without one the file is
     # empty and Open WebUI keeps its own.
     env_file:
