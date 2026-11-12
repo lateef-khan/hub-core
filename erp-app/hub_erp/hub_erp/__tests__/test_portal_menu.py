@@ -60,7 +60,9 @@ def _tile_shows_for(roles):
 		pytest.param(role_profile.TECHNICIAN_ROLES, id="a technician"),
 		# ERPNext gives a portal user of a Supplier the role Supplier (erpnext/portal/utils.py).
 		pytest.param(("Supplier",), id="a contractor user"),
-		pytest.param((*role_profile.TECHNICIAN_ROLES, "Supplier"), id="a technician who is also a contractor user"),
+		pytest.param(
+			(*role_profile.TECHNICIAN_ROLES, "Supplier"), id="a technician who is also a contractor user"
+		),
 	],
 )
 def test_the_portal_menu_has_one_field_service_row_for_those_who_use_the_page(roles):
