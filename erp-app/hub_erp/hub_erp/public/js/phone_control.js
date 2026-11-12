@@ -18,6 +18,13 @@
 		const { df, frm } = opts;
 		const is_phone_box = frm && df.fieldtype === "Data" && df.options === "Phone";
 
-		return is_phone_box && frappe.ui.form.ControlPhone ? new frappe.ui.form.ControlPhone(opts) : make_control(opts);
+		if (!is_phone_box || !frappe.ui.form.ControlPhone) return make_control(opts);
+
+		const control = new frappe.ui.form.ControlPhone(opts);
+
+		// Frappe's style that puts the flag inside the box is keyed on the wrapper's type "Phone", not the field's "Data".
+		control.$wrapper.attr("data-fieldtype", "Phone");
+
+		return control;
 	};
 })();
