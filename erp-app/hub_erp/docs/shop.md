@@ -118,6 +118,12 @@ a custom page. Nothing in it names a company, a logo or a colour of one.
   `--card-border-radius`, `--text-muted`, ...); `custom.scss` sets those, so Webshop's markup is not changed.
   Frappe 16's login components (`es-button`, `es-input`) load after the theme, so their rules use `!important`.
   Add to Cart draws a black icon on a black button unless `--icon-stroke` is white, which `custom.scss` sets.
+- The cart page fits a phone through `custom.scss` only. Webshop hides two of the Items table's four columns below
+  992px, but its Net Total row still has five cells, so the table grew wider than the card and cut off the amounts.
+  Below 992px the Net Total row is a flex row; below 576px each item stacks (item, then quantity and amount). Webshop's
+  own rules start with `#page-cart` and the cell widths are inline styles, so these rules start with `#page-cart` and
+  use `!important` on the width. There is no unit test for the CSS (it has no source of truth outside itself);
+  the check is the phone screen in the release test.
 - `public/js/shop_grid_view.js` (`web_include_js`) opens the product list as a grid: Webshop reads the view
   from the browser's `localStorage` and shows a list when nothing is stored
   (`webshop/www/all-products/index.js:8`). A visitor who picked a view keeps it.
