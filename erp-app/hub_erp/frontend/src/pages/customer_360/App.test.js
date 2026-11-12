@@ -87,6 +87,7 @@ function desk(answers = {}, extra = {}) {
 			xcall: vi.fn(async () => ({ doctype: "Warranty Claim", name: "new-warranty-claim-1" })),
 			openDraft: vi.fn(),
 			newCase: vi.fn(),
+			registerSerial: vi.fn(),
 			formLink: (doctype, name) => `/desk/${doctype}/${name}`,
 			formatDate: (iso) => `d:${iso}`,
 			today: "2026-10-22",
@@ -122,6 +123,26 @@ describe("the Customer 360 summary", () => {
 		expect(button(wrapper, "Open chat").attributes("href")).toBe("https://chat.example.com/c/42");
 		await button(wrapper, "New case").trigger("click");
 		expect(host.newCase).toHaveBeenCalledWith("Jane Alvarez");
+	});
+
+	it("opens the Register dialog for the customer from Register a serial, and shows the new machine in Machines once it is registered", async () => {
+		const host = desk();
+		const wrapper = await show(host);
+		expect(wrapper.find('[data-machine="T85-JA-0099"]').exists()).toBe(false);
+
+		await button(wrapper, "Register a serial").trigger("click");
+		expect(host.registerSerial).toHaveBeenCalledOnce();
+		expect(host.registerSerial.mock.calls[0][0]).toBe("Jane Alvarez");
+
+		const registered = { serial_no: "T85-JA-0099", item_code: "T85", item_name: "T85 Treadmill", ...COVERED, case: null, claim: null, rma: null, next: null };
+		host.call.mockImplementation(async (method) =>
+			method === "get" ? { ...JANE, machines: { ...JANE.machines, total: 4, rows: [registered, ...JANE.machines.rows] } } : HISTORY
+		);
+		host.registerSerial.mock.calls[0][1]();
+		await flushPromises();
+
+		expect(wrapper.get('[data-machine="T85-JA-0099"]').text()).toContain("T85 Treadmill");
+		expect(wrapper.text()).toContain("Machines (4)");
 	});
 
 	it("has no Call, Email or Open chat for a customer who has no phone, email or chat", async () => {

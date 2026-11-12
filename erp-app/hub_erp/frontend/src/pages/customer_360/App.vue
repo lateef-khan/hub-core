@@ -13,7 +13,7 @@
 			<Skeleton v-for="n in 3" :key="n" class="h-56 w-full rounded-xl" />
 		</div>
 		<template v-else>
-			<CustomerHeader :data="data" />
+			<CustomerHeader :data="data" @registered="load" />
 			<p v-if="data.hidden.length" class="text-sm text-ink-gray-6">
 				{{ __("Not shown, because your roles cannot read it") }}: {{ data.hidden.map((doctype) => __(doctype)).join(", ") }}.
 			</p>

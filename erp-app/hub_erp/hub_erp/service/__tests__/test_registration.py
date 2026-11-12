@@ -393,3 +393,42 @@ def test_the_unit_notes_warn_when_the_day_bought_is_before_the_ship_day():
 	notes = unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-01")
 	assert notes["warnings"] == ["Bought on is before the day this unit shipped, 03-02-2026. Check the date."]
 	assert unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-02")["warnings"] == []
+
+
+def takeable(units, *, dealers=("Fitness Outlet",), may_create=True, may_write=True):
+	"""`can_take_over_many` of the names of `units` on a site whose dealers are `dealers`. `units` are the rows the
+	database holds; a name asked that is not among them does not exist."""
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in dealers),
+	):
+		frappe.parse_json.side_effect = lambda value: value
+		frappe.has_permission.side_effect = lambda doctype, ptype, *_args: (
+			may_create if ptype == "create" else may_write
+		)
+		frappe.get_all.side_effect = lambda _doctype, filters, **_kwargs: [
+			unit for unit in units if unit.name in filters["name"][1]
+		]
+		return module.can_take_over_many([unit.name for unit in units] + ["  ", "SR-NEW"])
+
+
+# The documented rule (`registration.py` docstring): a unit with a warehouse is refused; one with no owner or a dealer owner is
+# taken over; one another customer owns is refused.
+def test_the_units_that_can_be_taken_over_are_out_of_stock_with_no_owner_or_a_dealer_owner():
+	units = [
+		Row(name="SR-1", warehouse=None, customer=None),
+		Row(name="SR-2", warehouse=None, customer="Fitness Outlet"),
+		Row(name="SR-3", warehouse=None, customer="Ken Wu"),
+		Row(name="SR-4", warehouse="Stores - SC", customer=None),
+		Row(name="SR-5", warehouse="Stores - SC", customer="Fitness Outlet"),
+	]
+
+	assert takeable(units) == ["SR-1", "SR-2"]
+
+
+def test_a_unit_the_person_may_not_change_cannot_be_taken_over():
+	assert takeable([Row(name="SR-1", warehouse=None, customer=None)], may_write=False) == []
+
+
+def test_a_person_who_may_not_make_a_serial_gets_none_and_no_error():
+	assert takeable([Row(name="SR-1", warehouse=None, customer=None)], may_create=False) == []

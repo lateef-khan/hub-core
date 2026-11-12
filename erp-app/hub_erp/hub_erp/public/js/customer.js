@@ -1,5 +1,5 @@
 // License: MIT
-// The Customer form (hooks.py `doctype_js`, after form_section.js): the Customer 360 summary at the top of the form, above the tabs,
+// The Customer form (hooks.py `doctype_js`, after service_coverage.js, form_section.js and register_serial.js): the Customer 360 summary at the top of the form, above the tabs,
 // so it shows on every tab. It is placed by `hub_erp.service.place_section`, so Desk's own CSS spaces its sides and its foot like
 // the fields below. It is a frappe-ui app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
 // that reads the customer with `hub_erp.service.customer_360.get`. The form below it is Frappe's own.
@@ -38,6 +38,8 @@ function show_summary(frm) {
 				},
 				// A case on one unit names it too, so the Issue opens with both.
 				newCase: (name, serial_no) => frappe.new_doc("Issue", serial_no ? { customer: name, serial_no } : { customer: name }),
+				// The Register dialog (register_serial.js) for the customer, with no case; `onDone` runs after it saved.
+				registerSerial: (name, onDone) => hub_erp.service.register_serial({ customer: name, onDone }),
 				formLink: (doctype, name) => frappe.utils.get_form_link(doctype, name),
 				formatDate: (iso) => frappe.datetime.str_to_user(iso),
 				get today() {

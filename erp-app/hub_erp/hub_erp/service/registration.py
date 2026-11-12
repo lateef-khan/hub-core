@@ -14,6 +14,9 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
+- `can_take_over_many` says which serials of a list exist and can be taken over, by the rule above (one helper,
+  `_take_over_refusal`, that `register_serial` uses too). The Pick window of a case asks it once for the rows a search found,
+  to show "Register" on each.
 - `unit_notes` is what the dialog shows of a serial as soon as it is typed, in the unit area before the Use: for a serial that
   exists, who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and "Shipped on", and a warning when the
   day bought is before it shipped (a warning only: a caller's dates are rough).
@@ -184,6 +187,48 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: s
 	}
 
 
+def _take_over_refusal(serial_no: str, unit, customer: str | None = None) -> str | None:
+	"""Why `unit` cannot be taken over by `customer`, else None. The one rule of a take-over, used by `_take_over` and
+	`can_take_over_many`: the unit is out of stock (no warehouse), and its owner is empty, a dealer, or `customer` itself.
+	With no `customer`, any owner that is not a dealer refuses."""
+	if unit.warehouse:
+		return _("{0} is still in stock. Check the number.").format(serial_no)
+
+	if unit.customer and unit.customer != customer and not is_dealer(unit.customer):
+		return _("{0} is registered to {1}.").format(serial_no, unit.customer)
+
+	return None
+
+
+@frappe.whitelist()
+def can_take_over_many(serial_nos: str | list[str]) -> list[str]:
+	"""The serials of `serial_nos` that exist, that the person may change, and that a customer can take over
+	(`_take_over_refusal`): out of stock, with no owner or a dealer as owner. The Pick window asks it once for the rows a
+	search found, to show "Register" on each. A person who may not make a Serial No gets none, never an error."""
+	if not frappe.has_permission(SERIAL_NO, "create"):
+		return []
+
+	wanted = [
+		name.strip() for name in frappe.parse_json(serial_nos) or [] if isinstance(name, str) and name.strip()
+	]
+	if not wanted:
+		return []
+
+	units = frappe.get_all(
+		SERIAL_NO,
+		filters={"name": ["in", wanted]},
+		fields=["name", "warehouse", "customer"],
+		ignore_permissions=True,
+	)
+
+	return [
+		unit.name
+		for unit in units
+		if frappe.has_permission(SERIAL_NO, "write", unit.name)
+		and _take_over_refusal(unit.name, unit) is None
+	]
+
+
 def _sold_through(serial_no: str | None) -> tuple[str | None, date | None]:
 	"""The dealer and the ship day of a serial that exists and that the person may take over, else (None, None). A unit
 	a dealer owns (a delivery to it) is sold through that dealer too."""
@@ -337,19 +382,20 @@ def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> N
 	unit.check_permission("write")
 	if unit.item_code != item_code:
 		frappe.throw(_("{0} is a {1}, not a {2}.").format(serial_no, unit.item_code, item_code))
-	if unit.warehouse:
-		frappe.throw(_("{0} is still in stock. Check the number.").format(serial_no))
+
+	refusal = _take_over_refusal(serial_no, unit, customer)
+	if refusal:
+		frappe.throw(refusal)
+
 	if unit.customer == customer and frappe.db.exists(
 		WARRANTY_COVERAGE, {"serial_no": serial_no, "customer": customer, "docstatus": 1}
 	):
 		frappe.throw(_("{0} is registered to {1} already.").format(serial_no, customer))
-	owned_by_another = bool(unit.customer) and unit.customer != customer
+
 	# A dealer's unit is the end customer's to register. The dealer stays on the unit as "Sold Through".
-	from_dealer = owned_by_another and is_dealer(unit.customer)
-	if owned_by_another and not from_dealer:
-		frappe.throw(_("{0} is registered to {1}.").format(serial_no, unit.customer))
-	if from_dealer and not unit.dealer:
+	if unit.customer and unit.customer != customer and not unit.dealer:
 		unit.dealer = unit.customer
+
 	unit.update({"customer": customer, **values})
 	unit.save()
 

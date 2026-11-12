@@ -1,5 +1,6 @@
 <!-- License: MIT -->
-<!-- Who the customer is, and how to reach them: Call, Email and Open chat when there is something to open, and New case. -->
+<!-- Who the customer is, and how to reach them: Call, Email and Open chat when there is something to open, Register a serial (the Register dialog, which the host opens; `registered` says
+it saved, so the summary is read again) and New case. -->
 <template>
 	<section class="flex flex-wrap items-center gap-4 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<Avatar :label="name" size="3xl" theme="blue" />
@@ -14,6 +15,7 @@
 			<Button v-if="call" variant="outline" size="md" :label="__('Call')" @click="host.go(call)" />
 			<Button v-if="email" variant="outline" size="md" :label="__('Email')" @click="host.go(email)" />
 			<Button v-if="chat" variant="outline" size="md" :label="__('Open chat')" :href="chat" />
+			<Button variant="outline" size="md" :label="__('Register a serial')" @click="host.registerSerial(data.customer.name, () => emit('registered'))" />
 			<Button variant="solid" size="md" :label="__('New case')" @click="host.newCase(data.customer.name)" />
 		</div>
 	</section>
@@ -28,6 +30,7 @@ import { __ } from "../../../shared/i18n.js";
 import { chatLink, mailLink, telLink } from "../lib/links.js";
 
 const props = defineProps({ data: { type: Object, required: true } });
+const emit = defineEmits(["registered"]);
 const host = useHost();
 const name = computed(() => props.data.customer.customer_name || props.data.customer.name);
 const lines = computed(() => [props.data.customer.phone, props.data.customer.email, props.data.customer.address].filter(Boolean));
