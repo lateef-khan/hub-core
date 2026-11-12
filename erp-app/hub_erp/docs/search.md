@@ -12,6 +12,8 @@ every rule, and every search box that has a rule asks that engine. To make a sea
 2. **Indexed fields** (`fields_prefix`), each from its start, such as a Task's `serial_no`.
 3. **Words** (`words`), through Global Search: the start of each word of a name, an email, a document number, and the rest of
    what the DocType puts in Global Search.
+4. **Links** (`linked`): a Link field that points at a document the linked DocType's own rule finds, such as a Task by its
+   customer's name.
 
 The rows are joined in that order, each document once, and the page asked for is cut from them.
 
@@ -48,6 +50,11 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 | Sales Order | yes | `customer` | yes | 1 |
 | Delivery Note | yes | `customer` | yes | 1 |
 | Sales Invoice | yes | `customer` | yes | 1 |
+| Task | yes | `serial_no`, `customer`, `warranty_claim` | yes | 1 |
+
+A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`,
+at most 50 customers a search). Field Service, the contractor portal's job lists and the contractor's money pages search
+visits by this rule. The contractor's orders and invoices are found by the start of their number (`engine.number_filter`).
 
 Each field named has an index: ERPNext's own, or one `search/indexes.py` makes. A Serial No is not found by its model or its
 customer: those are shown under the number (its search fields), not searched.
@@ -64,9 +71,11 @@ missing and leaves the rest.
 | --- | --- | --- |
 | Serial No `customer` | Property Setter (`search_index`) | a customer's units, the Customer list's search |
 | Contact Phone `phone` | Property Setter (`search_index`) | a whole phone number in the Customer list's search |
+| Task `serial_no`, Task `customer` | Property Setter (`search_index`) | the Task rule |
 
-A field of another app is indexed by a Property Setter, as Customize Form's "Index" makes one. A site whose Customize Form
-already has one for it, on or off, keeps its choice.
+Each is a Property Setter, as Customize Form's "Index" makes one, for a field of another app and for a Custom Field Hub Core
+adds alike, so Frappe keeps the index when it syncs the table. A site whose Customize Form already has one for it, on or off,
+keeps its choice.
 
 ## Add a DocType
 

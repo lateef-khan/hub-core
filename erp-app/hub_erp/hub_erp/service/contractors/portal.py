@@ -30,7 +30,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, strip_html_tags, today
 
+from dataclasses import replace
+
 from hub_erp.geolocation.geocoding.points import points_of
+from hub_erp.search import engine
+from hub_erp.search.rules import rule_of
 from hub_erp.service import phone_visit, visits
 from hub_erp.service.contractors import finish_rules, offer_flow
 from hub_erp.service.contractors.contractor_user import check_contractor
@@ -217,26 +221,28 @@ def rows_of(names: list[str], order_by: str, **page) -> list:
 
 
 def matching(names: list[str], search: str | None, by_customer: bool = True) -> list[str]:
-	"""The jobs of `names` whose serial no or warranty claim contains `search`, and, with `by_customer`, whose customer
-	(its name too) does. All of `names` when there is no search."""
+	"""The jobs of `names` that the Task search rule finds by `search` (`phone_visit.matching`). Without `by_customer`, a job is
+	not found by its customer, nor by a word, which may be the customer's name. All of `names` when there is no search.
+
+	A contractor user cannot read Task, Customer or Global Search in Desk: `names` are already the contractor's own jobs, so the
+	search reads past the caller's rights, as the rest of the portal does (`check_contractor`)."""
 	text = (search or "").strip()
 	if not text or not names:
 		return names
 
-	like = f"%{text}%"
-	or_filters = [[TASK, "serial_no", "like", like], [TASK, "warranty_claim", "like", like]]
-	if by_customer:
-		or_filters.append([TASK, "customer", "like", like])
-		customers = frappe.get_all(
-			CUSTOMER,
-			filters={"customer_name": ("like", like)},
-			pluck="name",
-			limit=phone_visit.SEARCH_RESULT_LIMIT,
+	rule = rule_of(TASK)
+	if not by_customer:
+		rule = replace(
+			rule,
+			fields_prefix=tuple(field for field in rule.fields_prefix if field != "customer"),
+			words=False,
+			linked=(),
 		)
-		if customers:
-			or_filters.append([TASK, "customer", "in", customers])
+	rows = engine.find(
+		TASK, text, [[TASK, "name", "in", names]], page_len=len(names), rule=rule, ignore_permissions=True
+	)
 
-	return frappe.get_all(TASK, filters={"name": ("in", names)}, or_filters=or_filters, pluck="name")
+	return [row["name"] for row in rows]
 
 
 def names_of(doctype: str, field: str, names: set) -> dict:

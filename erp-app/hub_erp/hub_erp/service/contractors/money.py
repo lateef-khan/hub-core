@@ -28,6 +28,7 @@ from erpnext.controllers.website_list_for_contact import get_parents_for_user
 from frappe import _
 from frappe.utils import cint, getdate, today
 
+from hub_erp.search import engine
 from hub_erp.service import phone_visit
 from hub_erp.service.contractors import offer_flow, portal
 from hub_erp.service.contractors.contractor_user import check_contractor
@@ -108,8 +109,9 @@ def page_start(start) -> int:
 
 
 def job_orders(suppliers: list[str], search: str | None) -> list[str]:
-	"""The Purchase Orders whose job matches `search` (the job's number, serial no, claim or customer). None are found
-	when there is no search. A job the office took away is found only by its number, which its row shows."""
+	"""The Purchase Orders whose job the Task search rule finds by `search` (`portal.matching`: the start of the job's number,
+	serial no, claim or customer, or the customer's name). None are found when there is no search. A job the office took away
+	is found only by the start of its number, which its row shows."""
 	text = (search or "").strip()
 	if not text:
 		return []
@@ -129,7 +131,14 @@ def job_orders(suppliers: list[str], search: str | None) -> list[str]:
 	ours = frappe.get_all(
 		TASK, filters={"name": ("in", tasks), "contractor": ("in", suppliers)}, pluck="name"
 	)
-	found = set(portal.matching(ours, text)) | {task for task in tasks if text.lower() in task.lower()}
+	by_number = (
+		engine.by_number(
+			TASK, text, filters=[[TASK, "name", "in", tasks]], limit=len(tasks), ignore_permissions=True
+		)
+		if tasks
+		else []
+	)
+	found = set(portal.matching(ours, text)) | {row["name"] for row in by_number}
 
 	return list(dict.fromkeys(offer.purchase_order for offer in offers if offer.reference_name in found))
 
@@ -186,7 +195,7 @@ def jobs_of(orders: list[str], suppliers: list[str]) -> dict[str, dict]:
 def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -> dict:
 	"""The submitted Purchase Orders of the caller's Suppliers, the newest first, a page at a time: the orders ERPNext
 	still has to bill (`to_bill`: status To Receive and Bill or To Bill, so not Closed or On Hold) or fully billed
-	(`billed`). `search` is an order's number or its job."""
+	(`billed`). `search` is the start of an order's number, or its job (`job_orders`)."""
 	suppliers = suppliers_of()
 	if tab not in ORDER_TABS:
 		frappe.throw(_("Unknown tab."), frappe.ValidationError)
@@ -194,7 +203,7 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 	text = (search or "").strip()
 	or_filters = []
 	if text:
-		or_filters.append([PURCHASE_ORDER, "name", "like", f"%{text}%"])
+		or_filters.append(engine.number_filter(PURCHASE_ORDER, text))
 		by_job = job_orders(suppliers, text)
 		if by_job:
 			or_filters.append([PURCHASE_ORDER, "name", "in", by_job])
@@ -362,8 +371,8 @@ def last_payment(payments: list[dict]) -> dict | None:
 @frappe.whitelist()
 def my_invoices(tab: str = "not_paid", start: int = 0, search: str | None = None) -> dict:
 	"""The submitted Purchase Invoices of the caller's Suppliers, the newest first, a page at a time: the ones with money
-	owed (`not_paid`), the paid ones (`paid`) or all. A draft or cancelled invoice is not listed. `search` is an invoice's
-	number or its job."""
+	owed (`not_paid`), the paid ones (`paid`) or all. A draft or cancelled invoice is not listed. `search` is the start of an invoice's
+	number, or its job (`job_orders`)."""
 	suppliers = suppliers_of()
 	if tab not in INVOICE_TABS:
 		frappe.throw(_("Unknown tab."), frappe.ValidationError)
@@ -371,7 +380,7 @@ def my_invoices(tab: str = "not_paid", start: int = 0, search: str | None = None
 	text = (search or "").strip()
 	or_filters = []
 	if text:
-		or_filters.append([PURCHASE_INVOICE, "name", "like", f"%{text}%"])
+		or_filters.append(engine.number_filter(PURCHASE_INVOICE, text))
 		by_orders = job_orders(suppliers, text)
 		by_job = (
 			frappe.get_all(

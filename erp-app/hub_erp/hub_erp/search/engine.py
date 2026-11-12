@@ -7,6 +7,7 @@
    every longer number that starts with it, so one ordered read gives both.
 2. Each field of `fields_prefix`, from its start (`by_field`).
 3. The words, through Global Search (`words_matching`).
+4. Each Link field of `linked`, when it points at a document that the linked DocType's rule finds (`by_link`).
 
 The rows of the parts are joined in that order, each document once, and the page the caller asked for is cut from them. A
 part is asked for no more rows than the page needs. Nothing matches the middle of a value: no index can serve it.
@@ -27,6 +28,8 @@ from hub_erp.shared.like import like_prefix
 
 # The shortest word Global Search's FULLTEXT index holds on MariaDB (`ft_min_word_len`). A shorter word is checked on the values.
 INDEXED_WORD = 4
+# The most documents of a linked DocType that a search asks about, such as the customers whose name starts with the text.
+LINKED_LIMIT = 50
 
 
 def find(
@@ -63,6 +66,12 @@ def find(
 		parts.append(lambda limit, field=field: by_field(doctype, field, text, limit=limit, **asked))
 	if rule.words and text:
 		parts.append(lambda limit: [row for row, _ in words_matching(doctype, text, limit=limit, **asked)])
+	for field, linked in rule.linked:
+		parts.append(
+			lambda limit, field=field, linked=linked: by_link(
+				doctype, field, linked, text, limit=limit, **asked
+			)
+		)
 
 	found = {}
 	for part in parts:
@@ -79,7 +88,7 @@ def by_number(doctype: str, text: str, *, filters=(), limit: int, **read) -> lis
 	serves it."""
 	return _read(
 		doctype,
-		filters=[*filters, [doctype, "name", "like", like_prefix(text)]],
+		filters=[*filters, number_filter(doctype, text)],
 		order_by="name asc",
 		limit_page_length=limit,
 		**read,
@@ -97,6 +106,44 @@ def by_field(doctype: str, field: str, text: str, *, filters=(), limit: int, **r
 		filters=[*filters, [doctype, field, "like", like_prefix(text)]],
 		order_by=f"{field} asc",
 		limit_page_length=limit,
+		**read,
+	)
+
+
+def number_filter(doctype: str, text: str) -> list:
+	"""The filter row of the documents whose name starts with `text`, for a caller that reads them with its own order and
+	page, such as a list of orders searched by number."""
+	return [doctype, "name", "like", like_prefix(text)]
+
+
+def by_link(
+	doctype: str,
+	field: str,
+	linked: str,
+	text: str,
+	*,
+	filters=(),
+	limit: int,
+	ignore_permissions: bool = False,
+	**read,
+) -> list[dict]:
+	"""The documents whose Link `field` points at one of the first `LINKED_LIMIT` documents of `linked` that its own rule
+	finds by `text`. The linked documents are read with the same rights as the documents."""
+	if not text:
+		return []
+
+	found = [
+		row["name"]
+		for row in find(linked, text, page_len=LINKED_LIMIT, ignore_permissions=ignore_permissions)
+	]
+	if not found:
+		return []
+
+	return _read(
+		doctype,
+		filters=[*filters, [doctype, field, "in", found]],
+		limit_page_length=limit,
+		ignore_permissions=ignore_permissions,
 		**read,
 	)
 

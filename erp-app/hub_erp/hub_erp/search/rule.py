@@ -12,6 +12,8 @@ class SearchRule:
 	- `fields_prefix`: fields with an index, each matched from its start, such as a Task's `serial_no`.
 	- `words`: the start of each word, through Global Search's FULLTEXT index, for names, emails and the like. It finds
 	  what the DocType puts in Global Search, its name too when it shows the name there.
+	- `linked`: `(field, DocType)` pairs. A document is found when its Link `field` points at a document that the linked
+	  DocType's own rule finds, such as a Task by its customer's name. The Link field needs an index.
 
 	Nothing matches the middle of a number or a field: no index can serve that.
 	`min_chars` is the fewest characters a search box waits for before it asks. `page_len` is the number of rows a
@@ -22,5 +24,6 @@ class SearchRule:
 	number: bool = True
 	fields_prefix: tuple[str, ...] = ()
 	words: bool = False
+	linked: tuple[tuple[str, str], ...] = ()
 	min_chars: int = 1
 	page_len: int = 20

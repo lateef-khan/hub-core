@@ -209,3 +209,13 @@ def test_the_value_a_word_matched_comes_with_its_document(site):
 	[(row, value)] = engine.words_matching("Customer", "jane@example.com", limit=10)
 
 	assert (row["name"], value) == ("CUST-0001", "jane@example.com")
+
+
+def test_a_document_is_found_by_a_link_to_a_document_the_linked_rule_finds(site):
+	customers(site)
+	site.add("Task", "TASK-1", customer="CUST-0001")
+	site.add("Task", "TASK-2", customer="CUST-0002")
+	rule = SearchRule("Task", number=False, linked=(("customer", "Customer"),))
+
+	assert names(engine.find("Task", "alvarez", rule=rule)) == ["TASK-1"]
+	assert engine.find("Task", "varez", rule=rule) == []

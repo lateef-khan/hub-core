@@ -11,6 +11,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.geolocation.geocoding import points
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service.contractors import contractor_user, finish_rules
 from hub_erp.service.contractors import portal as module
 
@@ -119,7 +121,13 @@ def run_sql(tables, query, values):
 
 
 def matches(row, filters):
-	for field, wanted in filters.items():
+	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]`."""
+	pairs = (
+		filters.items()
+		if isinstance(filters, dict)
+		else [(field, (operator, value)) for _doctype, field, operator, value in filters]
+	)
+	for field, wanted in pairs:
 		have = row.get(field)
 		if isinstance(wanted, tuple):
 			operator, operand = wanted
@@ -127,7 +135,7 @@ def matches(row, filters):
 				if (operand == "set") != bool(have):
 					return False
 			elif operator == "like":
-				if operand.strip("%").lower() not in str(have or "").lower():
+				if not like(have, operand):
 					return False
 			elif (operator == "in") != (have in operand):
 				return False
@@ -242,6 +250,7 @@ def site():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(contractor_user, "frappe", frappe),
 		mock.patch.object(points, "frappe", frappe),
+		mock.patch.object(engine, "frappe", frappe),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(finish_rules, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
@@ -264,7 +273,10 @@ def site():
 		frappe.get_all.side_effect = get_all
 		frappe.db.get_value.side_effect = get_value
 		frappe.get_doc.side_effect = get_doc
-		frappe.db.sql.side_effect = lambda query, values: run_sql(tables, query, values)
+		# Global Search holds nothing here: the search finds by the start of a value.
+		frappe.db.sql.side_effect = lambda query, values, as_dict=False: (
+			[] if "__global_search" in query else run_sql(tables, query, values)
+		)
 		frappe.parse_json.side_effect = lambda value: value
 		yield SimpleNamespace(
 			frappe=frappe, tables=tables, claim=claim, companies=companies, hide_hours=hook, made=made
@@ -461,39 +473,25 @@ def test_the_done_list_comes_a_page_at_a_time(site):
 	assert len(second["visits"]) == 28 - 20
 
 
-def searched(site, doctype):
-	return [call for call in site.frappe.get_all.call_args_list if call.args[0] == doctype]
+@pytest.mark.parametrize("search", ["jane", "Jane Alv", "CUST-1", "SN-1", "WC-1", "T1"])
+def test_a_search_finds_an_open_job_by_the_start_of_its_customers_name_customer_serial_claim_or_number(
+	site, search
+):
+	assert names(module.my_visits(search=search)["groups"][0]["visits"]) == ["T1"]
 
 
-def test_a_search_finds_an_open_job_by_its_customer_serial_or_claim(site):
-	module.my_visits(search="alvarez")
-
-	customers = [
-		call for call in searched(site, "Customer") if "customer_name" in call.kwargs.get("filters", {})
-	]
-	assert customers[0].kwargs["filters"] == {"customer_name": ("like", "%alvarez%")}
-	or_filters = next(
-		call.kwargs["or_filters"]
-		for call in searched(site, "Task")
-		if "or_filters" in call.kwargs and len(call.kwargs["or_filters"]) > 2
-	)
-	assert ["Task", "serial_no", "like", "%alvarez%"] in or_filters
-	assert ["Task", "warranty_claim", "like", "%alvarez%"] in or_filters
-	assert ["Task", "customer", "like", "%alvarez%"] in or_filters
+@pytest.mark.parametrize("search", ["alvarez", "N-1", "C-1"])
+def test_the_middle_of_a_value_finds_no_open_job(site, search):
+	assert module.my_visits(search=search) == {"groups": []}
 
 
 def test_a_search_of_the_done_list_cannot_find_a_job_by_its_hidden_customer(site):
-	module.done_visits(search="alvarez")
-
-	assert not [
-		call for call in searched(site, "Customer") if "customer_name" in call.kwargs.get("filters", {})
-	]
-	for call in searched(site, "Task"):
-		assert not [clause for clause in call.kwargs.get("or_filters", []) if clause[1] == "customer"]
+	assert names(module.done_visits(search="jane")["visits"]) == []
+	assert names(module.done_visits(search="CUST-1")["visits"]) == []
 
 
 def test_a_search_of_the_done_list_does_not_show_the_job_taken_away(site):
-	assert names(module.done_visits(search="F85")["visits"]) == ["T2", "T4"]
+	assert names(module.done_visits(search="SN-1")["visits"]) == ["T2", "T4"]
 	assert names(module.done_visits()["visits"]) == ["T2", "T4", "T5"]
 
 

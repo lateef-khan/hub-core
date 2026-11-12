@@ -7,6 +7,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.geolocation.types.point import Point
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import FakeSite
 from hub_erp.service import phone_visit as module
 from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer
@@ -219,29 +221,52 @@ def test_no_search_leaves_the_assigned_jobs_as_they_are_and_asks_the_database_no
 	site.frappe.get_list.assert_not_called()
 
 
-def test_a_search_keeps_the_jobs_the_database_says_match(site):
-	site.frappe.get_list.side_effect = [["CUST-1"], ["TASK-2"]]
+@pytest.fixture
+def visits_site():
+	"""Two assigned visits: TASK-1 of Peak Fitness Gym's unit F85-PK-0001, TASK-2 of Jane Alvarez's E35-JA-0007."""
+	site = FakeSite()
+	site.add("Task", "TASK-1", customer="CUST-0002", serial_no="F85-PK-0001", warranty_claim="WC-0011")
+	site.add("Task", "TASK-2", customer="CUST-0001", serial_no="E35-JA-0007", warranty_claim="WC-0012")
+	site.add("Customer", "CUST-0001", customer_name="Jane Alvarez")
+	site.add("Customer", "CUST-0002", customer_name="Peak Fitness Gym")
+	site.indexed("Customer", "CUST-0001", "Customer Name : Jane Alvarez")
+	site.indexed("Customer", "CUST-0002", "Customer Name : Peak Fitness Gym")
+	with site.serving(engine, module):
+		yield site
 
-	assert module.matching(["TASK-1", "TASK-2"], "alvarez") == ["TASK-2"]
 
-	customers, tasks = site.frappe.get_list.call_args_list
-	assert customers.args[0] == "Customer"
-	assert customers.kwargs["filters"] == {"customer_name": ("like", "%alvarez%")}
-	assert tasks.kwargs["filters"] == {"name": ("in", ["TASK-1", "TASK-2"])}
-	assert ["Task", "customer", "in", ["CUST-1"]] in tasks.kwargs["or_filters"]
-	assert ["Task", "serial_no", "like", "%alvarez%"] in tasks.kwargs["or_filters"]
-	assert ["Task", "warranty_claim", "like", "%alvarez%"] in tasks.kwargs["or_filters"]
+@pytest.mark.parametrize(
+	("search", "found"),
+	[
+		("E35", ["TASK-2"]),
+		("WC-0011", ["TASK-1"]),
+		("CUST-0001", ["TASK-2"]),
+		("jane", ["TASK-2"]),
+		("alvarez", ["TASK-2"]),
+		("fitness gym", ["TASK-1"]),
+		("TASK-1", ["TASK-1"]),
+	],
+)
+def test_a_search_keeps_the_jobs_found_by_a_start_of_their_number_unit_claim_or_customer(
+	visits_site, search, found
+):
+	assert module.matching(["TASK-1", "TASK-2"], search) == found
 
 
-def test_a_search_does_not_read_customers_the_caller_may_not_read(site):
-	site.denied.add("Customer")
-	site.frappe.get_list.side_effect = [["TASK-1"]]
+@pytest.mark.parametrize("search", ["JA-0007", "0011", "varez"])
+def test_the_middle_of_a_serial_a_claim_or_a_name_keeps_no_job(visits_site, search):
+	assert module.matching(["TASK-1", "TASK-2"], search) == []
 
-	assert module.matching(["TASK-1"], "F85") == ["TASK-1"]
 
-	(tasks,) = site.frappe.get_list.call_args_list
-	assert tasks.args[0] == "Task"
-	assert ["Task", "serial_no", "like", "%F85%"] in tasks.kwargs["or_filters"]
+def test_a_job_that_is_not_assigned_is_not_kept(visits_site):
+	assert module.matching(["TASK-1"], "E35") == []
+
+
+def test_a_caller_who_may_not_read_customers_finds_no_job_by_a_customers_name(visits_site):
+	visits_site.denied.add("Customer")
+
+	assert module.matching(["TASK-1", "TASK-2"], "jane") == []
+	assert module.matching(["TASK-1", "TASK-2"], "E35") == ["TASK-2"]
 
 
 def test_a_caller_with_no_assigned_jobs_has_no_open_jobs_and_no_finished_ones(site):

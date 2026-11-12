@@ -36,6 +36,7 @@ from frappe.utils import cint, flt, get_datetime, getdate, strip_html_tags, toda
 
 from hub_erp.geolocation.geocoding.points import points_of
 from hub_erp.geolocation.types.point import Point
+from hub_erp.search import engine
 from hub_erp.service import coverage, visits
 from hub_erp.service.customer_summary import address_line, contact_of
 
@@ -57,7 +58,6 @@ PAGE_SIZE = 20
 # The ToDo of a finished job is still Open, or Closed when a person closed it; a Cancelled one is not the caller's job.
 ASSIGNED = ("Open", "Closed")
 TAKEN_AWAY = "Cancelled"
-SEARCH_RESULT_LIMIT = 50
 IS_A_VISIT = [
 	[TASK, "warranty_claim", "is", "set"],
 	[TASK, "maintenance_schedule_detail", "is", "set"],
@@ -87,7 +87,7 @@ LIST_FIELDS = [
 @frappe.whitelist()
 def my_visits(search: str | None = None) -> dict:
 	"""The caller's open visits, grouped by the day they are planned for. `groups` holds only the groups that have a visit.
-	`search` keeps the visits of a customer, serial or claim that contains it."""
+	`search` keeps the visits the Task search rule finds by it (`matching`)."""
 	frappe.has_permission(TASK, "read", throw=True)
 
 	names = matching(assigned_names(("Open",)), search)
@@ -200,28 +200,16 @@ def assigned_names(todo_statuses: tuple[str, ...]) -> list[str]:
 
 
 def matching(names: list[str], search: str | None) -> list[str]:
-	"""The Tasks of `names` whose customer (its name too), serial no or warranty claim contains `search`, as the caller may
-	read them. All of `names` when there is no search."""
+	"""The Tasks of `names` that the Task search rule finds by `search` (`search/rules.py`): the start of the visit's number,
+	serial no, customer or claim, a word of it in Global Search, or its customer's name through the Customer rule, as the
+	caller may read them. All of `names` when there is no search."""
 	text = (search or "").strip()
 	if not text or not names:
 		return names
-	like = f"%{text}%"
-	or_filters = [
-		[TASK, "customer", "like", like],
-		[TASK, "serial_no", "like", like],
-		[TASK, "warranty_claim", "like", like],
-	]
-	if frappe.has_permission("Customer", "read"):
-		customers = frappe.get_list(
-			"Customer",
-			filters={"customer_name": ("like", like)},
-			pluck="name",
-			limit=SEARCH_RESULT_LIMIT,
-		)
-		if customers:
-			or_filters.append([TASK, "customer", "in", customers])
 
-	return frappe.get_list(TASK, filters={"name": ("in", names)}, or_filters=or_filters, pluck="name")
+	rows = engine.find(TASK, text, [[TASK, "name", "in", names]], page_len=len(names))
+
+	return [row["name"] for row in rows]
 
 
 def group_of(start, on_day=None) -> str:

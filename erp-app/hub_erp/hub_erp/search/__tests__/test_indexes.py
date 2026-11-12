@@ -19,14 +19,33 @@ def site():
 		yield mock.Mock(frappe=frappe, make_property_setter=make_property_setter)
 
 
-def test_the_owner_of_a_unit_and_the_number_of_a_contact_are_indexed_through_property_setters(site):
-	assert module.apply_search_indexes() == ["Serial No customer index", "Contact Phone phone index"]
+def test_each_searched_field_is_indexed_through_a_property_setter_and_its_column_brought_up_to_it(site):
+	assert module.apply_search_indexes() == [
+		"Serial No customer index",
+		"Contact Phone phone index",
+		"Task serial_no index",
+		"Task customer index",
+	]
 
 	assert site.make_property_setter.call_args_list == [
 		mock.call("Serial No", "customer", "search_index", 1, "Check"),
 		mock.call("Contact Phone", "phone", "search_index", 1, "Check"),
+		mock.call("Task", "serial_no", "search_index", 1, "Check"),
+		mock.call("Task", "customer", "search_index", 1, "Check"),
 	]
-	assert site.frappe.db.updatedb.call_args_list == [mock.call("Serial No"), mock.call("Contact Phone")]
+	assert site.frappe.db.updatedb.call_args_list == [
+		mock.call("Serial No"),
+		mock.call("Contact Phone"),
+		mock.call("Task"),
+		mock.call("Task"),
+	]
+
+
+def test_a_field_the_site_does_not_have_is_left_alone(site):
+	site.frappe.get_meta.return_value.get_field.return_value = None
+
+	assert module.apply_search_indexes() == []
+	site.make_property_setter.assert_not_called()
 
 
 @pytest.mark.parametrize("already", ["a setter", "an index"])

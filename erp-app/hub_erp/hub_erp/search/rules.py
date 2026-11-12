@@ -25,6 +25,13 @@ HUB_CORE_RULES = (
 	SearchRule("Sales Order", fields_prefix=("customer",), words=True),
 	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
 	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
+	# A visit, by its number, its unit, its customer or its claim, and by its customer's name through the Customer rule.
+	SearchRule(
+		"Task",
+		fields_prefix=("serial_no", "customer", "warranty_claim"),
+		words=True,
+		linked=(("customer", "Customer"),),
+	),
 )
 
 
