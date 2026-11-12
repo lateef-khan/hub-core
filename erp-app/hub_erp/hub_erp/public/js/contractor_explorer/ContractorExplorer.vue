@@ -86,8 +86,8 @@
 										:value="typed[header.column.id] || ''"
 										:placeholder="__('Filter')"
 										:aria-label="__('Filter {0}', [header.column.columnDef.header])"
-										@input="typeIn(header.column.id, $event.target.value)"
-										@keydown.enter="sendTexts.flush()"
+										@input="texts.typeIn(header.column.id, $event.target.value)"
+										@keydown.enter="texts.flush()"
 									/>
 								</div>
 							</div>
@@ -186,7 +186,7 @@ import {
 	useTable,
 } from "@tanstack/vue-table";
 import PickedTray from "../explorer_grid/PickedTray.vue";
-import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
+import { columnTexts } from "../explorer_grid/column_filters.js";
 import MapPanel from "../map/MapPanel.vue";
 import VirtualList from "../virtual_list/VirtualList.vue";
 import { nextPageParam } from "../virtual_list/paging.js";
@@ -240,9 +240,7 @@ function toggleColumn(id) {
 
 	if (!hiding) return;
 
-	delete typed[id];
-	sendTexts();
-	sendTexts.flush();
+	texts.drop(id);
 	sorting.value = sorting.value.filter((sort) => sort.id !== id);
 }
 
@@ -284,15 +282,8 @@ const columnDefs = computed(() => [
 // What the user typed under the headings (`typed`), and what has been sent on (`store.columnFilters`, a moment after the
 // last key).
 const typed = reactive({});
-const sendTexts = debounce(() => {
-	props.store.columnFilters = cleanTexts(typed);
-}, FILTER_DELAY_MS);
+const texts = columnTexts(typed, (clean) => (props.store.columnFilters = clean));
 const filters = computed(() => ({ ...props.store.filters, columns: props.store.columnFilters }));
-
-function typeIn(column, text) {
-	typed[column] = text;
-	sendTexts();
-}
 
 // The server ranks the contractors; a click on a heading sorts by that column instead.
 const sorting = ref([]);

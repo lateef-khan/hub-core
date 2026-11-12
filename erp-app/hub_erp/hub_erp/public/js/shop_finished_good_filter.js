@@ -343,13 +343,20 @@
 		return answer.has_more ? `<button type="button" class="btn btn-sm btn-default fgf-more" data-start="${start}">${__("Show more")}</button>` : "";
 	}
 
-	async function fill(container, path, query, start = 0) {
-		const answer = await server("get_finished_good_nodes", { path: JSON.stringify(path), query: query || null, start });
+	function nodes_of(path, query, start = 0) {
+		return server("get_finished_good_nodes", { path: JSON.stringify(path), query: query || null, start });
+	}
+
+	function draw(container, path, query, answer, start = 0) {
 		answer.query = query;
 		container.find(".fgf-more").remove();
 		container.append(nodes_html(answer) + more_html(answer, start + 50));
 		container.data("path", path).data("query", query || null);
 		return answer;
+	}
+
+	async function fill(container, path, query, start = 0) {
+		return draw(container, path, query, await nodes_of(path, query, start), start);
 	}
 
 	// The chips sit in a one-line slot that is always there, so picking a machine never moves the list under it. They scroll
@@ -448,16 +455,17 @@
 			box.find(`.fgf-box[value="${CSS.escape(code)}"]`).prop("checked", false);
 			commit(box);
 		});
-		box.on(
-			"input",
-			".fgf-find",
-			frappe.utils.debounce(async function () {
-				const query = $(this).val().trim();
-				found.empty().toggleClass("hidden", query.length < 2);
-				tree.toggleClass("hidden", query.length >= 2);
-				if (query.length >= 2) await fill(found, [], query);
-			}, 300)
-		);
+		// The search shows only the answer to the newest text, so two answers are never both added.
+		hub_erp.search.box({
+			input: box.find(".fgf-find"),
+			ask: (query) => nodes_of([], query),
+			show: (answer, query) => {
+				found.empty().toggleClass("hidden", !answer);
+				tree.toggleClass("hidden", !!answer);
+				if (answer) draw(found, [], query, answer);
+			},
+			min_chars: 2,
+		});
 	}
 
 	// --- On a part's page: the finished goods it fits, each a link to that finished good's parts -----------------------------------

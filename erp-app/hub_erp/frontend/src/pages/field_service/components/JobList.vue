@@ -66,6 +66,7 @@ import { useRouter } from "vue-router";
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { MapPanel } from "../../../shared/map.js";
+import { newest } from "../../../shared/use_search.js";
 import { VirtualList } from "../../../shared/virtual_list.js";
 import { useReloads } from "../lib/context.js";
 import { DONE } from "../lib/tabs.js";
@@ -93,6 +94,8 @@ const loadingMore = ref(false);
 const failed = ref(false);
 const moreFailed = ref(false);
 let finishedFor = null;
+// The reads of the lists: an answer for a search, a company or a tab the person has left is dropped.
+const reads = newest();
 
 const isDone = computed(() => props.tab === DONE);
 const jobs = computed(() => (isDone.value ? finished.value : groups.value.find((group) => group.key === props.tab)?.visits ?? []));
@@ -110,39 +113,50 @@ const company = () => props.company || undefined;
 const listKey = () => `${props.search}|${props.company}`;
 
 async function reload() {
+	const mine = reads.next();
 	loading.value = true;
 	failed.value = false;
 	finishedFor = null;
 	try {
-		groups.value = (await host.call("my_visits", { search: search(), company: company() })).groups;
-		await showTab();
+		const answer = await host.call("my_visits", { search: search(), company: company() });
+		if (!reads.isNewest(mine)) return;
+
+		groups.value = answer.groups;
+		await showTab(mine);
 	} catch {
-		failed.value = true;
+		if (reads.isNewest(mine)) failed.value = true;
 	} finally {
-		loading.value = false;
+		if (reads.isNewest(mine)) loading.value = false;
 	}
 }
 
 // Finished jobs are read when their tab is first shown, and again after a new search.
-async function showTab() {
+async function showTab(mine) {
 	if (!isDone.value || finishedFor === listKey()) return;
+
+	const key = listKey();
 	const page = await host.call("done_visits", { search: search(), company: company(), start: 0 });
+	if (!reads.isNewest(mine)) return;
+
 	finished.value = page.visits;
 	hasMore.value = page.has_more;
 	moreFailed.value = false;
-	finishedFor = listKey();
+	finishedFor = key;
 }
 
 async function loadMore() {
 	if (loadingMore.value || !hasMore.value) return;
+	const mine = reads.latest();
 	loadingMore.value = true;
 	moreFailed.value = false;
 	try {
 		const page = await host.call("done_visits", { search: search(), company: company(), start: finished.value.length });
+		if (!reads.isNewest(mine)) return;
+
 		finished.value = [...finished.value, ...page.visits];
 		hasMore.value = page.has_more;
 	} catch {
-		moreFailed.value = true;
+		if (reads.isNewest(mine)) moreFailed.value = true;
 	} finally {
 		loadingMore.value = false;
 	}
@@ -150,11 +164,12 @@ async function loadMore() {
 
 async function changeTab() {
 	if (loading.value) return;
+	const mine = reads.next();
 	failed.value = false;
 	try {
-		await showTab();
+		await showTab(mine);
 	} catch {
-		failed.value = true;
+		if (reads.isNewest(mine)) failed.value = true;
 	}
 }
 

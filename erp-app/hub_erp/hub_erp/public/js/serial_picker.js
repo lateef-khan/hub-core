@@ -76,36 +76,31 @@ hub_erp.service.pick_serial = function (frm) {
 		});
 	};
 
-	let searching = 0;
-	const search = () => {
-		const typed = (dialog.get_value("search") || "").trim();
+	// The serials the search found for `typed`, or none for an empty box.
+	const shown = hub_erp.search.newest();
+	const show = (found, typed) => {
+		const ticket = shown.next();
 		const results = dialog.fields_dict.results.$wrapper;
-		const mine = ++searching;
 		const offer_register = (offered) => dialog.get_primary_btn().toggle(offered);
-
-		if (!typed) {
+		if (!found) {
 			results.empty();
 			return offer_register(false);
 		}
 
-		frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }).then((found) => {
-			if (mine !== searching) return;
+		const fresh = hub_erp.service.is_new_serial(typed, found);
+		const draw = (takeable) =>
+			results.html(
+				hub_erp.service.found_serial_rows(found, frm.doc.serial_no, takeable) +
+					(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
+			);
+		draw([]);
+		offer_register(fresh);
+		if (!found.length) return;
 
-			const fresh = hub_erp.service.is_new_serial(typed, found);
-			const show = (takeable) =>
-				results.html(
-					hub_erp.service.found_serial_rows(found, frm.doc.serial_no, takeable) +
-						(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
-				);
-			show([]);
-			offer_register(fresh);
-			if (!found.length) return;
-
-			// One question for every row found. Only the latest search may show the answer.
-			const serial_nos = found.map((row) => row.value);
-			return frappe.xcall("hub_erp.service.registration.can_take_over_many", { serial_nos }).then((takeable) => {
-				if (mine === searching) show(takeable || []);
-			});
+		// One question for every row found. Only the newest search may show the answer.
+		const serial_nos = found.map((row) => row.value);
+		return frappe.xcall("hub_erp.service.registration.can_take_over_many", { serial_nos }).then((takeable) => {
+			if (shown.is_newest(ticket)) draw(takeable || []);
 		});
 	};
 	const register = (serial_no) =>
@@ -149,10 +144,13 @@ hub_erp.service.pick_serial = function (frm) {
 	});
 
 	dialog.show();
-	const search_soon = frappe.utils.debounce(search, 300);
-	dialog.fields_dict.search.$input.on("input", () => {
-		dialog.get_primary_btn().hide();
-		return search_soon();
+	// Register a serial waits for the answer to the serial typed now.
+	dialog.fields_dict.search.$input.on("input", () => dialog.get_primary_btn().hide());
+	hub_erp.search.box({
+		input: dialog.fields_dict.search.$input,
+		ask: (typed) => frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }),
+		show,
+		min_chars: hub_erp.search.min_chars("Serial No"),
 	});
 	dialog.get_primary_btn().hide();
 	load();

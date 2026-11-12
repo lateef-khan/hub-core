@@ -37,3 +37,23 @@ export function debounce(fn, ms) {
 	};
 	return call;
 }
+
+// The texts typed under the headings of a grid, kept in `typed` (a reactive object of the page). `typeIn` keeps a box's text
+// and sends every text, cleaned, to `send` `ms` after the last key; `flush()` sends now (Enter); `drop(column)` forgets the
+// text of a column the user hid and sends at once.
+export function columnTexts(typed, send, ms = FILTER_DELAY_MS) {
+	const later = debounce(() => send(cleanTexts(typed)), ms);
+
+	return {
+		typeIn(column, text) {
+			typed[column] = text;
+			later();
+		},
+		flush: later.flush,
+		drop(column) {
+			delete typed[column];
+			later();
+			later.flush();
+		},
+	};
+}

@@ -600,6 +600,8 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
 	"shop_grid.bundle.js",
+	# The one search box (docs/search.md), for the finished good filter's box.
+	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
@@ -626,6 +628,8 @@ extend_bootinfo = [
 	"hub_erp.external_apps.apps.extend_boot",
 	"hub_erp.service.chatwoot_tab.extend_boot",
 	"hub_erp.layout_menu.groups.extend_boot",
+	# The fewest characters of each search rule, for the search boxes (search/boot.py, public/js/search/search_box.js).
+	"hub_erp.search.boot.extend_boot",
 ]
 
 # The saved layouts of a DocType's list that its layout menu shows as submenus: a function for each DocType that returns
@@ -677,6 +681,8 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
 app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
+	# The one search box of the Desk (docs/search.md), before the scripts that use it.
+	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
 	# HACK(payreq-pencil): ERPNext's payment schedule picker sets in_place_edit false, so Frappe shows a pencil that

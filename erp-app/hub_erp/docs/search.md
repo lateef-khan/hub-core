@@ -38,6 +38,17 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
 | The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
 
+## On a screen
+
+Every search box waits for the same pause and shows only the newest answer, so a slow answer to an old text never replaces
+a newer one.
+
+| Where | What it uses |
+| --- | --- |
+| A Desk script (the serial picker, the Customer list's search box, the shop's finished-good box) | `hub_erp.search.box` in `public/js/search/search_box.js`: it asks 300 ms after the last key, at once on Enter, and only when the text has the rule's fewest characters (`hub_erp.search.min_chars(doctype)`, from the boot, `search/boot.py`). |
+| A Hub Core page (Field Service, the contractor's money pages) | `useSearch` in `frontend/src/shared/use_search.js`: the text is kept in the address (`q`) 300 ms after the last key. `newest()` drops an answer to a search the person has left. |
+| The boxes under an explorer's column headings (Item Explorer, Contractor Explorer) | `columnTexts` in `public/js/explorer_grid/column_filters.js`: every box's text goes to the server a moment after the last key, at once on Enter. |
+
 ## The rules
 
 | DocType | Number | Fields from their start | Words | Fewest characters |

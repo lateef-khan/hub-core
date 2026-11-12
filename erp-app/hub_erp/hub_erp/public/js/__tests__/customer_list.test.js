@@ -13,7 +13,7 @@ function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 	const listeners = [];
 	window.addEventListener = vi.fn((type, listener) => type === "message" && listeners.push(listener));
 	window.removeEventListener = vi.fn((type, listener) => listeners.splice(listeners.indexOf(listener), 1));
-	const loaded = runDeskScript(["customer_list.js"], {
+	const loaded = runDeskScript(["search/search_box.js", "customer_list.js"], {
 		globals: { window },
 		frappe: {
 			boot: { hub_desk_origin: desk_origin },
