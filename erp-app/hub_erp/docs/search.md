@@ -1,0 +1,110 @@
+# Search
+
+Hub Core finds documents in one place, `hub_erp/search/`. A **search rule** says how one DocType is found. One engine reads
+every rule, and every search box that has a rule asks that engine. To make a search faster, change its rule.
+
+## How a search finds
+
+`engine.find(doctype, text, filters, start, page_len)` asks each part of the DocType's rule in turn. Each part reads an index:
+
+1. **The number** (the document's name): exact first, then from its start (`name LIKE 'text%'`, the primary key). A number
+   that is exactly the text sorts before every longer number that starts with it.
+2. **Indexed fields** (`fields_prefix`), each from its start, such as a Task's `serial_no`.
+3. **Words** (`words`), through Global Search: the start of each word of a name, an email, a document number, and the rest of
+   what the DocType puts in Global Search.
+
+The rows are joined in that order, each document once, and the page asked for is cut from them.
+
+What a search does not do:
+
+- **It never matches the middle of a value.** `85-JA` does not find `F85-JA-0001`. No index can read the middle of a
+  value, so a "contains" search (`LIKE '%text%'`) reads the whole table. Type a number from its first character.
+- **A word is found by its start.** `alv` finds "Jane Alvarez"; `varez` does not. Global Search holds the words of four letters
+  or more (MariaDB's `ft_min_word_len`); a shorter word is checked on the values of the hits. Global Search is filled up to
+  15 minutes after a save, so a new document is found by its number at once and by its words a little later.
+- **A typed `%`, `_` or `\` is matched as typed**, not as a wildcard (`shared/like.py`).
+
+Every read is the caller's own (`frappe.get_list`): role permissions, User Permissions, `permission_query_conditions`, and the
+caller's filters. A Global Search hit is kept only when `get_list` gives it back too. A server caller that has already scoped
+its read, such as the contractor portal, may read through `get_all` (`ignore_permissions=True`); a screen never can.
+
+## Who asks the engine
+
+| Caller | What it is |
+| --- | --- |
+| A Link box | `search/link_query.py` `link_query`, through Frappe's `standard_queries` (hooks.py). Frappe's own Link box calls `frappe.desk.search.search_link`, which hands the DocType to the rule. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` (such as ERPNext's Item boxes) does not use the rule. |
+| Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
+| The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
+
+## The rules
+
+| DocType | Number | Fields from their start | Words | Fewest characters |
+| --- | --- | --- | --- | --- |
+| Serial No | yes | – | – | 1 |
+| Customer | yes | `customer_name` | yes | 2 |
+| Issue | yes | `customer` | yes | 1 |
+| Warranty Claim | yes | `customer`, `serial_no` | yes | 1 |
+| RMA | yes | `customer` | yes | 1 |
+| Sales Order | yes | `customer` | yes | 1 |
+| Delivery Note | yes | `customer` | yes | 1 |
+| Sales Invoice | yes | `customer` | yes | 1 |
+
+Each field named has an index: ERPNext's own, or one `search/indexes.py` makes. A Serial No is not found by its model or its
+customer: those are shown under the number (its search fields), not searched.
+
+A small table that does not grow with use (Supplier, Warehouse, Assignment Rule) needs no rule: Frappe's own search reads it in
+a few milliseconds. A rule is added where a measurement shows a cost, or where the table grows with use.
+
+## Indexes
+
+`search/indexes.py` makes the indexes the rules and Hub Core's lookups read, on every install and migrate. It makes what is
+missing and leaves the rest.
+
+| Index | How | Read by |
+| --- | --- | --- |
+| Serial No `customer` | Property Setter (`search_index`) | a customer's units, the Customer list's search |
+| Contact Phone `phone` | Property Setter (`search_index`) | a whole phone number in the Customer list's search |
+
+A field of another app is indexed by a Property Setter, as Customize Form's "Index" makes one. A site whose Customize Form
+already has one for it, on or off, keeps its choice.
+
+## Add a DocType
+
+1. Check that it needs one: a table that grows with use, or a search that a measurement shows is slow.
+2. Pick the parts. A number or a code: `number`. A field to find by from its start: `fields_prefix`, and make sure it has an
+   index. Names, emails and other words: `words`, and make sure the DocType is in Global Search (`global_search_doctypes`
+   and the fields' "In Global Search").
+3. For a stock or Hub Core DocType, add the rule to `HUB_CORE_RULES` in `search/rules.py`, its DocType to `standard_queries` in
+   hooks.py, and the index it needs to `search/indexes.py`.
+4. For a company DocType, the company app adds the rule through its own hook, and its DocType to `standard_queries` in its own
+   hooks.py:
+
+```python
+# acme_custom/search.py
+from hub_erp.search.rule import SearchRule
+
+def rules():
+	return [SearchRule("Bike", fields_prefix=("frame_number",), words=True)]
+
+# acme_custom/hooks.py
+hub_erp_search_rules = ["acme_custom.search.rules"]
+standard_queries = {"Bike": "hub_erp.search.link_query.link_query"}
+```
+
+A company rule for a DocType that Hub Core has a rule for replaces Hub Core's.
+
+## Timings
+
+Measured on a production site in November 2026 (MariaDB 11.8, 468,537 Serial Nos, 563 Customers), each the best of two or three runs.
+
+| Search | Before | With the rule |
+| --- | --- | --- |
+| A Serial No box, "Pick a serial" | 4.9 to 5.5 s: every field contains the text, sorted by relevance, the whole table read from disk | 0.8 to 2.0 ms: the number from its start, the primary key |
+| The Customer list's search box | 16 to 40 ms | the same parts, now from the engine |
+| Ctrl+K (Global Search) | 10 to 240 ms | – |
+
+The empty tables of that site (Task, Issue, Warranty Claim, RMA, the orders) were not timed. Their cost grows with use, which a
+rule keeps on an index.
+
+The database's memory cache matters as much as the indexes: a read that no index serves goes to disk when the table does not
+fit in it. The template gives MariaDB 1 GB (`ERPNEXT_DB_BUFFER_POOL_SIZE`).

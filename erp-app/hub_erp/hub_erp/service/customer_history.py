@@ -5,7 +5,7 @@ The History is every event of the customer's units (the Serial Nos with the cust
 that name none of them, newest day first. Each kind of event is a source in `SOURCES`: one query, newest first, that starts
 right after where the last page ended and stops a row or two past a page. A page merges the sources and keeps its first rows,
 so it reads one page from each source and never the whole history, however many units and cases the customer has: a
-source finds the customer's units by a subquery on Serial No `customer` (indexed, `serial_no_index.py`), and reads the lines
+source finds the customer's units by a subquery on Serial No `customer` (indexed, `search/indexes.py`), and reads the lines
 of a return or a visit for the rows of the page only.
 
 The order: the newest day first; within a day, the later source of `SOURCES` first; within a source, the latest `when`

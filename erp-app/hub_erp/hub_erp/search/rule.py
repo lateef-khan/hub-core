@@ -1,0 +1,26 @@
+# License: MIT
+"""How one DocType is found: its search rule (docs/search.md)."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SearchRule:
+	"""How the search engine (`engine.find`) finds the documents of `doctype`. Each part reads an index:
+
+	- `number`: the document's name (its number), exact first, then from its start (`name like 'text%'`, the primary key).
+	- `fields_prefix`: fields with an index, each matched from its start, such as a Task's `serial_no`.
+	- `words`: the start of each word, through Global Search's FULLTEXT index, for names, emails and the like. It finds
+	  what the DocType puts in Global Search, its name too when it shows the name there.
+
+	Nothing matches the middle of a number or a field: no index can serve that.
+	`min_chars` is the fewest characters a search box waits for before it asks. `page_len` is the number of rows a
+	caller gets when it asks for no number.
+	"""
+
+	doctype: str
+	number: bool = True
+	fields_prefix: tuple[str, ...] = ()
+	words: bool = False
+	min_chars: int = 1
+	page_len: int = 20

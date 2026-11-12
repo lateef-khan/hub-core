@@ -1,0 +1,42 @@
+# License: MIT
+"""The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/search.md).
+
+A company app adds a rule, or replaces one of Hub Core's, with a function under `hub_erp_search_rules` in its hooks.py that
+returns its rules. A rule for a DocType that already has one replaces it, so the last installed app's wins. A Link box uses a
+rule only when the DocType's `standard_queries` names `hub_erp.search.link_query.link_query`: Hub Core's hooks.py does for
+its own rules, and a company app does in its own hooks.py for its DocTypes.
+"""
+
+from hub_erp.search.rule import SearchRule
+from hub_erp.shared.company_hooks import hook_functions
+
+HOOK = "hub_erp_search_rules"
+
+# Each DocType below has an index on its name and on the fields named. Each is in Global Search (ERPNext's list, and
+# `global_search_doctypes` in hooks.py for RMA and Warranty Claim) and shows its name there.
+HUB_CORE_RULES = (
+	# A serial is found by the start of its number only. The model and the customer are shown under it (`search_fields`).
+	SearchRule("Serial No"),
+	# The Customer list's search box asks for two characters at least: its search reads eight DocTypes.
+	SearchRule("Customer", fields_prefix=("customer_name",), words=True, min_chars=2),
+	SearchRule("Issue", fields_prefix=("customer",), words=True),
+	SearchRule("Warranty Claim", fields_prefix=("customer", "serial_no"), words=True),
+	SearchRule("RMA", fields_prefix=("customer",), words=True),
+	SearchRule("Sales Order", fields_prefix=("customer",), words=True),
+	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
+	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
+)
+
+
+def rules() -> dict[str, SearchRule]:
+	"""Every rule, by DocType: Hub Core's, then each company app's, in install order."""
+	found = {rule.doctype: rule for rule in HUB_CORE_RULES}
+	for function in hook_functions(HOOK):
+		found.update({rule.doctype: rule for rule in function()})
+
+	return found
+
+
+def rule_of(doctype: str) -> SearchRule | None:
+	"""The rule of `doctype`, or None when it has none."""
+	return rules().get(doctype)

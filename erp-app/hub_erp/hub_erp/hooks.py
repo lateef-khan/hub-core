@@ -391,6 +391,7 @@ after_install = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
+	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
@@ -411,6 +412,7 @@ after_migrate = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
+	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.apply.seed_service",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
@@ -464,8 +466,23 @@ after_migrate = [
 # Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
 
-# Every Serial No link search (the Serial No box of an Issue, "Pick a serial") finds a serial by the start of its number, which uses the primary key. Frappe's own search matches the text anywhere in four fields and reads the whole table (service/desk/serial_search.py).
-standard_queries = {"Serial No": "hub_erp.service.desk.serial_search.serial_no_query"}
+# The Link boxes of these DocTypes find by their search rule (search/rules.py, docs/search.md): a number from its start, the
+# indexed fields from their start and the words through Global Search, each read through an index. Frappe's own search matches
+# the text anywhere in every search field and reads the whole table (4.8 seconds a call on 470,000 serials).
+# A company app gives its own DocTypes to the same query in its hooks.py, after it adds their rules (`hub_erp_search_rules`).
+standard_queries = dict.fromkeys(
+	(
+		"Serial No",
+		"Customer",
+		"Issue",
+		"Warranty Claim",
+		"RMA",
+		"Sales Order",
+		"Delivery Note",
+		"Sales Invoice",
+	),
+	"hub_erp.search.link_query.link_query",
+)
 
 # The front door of the service side (service/desk/): the Service Desk Workspace and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #

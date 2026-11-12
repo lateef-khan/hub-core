@@ -51,7 +51,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   - **A phone number** (`customers_by_phone`): every number is stored in one form, `+1-5125550142`, in the phone rows of a Contact ([Phone numbers](../phone.md)),
     so the search reads one column, `Contact Phone.phone`.
     - **A whole number**, typed any way (`(512) 555-0142`, `5125550142`, `+15125550142`; with no country code it is read in the country of System Settings), is an exact match
-      on that column, which has an index (`service/phone_index.py`). The Contacts found give every Customer that links to them (Dynamic Link, `link_doctype` Customer), read
+      on that column, which has an index (`search/indexes.py`). The Contacts found give every Customer that links to them (Dynamic Link, `link_doctype` Customer), read
       with the caller's rights, so a number on a contact that is not the primary one, in a contact's second row, or on a contact of two customers, finds those customers. A
       number that has an extension (`+1-5125550142,204`) is found by the number without it. The match reads the table, not Global Search, so a contact saved a moment ago is found at once.
     - **The start of a number**, four digits or more (`512555`, `(512) 555`), is read through Global Search, in the Customers (their `mobile_no`) and the Contacts (every row of their
@@ -85,7 +85,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   `units_of`, with their per-DocType rights and the `hidden` list), so the coverage of a unit has one source, and adds `machines`, `now`, `orders` and `chat_url`. A part the caller may not read is empty (a count is 0) and named in `hidden`, and the summary says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
 - **The index.** ERPNext has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (467,519 rows on a big shop: about 2.5 seconds for the
-  summary and for the search). `service/serial_no_index.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
+  summary and for the search). `search/indexes.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
   A site whose Customize Form already has a Property Setter for it, on or off, keeps it.
 - **Look and build.** A frappe-ui app, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. frappe-ui draws it: `Avatar`, `Button`, `Badge`,
