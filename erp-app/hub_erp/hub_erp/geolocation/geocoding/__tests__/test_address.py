@@ -7,13 +7,17 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+import time_machine
 
 from hub_erp.geolocation import outages, registry, settings
+from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.geocoding import address, lookup
 from hub_erp.geolocation.service import AddressService
+from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.point import Point
 from hub_erp.geolocation.types.service_error import ServiceError
+from hub_erp.shared.types.try_later import TryLater
 
 STADIUM = Point(40.0016458, -83.0197374)
 
@@ -55,13 +59,15 @@ class Site:
 		}
 		self.address = address_row()
 		self.written = {}
-		self.cache = {}
+		self.cache = FrappeCache()
 		self.queued = []
 		self.notes = []
 		self.places = {"411 Woody Hayes Dr, Columbus, OH, 43210, United States": STADIUM}
 		self.calls = []
-		# The services that do not answer.
-		self.down = set()
+		# The services that do not answer, and why.
+		self.down = {}
+		# The calls of a service that fail before it answers again.
+		self.blips = {}
 		self.addresses = ["Stadium-Shipping", "Zoo-Shipping"]
 
 
@@ -73,8 +79,13 @@ def site():
 		class StandIn(AddressService):
 			def geocode(self, text):
 				fake.calls.append((name, text))
-				if name in fake.down or text == "offline":
-					raise ServiceError("no network")
+				if fake.blips.get(name):
+					fake.blips[name] -= 1
+					raise ServiceError("ReadTimeout", FailureKind.TIMEOUT)
+				if name in fake.down:
+					raise ServiceError("no answer", fake.down[name])
+				if text == "offline":
+					raise ServiceError("no network", FailureKind.NO_NETWORK)
 				point = fake.places.get(text)
 				return place(point) if point else None
 
@@ -94,10 +105,8 @@ def site():
 		fake.address if name == fake.address.name else None
 	)
 	frappe.db.set_value.side_effect = lambda doctype, name, values, **kw: fake.written.update(values)
-	frappe.cache.get_value.side_effect = lambda key: fake.cache.get(key)
-	frappe.cache.set_value.side_effect = lambda key, value, expires_in_sec=None: fake.cache.update(
-		{key: value}
-	)
+	frappe.cache = fake.cache
+	frappe._dict = dict
 
 	def run_soon(job, keys, queue, note=""):
 		fake.queued.extend(keys)
@@ -109,10 +118,12 @@ def site():
 		mock.patch.object(lookup, "frappe", frappe),
 		mock.patch.object(settings, "get_url", return_value="https://erp.example.com"),
 		mock.patch.object(registry, "frappe", frappe),
-		mock.patch.object(outages, "is_down", return_value=False),
-		mock.patch.object(outages, "went_down"),
-		mock.patch.object(outages, "answered"),
+		mock.patch.object(outages, "frappe", frappe),
+		mock.patch.object(outages, "get_users_with_role", return_value=["admin@example.com"]),
 		mock.patch.object(address.merged_jobs, "run_soon", side_effect=run_soon),
+		# The quick retry's wait passes at once.
+		mock.patch("time.sleep"),
+		time_machine.travel(1_800_000_000, tick=False),
 	):
 		yield fake
 
@@ -174,7 +185,7 @@ def test_an_address_the_provider_cannot_place_is_marked_not_found_and_loses_its_
 
 
 def test_when_the_first_service_does_not_answer_the_next_one_places_the_address(site):
-	site.down = {"First"}
+	site.down = {"First": FailureKind.REFUSED_KEY}
 
 	address.geocode_address("Stadium-Shipping", [])
 
@@ -190,6 +201,29 @@ def test_when_no_service_answers_the_key_fails_so_the_merged_job_tries_again(sit
 		address.geocode_address("Stadium-Shipping", [])
 
 	assert site.written == {}
+
+
+def test_a_call_that_times_out_once_is_made_once_more_so_the_address_is_still_placed(site):
+	site.blips = {"First": 1}
+
+	address.geocode_address("Stadium-Shipping", [])
+
+	assert [name for name, _text in site.calls] == ["First", "First"]
+	assert site.written["geocode_status"] == "Found"
+
+
+def test_while_every_service_is_down_the_address_is_left_alone_and_waits_until_one_may_answer(site):
+	site.down = {"First": FailureKind.OUT_OF_CREDIT, "Second": FailureKind.OUT_OF_CREDIT}
+	with pytest.raises(ServiceError):
+		address.geocode_address("Stadium-Shipping", [])
+	asked = len(site.calls)
+
+	with pytest.raises(TryLater) as later:
+		address.geocode_address("Stadium-Shipping", [])
+
+	assert len(site.calls) == asked
+	assert site.written == {}
+	assert later.value.seconds == 10 * 60
 
 
 def test_with_no_service_in_the_table_the_job_does_nothing(site):

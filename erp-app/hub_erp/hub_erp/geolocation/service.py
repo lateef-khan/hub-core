@@ -15,14 +15,13 @@ from abc import ABC
 
 import requests
 
+from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
 
 TIMEOUT_SECONDS = 15
 SUGGESTIONS = 5
-# The answers that mean "no credit left" or "too many calls": the next service takes over.
-OUT_OF_CREDIT = (402, 429)
 
 SUGGEST = "suggest"
 GEOCODE = "geocode"
@@ -38,6 +37,8 @@ class AddressService(ABC):
 	osm_data = False
 	# How long a suggestion call may take. A person is typing, so it is short; a slow service gives way to the next.
 	suggest_timeout = 4
+	# True when it cannot answer without an API key: Geolocation Settings refuses its row with none (settings_check.py).
+	needs_key = False
 
 	def __init__(self, settings: ServiceSettings):
 		self.settings = settings
@@ -65,8 +66,14 @@ class AddressService(ABC):
 		name = type(self).__name__
 		try:
 			response = requests.get(url, params=params, headers=headers or {}, timeout=timeout)
+		except requests.Timeout as error:
+			raise ServiceError(
+				f"{name} did not answer: {type(error).__name__}", FailureKind.TIMEOUT
+			) from None
 		except requests.RequestException as error:
-			raise ServiceError(f"{name} did not answer: {type(error).__name__}") from None
+			raise ServiceError(
+				f"{name} did not answer: {type(error).__name__}", FailureKind.NO_NETWORK
+			) from None
 
 		if self.no_match(response):
 			return None
@@ -74,15 +81,31 @@ class AddressService(ABC):
 		if response.status_code >= 400:
 			# The status, never the URL: the URL holds the key.
 			raise ServiceError(
-				f"{name} answered HTTP {response.status_code}",
-				out_of_credit=response.status_code in OUT_OF_CREDIT,
+				f"{name} answered HTTP {response.status_code}", failure_kind(response.status_code)
 			)
 
 		try:
 			return response.json()
 		except ValueError:
-			raise ServiceError(f"{name} answered with no JSON") from None
+			raise ServiceError(f"{name} answered with no JSON", FailureKind.BAD_ANSWER) from None
 
 	def no_match(self, response) -> bool:
 		"""True when the service answers "nothing found" with an error status, as LocationIQ does with 404."""
 		return False
+
+
+def failure_kind(status: int) -> FailureKind:
+	"""What an error status means. 402 is no credit left, 429 too many calls, 401 and 403 a refused key."""
+	if status == 402:
+		return FailureKind.OUT_OF_CREDIT
+
+	if status == 429:
+		return FailureKind.RATE_LIMIT
+
+	if status in (401, 403):
+		return FailureKind.REFUSED_KEY
+
+	if status >= 500:
+		return FailureKind.SERVER_ERROR
+
+	return FailureKind.BAD_ANSWER

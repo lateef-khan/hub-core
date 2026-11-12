@@ -28,12 +28,25 @@ Frappe's own Provider, API Key and Base URL fields are hidden: the Address Servi
 
 `geolocation/registry.py` `ask_in_order` is the one place that picks a service, for suggestions and for geocoding. It
 asks the first row that does the job. When that service does not answer (HTTP 402 or 429, which mean no credit or too
-many calls; a refused key; a server error; no network), it asks the next row with the same text.
+many calls; a refused key; a server error; a timeout; no network), it asks the next row with the same text.
 
-A service that failed is passed over for 10 minutes, so a person typing does not wait for it on every key. The System
-Managers get one Frappe notification for the outage, such as "Geoapify is out of credit. LocationIQ is in use."
-(`geolocation/outages.py`). It comes again only after the service has answered once more, or a day later if it never
-does. A row whose service does only one job is passed over for the other job.
+Each service has a circuit breaker ([pybreaker](https://github.com/danielfm/pybreaker), `geolocation/outages.py`), so a
+service that is down is passed over for 10 minutes and a person typing does not wait for it on every key:
+
+- It opens after 3 calls in a row that got no answer (a timeout, no network, a server error), or at once when the service
+  itself says no (out of credit, too many calls, a refused key). One call that fails now and then opens nothing.
+- Its state is in Frappe's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
+- After 10 minutes one call is let through. An answer closes the breaker; no answer opens it for 10 more minutes.
+
+When a breaker opens, the System Managers get one Frappe notification that says why, such as "Geoapify is out of credit.
+LocationIQ is in use." or "Geoapify did not answer in time. LocationIQ is in use.", with the service's own answer (for
+example "Geoapify answered HTTP 503") in its text. It is queued at once, so the rollback of a failed job or request does
+not drop it, and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. It
+comes again only after the service has answered once more, or a day later if it never does. A row whose service does only
+one job is passed over for the other job.
+
+Geolocation Settings refuses to save a row whose service needs an API key (Geoapify, LocationIQ, HERE) and has none: it
+could never answer, so it is no fallback (`geolocation/settings_check.py`).
 
 When every service fails, an address box is a plain text box, and nothing blocks a save or an order. An Address whose
 point could not be made is tried again (see below).
@@ -119,9 +132,13 @@ Each Address gets a **Map** section: `latitude` and `longitude` (named so that F
 - **Set by hand**: the point is kept when the text changes.
 
 A save whose postal text changed (`address_line1` to `country`) puts the Address in a merged job
-([Merged jobs](merged-jobs.md)), so a burst of saves makes no burst of jobs. When no service answers, the job tries 3
-times, then the Address goes to the Error Log. A daily job (`retry_missing_points`) asks again for each Address whose point
-is not made for its text yet; one the service could not place is not asked again for the same text.
+([Merged jobs](merged-jobs.md)), so a burst of saves makes no burst of jobs. A call to a service that times out, finds no
+network or gets a server error is made once more 2 seconds later. When no service answers, the merged job tries the
+Address again 1, 5 and 30 minutes later, then it goes to the Error Log. While every service's breaker is open, no service
+is asked: the Address is left as it is, spends none of its tries, and waits until the first breaker lets a call through.
+So one failure in the middle of **Geocode all addresses** leaves only that Address for later, and an outage leaves the
+rest waiting, not failed. A daily job (`retry_missing_points`) asks again for each Address whose point is not made for its
+text yet; one the service could not place is not asked again for the same text.
 
 The **Geocode all addresses** button asks for every Address that has no point for its text yet: for a site that turns
 geocoding on with Addresses already saved, or that changed its services. It runs in the background

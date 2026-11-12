@@ -14,6 +14,7 @@ import pytest
 import requests
 
 from hub_erp.geolocation.providers import geoapify, here, locationiq, nominatim
+from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
 
@@ -306,30 +307,39 @@ PROVIDERS = [nominatim.Nominatim, geoapify.Geoapify, here.Here, locationiq.Locat
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-@pytest.mark.parametrize("status", [402, 429])
-def test_a_quota_answer_is_an_out_of_credit_error_so_the_next_service_is_asked(get, provider, status):
+@pytest.mark.parametrize(
+	("status", "kind"),
+	[
+		(401, FailureKind.REFUSED_KEY),
+		(403, FailureKind.REFUSED_KEY),
+		(402, FailureKind.OUT_OF_CREDIT),
+		(429, FailureKind.RATE_LIMIT),
+		(500, FailureKind.SERVER_ERROR),
+		(503, FailureKind.SERVER_ERROR),
+	],
+)
+def test_a_failed_answer_is_an_error_that_says_what_kind_of_failure_it_is(get, provider, status, kind):
 	get.return_value = answer({}, status=status)
 
 	with pytest.raises(ServiceError) as raised:
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
 
-	assert raised.value.out_of_credit
+	assert raised.value.kind == kind
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-@pytest.mark.parametrize("status", [401, 403, 500])
-def test_a_refused_key_or_a_broken_server_is_an_error_but_not_out_of_credit(get, provider, status):
-	get.return_value = answer({}, status=status)
+@pytest.mark.parametrize(
+	("error", "kind"),
+	[
+		(requests.ConnectionError("no route to host"), FailureKind.NO_NETWORK),
+		(requests.ReadTimeout("read timed out"), FailureKind.TIMEOUT),
+		(requests.ConnectTimeout("connect timed out"), FailureKind.TIMEOUT),
+	],
+)
+def test_a_call_that_gets_no_answer_is_an_error_that_says_why(get, provider, error, kind):
+	get.side_effect = error
 
 	with pytest.raises(ServiceError) as raised:
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
 
-	assert not raised.value.out_of_credit
-
-
-@pytest.mark.parametrize("provider", PROVIDERS)
-def test_no_network_is_an_error(get, provider):
-	get.side_effect = requests.ConnectionError("no route to host")
-
-	with pytest.raises(ServiceError):
-		provider(SETTINGS).geocode("411 Woody Hayes Dr")
+	assert raised.value.kind == kind

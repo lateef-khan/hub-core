@@ -3,7 +3,9 @@
 
 Redis is a small in-memory stand-in with the commands the module uses. Frappe's queue is a list of the jobs it was asked to
 run: a test starts one by calling `run_pieces` with the arguments it was queued with, and fails one by calling the
-`on_failure` it was queued with, as RQ does.
+`on_failure` it was queued with, as RQ does. Frappe's scheduler is a test calling `move_due_keys` after moving the clock.
+
+The waits before a failed key's next try are the ones the captain chose: 1, 5 and 30 minutes.
 """
 
 from types import SimpleNamespace
@@ -22,6 +24,7 @@ class FakeRedis:
 		self.values = {}
 		self.lists = {}
 		self.hashes = {}
+		self.sorted = {}
 		self.dead = False
 		self.longest_read = 0
 		self.pushes = {}
@@ -79,11 +82,42 @@ class FakeRedis:
 	def hdel(self, name, field):
 		self.hashes.get(name, {}).pop(field, None)
 
+	def hset(self, name, field, value):
+		self.hashes.setdefault(name, {})[field.encode()] = value.encode()
+
+	def hgetall(self, name):
+		return dict(self.hashes.get(name, {}))
+
+	def zadd(self, name, mapping):
+		self.sorted.setdefault(name, {}).update({member.encode(): score for member, score in mapping.items()})
+
+	def zrangebyscore(self, name, low, high):
+		members = self.sorted.get(name, {})
+		return sorted((m for m, score in members.items() if score <= high), key=lambda m: members[m])
+
+	def zrem(self, name, *members):
+		for member in members:
+			self.sorted.get(name, {}).pop(member.encode(), None)
+
+
+class Clock:
+	"""The wall clock the waits are counted on, moved by the test."""
+
+	def __init__(self):
+		self.now = 1_000_000.0
+
+	def time(self):
+		return self.now
+
+	def monotonic(self):
+		return self.now
+
 
 class World:
 	"""Frappe's job queue as the module sees it: the jobs asked for, and the state each is in."""
 
 	def __init__(self):
+		self.clock = Clock()
 		self.redis = FakeRedis()
 		self.asked = []
 		self.state = {}
@@ -130,6 +164,14 @@ class World:
 		asked["on_failure"](job, self.redis, error, error(), None)
 		self.state[asked["job_id"]] = "failed"
 
+	def tick(self, minutes):
+		"""`minutes` go by, and Frappe's scheduler runs its every-minute event."""
+		self.clock.now += minutes * 60
+		module.move_due_keys()
+
+	def worked(self):
+		return [key for key, _notes in self.done]
+
 	def keys_left(self):
 		name = module._name(WORK, module.KEYS)
 		return [entry.decode() for entry in self.redis.lists.get(name, [])]
@@ -145,6 +187,7 @@ def world():
 		mock.patch.object(module, "get_queue_args", side_effect=lambda job: job.kwargs),
 		mock.patch.object(module, "truncate_failed_registry") as truncate,
 		mock.patch.object(module, "AbandonedJobError", AbandonedJobError),
+		mock.patch.object(module, "time", world.clock),
 	):
 		world.truncate = truncate
 		frappe.local = SimpleNamespace(site="site1")
@@ -282,39 +325,101 @@ def test_the_work_of_a_key_is_saved_before_the_next_key(world):
 	assert saved == [("K1", 0), ("K2", 1)]
 
 
-def test_a_failed_key_goes_to_the_end_and_is_tried_again(world):
+def test_a_failed_key_is_not_tried_again_in_the_same_run_but_a_minute_later(world):
 	module.run_soon(WORK, ["K1", "K2"], QUEUE)
 	world.failures = {"K1": 1}
 
 	world.run()
 
-	assert [key for key, _ in world.done] == ["K1", "K2", "K1"]
-	assert world.logged == []
+	assert world.worked() == ["K1", "K2"]
 	assert world.frappe.db.rollback.call_count == 1
 
+	world.tick(0.9)
 
-def test_a_key_that_fails_three_times_goes_to_the_error_log_once(world):
-	module.run_soon(WORK, ["K1", "K2"], QUEUE)
-	world.failures = {"K1": 99}
+	assert len(world.asked) == 1
 
+	world.tick(0.1)
 	world.run()
 
-	assert [key for key, _ in world.done] == ["K1", "K2", "K1", "K1"]
+	assert world.worked() == ["K1", "K2", "K1"]
+	assert world.logged == []
+	assert world.keys_left() == []
+
+
+def test_a_key_that_keeps_failing_waits_1_5_and_30_minutes_and_then_goes_to_the_error_log_once(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.failures = {"K1": 99}
+	world.run()
+
+	for minutes in (1, 5, 30):
+		started = len(world.asked)
+		world.tick(minutes - 0.1)
+		assert len(world.asked) == started
+		world.tick(0.1)
+		world.run()
+
+	assert world.worked() == ["K1", "K1", "K1", "K1"]
 	assert len(world.logged) == 1
 	assert "K1" in world.logged[0]["title"]
 	assert world.logged[0]["message"] == "K1\n\nthe traceback"
 	assert world.keys_left() == []
 
+	world.tick(60)
 
-def test_a_key_that_failed_twice_and_then_worked_is_not_logged(world):
+	assert len(world.asked) == 4
+
+
+def test_a_key_whose_work_says_try_later_waits_that_long_and_spends_no_try(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+	# More times than a key has tries.
+	later = {"K1": 4}
+
+	def try_later(key):
+		if later.get(key):
+			later[key] -= 1
+			raise module.TryLater(10 * 60)
+
+	world.on_work = try_later
+	world.run()
+	world.tick(9.9)
+
+	assert world.worked() == ["K1", "K2"]
+
+	for _ in range(4):
+		world.tick(10)
+		world.run()
+
+	assert world.worked().count("K1") == 5
+	assert world.logged == []
+	assert world.keys_left() == []
+
+
+def test_the_minute_event_queues_no_second_job_while_one_waits(world):
 	module.run_soon(WORK, ["K1"], QUEUE)
-	world.failures = {"K1": 2}
+	world.failures = {"K1": 1}
+	world.run()
+	module.run_soon(WORK, ["K2"], QUEUE)
+
+	world.tick(1)
+
+	assert len(world.asked) == 2
 
 	world.run()
 
-	assert len(world.done) == 3
-	assert world.logged == []
-	assert world.keys_left() == []
+	assert world.worked() == ["K1", "K2", "K1"]
+
+
+def test_a_key_asked_for_again_while_it_waits_is_worked_at_once_with_every_note_and_not_twice(world):
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-1")
+	world.failures = {"K1": 1}
+	world.run()
+
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-2")
+	world.run()
+	world.tick(60)
+
+	assert world.done == [("K1", ["PR-1"]), ("K1", ["PR-1", "PR-2"])]
+	assert len(world.asked) == 2
 
 
 def test_nothing_is_added_when_the_save_rolls_back(world):

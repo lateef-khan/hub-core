@@ -99,7 +99,11 @@ doc_events = {
 	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
 	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
-	"Geolocation Settings": {"on_update": "hub_erp.maps.tiles.clear_boot"},
+	# A service row that needs an API key and has none is refused (geolocation/settings_check.py).
+	"Geolocation Settings": {
+		"validate": "hub_erp.geolocation.settings_check.validate",
+		"on_update": "hub_erp.maps.tiles.clear_boot",
+	},
 	"Item Price": {
 		"on_update": "hub_erp.shop.catalog_rule.on_price_change",
 		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
@@ -465,8 +469,12 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 #
 # Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {
-	# Failed partner sends and cancels whose next try is due (shipping/partner_send.py).
-	"cron": {"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"]},
+	"cron": {
+		# Failed partner sends and cancels whose next try is due (shipping/partner_send.py).
+		"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"],
+		# The keys of a merged job whose wait for their next try is over (shared/merged_jobs.py).
+		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
+	},
 	"hourly": ["hub_erp.service.offer_rules.runner.expire_offers"],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",

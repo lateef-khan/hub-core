@@ -6,8 +6,11 @@ jobs and a provider that does not answer is tried again (shared/merged_jobs.py).
 `geocoded_hash` is the hash of the text the point belongs to, so a save that changes only the phone asks nothing. A point
 someone set by hand ("Set by hand") is never replaced.
 
-When no address service answers, the merged job tries 3 times and gives up; the daily `retry_missing_points` asks again
-for each Address whose point is not made for its text yet.
+When no address service answers, the merged job tries the Address again later, 4 times in all, and then gives up; the
+daily `retry_missing_points` asks again for each Address whose point is not made for its text yet. While every service is
+down (its circuit breaker is open, outages.py), no service is asked: the Address is left as it is, spends none of its
+tries, and waits until the first service may answer again, so an outage in the middle of "Geocode all addresses" does
+not fail the rest of the run.
 """
 
 import hashlib
@@ -16,7 +19,9 @@ import frappe
 
 from hub_erp.geolocation.geocoding.geocoder import geocode, has_geocoder
 from hub_erp.geolocation.settings import read_settings
+from hub_erp.geolocation.types.services_down import ServicesDown
 from hub_erp.shared import merged_jobs
+from hub_erp.shared.types.try_later import TryLater
 
 ADDRESS = "Address"
 TEXT_FIELDS = ("address_line1", "address_line2", "city", "county", "state", "pincode", "country")
@@ -69,7 +74,8 @@ def retry_missing_points() -> None:
 
 
 def geocode_address(key: str, notes: list[str]) -> None:
-	"""The merged job's work for one Address. When no service answers it raises, so the job tries the key again."""
+	"""The merged job's work for one Address. When no service answers it raises, so the job tries the key again; when
+	every service is down it raises `TryLater`, so the key waits and spends no try."""
 	row = frappe.db.get_value(ADDRESS, key, [*TEXT_FIELDS, "geocode_status", "geocoded_hash"], as_dict=True)
 	if not row or row.get("geocode_status") == SET_BY_HAND:
 		return
@@ -85,7 +91,11 @@ def geocode_address(key: str, notes: list[str]) -> None:
 	if not text or not has_geocoder():
 		return
 
-	point = geocode(text)
+	try:
+		point = geocode(text)
+	except ServicesDown as down:
+		raise TryLater(down.seconds) from down
+
 	frappe.db.set_value(
 		ADDRESS,
 		key,

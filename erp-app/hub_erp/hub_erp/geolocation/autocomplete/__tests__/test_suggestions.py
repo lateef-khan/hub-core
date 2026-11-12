@@ -11,12 +11,17 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+import time_machine
 
 from hub_erp.geolocation import outages, places, registry, settings
+from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.autocomplete import frappe_search, suggestions
 from hub_erp.geolocation.service import AddressService
+from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.service_error import ServiceError
+
+START = 1_800_000_000
 
 TACOMA = Place(
 	service="",
@@ -32,31 +37,6 @@ TACOMA = Place(
 	lat=47.25094496732003,
 	lng=-122.43941302945888,
 )
-
-
-class Cache:
-	"""Frappe's cache as the modules use it, in a dict."""
-
-	def __init__(self):
-		self.values = {}
-
-	def make_key(self, key):
-		return key
-
-	def get_value(self, key, expires=False):
-		return self.values.get(key)
-
-	def set_value(self, key, value, expires_in_sec=None):
-		self.values[key] = value
-
-	def set(self, key, value, ex=None, nx=False):
-		if nx and key in self.values:
-			return None
-		self.values[key] = value
-		return True
-
-	def delete_value(self, key):
-		self.values.pop(key, None)
 
 
 NOTHING = {"enabled": True, "answered": False, "places": [], "credit": None, "osm": False}
@@ -87,7 +67,7 @@ def site():
 		# name: the error the service raises.
 		failing={},
 		alerts=[],
-		cache=Cache(),
+		cache=FrappeCache(),
 		looked_up={},
 	)
 
@@ -119,6 +99,7 @@ def site():
 	frappe.get_hooks.return_value = {name: [name] for name in services}
 	frappe.get_attr.side_effect = lambda path: services[path]
 	frappe.cache = fake.cache
+	frappe._dict = dict
 	frappe.db.get_value.side_effect = lambda doctype, filters, field, cache=False: (
 		"United States" if filters == {"code": "us"} else None
 	)
@@ -130,12 +111,12 @@ def site():
 		mock.patch.object(suggestions, "frappe", frappe),
 		mock.patch.object(places, "frappe", frappe),
 		mock.patch.object(outages, "get_users_with_role", return_value=["admin@example.com"]),
-		mock.patch.object(
-			outages,
-			"enqueue_create_notification",
-			side_effect=lambda users, doc: fake.alerts.append((users, doc["subject"])),
-		),
+		time_machine.travel(START, tick=False) as clock,
 	):
+		frappe.enqueue.side_effect = lambda method, doc, users, **kwargs: fake.alerts.append(
+			(users, doc["subject"])
+		)
+		fake.clock = clock
 		yield fake
 
 
@@ -222,7 +203,7 @@ def test_with_autocompletion_off_there_are_no_suggestions_and_the_page_is_told_t
 
 
 def test_a_service_out_of_credit_hands_the_text_to_the_next_one_and_the_admins_get_one_alert(site):
-	site.failing["Geoapify"] = ServiceError("HTTP 402", out_of_credit=True)
+	site.failing["Geoapify"] = ServiceError("HTTP 402", FailureKind.OUT_OF_CREDIT)
 
 	found = suggestions.suggest("1313 Broad")
 
@@ -232,7 +213,7 @@ def test_a_service_out_of_credit_hands_the_text_to_the_next_one_and_the_admins_g
 
 
 def test_a_service_marked_down_is_passed_over_and_no_second_alert_comes(site):
-	site.failing["Geoapify"] = ServiceError("HTTP 429", out_of_credit=True)
+	site.failing["Geoapify"] = ServiceError("HTTP 429", FailureKind.RATE_LIMIT)
 
 	suggestions.suggest("1313 Broad")
 	suggestions.suggest("1313 Broadw")
@@ -242,43 +223,85 @@ def test_a_service_marked_down_is_passed_over_and_no_second_alert_comes(site):
 	assert len(site.alerts) == 1
 
 
-def test_a_service_still_down_after_its_time_out_is_asked_again_with_no_second_alert(site):
-	site.failing["Geoapify"] = ServiceError("HTTP 402", out_of_credit=True)
+def test_a_service_is_passed_over_for_10_minutes_and_then_asked_again_with_no_second_alert(site):
+	site.failing["Geoapify"] = ServiceError("HTTP 402", FailureKind.OUT_OF_CREDIT)
 	suggestions.suggest("1313 Broad")
 
-	site.cache.delete_value(f"{outages.DOWN}:Geoapify")
+	site.clock.shift(10 * 60 - 1)
+	suggestions.suggest("1313 Broad")
+	site.clock.shift(1)
 	suggestions.suggest("1313 Broad")
 
-	assert site.calls == ["Geoapify", "LocationIQ", "Geoapify", "LocationIQ"]
+	assert site.calls == ["Geoapify", "LocationIQ", "LocationIQ", "Geoapify", "LocationIQ"]
 	assert len(site.alerts) == 1
 
 
+def test_one_call_that_times_out_is_not_an_outage(site):
+	site.failing["Geoapify"] = ServiceError("ReadTimeout", FailureKind.TIMEOUT)
+	suggestions.suggest("1313 Broad")
+	del site.failing["Geoapify"]
+
+	found = suggestions.suggest("1313 Broad")
+
+	assert site.calls == ["Geoapify", "LocationIQ", "Geoapify"]
+	assert found["places"][0]["id"] == "Geoapify|5194bd"
+	assert site.alerts == []
+
+
+def test_a_service_that_keeps_timing_out_is_passed_over_and_the_alert_says_it_did_not_answer_in_time(site):
+	site.failing["Geoapify"] = ServiceError("ReadTimeout", FailureKind.TIMEOUT)
+
+	for _ in range(4):
+		suggestions.suggest("1313 Broad")
+
+	assert site.calls.count("Geoapify") == 3
+	assert site.alerts == [
+		(["admin@example.com"], "Geoapify did not answer in time. LocationIQ is in use."),
+	]
+
+
+def test_an_error_that_is_not_the_services_goes_to_the_caller_and_does_not_open_the_breaker(site):
+	site.failing["Geoapify"] = ValueError("could not convert string to float: 'n/a'")
+	for _ in range(3):
+		with pytest.raises(ValueError):
+			suggestions.suggest("1313 Broad")
+
+	del site.failing["Geoapify"]
+	found = suggestions.suggest("1313 Broad")
+
+	assert found["places"][0]["id"] == "Geoapify|5194bd"
+	assert site.alerts == []
+
+
 def test_a_service_that_answers_again_gets_a_new_alert_at_its_next_outage(site):
-	site.failing["Geoapify"] = ServiceError("no network")
+	site.failing["Geoapify"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 	suggestions.suggest("1313 Broad")
 
-	# Its time out is up, and it answers.
-	site.cache.delete_value(f"{outages.DOWN}:Geoapify")
+	# Its time is up, and it answers.
+	site.clock.shift(10 * 60)
 	del site.failing["Geoapify"]
 	suggestions.suggest("1313 Broad")
 
-	site.failing["Geoapify"] = ServiceError("no network")
+	site.failing["Geoapify"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 	suggestions.suggest("1313 Broad")
 
 	assert [subject for _users, subject in site.alerts] == [
-		"Geoapify is not answering. LocationIQ is in use.",
-		"Geoapify is not answering. LocationIQ is in use.",
+		"Geoapify refused its API key. LocationIQ is in use.",
+		"Geoapify refused its API key. LocationIQ is in use.",
 	]
 
 
 def test_when_every_service_fails_the_box_is_a_plain_text_box_and_the_admins_hear_of_it(site):
-	site.failing["Geoapify"] = ServiceError("HTTP 402", out_of_credit=True)
-	site.failing["LocationIQ"] = ServiceError("HTTP 401")
+	site.failing["Geoapify"] = ServiceError("HTTP 402", FailureKind.OUT_OF_CREDIT)
+	site.failing["LocationIQ"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 
 	assert suggestions.suggest("1313 Broad") == NOTHING
 	assert [subject for _users, subject in site.alerts] == [
 		"Geoapify is out of credit. LocationIQ is in use.",
-		"LocationIQ is not answering. No other address service is left, so address boxes are plain text boxes for now.",
+		(
+			"LocationIQ refused its API key. No other address service is left, so address boxes are plain text boxes for "
+			"now."
+		),
 	]
 
 
