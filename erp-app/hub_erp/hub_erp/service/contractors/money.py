@@ -4,7 +4,7 @@
 here makes or changes an order, an invoice or a payment.
 
 ERPNext's own portal rules decide what the person may read, and this file is the one place that calls them, so an
-ERPNext update that renames one breaks this file and no other (see docs/service/contractors.md):
+ERPNext update that renames one breaks this file and no other (see docs/service/contractor-money.md):
 
 - Which documents: `get_parents_for_user("Supplier")`, every Supplier whose Portal Users hold the person, contractor or
   not, since these pages replace ERPNext's for the person and must show what ERPNext showed. ERPNext's own list
