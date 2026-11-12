@@ -173,14 +173,11 @@ def tab_values(tab: QueueTab) -> dict:
 	}
 
 
-@frappe.whitelist()
 def point_tab_groups() -> list[dict]:
-	"""For the Sales Order list's layout menu (public/js/point_tab_menu.js): each point that has tabs, with its own tabs
-	in menu order. A tab is `name`, the layout's name, and `label`, what the menu row shows inside the point's submenu: the
-	tab's name without its "<point>: " start. A layout is a point's tab by its filters (`own_stage`), as in `sync_tabs`, so a
-	tab that staff changed, and every other layout, stays where it is."""
-	frappe.has_permission(SALES_ORDER, throw=True)
-
+	"""The layout menu groups of Sales Order (`layout_menu_groups` in hooks.py, `layout_menu/groups.py`): one group for each
+	point that has tabs, named after the point, with its own tabs in menu order. A tab is a layout `name` and the `label` its
+	row shows inside the submenu: the tab's name without its "<point>: " start. A layout is a point's tab by its filters
+	(`own_stage`), as in `sync_tabs`, so a tab that staff changed, and every other layout, stays where it is."""
 	layouts = sorted(shared_layouts(), key=lambda layout: layout.layout_order or 0)
 	groups = []
 	for point in frappe.get_all(
@@ -192,6 +189,6 @@ def point_tab_groups() -> list[dict]:
 			if own_stage(point, layout.filters) is not None
 		]
 		if tabs:
-			groups.append({"point": point, "tabs": tabs})
+			groups.append({"label": point, "layouts": tabs})
 
 	return groups

@@ -211,8 +211,8 @@ point makes no tab with the name of another shared layout, so it never makes a s
 **In the layout menu** (Sales Order list > the view menu > List), each point's tabs show as one submenu named after the
 point, with the stage as each row's name ("Ship queue" > "Awaiting payment"). Other shared layouts and a person's own
 layouts stay as rows. A layout is a point's tab by its filters, the same test as above, so a tab staff changed in Desk
-stays a plain row. This is one script (`public/js/point_tab_menu.js`) that wraps
-`frappe.views.ListViewSelect.prototype.get_layout_submenu`, and the server call `shipping/layouts.py` `point_tab_groups`.
+stays a plain row. Hub Core lists Sales Order in the `layout_menu_groups` hook, with `shipping/layouts.py`
+`point_tab_groups` as its function (see [Layout menu groups](layout-menu-groups.md)).
 
 ## Renaming a point
 

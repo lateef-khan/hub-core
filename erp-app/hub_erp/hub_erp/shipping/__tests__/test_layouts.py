@@ -300,8 +300,8 @@ def test_the_layout_menu_groups_each_points_own_tabs_in_menu_order_with_the_stag
 	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
 	module.sync_tabs("Counter", module.tab_rows("Counter", "Pickup", []), enabled=True)
 	groups = module.point_tab_groups()
-	assert [group["point"] for group in groups] == ["Ship queue", "Counter"]
-	assert groups[0]["tabs"] == [
+	assert [group["label"] for group in groups] == ["Ship queue", "Counter"]
+	assert groups[0]["layouts"] == [
 		{"name": "Ship queue: Awaiting payment", "label": "Awaiting payment"},
 		{"name": "Ship queue: Back ordered", "label": "Back ordered"},
 		{"name": "Ship queue: On hold", "label": "On hold"},
@@ -309,14 +309,14 @@ def test_the_layout_menu_groups_each_points_own_tabs_in_menu_order_with_the_stag
 		{"name": "Ship queue: Ready", "label": "Ready"},
 		{"name": "Ship queue: Shipped (7 days)", "label": "Shipped (7 days)"},
 	]
-	assert groups[1]["tabs"][-1] == {"name": "Counter: Collected (7 days)", "label": "Collected (7 days)"}
+	assert groups[1]["layouts"][-1] == {"name": "Counter: Collected (7 days)", "label": "Collected (7 days)"}
 
 
 def test_a_tab_with_a_name_staff_chose_is_labelled_with_that_name(site):
 	site["points"] = ["Ship queue"]
 	rows = [tab_row("Ready", "To pick")]
 	module.sync_tabs("Ship queue", module.tab_rows("Ship queue", "Ship", rows), enabled=True)
-	tabs = module.point_tab_groups()[0]["tabs"]
+	tabs = module.point_tab_groups()[0]["layouts"]
 	assert tabs[0] == {"name": "To pick", "label": "To pick"}
 
 
@@ -332,7 +332,7 @@ def test_the_layout_menu_leaves_out_other_layouts_and_tabs_staff_changed(site):
 		name for name, layout in site["layouts"].items() if layout["filter_name"] == "Ship queue: Ready"
 	)
 	site["layouts"][ready]["filters"] = json.dumps([["Sales Order", "customer", "=", "CUST-1"]])
-	names = [tab["name"] for tab in module.point_tab_groups()[0]["tabs"]]
+	names = [tab["name"] for tab in module.point_tab_groups()[0]["layouts"]]
 	assert "Drafts" not in names
 	assert "Ship queue: Ready" not in names
 	assert len(names) == 5

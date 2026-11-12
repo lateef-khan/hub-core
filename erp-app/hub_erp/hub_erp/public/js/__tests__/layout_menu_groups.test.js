@@ -3,7 +3,13 @@ import { runDeskScript } from "./desk_script.js";
 
 // Frappe's view switcher, with the layout submenu it builds for the List row: a function that gives the rows. The rows
 // have the shape of Frappe 16's `get_layout_menu_items` and `get_cross_view_layout_items`.
-function load({ doctype = "Sales Order", groups = [], rows, fails = false } = {}) {
+function load({
+	doctype = "Sales Order",
+	registered = ["Sales Order"],
+	groups = [],
+	rows,
+	fails = false,
+} = {}) {
 	const click = vi.fn();
 	const layout = (label, extra = {}) => ({
 		label,
@@ -37,8 +43,8 @@ function load({ doctype = "Sales Order", groups = [], rows, fails = false } = {}
 		}
 	}
 	const xcall = vi.fn(() => (fails ? Promise.reject(new Error("offline")) : Promise.resolve(groups)));
-	const loaded = runDeskScript("point_tab_menu.js", {
-		frappe: { views: { ListViewSelect }, xcall },
+	const loaded = runDeskScript("layout_menu_groups.js", {
+		frappe: { views: { ListViewSelect }, xcall, boot: { layout_menu_group_doctypes: registered } },
 	});
 	const submenu = new ListViewSelect().get_layout_submenu({});
 	return { ...loaded, submenu, items, click, xcall };
@@ -46,8 +52,8 @@ function load({ doctype = "Sales Order", groups = [], rows, fails = false } = {}
 
 const GROUPS = [
 	{
-		point: "Ship queue",
-		tabs: [
+		label: "Ship queue",
+		layouts: [
 			{ name: "Ship queue: Awaiting payment", label: "Awaiting payment" },
 			{ name: "Ship queue: Ready", label: "Ready" },
 		],
@@ -56,11 +62,13 @@ const GROUPS = [
 
 const labels = (rows) => rows.map((row) => row.label ?? row.group);
 
-describe("the Sales Order list's layout menu", () => {
+describe("a list's layout menu", () => {
 	it("shows each point's tabs in one submenu named after the point, with the stage as each row's label", async () => {
 		const { submenu, xcall } = load({ groups: GROUPS });
 		const items = await submenu();
-		expect(xcall).toHaveBeenCalledWith("hub_erp.shipping.layouts.point_tab_groups");
+		expect(xcall).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
+			doctype: "Sales Order",
+		});
 		const global = items.find((item) => item.group === "Global Layouts");
 		expect(labels(global.options)).toEqual(["Drafts", "Ship queue", "To Deliver", "Counter: Ready"]);
 		expect(labels(global.options[1].submenu)).toEqual(["Awaiting payment", "Ready"]);
@@ -87,8 +95,8 @@ describe("the Sales Order list's layout menu", () => {
 		const { submenu } = load({
 			groups: [
 				{
-					point: "Counter",
-					tabs: [{ name: "Counter: Ready", label: "Ready" }],
+					label: "Counter",
+					layouts: [{ name: "Counter: Ready", label: "Ready" }],
 				},
 				...GROUPS,
 			],
@@ -107,12 +115,18 @@ describe("the Sales Order list's layout menu", () => {
 		expect(await submenu()).toEqual(items);
 	});
 
-	it("does not touch the layout menu of another DocType, and does not ask for the groups", async () => {
-		const { submenu, items, xcall } = load({
-			doctype: "Task",
-			groups: GROUPS,
-		});
+	it("does not touch the layout menu of a DocType no app lists, and does not ask for the groups", async () => {
+		const { submenu, items, xcall } = load({ doctype: "Task", groups: GROUPS });
 		expect(await submenu()).toEqual(items);
 		expect(xcall).not.toHaveBeenCalled();
+	});
+
+	it("groups the layouts of any DocType an app lists, asking for that DocType", async () => {
+		const { submenu, xcall } = load({ doctype: "Task", registered: ["Task"], groups: GROUPS });
+		const global = (await submenu()).find((item) => item.group === "Global Layouts");
+		expect(labels(global.options[1].submenu)).toEqual(["Awaiting payment", "Ready"]);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
+			doctype: "Task",
+		});
 	});
 });
