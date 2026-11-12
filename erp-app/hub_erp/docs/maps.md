@@ -258,8 +258,11 @@ Unit of Geolocation Settings, to one decimal. A click on its heading sorts by it
 office point has no distance. Distance does not rank the contractors and does not filter them out: the area a
 contractor serves stays its postal code prefixes and territories.
 
-A map above the grid shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance,
-and a Heat box.
+A map shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance, and a Heat box.
+On the Desk page it sits to the right of the list, as tall as the list, and the mouse on a row lights its pin as the mouse on
+a pin lights its row. A **Hide map** button above the list gives the list the whole width, and **Show map** brings the map
+back; the choice stays in the browser. Below 1100 px the map goes back above the list. In the Book visit dialog the map
+stays above the grid, with no buttons.
 A click on an office scrolls to its row and marks it; in the Book visit dialog it also picks that contractor.
 
 ## Navigate

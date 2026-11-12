@@ -1,8 +1,8 @@
 <template>
-	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
+	<div class="pe ce" :class="{ 'ce-split': split, 'ce-no-map': !showMap }" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
 			<MapPanel
-				v-if="mapPoints.length"
+				v-if="showMap"
 				class="ce-map"
 				:points="mapPoints"
 				:hovered="hovered"
@@ -11,6 +11,27 @@
 				@hover="(id) => (hovered = id)"
 			/>
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
+			<div v-if="split" class="ce-tools">
+				<div ref="columnsMenu" class="ce-columns">
+					<button type="button" class="btn btn-xs btn-default" :aria-expanded="columnsOpen" @click="columnsOpen = !columnsOpen">
+						{{ __("Columns") }} ▾
+					</button>
+					<div v-if="columnsOpen" class="ce-columns-menu" role="group" :aria-label="__('Columns')">
+						<label v-for="column in columns" :key="column.id" class="ce-column-choice">
+							<input
+								type="checkbox"
+								:checked="!prefs.hiddenColumns.includes(column.id)"
+								:disabled="column.id === FIRST_COLUMN"
+								@change="toggleColumn(column.id)"
+							/>
+							{{ column.header }}
+						</label>
+					</div>
+				</div>
+				<button v-if="mapPoints.length" type="button" class="btn btn-xs btn-default" @click="toggleMap">
+					{{ prefs.mapHidden ? __("Show map") : __("Hide map") }}
+				</button>
+			</div>
 			<VirtualList
 				ref="list"
 				class="pe-scroll"
@@ -153,7 +174,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import {
 	FlexRender,
@@ -172,6 +193,7 @@ import { nextPageParam } from "../virtual_list/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { pageKey } from "./grid_keys.js";
+import { loadPrefs, savePrefs } from "./layout_prefs.js";
 
 // `store` is shared with the page or the dialog that mounted the grid: their filter controls write `filters`, and the
 // dialog reads the pick (`picks`, a Map by supplier) for its Book visit button.
@@ -198,7 +220,33 @@ const CONTRACTOR = {
 	single,
 };
 
+// The Desk page puts the map beside the list. The Book visit dialog is too narrow for that, so it keeps the map above the grid.
+const split = !props.pickable;
+const FIRST_COLUMN = "supplier_name";
+const prefs = reactive(loadPrefs());
+const columnsOpen = ref(false);
+const columnsMenu = ref(null);
+
+function toggleMap() {
+	prefs.mapHidden = !prefs.mapHidden;
+	savePrefs({ ...prefs });
+}
+
+function toggleColumn(id) {
+	prefs.hiddenColumns = prefs.hiddenColumns.includes(id) ? prefs.hiddenColumns.filter((hidden) => hidden !== id) : [...prefs.hiddenColumns, id];
+	savePrefs({ ...prefs });
+}
+
+function closeColumns(event) {
+	if (columnsOpen.value && !columnsMenu.value?.contains(event.target)) columnsOpen.value = false;
+}
+
+onMounted(() => document.addEventListener("click", closeColumns));
+onBeforeUnmount(() => document.removeEventListener("click", closeColumns));
+
 const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature, columnResizingFeature });
+// The columns the office has not hidden. The page's own choice only: the dialog always shows its columns.
+const shownColumns = computed(() => (split ? props.columns.filter((column) => !prefs.hiddenColumns.includes(column.id)) : props.columns));
 const columnDefs = computed(() => [
 	...(props.pickable
 		? [
@@ -213,7 +261,7 @@ const columnDefs = computed(() => [
 				},
 			]
 		: []),
-	...props.columns.map((column) => ({
+	...shownColumns.value.map((column) => ({
 		id: column.id,
 		header: column.header,
 		size: column.size,
@@ -313,6 +361,7 @@ const focused = ref(null);
 // The contractor under the mouse, on its row or its pin: both are lit. A row off screen is not drawn, so a pin lights its
 // row only when the row is on screen; the list does not scroll to it, as it would jump while the mouse crosses the map.
 const hovered = ref(null);
+const showMap = computed(() => mapPoints.value.length > 0 && !(split && prefs.mapHidden));
 const mapPoints = computed(() => {
 	const first = pages.value[0];
 	const points = [];
@@ -426,6 +475,102 @@ defineExpose({ query });
 	margin-bottom: var(--margin-sm);
 	border: 1px solid var(--border-color);
 	border-radius: var(--border-radius);
+}
+/* The Desk page: the status line across the top, the toolbar and the list on the left, the map on the right as tall as the list.
+   Below 1100px the map goes back above the list, as in the dialog. */
+.ce-split .pe-main {
+	display: grid;
+	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+	grid-template-rows: auto auto 1fr;
+	grid-template-areas:
+		"status status"
+		"tools map"
+		"list map";
+	column-gap: var(--margin-md);
+}
+.ce-split.ce-no-map .pe-main {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas:
+		"status"
+		"tools"
+		"list";
+}
+.ce-split .pe-status {
+	grid-area: status;
+}
+.ce-tools {
+	grid-area: tools;
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: var(--margin-sm);
+}
+.ce-split .ce-map {
+	grid-area: map;
+	height: auto;
+	min-height: 320px;
+	margin-bottom: 0;
+}
+.ce-split .pe-scroll {
+	grid-area: list;
+	height: calc(100vh - 160px - var(--pe-tray-space, 0px));
+}
+.ce-columns {
+	position: relative;
+}
+.ce-columns-menu {
+	position: absolute;
+	right: 0;
+	top: 100%;
+	z-index: 20;
+	min-width: 200px;
+	max-height: 60vh;
+	overflow: auto;
+	padding: var(--padding-sm);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius);
+	box-shadow: var(--shadow-md);
+}
+.ce-column-choice {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	padding: 2px 0;
+	font-weight: normal;
+	white-space: nowrap;
+}
+/* The Contractor column stays in view while the other columns scroll sideways beside the map. */
+.ce-split .pe-tr {
+	--ce-row-bg: var(--fg-color);
+}
+.ce-split .pe-tr:hover,
+.ce-split .pe-tr.ce-hover {
+	--ce-row-bg: var(--subtle-fg, #f3f3f3);
+}
+.ce-split .pe-th:first-child,
+.ce-split .pe-td:first-child {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--ce-row-bg, var(--subtle-fg));
+}
+.ce-split .pe-tr.ce-focus .pe-td:first-child {
+	box-shadow: inset 3px 0 0 var(--orange-500, #f59e0b);
+}
+@media (max-width: 1100px) {
+	.ce-split .pe-main {
+		display: flex;
+		flex-direction: column;
+	}
+	.ce-split .ce-map {
+		height: 280px;
+		min-height: 0;
+	}
+	.ce-split .pe-scroll {
+		height: calc(100vh - 125px - var(--pe-tray-space, 0px));
+	}
 }
 /* In a dialog the grid is as tall as the dialog allows, not the page. */
 .ce-dialog .pe-scroll {
