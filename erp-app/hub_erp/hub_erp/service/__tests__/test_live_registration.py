@@ -1,6 +1,6 @@
 # License: MIT
 """Checks of Register a serial on a real ERPNext site: the Serial No and its coverage made in one step, a serial that
-exists with no owner taken over, and what is refused. They run as a person with the Service Agent's roles.
+exists with no owner taken over, and what is refused. They run as a person with the roles of a person who takes the call (see ROLES in test_live_send_items.py).
 
 They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):

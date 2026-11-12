@@ -32,7 +32,6 @@ from frappe.utils.global_search import search, sync_global_search
 from frappe.www.login import _generate_temporary_login_link
 
 from hub_erp.service.desk.apply import apply_service_desk
-from hub_erp.service.desk.role_profile import ROLE_PROFILE, ROLES
 
 COMPANY = "Test Company"
 CUSTOMER = "FD Customer"
@@ -118,10 +117,6 @@ class TestFrontDoorLive(IntegrationTestCase):
 		frappe.get_doc({"doctype": "Issue", "subject": "Belt slips", "customer": CUSTOMER}).insert()
 
 		self.assertEqual(get_result(card, []), before + 1)
-
-	def test_the_service_agent_profile_holds_the_four_roles(self):
-		roles = frappe.get_all("Has Role", filters={"parent": ROLE_PROFILE}, pluck="role")
-		self.assertCountEqual(roles, ROLES)
 
 	def test_a_customer_page_counts_its_units_and_a_unit_page_counts_its_cases(self):
 		customer = connections("Customer", CUSTOMER)
@@ -227,16 +222,6 @@ class TestSupportTeamPersonLive(FrappeAPITestCase):
 		response = self.get(_generate_temporary_login_link(email, 10))
 		self.assertEqual(response.status_code, 302)
 		return urlsplit(response.headers["Location"]).path
-
-	def test_a_support_team_person_opens_an_issue_without_an_error_and_registers_a_unit(self):
-		frappe.set_user(REP)
-		try:
-			self.assertTrue(frappe.has_permission("Support Settings", "read"))
-			frappe.get_doc(
-				{"doctype": "Serial No", "serial_no": "FD-UNIT-NEW", "item_code": ITEM, "company": COMPANY}
-			).insert()
-		finally:
-			frappe.set_user("Administrator")
 
 	def test_the_email_link_takes_a_support_team_person_to_the_service_desk(self):
 		self.assertEqual(self.landing(REP), "/desk/service-desk")

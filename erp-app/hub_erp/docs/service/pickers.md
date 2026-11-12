@@ -65,7 +65,7 @@ no value for any other field.
   ("Sold Through") when that is empty, and stays there. A serial of another customer that is not a dealer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
   refused.
 - The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
-  the Service Agent's roles have (see [What Support Team lacks in ERPNext](front-door.md)).
+  a company gives its service staff (see [Rights by screen](rights-by-screen.md)).
 - **Proof of purchase** is an optional Attach field. `register_serial` takes the file URL (`proof_of_purchase`) and points the File at the
   Warranty Coverage it made (`attached_to_doctype`, `attached_to_name`) with `document_type` "Proof of purchase" (see [Typed
   attachments](../typed-attachments.md#typed-attachments); when staff deleted or renamed that kind the File is attached with no kind); when the model gives no coverage the
