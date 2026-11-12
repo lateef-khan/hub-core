@@ -8,19 +8,22 @@ A service is an `AddressService` subclass built with `ServiceSettings`. It may s
 
 `ask_in_order` is the one place that picks the service, for suggestions and for geocoding alike: the first service in
 the Address services table that does the job is asked; one that does not answer (no credit, a refused key, no network)
-is marked down for a while and the next one is asked (outages.py).
+is passed over and the next one is asked, and its circuit breaker passes it over for a while (outages.py).
 """
 
 from collections.abc import Callable
+from functools import partial
 
 import frappe
 from frappe import _
+from pybreaker import CircuitBreakerError
 
 from hub_erp.geolocation import outages
 from hub_erp.geolocation.service import AddressService
 from hub_erp.geolocation.settings import read_settings
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
+from hub_erp.geolocation.types.services_down import ServicesDown
 
 HOOK = "hub_erp_address_services"
 
@@ -63,26 +66,34 @@ def in_order(job: str) -> list[tuple[str, AddressService]]:
 
 
 def ask_in_order[Answer](job: str, ask: Callable[[AddressService], Answer]) -> tuple[str, Answer]:
-	"""The name of the first service that answers, and its answer. A service marked down is passed over until its time
-	is up. Raises `ServiceError` when no service answers."""
+	"""The name of the first service that answers, and its answer. A service whose breaker is open is passed over until
+	its time is up. Raises `ServicesDown` when every service was passed over and none was asked, and `ServiceError` when
+	no service answered."""
 	services = in_order(job)
 	if not services:
 		raise ServiceError(_("No address service is set in Geolocation Settings."))
 
+	asked = False
 	for index, (name, service) in enumerate(services):
-		if outages.is_down(name):
-			continue
-
 		try:
-			answer = ask(service)
-		except ServiceError as error:
-			standby = next(
-				(other for other, _service in services[index + 1 :] if not outages.is_down(other)), ""
-			)
-			outages.went_down(name, error, standby)
+			answer = outages.ask(name, partial(ask, service), partial(standby, services[index + 1 :]))
+		except CircuitBreakerError:
+			continue
+		except ServiceError:
+			asked = True
 			continue
 
-		outages.answered(name)
 		return name, answer
 
+	if not asked:
+		raise ServicesDown(
+			_("Every address service is down for now."),
+			min(outages.seconds_left(name) for name, _service in services),
+		)
+
 	raise ServiceError(_("No address service answered."))
+
+
+def standby(rest: list[tuple[str, AddressService]]) -> str:
+	"""The first of `rest` whose breaker lets a call through: the service asked next."""
+	return next((name for name, _service in rest if not outages.seconds_left(name)), "")

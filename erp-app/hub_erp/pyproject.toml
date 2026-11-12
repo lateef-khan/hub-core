@@ -10,6 +10,8 @@ dynamic = ["version"]
 dependencies = [
     # Avalara's own AvaTax SDK, for the tax service's Avalara provider (hub_erp/tax_service/providers/avalara.py).
     "Avalara==26.10.1",
+    # The circuit breaker of the address services, with its state in Frappe's cache Redis (hub_erp/geolocation/outages.py).
+    "pybreaker==1.4.1",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +27,14 @@ test = [
     "pillow",
     # The phone number rules (hub_erp/shared/phone.py). Frappe installs it in a bench, so the app itself lists none.
     "phonenumbers~=9.0.23",
+    # One quick retry of an address service call (hub_erp/geolocation/geocoding/geocoder.py). Frappe installs it in a bench.
+    "tenacity~=9.1.2",
+    # Redis for the circuit breaker's storage. Frappe installs it in a bench.
+    "redis~=7.1.0",
+    # An in-memory Redis for the tests of the merged jobs and the circuit breaker.
+    "fakeredis~=2.40.0",
+    # Moves the clock in the tests of the circuit breaker, whose library reads the time itself.
+    "time-machine~=3.6.0",
 ]
 
 [build-system]

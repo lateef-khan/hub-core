@@ -15,7 +15,10 @@ a kind exist: 1 running and 1 waiting.
   requests is worked once with every note. A note that comes while its key is worked stays for the next pass. The work of
   a key is saved, and the key and the notes it was given leave their lists, only after the work is done, so a job that
   dies leaves its keys for the next job.
-- A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
+- A key that fails is not tried again in the same run. It waits, on a sorted set of its job scored by the time its
+  next try is due, 1, 5 and then 30 minutes, and the scheduler's every-minute event (`move_due_keys`) puts it back on the
+  list and starts the job the usual way. After 4 tries in all it goes to the Error Log. A key whose work raises
+  `TryLater` waits the time it names and spends no try (the services it needs are known to be down).
 - Two jobs of a kind never work at once: a job that finds another running (in RQ's own job state) leaves, and that one
   looks at the list again before it ends.
 - A job whose worker was killed hands the turn back and starts the job again for the keys left (`on_job_failed`, the
@@ -36,8 +39,13 @@ import frappe
 from frappe.utils.background_jobs import get_job, get_queue_args, get_redis_conn, truncate_failed_registry
 from rq.exceptions import AbandonedJobError
 
+from hub_erp.shared.types.try_later import TryLater
+
 PIECE = 200
-TRIES = 3
+# The waits before the 2nd, 3rd and 4th try of a key that failed. RQ's own delayed jobs never run on Frappe's workers
+# (they start no RQ scheduler), so the waiting keys are moved by Frappe's scheduler, every minute.
+WAITS_SECONDS = (60, 5 * 60, 30 * 60)
+TRIES = len(WAITS_SECONDS) + 1
 # One job runs this long at most. It stops starting new pieces at RUN_SECONDS and hands the rest to a new job.
 TIMEOUT_SECONDS = 3600
 RUN_SECONDS = 3000
@@ -52,6 +60,9 @@ NOTES_OF = "notes"
 TRIES_OF = "tries"
 WAITING = "waiting"
 RUNNING = "running"
+LATER = "later"
+# Per site: the jobs that have keys waiting, and the queue of each.
+LATER_QUEUES = "later_queues"
 
 QUEUED = "queued"
 STARTED = "started"
@@ -140,7 +151,7 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 			if not entries:
 				break
 
-			work_piece(redis, merged_job, work, entries)
+			work_piece(redis, merged_job, queue_name, work, entries)
 	finally:
 		release_turn(redis, merged_job, runner_id)
 
@@ -169,6 +180,21 @@ def on_job_failed(job, connection, *exc_info) -> None:
 		frappe.destroy()
 
 
+def move_due_keys() -> None:
+	"""Every minute (`scheduler_events`): puts each waiting key whose time is up back on its list, and starts its job."""
+	redis = get_redis_conn()
+	for job, queue in redis.hgetall(_site_name(LATER_QUEUES)).items():
+		job, queue = _text(job), _text(queue)
+		due = [_text(key) for key in redis.zrangebyscore(_name(job, LATER), "-inf", time.time())]
+		if not due:
+			continue
+
+		# Pushed before they leave the set, so a crash in between loses nothing.
+		redis.rpush(_name(job, KEYS), *due)
+		redis.zrem(_name(job, LATER), *due)
+		start_unless_one_waits(redis, job, queue)
+
+
 def start_again_if_keys_left(redis, job: str, queue: str) -> None:
 	# Keys a failed job left, or of a request that came after the last look and found the job still running.
 	if redis.llen(_name(job, KEYS)):
@@ -193,7 +219,7 @@ def release_turn(redis, job: str, runner_id: str) -> None:
 		redis.delete(_name(job, RUNNING))
 
 
-def work_piece(redis, job: str, work, entries: list[bytes]) -> None:
+def work_piece(redis, job: str, queue: str, work, entries: list[bytes]) -> None:
 	for key, copies in Counter(_text(entry) for entry in entries).items():
 		read = [_text(note) for note in redis.lrange(_notes(job, key), 0, -1)]
 		if not read:
@@ -204,18 +230,23 @@ def work_piece(redis, job: str, work, entries: list[bytes]) -> None:
 		try:
 			work(key, [note for note in dict.fromkeys(read) if note])
 			frappe.db.commit()
+		except TryLater as later:
+			frappe.db.rollback()
+			wait(redis, job, queue, key, later.seconds)
+			leave_list(redis, job, key, copies)
+			continue
 		except Exception:  # noqa: BLE001 - one failing key must not stop the others; the Error Log gets it
 			frappe.db.rollback()
-			failed(redis, job, key, len(read), copies, frappe.get_traceback())
+			failed(redis, job, queue, key, len(read), copies, frappe.get_traceback())
 			continue
 
 		done(redis, job, key, len(read), copies)
 
 
-def failed(redis, job: str, key: str, read: int, copies: int, traceback: str) -> None:
-	if redis.hincrby(_name(job, TRIES_OF), key, 1) < TRIES:
-		# Pushed before the old copies go, so a crash in between loses nothing. Its notes stay for the next try.
-		redis.rpush(_name(job, KEYS), key)
+def failed(redis, job: str, queue: str, key: str, read: int, copies: int, traceback: str) -> None:
+	tries = redis.hincrby(_name(job, TRIES_OF), key, 1)
+	if tries < TRIES:
+		wait(redis, job, queue, key, WAITS_SECONDS[tries - 1])
 		leave_list(redis, job, key, copies)
 		return
 
@@ -224,10 +255,19 @@ def failed(redis, job: str, key: str, read: int, copies: int, traceback: str) ->
 	done(redis, job, key, read, copies)
 
 
+def wait(redis, job: str, queue: str, key: str, seconds: float) -> None:
+	"""The key waits `seconds` before its next try. Set before the key leaves the list, so a crash in between loses
+	nothing. Its notes stay for the next try."""
+	redis.hset(_site_name(LATER_QUEUES), job, queue)
+	redis.zadd(_name(job, LATER), {key: time.time() + seconds})
+
+
 def done(redis, job: str, key: str, read: int, copies: int) -> None:
-	"""Takes the notes the work was given, and the copies of the key the piece read. A note that came since stays."""
+	"""Takes the notes the work was given, and the copies of the key the piece read. A note that came since stays. A key
+	that waited for a next try and was asked for again in the meantime waits no more."""
 	redis.ltrim(_notes(job, key), read, -1)
 	redis.hdel(_name(job, TRIES_OF), key)
+	redis.zrem(_name(job, LATER), key)
 	leave_list(redis, job, key, copies)
 
 
@@ -241,8 +281,12 @@ def _status(job_id: str) -> str | None:
 	return job.get_status() if job else None
 
 
+def _site_name(part: str) -> str:
+	return f"hub_erp:merged_job:{frappe.local.site}:{part}"
+
+
 def _name(job: str, part: str) -> str:
-	return f"hub_erp:merged_job:{frappe.local.site}:{job}:{part}"
+	return _site_name(f"{job}:{part}")
 
 
 def _notes(job: str, key: str) -> str:

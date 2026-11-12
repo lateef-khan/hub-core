@@ -10,6 +10,7 @@ URL = "https://geocode.search.hereapi.com/v1/geocode"
 class Here(AddressService):
 	attribution = "© HERE"
 	attribution_url = "https://www.here.com/"
+	needs_key = True
 
 	def geocode(self, text: str) -> Place | None:
 		params = {"q": text, "apiKey": self.settings.api_key, "limit": 1}
