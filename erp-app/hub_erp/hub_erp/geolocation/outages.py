@@ -47,6 +47,8 @@ def ask[Answer](name: str, call: Callable[[], Answer], standby: Callable[[], str
 		listeners=[alerts],
 		state_storage=storage(name),
 		name=name,
+		# Only a service that did not answer moves the breaker; any other error (a bug) goes on to the caller.
+		exclude=[lambda error: not isinstance(error, ServiceError)],
 		# The service's own error goes on, so the caller and the alert know why.
 		throw_new_error_on_trip=False,
 	)

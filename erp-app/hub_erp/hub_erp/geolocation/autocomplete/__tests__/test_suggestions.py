@@ -260,6 +260,19 @@ def test_a_service_that_keeps_timing_out_is_passed_over_and_the_alert_says_it_di
 	]
 
 
+def test_an_error_that_is_not_the_services_goes_to_the_caller_and_does_not_open_the_breaker(site):
+	site.failing["Geoapify"] = ValueError("could not convert string to float: 'n/a'")
+	for _ in range(3):
+		with pytest.raises(ValueError):
+			suggestions.suggest("1313 Broad")
+
+	del site.failing["Geoapify"]
+	found = suggestions.suggest("1313 Broad")
+
+	assert found["places"][0]["id"] == "Geoapify|5194bd"
+	assert site.alerts == []
+
+
 def test_a_service_that_answers_again_gets_a_new_alert_at_its_next_outage(site):
 	site.failing["Geoapify"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 	suggestions.suggest("1313 Broad")
