@@ -10,7 +10,8 @@ renderer (the `page_renderer` hook) is asked before Frappe's own renderers, so i
 already resolved. It is also asked for every address, so it checks the address first and reads the database only for these.
 
 A person who is no contractor user (a Supplier that is no contractor, a Customer, a guest) is not answered here: ERPNext's own
-list and page serve them as before, with ERPNext's own permission rules.
+list and page serve them as before, with ERPNext's own permission rules. A contractor user who is also on the Portal Users of a
+Supplier that is no contractor is answered here, and the pages list that Supplier's records too (`money.suppliers_of`).
 """
 
 import frappe

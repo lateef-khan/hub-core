@@ -27,12 +27,12 @@ person may not read, and one that is not there, say the same: this purchase orde
 
 			<section v-if="order.invoices.length" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-invoices>
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-6">{{ __("Purchase Invoices") }}</h2>
-				<RouterLink
+				<a
 					v-for="invoice in order.invoices"
 					:key="invoice"
-					:to="{ name: 'invoice', params: { name: invoice } }"
+					:href="`/purchase-invoices/${encodeURIComponent(invoice)}`"
 					class="block text-base font-medium text-ink-gray-9 hover:underline"
-				>{{ invoice }}</RouterLink>
+				>{{ invoice }}</a>
 			</section>
 
 			<section class="rounded-lg border border-outline-gray-2 bg-surface-base p-3">
@@ -54,7 +54,6 @@ person may not read, and one that is not there, say the same: this purchase orde
 <script setup>
 import { Alert, Badge, Button, Skeleton } from "frappe-ui";
 import { onMounted, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
 
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";

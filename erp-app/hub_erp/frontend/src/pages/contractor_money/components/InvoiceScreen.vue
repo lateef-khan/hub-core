@@ -24,7 +24,7 @@ same: this invoice is not available. -->
 				<a :href="`/field-service/${encodeURIComponent(invoice.job.task)}`" class="text-base font-medium text-ink-gray-9 hover:underline">{{ invoice.job.task }}</a>
 				<p v-if="invoice.job.customer_name" class="text-sm text-ink-gray-7">{{ invoice.job.customer_name }}</p>
 				<p v-if="invoice.job.unit" class="text-sm text-ink-gray-7">{{ invoice.job.unit }}</p>
-				<p class="text-sm text-ink-gray-6">{{ __("Purchase Order") }} <RouterLink :to="{ name: 'order', params: { name: invoice.job.purchase_order } }" class="hover:underline">{{ invoice.job.purchase_order }}</RouterLink></p>
+				<p class="text-sm text-ink-gray-6">{{ __("Purchase Order") }} <a :href="`/purchase-orders/${encodeURIComponent(invoice.job.purchase_order)}`" class="hover:underline">{{ invoice.job.purchase_order }}</a></p>
 			</section>
 
 			<section v-for="payment in invoice.payments" :key="payment.payment" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-payment>
@@ -52,7 +52,6 @@ same: this invoice is not available. -->
 <script setup>
 import { Alert, Badge, Button, Skeleton } from "frappe-ui";
 import { onMounted, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
 
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";

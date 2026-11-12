@@ -709,3 +709,34 @@ def test_an_order_that_erpnexts_own_rule_does_not_let_the_person_read_is_refused
 
 	with pytest.raises(Denied, match="This purchase order is not yours."):
 		module.get_order("PO-1")
+
+
+# A person on a contractor Supplier and on a Supplier that is no contractor
+
+
+def test_a_contractor_user_also_on_a_supplier_that_is_no_contractor_reads_that_suppliers_money_too(site):
+	"""The pages replace ERPNext's for the person, so they show what ERPNext showed: the orders and invoices of every
+	Supplier whose Portal Users hold them. Not A Contractor's lines have no job."""
+	site.tables["Purchase Order"].append(order("PO-9", supplier="Not A Contractor", day="2026-11-05"))
+	site.tables["Purchase Invoice"].append(invoice("PINV-8", supplier="Not A Contractor", day="2026-11-05"))
+	site.tables["Purchase Invoice Item"].append(
+		Row(parent="PINV-8", purchase_order="PO-9", item_name="Belt", qty=1, rate=175, amount=175, idx=1)
+	)
+	site.tables["Purchase Order Item"].append(
+		Row(parent="PO-9", item_name="Belt", qty=1, rate=145, amount=145, idx=1)
+	)
+
+	orders = module.my_orders()["orders"]
+	invoices = module.my_invoices("all", search="PINV-8")["invoices"]
+
+	assert names(orders) == ["PO-9", "PO-1"]
+	assert orders[0]["job"] is None
+	assert orders[1]["job"]["task"] == "T1"
+	assert [(row["name"], row["job"]) for row in invoices] == [("PINV-8", None)]
+	assert module.get_order("PO-9")["invoices"] == ["PINV-8"]
+	assert module.get_invoice("PINV-8")["job"] is None
+
+	with pytest.raises(Denied, match="This purchase order is not yours."):
+		module.get_order("PO-3")
+	with pytest.raises(Denied, match="This invoice is not yours."):
+		module.get_invoice("PINV-5")

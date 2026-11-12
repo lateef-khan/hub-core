@@ -83,19 +83,6 @@ describe("the page's app", () => {
 		expect(host.querySelector("h1").textContent).toBe("Purchase Orders");
 	});
 
-	it("goes from an order to the invoice that bills it and back with the router, with no page load", async () => {
-		mountApp("/purchase-orders/PO-00031");
-		await flushPromises();
-
-		host.querySelector("[data-invoices] a").click();
-		await flushPromises();
-		expect(host.querySelector("[data-head]").textContent).toContain("PINV-00082");
-
-		[...host.querySelectorAll("a")].find((link) => link.textContent.includes("PO-00031")).click();
-		await flushPromises();
-		expect(host.querySelector("[data-head]").textContent).toContain("PO-00031");
-	});
-
 	it("shows a red bar with Retry when the browser is offline, and reads the list again on Retry", async () => {
 		const { fake } = mountApp("/purchase-orders");
 		await flushPromises();

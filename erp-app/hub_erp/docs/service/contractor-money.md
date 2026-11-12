@@ -17,9 +17,9 @@ portal's header, side menu and footer, with the row marked), as [Field Service](
   and then renders the website page `www/contractor_money.html` (with `www/contractor_money.py`) under that address. It looks at the address first and reads the database only for these two, since Frappe asks it for
   every address. ERPNext's `website_redirects` and `website_path_resolver` hooks are not used: a redirect would change the address, and a path resolver would replace Frappe's for the whole site.
 - **The frame.** `contractor_money.py` sets `show_sidebar`, so the portal's side menu shows around the app; Frappe marks the row whose address is the page's exactly, and a small script in the page marks the row of the first part
-  of the address on the page of one record. The app (`frontend/src/pages/contractor_money/`) has no frame of its own but a red bar when the browser is offline. It uses the page's CSRF token and the shared request
+  of the address on the page of one record. A link from one row's page to the other's (an order's invoices, an invoice's Purchase Order) loads the page again, so the marked row and the title follow the address. The app (`frontend/src/pages/contractor_money/`) has no frame of its own but a red bar when the browser is offline. It uses the page's CSRF token and the shared request
   of Field Service (`field_service/lib/page_options.js`).
-- **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (ERPNext's status To Receive and Bill or To Bill, so a Closed or On Hold order is not listed there) and
+- **Purchase Orders** (`my_orders`): the submitted orders of the person's Suppliers, the newest first, in the tabs **To bill** (ERPNext's status To Receive and Bill or To Bill, so a Closed or On Hold order is not listed there) and
   **Billed**. A row has the order's number (a link), the job (customer and unit), the visit day, the amount, how much is billed, and a **PDF**. A draft and a cancelled order are not listed. The page for one order
   (`get_order`) has its status, amount, date and share billed, a job card (the job's number, a link to its Field Service screen, customer and unit), the Purchase Invoices that bill it (those the person may read), the lines and **Download PDF**.
 - **Purchase Invoices** (`my_invoices`, `invoice_totals`): the submitted invoices, the newest first, in the tabs **Not paid** (money owed), **Paid** and **All**. Above them three totals: what is **Not paid**, what is **Overdue**
@@ -32,11 +32,11 @@ portal's header, side menu and footer, with the row marked), as [Field Service](
   document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by its number.
 - **The PDF** is Frappe's print view, `/printview?doctype=...&name=...`, with no format named: it prints in the default print format of the document type (Customize Form / Print Format Builder, which the company already sets in
   ERPNext), else Standard. There is no setting for it. The print view asks ERPNext's own rule whether the person may read the document.
-- **Who may read what** is ERPNext's own portal rule, not a rule of Hub Core: `get_parents_for_user("Supplier")` names the Suppliers whose Portal Users hold the person (the lists keep those that are the person's
-  contractors), and one order or invoice must also pass `frappe.has_website_permission` (ERPNext's hook for Purchase Order and Purchase Invoice) and be submitted. Another company's order or invoice, a draft, and one that is not there all get the same refusal,
+- **Who may read what** is ERPNext's own portal rule, not a rule of Hub Core: `get_parents_for_user("Supplier")` names the Suppliers whose Portal Users hold the person, and the lists read all of them, contractor or not: the pages
+  replace ERPNext's for the person, so they show every record ERPNext showed. A person on a contractor Supplier and a Supplier that is no contractor sees both; a line of the other Supplier has no job and shows "-". One order or invoice must also pass `frappe.has_website_permission` (ERPNext's hook for Purchase Order and Purchase Invoice) and be submitted. Another company's order or invoice, a draft, and one that is not there all get the same refusal,
   "This invoice is not yours." or "This purchase order is not yours." ERPNext's own list (`get_transaction_list`) is not called: it sets the docstatus filter itself, so it lists drafts and cannot page a filtered list, and it returns only the fields of its own row.
 - **Paid on and the check no.** ERPNext has no portal rule for payments: **Payment Entry has no `has_website_permission`**, so a Supplier user cannot read one. `money.payments_of` is the one narrow read: the submitted Payment
-  Entries (type Pay) that reference an invoice of the person's contractors, with the date, the reference no. (the check no.) and the amount, read by the code without the person's right. It is
+  Entries (type Pay) that reference an invoice of the person's Suppliers, with the date, the reference no. (the check no.) and the amount, read by the code without the person's right. It is
   asked only for invoices the person may read (it checks again whatever it is given), and the other invoices a payment pays are named only when the person may read them too. A payment made with a **Journal Entry** is not
   read, so such an invoice shows only "Paid", and the total "Paid in the last 30 days" leaves it out.
 - **Draft invoices.** ERPNext still lets a Supplier make a draft invoice from its order on ERPNext's own `/purchase-orders` page (`make_purchase_invoice_from_portal`), which a contractor user no longer sees;
@@ -47,7 +47,7 @@ portal's header, side menu and footer, with the row marked), as [Field Service](
 
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend): `npm run build` makes `public/frontend/contractor_money/contractor_money.js` and `.css`.
 
-**Checking it.** `service/contractors/__tests__/test_money.py` (the five calls on a small fake database: own Supplier only, drafts hidden, an invoice or an order of no job, the payment read limited to readable invoices, a person with no
+**Checking it.** `service/contractors/__tests__/test_money.py` (the five calls on a small fake database: the person's own Suppliers only, a contractor Supplier and one that is no contractor both read, drafts hidden, an invoice or an order of no job, the payment read limited to readable invoices, a person with no
 contractor refused), `test_money_page.py` (which addresses and which people the renderer answers for) and `service/__tests__/test_contractor_money_page.py` (the website page's refusal and title) check the logic with Frappe mocked;
 `OrdersPage.test.js`, `OrderScreen.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `lib/money.test.js` and `main.test.js` check the screens. ERPNext's own functions are faked there, and the real ones run in the release
 prod-copy test. None of these run on a site.

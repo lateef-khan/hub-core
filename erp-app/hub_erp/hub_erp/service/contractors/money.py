@@ -6,9 +6,10 @@ here makes or changes an order, an invoice or a payment.
 ERPNext's own portal rules decide what the person may read, and this file is the one place that calls them, so an
 ERPNext update that renames one breaks this file and no other (see docs/service/contractors.md):
 
-- Which documents: `get_parents_for_user("Supplier")`, the Suppliers whose Portal Users hold the person, cut down to the
-  person's contractors. ERPNext's own list (`get_transaction_list`) reads the same Suppliers, but it ignores a filter on
-  docstatus (so it would list drafts) and keeps only the fields of its own row, so the lists here query by those Suppliers.
+- Which documents: `get_parents_for_user("Supplier")`, every Supplier whose Portal Users hold the person, contractor or
+  not, since these pages replace ERPNext's for the person and must show what ERPNext showed. ERPNext's own list
+  (`get_transaction_list`) reads the same Suppliers, but it ignores a filter on docstatus (so it would list drafts) and
+  keeps only the fields of its own row, so the lists here query by those Suppliers.
 - One document: `frappe.has_website_permission(doc)`, ERPNext's hook for Purchase Order and Purchase Invoice.
 - The PDF is Frappe's print view (`/printview`), which asks the same rule.
 
@@ -79,11 +80,11 @@ INVOICE_FIELDS = [
 
 
 def suppliers_of() -> list[str]:
-	"""The Suppliers whose money the caller may read: ERPNext's answer for the person, cut down to their contractors. A
-	person with no contractor is refused."""
-	companies = check_contractor()
+	"""The Suppliers whose money the caller may read: ERPNext's answer for the person, every Supplier whose Portal Users
+	hold them, contractor or not. A person with no contractor is refused."""
+	check_contractor()
 
-	return [name for name in get_parents_for_user("Supplier") if name in companies]
+	return get_parents_for_user("Supplier")
 
 
 def refuse_invoice() -> None:
@@ -183,7 +184,7 @@ def jobs_of(orders: list[str], suppliers: list[str]) -> dict[str, dict]:
 
 @frappe.whitelist()
 def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -> dict:
-	"""The submitted Purchase Orders of the caller's contractors, the newest first, a page at a time: the orders ERPNext
+	"""The submitted Purchase Orders of the caller's Suppliers, the newest first, a page at a time: the orders ERPNext
 	still has to bill (`to_bill`: status To Receive and Bill or To Bill, so not Closed or On Hold) or fully billed
 	(`billed`). `search` is an order's number or its job."""
 	suppliers = suppliers_of()
@@ -360,7 +361,7 @@ def last_payment(payments: list[dict]) -> dict | None:
 
 @frappe.whitelist()
 def my_invoices(tab: str = "not_paid", start: int = 0, search: str | None = None) -> dict:
-	"""The submitted Purchase Invoices of the caller's contractors, the newest first, a page at a time: the ones with money
+	"""The submitted Purchase Invoices of the caller's Suppliers, the newest first, a page at a time: the ones with money
 	owed (`not_paid`), the paid ones (`paid`) or all. A draft or cancelled invoice is not listed. `search` is an invoice's
 	number or its job."""
 	suppliers = suppliers_of()
