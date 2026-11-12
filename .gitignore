@@ -2,6 +2,7 @@
 bin/
 !desk-image/bin/
 !terminal-image/bin/
+!mail-image/bin/
 !rust/crates/phone/src/bin/
 node_modules/
 

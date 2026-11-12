@@ -2,7 +2,7 @@
 # Proves the open-webui app is up. Every check runs curl inside the Open WebUI container, because
 # in production no service has a port on the host. The hub program says what each of its features is
 # doing (/health): a running one is checked below, one that is off (a setting is missing) is named
-# and skipped, and one that cannot start is a failure. The Hub terminal is checked the same way.
+# and skipped, and one that cannot start is a failure. The Hub terminal and the mail server are checked the same way.
 #
 #   CHECK_API_KEY=<open webui administrator api key> hub/open-webui/check.sh <docker compose command>
 #
@@ -115,6 +115,18 @@ if is_running open-terminal; then
     if [ "$status" = 401 ] || [ "$status" = 403 ]; then pass "the Hub terminal refuses a call with no key ($status)"; else miss "the Hub terminal answered $status to a call with no key, expected 401"; fi
 else
     echo "OFF: the Hub terminal (OPENWEBUI_TERMINAL_ENABLED is not true, or OPENWEBUI_TERMINAL_API_KEY is not set)"
+fi
+
+# The Microsoft 365 mail server, when it is on: it answers /healthz, and refuses a call that has no key.
+# Nothing here reaches Microsoft.
+if is_running ms365-mail; then
+    mail=http://ms365-mail:8000
+    status="$(status_of GET "$mail/healthz")"
+    if [ "$status" = 200 ]; then pass "the mail server answers /healthz"; else miss "the mail server /healthz answered $status"; fi
+    status="$(status_of POST "$mail/mcp")"
+    if [ "$status" = 401 ]; then pass "the mail server refuses a call with no key (401)"; else miss "the mail server answered $status to a call with no key, expected 401"; fi
+else
+    echo "OFF: the mail server (OPENWEBUI_MAIL_ENABLED is not true, or a setting is empty: just open-webui up says which)"
 fi
 
 exit "$failed"

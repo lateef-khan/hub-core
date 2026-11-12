@@ -18,7 +18,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
 files-only images `hub-desk` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
-`hub_erp` Frappe app for its ERPNext image), `hub-terminal` and `hub-postgres`. So does the ops kit, the server tooling
+`hub_erp` Frappe app for its ERPNext image), `hub-terminal`, `hub-mail` and `hub-postgres`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
 `hub-*` image on GHCR.
