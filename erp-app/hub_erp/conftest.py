@@ -91,6 +91,7 @@ FRAPPE_MODULES = (
 	"frappe.www.login",
 	"frappe.desk",
 	"frappe.desk.reportview",
+	"frappe.desk.search",
 	"frappe.desk.doctype",
 	"frappe.desk.doctype.notification_log",
 	"frappe.desk.doctype.notification_log.notification_log",

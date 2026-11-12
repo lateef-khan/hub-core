@@ -1,9 +1,9 @@
 // License: MIT
 // The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens a search box that finds any serial
-// in ERPNext by its number (Frappe's own link search of Serial No, so a person sees what their rights allow, each with its model and
-// customer), and, next to it, the customer's registered serials with what each one's coverage says (the pills of coverage_pill.js).
-// "Pick" puts one on the case. "Register a serial" opens the Register dialog (register_serial.js) and shows only when the serial
-// typed in the search box is not in ERPNext yet, a brand-new unit. The customer's list is `hub_erp.service.customer_summary.get`.
+// by the start of its number (Frappe's link search of Serial No, which hooks.py `standard_queries` gives `serial_no_query`, so a person
+// sees what their rights allow, each with its model and customer), and, next to it, the customer's registered serials with what each
+// one's coverage says (the pills of coverage_pill.js). "Pick" puts one on the case. "Register a serial" opens the Register dialog
+// (register_serial.js) and shows only when the serial typed in the search box is not known yet, a brand-new unit. The customer's list is `hub_erp.service.customer_summary.get`.
 frappe.provide("hub_erp.service");
 
 // The rows of the list as HTML. `current` is the serial on the case: it says so and has no Pick button.
@@ -48,8 +48,9 @@ hub_erp.service.found_serial_rows = function (found, current) {
 		.join("");
 };
 
-// True when the serial typed is in none of the rows found: only then is it a brand-new unit to register. The rows hold the exact
-// match by name, as the top hits can leave it out. ERPNext names a serial without regard to case, so "t85-1" is the serial "T85-1".
+// True when the serial typed is in none of the rows found: only then is it a brand-new unit to register. The search lists the serial
+// that is exactly what was typed first, so the top rows hold it when it exists. A serial's name has no regard to case, so "t85-1" is
+// the serial "T85-1".
 hub_erp.service.is_new_serial = function (typed, found) {
 	const wanted = (typed || "").trim().toLowerCase();
 	return !!wanted && !found.some((row) => row.value.toLowerCase() === wanted);
@@ -81,15 +82,12 @@ hub_erp.service.pick_serial = function (frm) {
 			return offer_register(false);
 		}
 
-		const find = (args) => frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, ...args });
-
-		Promise.all([find({ filters: { name: typed }, page_length: 1 }), find({ page_length: 10 })]).then(([exact, top]) => {
+		frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }).then((found) => {
 			if (mine !== searching) return;
-			const found = exact.concat(top.filter((row) => !exact.some((hit) => hit.value === row.value)));
 			const fresh = hub_erp.service.is_new_serial(typed, found);
 			results.html(
 				hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
-					(fresh ? `<div class="text-muted">${__("{0} is not in ERPNext yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
+					(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
 			);
 			offer_register(fresh);
 		});
@@ -111,7 +109,6 @@ hub_erp.service.pick_serial = function (frm) {
 				fieldname: "search",
 				label: __("Find a serial"),
 				fieldtype: "Data",
-				description: __("Searches every serial in ERPNext, whoever owns it."),
 			},
 			{ fieldtype: "HTML", fieldname: "results" },
 			{ fieldtype: "Section Break" },
