@@ -556,8 +556,6 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
-	# Each fulfillment point's tabs as one submenu in the Sales Order list's layout menu (shipping/layouts.py).
-	"/assets/hub_erp/js/point_tab_menu.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
@@ -642,6 +640,8 @@ app_include_js = [
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
 	"item_explorer_bom_box.bundle.js",
+	# Each fulfillment point's tabs as one submenu in the Sales Order list's layout menu (shipping/layouts.py).
+	"/assets/hub_erp/js/point_tab_menu.js",
 ]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
