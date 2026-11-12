@@ -20,6 +20,10 @@ def site():
 		title_field="customer_name",
 		search_fields="customer_group",
 	)
+	site.metas["Warranty Coverage"] = Meta(
+		{"serial_no": "Link", "customer": "Link", "coverage_item": "Link"},
+		search_fields="serial_no,customer,coverage_item",
+	)
 	with site.serving(engine, link_query):
 		yield site
 
@@ -108,3 +112,13 @@ def test_a_doctype_with_no_rule_is_refused(site):
 		search("Item", "")
 
 	assert site.reads == []
+
+
+def test_a_coverage_is_found_by_its_number_then_by_the_start_of_its_serial_with_what_it_covers_shown(site):
+	site.add("Warranty Coverage", "WC-0001", serial_no="T85-1", customer="Jane", coverage_item="FRAME")
+	site.add("Warranty Coverage", "WC-0002", serial_no="WC-7", customer="Jane", coverage_item="MOTOR")
+	site.add("Warranty Coverage", "WC-0003", serial_no="E35-1", customer="T85 Gym", coverage_item="FRAME")
+
+	assert search("Warranty Coverage", "T85") == [("WC-0001", "T85-1", "Jane", "FRAME")]
+	assert [row[0] for row in search("Warranty Coverage", "WC")] == ["WC-0001", "WC-0002", "WC-0003"]
+	assert search("Warranty Coverage", "85-1") == []

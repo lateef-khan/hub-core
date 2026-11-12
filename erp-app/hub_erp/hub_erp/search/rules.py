@@ -12,8 +12,8 @@ from hub_erp.shared.company_hooks import hook_functions
 
 HOOK = "hub_erp_search_rules"
 
-# Each DocType below has an index on its name and on the fields named. Each is in Global Search (ERPNext's list, and
-# `global_search_doctypes` in hooks.py for RMA and Warranty Claim) and shows its name there.
+# Each DocType below has an index on its name and on the fields named. Each one found by `words` is in Global Search
+# (ERPNext's list, and `global_search_doctypes` in hooks.py for RMA and Warranty Claim) and shows its name there.
 HUB_CORE_RULES = (
 	# A serial is found by the start of its number only. The model and the customer are shown under it (`search_fields`).
 	SearchRule("Serial No"),
@@ -25,6 +25,9 @@ HUB_CORE_RULES = (
 	SearchRule("Sales Order", fields_prefix=("customer",), words=True),
 	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
 	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
+	# A coverage, by its number or the start of its serial. Its customer and coverage item are shown under it, not
+	# searched: the middle of a serial or a customer is no index's.
+	SearchRule("Warranty Coverage", fields_prefix=("serial_no",)),
 	# A visit, by its number, its unit, its customer or its claim, and by its customer's name through the Customer rule.
 	SearchRule(
 		"Task",

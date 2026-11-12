@@ -62,13 +62,15 @@ a newer one.
 | Delivery Note | yes | `customer` | yes | 1 |
 | Sales Invoice | yes | `customer` | yes | 1 |
 | Task | yes | `serial_no`, `customer`, `warranty_claim` | yes | 1 |
+| Warranty Coverage | yes | `serial_no` | – | 1 |
 
 A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`,
 at most 50 customers a search). Field Service, the contractor portal's job lists and the contractor's money pages search
 visits by this rule. The contractor's orders and invoices are found by the start of their number (`engine.number_filter`).
 
 Each field named has an index: ERPNext's own, or one `search/indexes.py` makes. A Serial No is not found by its model or its
-customer: those are shown under the number (its search fields), not searched.
+customer: those are shown under the number (its search fields), not searched. A Warranty Coverage is not found by its customer
+or its coverage item for the same reason; its `serial_no` and `customer` have an index in the DocType itself.
 
 A small table that does not grow with use (Supplier, Warehouse, Assignment Rule) needs no rule: Frappe's own search reads it in
 a few milliseconds. A rule is added where a measurement shows a cost, or where the table grows with use.
@@ -134,6 +136,7 @@ Measured on a production site in November 2026 (MariaDB 11.8, 468,537 Serial Nos
 | --- | --- | --- |
 | A Serial No box, "Pick a serial" | 4.9 to 5.5 s: every field contains the text, sorted by relevance, the whole table read from disk | 0.8 to 2.0 ms: the number from its start, the primary key |
 | The Customer list's search box | 16 to 40 ms | the same parts, now from the engine |
+| A Warranty Coverage box (54,460 coverages) | 78 to 90 ms: every search field contains the text | not measured: the number and the serial from their start, both on an index |
 | Ctrl+K (Global Search) | 10 to 240 ms | – |
 
 The empty tables of that site (Task, Issue, Warranty Claim, RMA, the orders) were not timed. Their cost grows with use, which a

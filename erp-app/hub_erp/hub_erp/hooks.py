@@ -481,6 +481,7 @@ standard_queries = dict.fromkeys(
 		"Delivery Note",
 		"Sales Invoice",
 		"Task",
+		"Warranty Coverage",
 	),
 	"hub_erp.search.link_query.link_query",
 )
