@@ -27,7 +27,7 @@ function page(extra) {
 async function mountExplorer(answer, options = {}) {
 	window.frappe.xcall = vi.fn(async () => answer);
 	const host = document.body.appendChild(document.createElement("div"));
-	const grid = hub_erp.contractor_explorer.mount(host, { columns: COLUMNS, filters: options.filters || {}, pickable: !!options.pickable });
+	const grid = hub_erp.contractor_explorer.mount(host, { columns: options.columns || COLUMNS, filters: options.filters || {}, pickable: !!options.pickable });
 	await flushPromises();
 	await flushPromises();
 	return { host, grid };
@@ -75,6 +75,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	document.body.innerHTML = "";
+	localStorage.clear();
 });
 
 it("shows each contractor's distance in the unit of Geolocation Settings, and a blank one for a contractor with no office point", async () => {
@@ -139,4 +140,89 @@ it("draws no map when no row and no Near place has a point", async () => {
 	const { host } = await mountExplorer(page({ rows, total: 1, origin: null }));
 
 	expect(host.querySelector(".hub-map")).toBeNull();
+});
+
+const buttonOf = (host, text) => [...host.querySelectorAll("button")].find((button) => button.textContent.trim().startsWith(text));
+const headings = (host) => [...host.querySelectorAll(".pe-hrow:first-child .pe-th")].map((cell) => cell.textContent.trim());
+
+async function click(button) {
+	button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+	await flushPromises();
+}
+
+// The Desk page puts the map beside the list. The Book visit dialog is too narrow for that, so it keeps the map above.
+it("hides the map from the toolbar, and brings it back", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }));
+
+	await click(buttonOf(host, "Hide map"));
+	expect(host.querySelector(".hub-map")).toBeNull();
+
+	await click(buttonOf(host, "Show map"));
+	expect(host.querySelector(".hub-map")).not.toBeNull();
+});
+
+it("starts with the map hidden when the office hid it last time, and shows it when what was saved is unreadable", async () => {
+	const first = await mountExplorer(page({ origin: COSI }));
+	await click(buttonOf(first.host, "Hide map"));
+	first.grid.destroy();
+
+	const again = await mountExplorer(page({ origin: COSI }));
+	expect(again.host.querySelector(".hub-map")).toBeNull();
+	expect(buttonOf(again.host, "Show map")).toBeDefined();
+	again.grid.destroy();
+
+	localStorage.setItem("hub_erp.contractor_explorer.layout", "{not json");
+	const broken = await mountExplorer(page({ origin: COSI }));
+	expect(broken.host.querySelector(".hub-map")).not.toBeNull();
+});
+
+it("hides a column from the Columns menu, keeps the Contractor column, and remembers the choice", async () => {
+	const first = await mountExplorer(page({ origin: COSI }));
+	expect(headings(first.host)).toEqual(["Contractor", "Distance"]);
+
+	await click(buttonOf(first.host, "Columns"));
+	const choice = (host, label) => [...host.querySelectorAll(".ce-column-choice")].find((item) => item.textContent.trim() === label).querySelector("input");
+	expect(choice(first.host, "Contractor").disabled).toBe(true);
+
+	await click(choice(first.host, "Distance"));
+	expect(headings(first.host)).toEqual(["Contractor"]);
+	expect(rowOf(first.host, "Lab Contractor South").textContent).not.toContain("km");
+	first.grid.destroy();
+
+	const again = await mountExplorer(page({ origin: COSI }));
+	expect(headings(again.host)).toEqual(["Contractor"]);
+});
+
+it("drops a column's filter text and sort when the Columns menu hides it, so a hidden column never filters or sorts the list", async () => {
+	const columns = [...COLUMNS, { fieldname: "territories", label: "Territories", fieldtype: "Data", filterable: 1 }];
+	const { host } = await mountExplorer(page({ origin: COSI }), { columns });
+	window.frappe.xcall = vi.fn(async (_method, { filters, sort_by }) => {
+		const kept = filters.columns ? [SOUTH, WEST] : [SOUTH, WEST, UNPLACED];
+		const rows = sort_by ? [...kept].reverse() : kept;
+		return page({ origin: COSI, rows, total: rows.length });
+	});
+	const names = () => [...host.querySelectorAll(".pe-tr")].map((row) => row.querySelector(".pe-td").textContent.trim());
+
+	const box = host.querySelector('input[aria-label="Filter Territories"]');
+	box.value = "Ohio";
+	box.dispatchEvent(new Event("input"));
+	box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+	await click([...host.querySelectorAll(".pe-th")].find((cell) => cell.textContent.trim().startsWith("Distance")));
+	expect(names()).toEqual(["Lab Contractor West", "Lab Contractor South"]);
+
+	await click(buttonOf(host, "Columns"));
+	const choice = (label) => [...host.querySelectorAll(".ce-column-choice")].find((item) => item.textContent.trim() === label).querySelector("input");
+	await click(choice("Territories"));
+	await click(choice("Distance"));
+
+	expect(headings(host)).toEqual(["Contractor"]);
+	expect(names()).toEqual(["Lab Contractor South", "Lab Contractor West", "No Office Contractor"]);
+});
+
+it("keeps the map above the grid, with no toolbar, in the Book visit dialog", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }), { pickable: true });
+
+	expect(host.querySelector(".hub-map")).not.toBeNull();
+	expect(buttonOf(host, "Hide map")).toBeUndefined();
+	expect(buttonOf(host, "Columns")).toBeUndefined();
 });
