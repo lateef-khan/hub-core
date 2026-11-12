@@ -9,8 +9,9 @@
 const VISIT_API = "hub_erp.service.phone_visit";
 const CONTRACTOR_API = "hub_erp.service.contractors.portal";
 
-export function pageOptions(root = document, frappe = window.frappe, fetcher = (...args) => window.fetch(...args)) {
-	const boot = JSON.parse(root.getElementById("field-service-boot").textContent);
+// `bootId` is the id of the page's boot element: another website page that has no Field Service boot names its own (contractor_money).
+export function pageOptions(root = document, frappe = window.frappe, fetcher = (...args) => window.fetch(...args), bootId = "field-service-boot") {
+	const boot = JSON.parse(root.getElementById(bootId).textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
 	// `options.silent` is for a screen that says a refusal's sentence in place: the call must not open Frappe's own "Message" dialog
 	// with the same sentence. Every other refused call opens the dialog, as Frappe's `frappe.call` does, so the person reads the

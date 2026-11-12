@@ -3,6 +3,7 @@
 Apps that are built with frappe-ui (Desk pages, the website page Field Service, and parts of a Desk form) share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
 (`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first.
+`src/pages/contractor_money/` is a second website page: the Purchase Orders and Purchase Invoices of a contractor user, at ERPNext's own portal rows (see [Service: a contractor's Purchase Orders and Purchase Invoices](service/contractor-money.md)). It uses a few of Field Service's helpers (`field_service/lib/`).
 `src/pages/customer_360/` is not a page either: it is the summary at the top of the Customer form (see [Service: the Customer summary and search](service/customer-360.md#service-the-customer-summary-and-search)), mounted by `public/js/customer.js` with `mountPart`.
 `src/pages/address_suggestions/` is not a page either: it is the list of address suggestions under every Address Line 1 box,
 in the Desk and the shop (see [Maps: Address suggestions](maps.md#address-suggestions-geolocationautocomplete)), mounted by
@@ -51,7 +52,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 ## The shared list (a list that loads more as the user scrolls)
 
 One list is used by both builds: `hub_erp/public/js/virtual_list/VirtualList.vue`. It is under `public/js` and not in `frontend/` because
-the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab of Field Service, the Machines and History cards of the Customer summary) all use it, and
+the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab of Field Service, the Purchase Orders and Purchase Invoices pages of a contractor user, the Machines and History cards of the Customer summary) all use it, and
 Frappe's own Vue only reaches code under `public/js`. The frappe-ui build imports it through `src/shared/virtual_list.js`; `build.mjs`
 and `vitest.config.js` make it use this package's Vue and `@tanstack/vue-virtual` (`resolve.dedupe`), which `package.json` lists for that.
 The component uses nothing of Desk or frappe-ui.
@@ -81,4 +82,4 @@ To make a new list:
 The list also tells the caller which row is at the top of the screen (`top`, for example to write the place in the page address) and takes a
 `lookahead`, the number of rows before the last loaded row at which it asks for the next page (20 by default; a list of tall rows, like the shop's cards, asks for fewer).
 
-`Field Service`'s Done tab (`JobList.vue`) is the example of a page list and the Item Explorer (`ItemExplorer.vue`) of a grid.
+`Field Service`'s Done tab (`JobList.vue`) and the Purchase Orders and Purchase Invoices pages (`PagedRows.vue`) are the example of a page list and the Item Explorer (`ItemExplorer.vue`) of a grid.

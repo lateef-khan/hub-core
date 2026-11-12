@@ -83,6 +83,9 @@ FRAPPE_MODULES = (
 	"frappe.utils.user",
 	"frappe.utils.verified_command",
 	"frappe.website",
+	"frappe.website.page_renderers",
+	"frappe.website.page_renderers.base_renderer",
+	"frappe.website.page_renderers.template_page",
 	"frappe.website.utils",
 	"frappe.www",
 	"frappe.www.login",
@@ -141,6 +144,27 @@ if not _frappe_is_installed():
 	sys.modules["frappe.utils"].flt = lambda value, *_args, **_kwargs: float(value or 0)
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
+	# hub_erp's page renderer for the contractor money pages extends Frappe's, so the stand-ins must be classes. `TemplatePage`
+	# keeps what it is made with, so a test reads which page the renderer made and what it set on it.
+	sys.modules["frappe.website.page_renderers.base_renderer"].BaseRenderer = type(
+		"BaseRenderer",
+		(),
+		{
+			"__init__": lambda self, path=None, http_status_code=None: self.__dict__.update(
+				path=path.strip("/ "), http_status_code=http_status_code or 200
+			)
+		},
+	)
+	sys.modules["frappe.website.page_renderers.template_page"].TemplatePage = type(
+		"TemplatePage",
+		(),
+		{
+			"__init__": lambda self, path, http_status_code=None: self.__dict__.update(
+				path=path, http_status_code=http_status_code
+			),
+			"render": lambda self: f"rendered {self.path} as {self.http_status_code}",
+		},
+	)
 	# hub_erp's PayPal Settings class extends the payments app's, so the stand-in must be a class.
 	sys.modules["payments.payment_gateways.doctype.paypal_settings.paypal_settings"].PayPalSettings = type(
 		"PayPalSettings", (), {}
