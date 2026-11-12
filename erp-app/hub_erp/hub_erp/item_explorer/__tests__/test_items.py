@@ -6,6 +6,7 @@ import pytest
 
 from hub_erp.item_explorer import items as module
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.search.__tests__.fake_site import like
 
 
 def item(**values):
@@ -147,6 +148,16 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 		"limit": 20,
 		"distinct": True,
 	}
+
+
+def test_a_percent_sign_or_an_underscore_under_a_heading_is_matched_as_typed():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_list.return_value = []
+		module.list_items(None, {"item_code": "A_1", "item_name": "50%"}, [], "item_code", False, 0, 20)
+	[[*_code, code], [*_name, name]] = frappe.get_list.call_args.kwargs["filters"]
+
+	assert like("PART-A_1", code) and not like("PART-AB1", code)
+	assert like("Belt 50% off", name) and not like("Belt 500", name)
 
 
 def test_the_text_under_item_filters_the_code_and_the_text_under_item_name_filters_the_name():

@@ -9,6 +9,7 @@ import pytest
 
 from hub_erp.item_explorer import boms as module
 from hub_erp.item_explorer.types.bom_version import BomVersion
+from hub_erp.search.__tests__.fake_site import like
 
 
 @pytest.fixture(autouse=True)
@@ -98,6 +99,14 @@ def test_every_word_must_match_the_name_the_item_or_the_start_of_the_date():
 	assert params["word0"] == "%f63%" and params["start0"] == "f63%"
 	assert params["word1"] == "%2026-10%" and params["start1"] == "2026-10%"
 	assert (params["start"], params["page_len"]) == (20, 10)
+
+
+def test_a_percent_sign_or_an_underscore_in_a_word_is_matched_as_typed():
+	_found, call = search("F_3")
+	params = call.args[1]
+
+	assert like("BOM-F_3-001", params["word0"]) and not like("BOM-F63-001", params["word0"])
+	assert like("F_3 2026", params["start0"]) and not like("F63 2026", params["start0"])
 
 
 def test_the_search_keeps_to_the_boms_the_user_may_read():

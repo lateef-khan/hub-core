@@ -41,6 +41,7 @@ from frappe.utils import formatdate, getdate, nowdate
 from hub_erp.service import claims, coverage, rule, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
+from hub_erp.shared.like import like_contains
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
@@ -108,7 +109,7 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 	frappe.has_permission("Item", "read", throw=True)
 	params, conditions = {}, []
 	for index, word in enumerate((txt or "").split()):
-		params[f"word{index}"] = f"%{word}%"
+		params[f"word{index}"] = like_contains(word)
 		conditions.append(
 			f"AND (`tabItem`.name LIKE %(word{index})s OR `tabItem`.item_name LIKE %(word{index})s)"
 		)

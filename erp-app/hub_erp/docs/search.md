@@ -73,6 +73,19 @@ customer: those are shown under the number (its search fields), not searched.
 A small table that does not grow with use (Supplier, Warehouse, Assignment Rule) needs no rule: Frappe's own search reads it in
 a few milliseconds. A rule is added where a measurement shows a cost, or where the table grows with use.
 
+## Searches outside the rules
+
+A few searches read a small table, or match a value inside a list, and have no rule. Each escapes the text typed with
+`shared/like.py`, so a `%` or `_` is matched as typed:
+
+| Search | Where |
+| --- | --- |
+| The Item search of Register a serial | `service/registration.py` `registrable_items` |
+| The boxes under the Item Explorer's Item and Item Name headings | `item_explorer/items.py` |
+| The BOM picker | `item_explorer/boms.py` `search_boms` |
+| The Contractor Explorer's Assignment Rule filter (Frappe's search checks, `validate_and_sanitize_search_inputs`, too) | `service/contractors/api.py` `rule_query` |
+| The Installation Note lines of a serial | `service/installation.py` `latest_note` |
+
 ## Indexes
 
 `search/indexes.py` makes the indexes the rules and Hub Core's lookups read, on every install and migrate. It makes what is

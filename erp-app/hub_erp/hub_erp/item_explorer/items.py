@@ -10,6 +10,7 @@ import frappe
 from frappe.query_builder.functions import Count  # pyright: ignore[reportAttributeAccessIssue]  Count comes from pypika by star import
 
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.shared.like import like_contains
 
 ITEM = "Item"
 ITEM_FIELDS = [
@@ -88,7 +89,7 @@ def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) 
 		filters.append([ITEM, "item_group", "in", sorted(item_groups)])
 	for column, field in TEXT_COLUMNS.items():
 		if texts.get(column):
-			filters.append([ITEM, field, "like", f"%{texts[column]}%"])
+			filters.append([ITEM, field, "like", like_contains(texts[column])])
 	filters += item_filters
 	return {"filters": filters, "distinct": True}
 

@@ -7,6 +7,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service.contractors import api as module
 
 
@@ -58,3 +59,10 @@ def test_a_user_who_may_not_open_the_explorer_is_refused(site):
 		module.rule_query("Assignment Rule", "", "name", 0, 20, {})
 
 	site.frappe.get_all.assert_not_called()
+
+
+def test_an_underscore_in_the_search_is_matched_as_typed(site):
+	module.rule_query("Assignment Rule", "Zone_1", "name", 0, 20, {})
+
+	pattern = site.frappe.get_all.call_args.kwargs["filters"]["name"][1]
+	assert like("Austin Zone_1", pattern) and not like("Austin ZoneX1", pattern)

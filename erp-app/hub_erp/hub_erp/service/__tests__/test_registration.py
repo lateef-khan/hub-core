@@ -6,6 +6,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service import registration as module
 
 # Frappe's own lists of the field types that hold no value.
@@ -121,6 +122,19 @@ def test_the_first_page_reads_no_more_of_a_large_catalog_than_it_shows():
 	assert page == [(row.name, "Treadmill") for row in rows[:20]]
 	frappe.db.sql.assert_called_once()
 	assert frappe.db.sql.call_args.args[1]["limit"] == 20
+
+
+def test_a_percent_sign_or_an_underscore_in_the_item_search_is_matched_as_typed():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=""),
+	):
+		frappe.db.sql.return_value = []
+		module.registrable_items("Item", "50% A_1", "name", 0, 20)
+	params = frappe.db.sql.call_args.args[1]
+
+	assert like("Belt 50% off", params["word0"]) and not like("Belt 500", params["word0"])
+	assert like("PART-A_1", params["word1"]) and not like("PART-AB1", params["word1"])
 
 
 def test_a_new_serial_of_an_item_that_gives_no_warranty_is_refused():

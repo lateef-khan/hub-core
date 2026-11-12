@@ -6,6 +6,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service import installation as module
 
 
@@ -222,3 +223,15 @@ def test_a_record_typed_by_hand_is_never_cleared(site):
 	site.units = {"SN-1": {"customer": None, "warehouse": None, "installation_note": None}}
 	module.forget_if_moved("SN-1")
 	assert site.written == {}
+
+
+def test_the_note_lines_of_a_serial_with_an_underscore_are_read_by_the_serial_as_typed(site):
+	module.latest_note("SN_1", "MAT-INS-0", "Acme")
+
+	pattern = next(
+		call.kwargs["filters"]["serial_no"][1]
+		for call in site.frappe.get_all.call_args_list
+		if call.args[0] == "Installation Note Item"
+	)
+	assert like("SN-2\nSN_1", pattern)
+	assert not like("SNX1", pattern)

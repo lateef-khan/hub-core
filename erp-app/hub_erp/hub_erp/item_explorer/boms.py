@@ -14,6 +14,7 @@ from frappe import _
 from frappe.desk.reportview import get_match_cond
 
 from hub_erp.item_explorer.types.bom_version import BomVersion
+from hub_erp.shared.like import like_contains, like_prefix
 
 BOM = "BOM"
 SUBMITTED = 1
@@ -101,8 +102,8 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 					params[fieldname] = filters[fieldname]
 					conditions.append(f"AND `tabBOM`.{fieldname} = %({fieldname})s")
 	for index, word in enumerate((txt or "").split()):
-		params[f"word{index}"] = f"%{word}%"
-		params[f"start{index}"] = f"{word}%"
+		params[f"word{index}"] = like_contains(word)
+		params[f"start{index}"] = like_prefix(word)
 		conditions.append(WORD_CONDITION.format(index=index))
 	query = SEARCH_QUERY.format(conditions="\n\t".join(conditions), match_conditions=get_match_cond(BOM))
 	rows = frappe.db.sql(query, params, as_dict=True)
