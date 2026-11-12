@@ -27,7 +27,7 @@ function page(extra) {
 async function mountExplorer(answer, options = {}) {
 	window.frappe.xcall = vi.fn(async () => answer);
 	const host = document.body.appendChild(document.createElement("div"));
-	const grid = hub_erp.contractor_explorer.mount(host, { columns: COLUMNS, filters: options.filters || {}, pickable: !!options.pickable });
+	const grid = hub_erp.contractor_explorer.mount(host, { columns: options.columns || COLUMNS, filters: options.filters || {}, pickable: !!options.pickable });
 	await flushPromises();
 	await flushPromises();
 	return { host, grid };
@@ -191,6 +191,32 @@ it("hides a column from the Columns menu, keeps the Contractor column, and remem
 
 	const again = await mountExplorer(page({ origin: COSI }));
 	expect(headings(again.host)).toEqual(["Contractor"]);
+});
+
+it("drops a column's filter text and sort when the Columns menu hides it, so a hidden column never filters or sorts the list", async () => {
+	const columns = [...COLUMNS, { fieldname: "territories", label: "Territories", fieldtype: "Data", filterable: 1 }];
+	const { host } = await mountExplorer(page({ origin: COSI }), { columns });
+	window.frappe.xcall = vi.fn(async (_method, { filters, sort_by }) => {
+		const kept = filters.columns ? [SOUTH, WEST] : [SOUTH, WEST, UNPLACED];
+		const rows = sort_by ? [...kept].reverse() : kept;
+		return page({ origin: COSI, rows, total: rows.length });
+	});
+	const names = () => [...host.querySelectorAll(".pe-tr")].map((row) => row.querySelector(".pe-td").textContent.trim());
+
+	const box = host.querySelector('input[aria-label="Filter Territories"]');
+	box.value = "Ohio";
+	box.dispatchEvent(new Event("input"));
+	box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+	await click([...host.querySelectorAll(".pe-th")].find((cell) => cell.textContent.trim().startsWith("Distance")));
+	expect(names()).toEqual(["Lab Contractor West", "Lab Contractor South"]);
+
+	await click(buttonOf(host, "Columns"));
+	const choice = (label) => [...host.querySelectorAll(".ce-column-choice")].find((item) => item.textContent.trim() === label).querySelector("input");
+	await click(choice("Territories"));
+	await click(choice("Distance"));
+
+	expect(headings(host)).toEqual(["Contractor"]);
+	expect(names()).toEqual(["Lab Contractor South", "Lab Contractor West", "No Office Contractor"]);
 });
 
 it("keeps the map above the grid, with no toolbar, in the Book visit dialog", async () => {

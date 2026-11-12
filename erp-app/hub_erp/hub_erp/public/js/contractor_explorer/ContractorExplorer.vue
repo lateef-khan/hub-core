@@ -233,8 +233,17 @@ function toggleMap() {
 }
 
 function toggleColumn(id) {
-	prefs.hiddenColumns = prefs.hiddenColumns.includes(id) ? prefs.hiddenColumns.filter((hidden) => hidden !== id) : [...prefs.hiddenColumns, id];
+	const hiding = !prefs.hiddenColumns.includes(id);
+
+	prefs.hiddenColumns = hiding ? [...prefs.hiddenColumns, id] : prefs.hiddenColumns.filter((hidden) => hidden !== id);
 	savePrefs({ ...prefs });
+
+	if (!hiding) return;
+
+	delete typed[id];
+	sendTexts();
+	sendTexts.flush();
+	sorting.value = sorting.value.filter((sort) => sort.id !== id);
 }
 
 function closeColumns(event) {
