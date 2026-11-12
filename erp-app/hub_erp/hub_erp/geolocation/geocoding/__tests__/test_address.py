@@ -13,9 +13,9 @@ from hub_erp.geolocation import outages, registry, settings
 from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.geocoding import address, lookup
 from hub_erp.geolocation.service import AddressService
+from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.point import Point
-from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.shared.types.try_later import TryLater
 

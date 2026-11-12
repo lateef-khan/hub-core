@@ -123,7 +123,8 @@ def went_down(name: str, error: ServiceError, standby: str) -> None:
 			users=get_users_with_role(ADMIN_ROLE),
 			enqueue_after_commit=False,
 		)
-	except Exception:  # noqa: BLE001 - the call goes on to the next service; the next outage tries the alert again
+	except Exception:
+		# The call goes on to the next service; the next outage tries the alert again.
 		frappe.cache.delete_value(key)
 		logger.exception(f"The alert of {name} could not be queued")
 

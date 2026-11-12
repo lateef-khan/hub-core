@@ -17,8 +17,8 @@ from hub_erp.geolocation import outages, places, registry, settings
 from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.autocomplete import frappe_search, suggestions
 from hub_erp.geolocation.service import AddressService
-from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.failure_kind import FailureKind
+from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.service_error import ServiceError
 
 START = 1_800_000_000
@@ -298,8 +298,10 @@ def test_when_every_service_fails_the_box_is_a_plain_text_box_and_the_admins_hea
 	assert suggestions.suggest("1313 Broad") == NOTHING
 	assert [subject for _users, subject in site.alerts] == [
 		"Geoapify is out of credit. LocationIQ is in use.",
-		"LocationIQ refused its API key. No other address service is left, so address boxes are plain text boxes for "
-		"now.",
+		(
+			"LocationIQ refused its API key. No other address service is left, so address boxes are plain text boxes for "
+			"now."
+		),
 	]
 
 
