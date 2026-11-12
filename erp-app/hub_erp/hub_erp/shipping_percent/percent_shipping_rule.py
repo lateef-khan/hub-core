@@ -15,6 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 NET_TOTAL = "Net Total"
 
@@ -44,6 +45,9 @@ class PercentShippingRule:
 				)
 
 	def get_shipping_amount_from_rules(self, value):
+		# A cart emptied of its last item has no net total yet (None). ERPNext reads that as 0, so do the same.
+		value = flt(value)
+
 		band = matching_band(self.get("conditions"), value)
 
 		if band and (band.get("shipping_percent") or 0) > 0:
@@ -55,7 +59,7 @@ class PercentShippingRule:
 def matching_band(bands, value):
 	"""The band ERPNext's own lookup picks for `value`: the first with no To Value, or one that holds it."""
 	for band in bands:
-		if not band.to_value or (band.from_value or 0) <= value <= band.to_value:
+		if not band.to_value or flt(band.from_value) <= value <= flt(band.to_value):
 			return band
 
 	return None

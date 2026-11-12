@@ -137,6 +137,8 @@ if not _frappe_is_installed():
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
 	# `_("text")` gives the text back, so a test can read a message.
 	sys.modules["frappe"]._ = lambda text, *_args, **_kwargs: text
+	# `flt(value)` reads a blank or missing number as 0.0, as Frappe's does.
+	sys.modules["frappe.utils"].flt = lambda value, *_args, **_kwargs: float(value or 0)
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
 	# hub_erp's PayPal Settings class extends the payments app's, so the stand-in must be a class.
