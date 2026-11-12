@@ -14,8 +14,9 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
-- `can_take_over` says whether a serial that exists can be taken over, by the rule above (one helper, `_take_over_refusal`,
-  that `register_serial` uses too). The Pick window of a case asks it for the serial typed, to show "Register a serial".
+- `can_take_over_many` says which serials of a list exist and can be taken over, by the rule above (one helper,
+  `_take_over_refusal`, that `register_serial` uses too). The Pick window of a case asks it once for the rows a search found,
+  to show "Register" on each.
 - `unit_notes` is what the dialog shows of a serial as soon as it is typed, in the unit area before the Use: for a serial that
   exists, who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and "Shipped on", and a warning when the
   day bought is before it shipped (a warning only: a caller's dates are rough).
@@ -188,7 +189,7 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: s
 
 def _take_over_refusal(serial_no: str, unit, customer: str | None = None) -> str | None:
 	"""Why `unit` cannot be taken over by `customer`, else None. The one rule of a take-over, used by `_take_over` and
-	`can_take_over`: the unit is out of stock (no warehouse), and its owner is empty, a dealer, or `customer` itself.
+	`can_take_over_many`: the unit is out of stock (no warehouse), and its owner is empty, a dealer, or `customer` itself.
 	With no `customer`, any owner that is not a dealer refuses."""
 	if unit.warehouse:
 		return _("{0} is still in stock. Check the number.").format(serial_no)
@@ -200,21 +201,32 @@ def _take_over_refusal(serial_no: str, unit, customer: str | None = None) -> str
 
 
 @frappe.whitelist()
-def can_take_over(serial_no: str) -> bool:
-	"""Whether the serial exists, the person may change it, and a customer can take it over (`_take_over_refusal`): out of
-	stock, with no owner or a dealer as owner. The Pick window asks it for the serial typed, to show "Register a serial"."""
-	frappe.has_permission(SERIAL_NO, "create", throw=True)
+def can_take_over_many(serial_nos: str | list[str]) -> list[str]:
+	"""The serials of `serial_nos` that exist, that the person may change, and that a customer can take over
+	(`_take_over_refusal`): out of stock, with no owner or a dealer as owner. The Pick window asks it once for the rows a
+	search found, to show "Register" on each. A person who may not make a Serial No gets none, never an error."""
+	if not frappe.has_permission(SERIAL_NO, "create"):
+		return []
 
-	serial_no = (serial_no or "").strip()
-	if not serial_no or not frappe.db.exists(SERIAL_NO, serial_no):
-		return False
+	wanted = [
+		name.strip() for name in frappe.parse_json(serial_nos) or [] if isinstance(name, str) and name.strip()
+	]
+	if not wanted:
+		return []
 
-	if not frappe.has_permission(SERIAL_NO, "write", serial_no):
-		return False
+	units = frappe.get_all(
+		SERIAL_NO,
+		filters={"name": ["in", wanted]},
+		fields=["name", "warehouse", "customer"],
+		ignore_permissions=True,
+	)
 
-	unit = frappe.db.get_value(SERIAL_NO, serial_no, ["warehouse", "customer"], as_dict=True)
-
-	return _take_over_refusal(serial_no, unit) is None
+	return [
+		unit.name
+		for unit in units
+		if frappe.has_permission(SERIAL_NO, "write", unit.name)
+		and _take_over_refusal(unit.name, unit) is None
+	]
 
 
 def _sold_through(serial_no: str | None) -> tuple[str | None, date | None]:

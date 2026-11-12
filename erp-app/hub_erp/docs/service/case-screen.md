@@ -18,7 +18,7 @@ tells the truth. No ERPNext field is hidden or changed.
 - **Serial No picker.** The Issue's Serial No offers every serial that matches what is typed, with its model and customer under the number: a
   Serial No's customer is who bought it from the company (often a dealer), while the caller is often a gym or an end customer, so the case's
   customer is not a filter. The **Pick a serial** button (**Change serial** once there is one) opens a search of every serial (by the start of its number) and the customer's
-  registered serials with their coverage pills (`public/js/coverage_pill.js`); Register a serial shows for a serial that is not known yet, and for a known serial that a customer can take over (out of stock, with no owner or a dealer as owner) (see [Service: the pickers of the case](pickers.md#service-the-pickers-of-the-case)).
+  registered serials with their coverage pills (`public/js/coverage_pill.js`); Register a serial shows for a serial that is not known yet, and each row found has its own Register when a customer can take that serial over (out of stock, with no owner or a dealer as owner) (see [Service: the pickers of the case](pickers.md#service-the-pickers-of-the-case)).
 - **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the
   unit is there (`issue.js`, also for "Issue +" on a Serial No), and the server on save (`claims.fill_customer_from_unit`, `before_validate`).
   A unit with no owner leaves the customer empty.

@@ -3,8 +3,9 @@
 // by the start of its number (Frappe's link search of Serial No, which hooks.py `standard_queries` gives `serial_no_query`, so a person
 // sees what their rights allow, each with its model and customer), and, next to it, the customer's registered serials with what each
 // one's coverage says (the pills of coverage_pill.js). "Pick" puts one on the case. "Register a serial" opens the Register dialog
-// (register_serial.js) and shows when the serial typed in the search box is not known yet (a brand-new unit), or is known and a customer
-// can take it over (`hub_erp.service.registration.can_take_over`: out of stock, with no owner or a dealer as owner). The customer's list is `hub_erp.service.customer_summary.get`.
+// (register_serial.js) and shows when the serial typed in the search box is not known yet (a brand-new unit). A row the search found
+// has its own "Register" when a customer can take it over (`hub_erp.service.registration.can_take_over_many`: out of stock, with no
+// owner or a dealer as owner). The customer's list is `hub_erp.service.customer_summary.get`.
 frappe.provide("hub_erp.service");
 
 // The rows of the list as HTML. `current` is the serial on the case: it says so and has no Pick button.
@@ -32,7 +33,8 @@ hub_erp.service.serial_rows = function (units, current) {
 
 // What the search found for the serial typed, as HTML. `found` are Frappe's link search rows (`value`, and `description` with the
 // Serial No's search fields: model and customer). `current` is the serial on the case: it says so and has no Pick button.
-hub_erp.service.found_serial_rows = function (found, current) {
+// `takeable` holds the serials a customer can take over: each has a Register button too.
+hub_erp.service.found_serial_rows = function (found, current, takeable = []) {
 	return found
 		.map((row) => {
 			const serial = frappe.utils.escape_html(row.value);
@@ -41,9 +43,12 @@ hub_erp.service.found_serial_rows = function (found, current) {
 				row.value === current
 					? `<span class="indicator-pill blue">${__("This case")}</span>`
 					: `<button class="btn btn-xs btn-default" data-serial="${serial}">${__("Pick")}</button>`;
+			const register = takeable.includes(row.value)
+				? `<button class="btn btn-xs btn-default" data-serial="${serial}" data-register="1">${__("Register")}</button>`
+				: "";
 			return (
 				`<div style="display:flex;align-items:center;gap:var(--margin-md);padding:var(--padding-sm) 0;border-bottom:1px solid var(--border-color)">` +
-				`<div style="flex:1"><b>${serial}</b> <span class="text-muted">${detail}</span></div>${action}</div>`
+				`<div style="flex:1"><b>${serial}</b> <span class="text-muted">${detail}</span></div>${register}${action}</div>`
 			);
 		})
 		.join("");
@@ -87,19 +92,28 @@ hub_erp.service.pick_serial = function (frm) {
 			if (mine !== searching) return;
 
 			const fresh = hub_erp.service.is_new_serial(typed, found);
-			results.html(
-				hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
-					(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
-			);
+			const show = (takeable) =>
+				results.html(
+					hub_erp.service.found_serial_rows(found, frm.doc.serial_no, takeable) +
+						(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
+				);
+			show([]);
 			offer_register(fresh);
-			if (fresh) return;
+			if (!found.length) return;
 
-			// The serial typed exists: the server says whether a customer can take it over. Only the latest search may show the answer.
-			return frappe.xcall("hub_erp.service.registration.can_take_over", { serial_no: typed }).then((can) => {
-				if (mine === searching) offer_register(!!can);
+			// One question for every row found. Only the latest search may show the answer.
+			const serial_nos = found.map((row) => row.value);
+			return frappe.xcall("hub_erp.service.registration.can_take_over_many", { serial_nos }).then((takeable) => {
+				if (mine === searching) show(takeable || []);
 			});
 		});
 	};
+	const register = (serial_no) =>
+		hub_erp.service.register_serial({
+			customer: dialog.get_value("customer"),
+			serial_no,
+			onDone: (registered, customer) => choose(registered.serial_no, customer),
+		});
 	const pick = (serial_no) => {
 		dialog.hide();
 
@@ -125,15 +139,14 @@ hub_erp.service.pick_serial = function (frm) {
 		],
 		primary_action_label: __("Register a serial"),
 		primary_action() {
-			hub_erp.service.register_serial({
-				customer: dialog.get_value("customer"),
-				serial_no: (dialog.get_value("search") || "").trim(),
-				onDone: (registered, customer) => choose(registered.serial_no, customer),
-			});
+			register((dialog.get_value("search") || "").trim());
 		},
 	});
 	dialog.fields_dict.list.$wrapper.on("click", "[data-serial]", (event) => choose(event.currentTarget.dataset.serial));
-	dialog.fields_dict.results.$wrapper.on("click", "[data-serial]", (event) => pick(event.currentTarget.dataset.serial));
+	dialog.fields_dict.results.$wrapper.on("click", "[data-serial]", (event) => {
+		const { serial, register: wants_register } = event.currentTarget.dataset;
+		return wants_register ? register(serial) : pick(serial);
+	});
 
 	dialog.show();
 	const search_soon = frappe.utils.debounce(search, 300);

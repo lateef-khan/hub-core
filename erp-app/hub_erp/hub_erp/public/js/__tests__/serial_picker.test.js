@@ -85,7 +85,7 @@ describe("a serial that is not known yet", () => {
 });
 
 describe("picking a serial", () => {
-	function open({ frm, units = UNITS, found = FOUND, takeable = false }) {
+	function open({ frm, units = UNITS, found = FOUND, takeable = [] }) {
 		const handlers = {};
 		const list = { html: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.click = handler)) };
 		const results = { html: vi.fn(), empty: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.pick = handler)) };
@@ -105,7 +105,7 @@ describe("picking a serial", () => {
 		});
 		const answers = {
 			"frappe.desk.search.search_link": () => found,
-			"hub_erp.service.registration.can_take_over": () => takeable,
+			"hub_erp.service.registration.can_take_over_many": () => takeable,
 		};
 		const xcall = vi.fn((method, args) => Promise.resolve(method in answers ? answers[method](args) : { units }));
 		const debounce = (fn) => fn;
@@ -210,52 +210,67 @@ describe("picking a serial", () => {
 		expect(service.register_serial.mock.calls[0][0]).toMatchObject({ customer: "Jane Alvarez", serial_no: "T85-KW-0777" });
 	});
 
-	it("does not offer Register a serial for a serial the search finds that cannot be taken over, such as one another customer owns", async () => {
+	it("does not offer Register a serial for a serial the search finds", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary, xcall } = open({ frm, takeable: false });
+		const { handlers, typed, primary } = open({ frm, takeable: ["T85-JA-0001"] });
 		typed.search = "T85-JA-0001";
 		await handlers.input();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.can_take_over", { serial_no: "T85-JA-0001" });
 	});
 
-	it("offers Register a serial for the serial typed when the search finds it and the server says it can be taken over", async () => {
-		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn().mockResolvedValue() };
-		const { handlers, typed, primary, dialog, service } = open({ frm, takeable: true });
-		typed.search = " t85-ja-0001 ";
-		await handlers.input();
-		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
-		dialog.config.primary_action();
-		expect(service.register_serial.mock.calls[0][0]).toMatchObject({ customer: "Jane Alvarez", serial_no: "t85-ja-0001" });
-	});
-
-	it("asks the server about the serial typed only, and not for a serial that is not known yet", async () => {
+	it("asks the server once which rows found can be taken over, and gives only those a Register button", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary, xcall } = open({ frm, found: FOUND, takeable: true });
+		const { handlers, typed, results, xcall } = open({ frm, takeable: ["T85-JA-0001"] });
 		typed.search = "T85-JA-00";
 		await handlers.input();
+		await vi.waitFor(() => expect(results.html.mock.calls.at(-1)[0]).toContain('data-register="1"'));
+		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toEqual([
+			["hub_erp.service.registration.can_take_over_many", { serial_nos: ["T85-JA-0001", "T85-JA-0010"] }],
+		]);
+		const html = results.html.mock.calls.at(-1)[0];
+		expect(html).toContain('data-serial="T85-JA-0001" data-register="1"');
+		expect(html).not.toContain('data-serial="T85-JA-0010" data-register="1"');
+	});
+
+	it("opens the Register dialog with a row's serial from its Register button, and puts it on the case", async () => {
+		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn().mockResolvedValue() };
+		const { handlers, service } = open({ frm });
+		handlers.pick({ currentTarget: { dataset: { serial: "T85-JA-0001", register: "1" } } });
+		const [{ customer, serial_no, onDone }] = service.register_serial.mock.calls[0];
+		expect({ customer, serial_no }).toEqual({ customer: "Jane Alvarez", serial_no: "T85-JA-0001" });
+		onDone({ serial_no: "T85-JA-0001" }, "Jane Alvarez");
+		await vi.waitFor(() => expect(frm.set_value).toHaveBeenCalledWith("serial_no", "T85-JA-0001"));
+	});
+
+	it("does not ask the server when the search finds nothing", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const { handlers, typed, primary, xcall } = open({ frm, found: [] });
+		typed.search = "T85-KW-0777";
+		await handlers.input();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
-		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over")).toHaveLength(0);
+		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toHaveLength(0);
 	});
 
 	it("drops the answer of an older search when a newer one has been typed", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary, xcall } = open({ frm, takeable: false });
+		const { handlers, typed, results, xcall } = open({ frm });
 		let release;
 		const held = new Promise((resolve) => (release = resolve));
 		const answer = xcall.getMockImplementation();
+		let asked = 0;
 		xcall.mockImplementation((method, args) =>
-			method === "hub_erp.service.registration.can_take_over" && args.serial_no === "T85-JA-0001" ? held : answer(method, args)
+			method === "hub_erp.service.registration.can_take_over_many" && ++asked === 1 ? held : answer(method, args)
 		);
 
 		typed.search = "T85-JA-0001";
 		await handlers.input();
 		typed.search = "T85-JA-0010";
 		await handlers.input();
-		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
-		release(true);
+		await vi.waitFor(() => expect(asked).toBe(2));
+		await new Promise((resolve) => setTimeout(resolve));
+		release(["T85-JA-0001"]);
 		await new Promise((resolve) => setTimeout(resolve));
 
-		expect(primary.toggle).toHaveBeenLastCalledWith(false);
+		expect(results.html.mock.calls.at(-1)[0]).not.toContain("data-register");
 	});
 });
