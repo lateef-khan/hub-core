@@ -72,15 +72,18 @@ describe("the Purchase Invoices page", () => {
 		expect(wrapper.get("li a").attributes("href")).toBe("/purchase-invoices/PINV-00091");
 	});
 
-	it("shows when and by which check a paid invoice was paid, and only Paid when it has neither", async () => {
+	// The green badge says Paid once; the line next to it says only when and by which check.
+	it("shows the Paid badge once, with when and by which check the invoice was paid, and the badge alone when the server has neither", async () => {
 		const paid = invoiceOf({ name: "PINV-00082", status: "Paid", outstanding_amount: 0, paid_on: "2026-10-30", check_no: "10233" });
 		const bare = invoiceOf({ name: "PINV-00070", status: "Paid", outstanding_amount: 0 });
 		const { wrapper } = await page({ my_invoices: { invoices: [paid, bare], has_more: false } }, "/purchase-invoices?tab=paid");
 
 		const [first, second] = wrapper.findAll("li").map((row) => row.text());
-		expect(first).toContain("Paid Oct 30, 2026 · check 10233");
-		expect(second).toContain("Paid");
+		expect(first.match(/Paid/g)).toHaveLength(1);
+		expect(first).toContain("Oct 30, 2026 · check 10233");
+		expect(second.match(/Paid/g)).toHaveLength(1);
 		expect(second).not.toContain("check");
+		expect(wrapper.findAll("[data-paid]")).toHaveLength(1);
 	});
 
 	it("shows a dash for an invoice that has no job", async () => {

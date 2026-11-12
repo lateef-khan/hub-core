@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { jobLabel, money, printUrl } from "./money.js";
+import { jobLabel, money, paidOn, printUrl } from "./money.js";
 
 describe("an amount", () => {
 	it("is written in its currency", () => {
@@ -30,5 +30,19 @@ describe("a job", () => {
 
 	it("is a dash when the money has no job", () => {
 		expect(jobLabel(null)).toBe("-");
+	});
+});
+
+describe("when an invoice was paid", () => {
+	it("is the day and the check, with no word Paid (the badge says it)", () => {
+		expect(paidOn({ paid_on: "2026-10-30", check_no: "10233" }, (text) => `day:${text}`)).toBe("day:2026-10-30 · check 10233");
+	});
+
+	it("is the day alone when the payment has no check no.", () => {
+		expect(paidOn({ paid_on: "2026-10-30", check_no: null }, (text) => `day:${text}`)).toBe("day:2026-10-30");
+	});
+
+	it("is empty when the server has no date, since a Journal Entry paid it", () => {
+		expect(paidOn({ paid_on: null, check_no: null }, () => "x")).toBe("");
 	});
 });

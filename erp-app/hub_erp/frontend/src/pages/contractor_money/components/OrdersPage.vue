@@ -28,7 +28,7 @@ are in the address. -->
 					<p v-if="item.job?.visit_day" class="text-sm text-ink-gray-6">{{ __("Visit") }} {{ dayLabel(item.job.visit_day) }}</p>
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-sm text-ink-gray-6">{{ Math.round(item.per_billed) }}% {{ __("billed") }}</span>
-						<a :href="printUrl('Purchase Order', item.name)" target="_blank" rel="noopener" class="text-sm font-medium text-ink-blue-3 hover:underline">{{ __("PDF") }}</a>
+						<a :href="printUrl('Purchase Order', item.name)" target="_blank" rel="noopener" class="text-sm font-medium text-ink-blue-8 hover:underline">{{ __("PDF") }}</a>
 					</div>
 				</div>
 			</template>

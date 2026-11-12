@@ -6,10 +6,10 @@ view). Read only. The tab and the search are in the address. -->
 <template>
 	<div class="space-y-3">
 		<h1 class="text-lg font-semibold text-ink-gray-9">{{ __("Purchase Invoices") }}</h1>
-		<dl v-if="totals" class="grid grid-cols-3 gap-2" data-totals>
-			<div v-for="total in totalRows" :key="total.label" class="rounded-lg border border-outline-gray-2 bg-surface-base p-2">
-				<dt class="text-xs text-ink-gray-6">{{ total.label }}</dt>
-				<dd class="text-base font-semibold text-ink-gray-9">{{ money(total.amount, totals.currency) }}</dd>
+		<dl v-if="totals" class="grid grid-cols-1 gap-2 sm:grid-cols-3" data-totals>
+			<div v-for="total in totalRows" :key="total.label" class="flex items-baseline justify-between gap-2 rounded-lg border border-outline-gray-2 bg-surface-base p-2 sm:block">
+				<dt class="whitespace-nowrap text-xs text-ink-gray-6">{{ total.label }}</dt>
+				<dd class="whitespace-nowrap text-base font-semibold text-ink-gray-9">{{ money(total.amount, totals.currency) }}</dd>
 			</div>
 		</dl>
 		<TextInput v-model="typed" type="search" :placeholder="__('Search invoice or job')" :aria-label="__('Search invoices')">
@@ -35,9 +35,9 @@ view). Read only. The tab and the search are in the address. -->
 					<div class="flex items-center justify-between gap-2">
 						<span class="flex items-center gap-2">
 							<Badge :theme="statusTheme(item)" :label="__(item.status)" />
-							<span v-if="item.status === 'Paid'" class="text-sm text-ink-gray-6" data-paid>{{ paidLabel(item, dayLabel) }}</span>
+							<span v-if="item.status === 'Paid' && paidOn(item, dayLabel)" class="text-sm text-ink-gray-6" data-paid>{{ paidOn(item, dayLabel) }}</span>
 						</span>
-						<a :href="printUrl('Purchase Invoice', item.name)" target="_blank" rel="noopener" class="text-sm font-medium text-ink-blue-3 hover:underline">{{ __("PDF") }}</a>
+						<a :href="printUrl('Purchase Invoice', item.name)" target="_blank" rel="noopener" class="text-sm font-medium text-ink-blue-8 hover:underline">{{ __("PDF") }}</a>
 					</div>
 				</div>
 			</template>
@@ -54,7 +54,7 @@ import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../../field_service/lib/context.js";
 import { useListQuery } from "../lib/list_query.js";
-import { jobLabel, money, moneyCall, paidLabel, printUrl } from "../lib/money.js";
+import { jobLabel, money, moneyCall, paidOn, printUrl } from "../lib/money.js";
 import { dayLabel } from "../../field_service/lib/visit.js";
 import PagedRows from "./PagedRows.vue";
 

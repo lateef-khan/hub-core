@@ -29,9 +29,11 @@ export function jobLabel(job) {
 	return [job.customer_name || job.task, job.unit].filter(Boolean).join(" · ");
 }
 
-// "Paid Oct 30, 2026 · check 10233", or "Paid" when the server has no date: a Journal Entry paid it.
-export function paidLabel(invoice, day) {
-	if (!invoice.paid_on) return __("Paid");
-	const paid = `${__("Paid")} ${day(invoice.paid_on)}`;
+// "Oct 30, 2026 · check 10233": when and by which check a paid invoice was paid. The word Paid is the row's badge, so it is not
+// repeated here. Empty when the server has no date: a Journal Entry paid it, and the badge stands alone.
+export function paidOn(invoice, day) {
+	if (!invoice.paid_on) return "";
+
+	const paid = day(invoice.paid_on);
 	return invoice.check_no ? `${paid} · ${__("check")} ${invoice.check_no}` : paid;
 }
