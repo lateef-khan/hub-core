@@ -79,7 +79,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   the same way: a contractor user lands on the portal at `/portal`, and a website user with no Supplier lands on `/me`. A contractor opens Field Service from the portal menu row (below).
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
   for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
-  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows (see
+  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages for a contractor user (see
   [A contractor's Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)).
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
   the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
@@ -92,7 +92,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
-  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; the contractor reads it in ERPNext's own
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; the contractor reads it on ERPNext's
   Purchase Orders row ([Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)). The job screen keeps hiding the customer once the job is finished.
 - **Offers** (`service/contractors/offer_portal.py`). The first tab, for a contractor user only (`?tab=offers`; anyone else's address opens Today). It lists the open offers
   of the person's companies, the soonest reply first (`my_offers`; Offered and before the reply time, so an answered, expired or withdrawn offer leaves the tab). Each shows the job
@@ -120,14 +120,9 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 
 ## A contractor's Purchase Orders and Invoices
 
-Field Service does not show a contractor's money. A contractor user reads their Purchase Orders and Purchase Invoices in ERPNext's own portal pages, from ERPNext's own **Purchase Orders** and
-**Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core ships no page, call or tab for them, and it changes neither row nor the role of either. ERPNext decides
-what the person may read: the documents of the Suppliers whose Portal Users hold them, with the role Supplier that ERPNext gives a person when they are added to a Supplier's Portal Users.
-
-- **What a contractor does not get.** ERPNext's pages have no link from a line to the job, no "paid on" date or check no., and no totals (Not paid, Overdue, Paid in the last 30 days). The office accepted
-  this when it chose ERPNext's own rows over a second pair of screens in Field Service.
-- **Draft invoices.** ERPNext still lets a Supplier make a draft invoice from its order on `/purchase-orders` (`make_purchase_invoice_from_portal`); the guard of
-  [the invoice](contractors.md#the-purchase-invoice) stays.
+Field Service does not show a contractor's money: it has no tab, call or screen for it, and a technician's views and the page's phone bar are as they were. A contractor user reads their Purchase Orders and Purchase Invoices from ERPNext's own
+**Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; for a contractor user the pages they open are Hub Core's own Vue pages,
+with the job of each line, the paid date and check no., the totals and the PDF. See [A contractor's Purchase Orders and Purchase Invoices](contractor-money.md).
 
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).
 

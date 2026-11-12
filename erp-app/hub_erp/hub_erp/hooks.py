@@ -569,6 +569,11 @@ website_route_rules = [
 	# Field Service (www/field_service.py): `/field-service` is the job list, `/field-service/<job>` one job.
 	{"from_route": "/field-service/<path:job>", "to_route": "field-service"},
 ]
+# ERPNext's Supplier rows "Purchase Orders" (`/purchase-orders`) and "Purchase Invoices" (`/purchase-invoices`) stay in the portal menu as
+# they are. For a contractor user the pages they open, and the page of one record under each, are Hub Core's Vue pages
+# (service/contractors/money_page.py). A route rule here would lose: ERPNext's rules for those addresses come first. A page renderer is
+# asked before Frappe's own, and answers only for a contractor user.
+page_renderer = ["hub_erp.service.contractors.money_page.ContractorMoneyPage"]
 web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css", "/assets/hub_erp/css/shop_grid.css"]
 # Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
 # translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).

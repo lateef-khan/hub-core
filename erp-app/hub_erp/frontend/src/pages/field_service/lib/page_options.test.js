@@ -16,6 +16,14 @@ describe("what the page gives the app", () => {
 		expect(options.boot).toEqual(boot);
 	});
 
+	it("reads the boot data from the element a page names, for a page that is not Field Service", () => {
+		const root = { getElementById: (id) => (id === "contractor-money-boot" ? { textContent: JSON.stringify({ user: "sam@acme.example" }) } : null) };
+
+		const options = pageOptions(root, frappeWith(), fetching(true, {}), "contractor-money-boot");
+
+		expect(options.user).toBe("sam@acme.example");
+	});
+
 	it("calls the visit API by its short name, and any other call by its own, as JSON with the page's CSRF token", async () => {
 		const fetcher = fetching(true, { message: "answer" });
 		const options = pageOptions(page(boot), frappeWith(), fetcher);
