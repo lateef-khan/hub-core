@@ -69,7 +69,7 @@ describe("the rows the search found", () => {
 	});
 });
 
-describe("a serial that is not in ERPNext yet", () => {
+describe("a serial that is not known yet", () => {
 	it("is a typed serial that none of the rows found is", () => {
 		expect(load().is_new_serial("T85-JA-9999", FOUND)).toBe(true);
 		expect(load().is_new_serial("T85-JA-00", FOUND)).toBe(true);
@@ -85,7 +85,7 @@ describe("a serial that is not in ERPNext yet", () => {
 });
 
 describe("picking a serial", () => {
-	function open({ frm, units = UNITS, found = FOUND, exact }) {
+	function open({ frm, units = UNITS, found = FOUND }) {
 		const handlers = {};
 		const list = { html: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.click = handler)) };
 		const results = { html: vi.fn(), empty: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.pick = handler)) };
@@ -103,10 +103,7 @@ describe("picking a serial", () => {
 			dialog.config = config;
 			return dialog;
 		});
-		const exactly = (args) => exact ?? found.filter((row) => row.value.toLowerCase() === args.filters.name.toLowerCase());
-		const xcall = vi.fn((method, args) =>
-			Promise.resolve(method !== "frappe.desk.search.search_link" ? { units } : args.filters ? exactly(args) : found)
-		);
+		const xcall = vi.fn((method) => Promise.resolve(method !== "frappe.desk.search.search_link" ? { units } : found));
 		const debounce = (fn) => fn;
 		const { hub_erp } = runDeskScript("serial_picker.js", {
 			// Desk's `__` fills {0}, {1}...
@@ -157,7 +154,7 @@ describe("picking a serial", () => {
 		expect(primary.hide).toHaveBeenCalled();
 	});
 
-	it("searches every serial of Serial No with the typed text, not only the customer's", async () => {
+	it("searches every serial of Serial No by the typed text, not only the customer's", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn() };
 		const { handlers, typed, xcall, results } = open({ frm });
 		typed.search = "T85-JA-0001";
@@ -170,20 +167,13 @@ describe("picking a serial", () => {
 		await vi.waitFor(() => expect(results.html.mock.calls.at(-1)[0]).toContain("PARAMOUNT SPORTS"));
 	});
 
-	it("does not offer Register a serial for a serial left out of the top hits, and lists it to pick", async () => {
+	it("asks the link search once for what is typed, as the serial typed comes first when there is one", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const longer = Array.from({ length: 10 }, (_, index) => ({ value: `T85-JA-0001${index}`, description: "" }));
-		const hit = { value: "T85-JA-0001", description: "Treadmill, PARAMOUNT SPORTS" };
-		const { handlers, typed, primary, xcall, results } = open({ frm, found: longer, exact: [hit] });
+		const { handlers, typed, primary, xcall, results } = open({ frm });
 		typed.search = "t85-ja-0001";
 		await handlers.input();
-		expect(xcall).toHaveBeenCalledWith("frappe.desk.search.search_link", {
-			doctype: "Serial No",
-			txt: "t85-ja-0001",
-			filters: { name: "t85-ja-0001" },
-			page_length: 1,
-		});
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
+		expect(xcall.mock.calls.filter(([method]) => method === "frappe.desk.search.search_link")).toHaveLength(1);
 		expect(results.html.mock.calls.at(-1)[0]).toContain('data-serial="T85-JA-0001"');
 	});
 
@@ -211,7 +201,7 @@ describe("picking a serial", () => {
 		typed.search = " T85-KW-0777 ";
 		await handlers.input();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
-		expect(results.html.mock.calls.at(-1)[0]).toContain("T85-KW-0777 is not in ERPNext yet.");
+		expect(results.html.mock.calls.at(-1)[0]).toContain("T85-KW-0777 is not a known serial yet.");
 		dialog.config.primary_action();
 		expect(service.register_serial.mock.calls[0][0]).toMatchObject({ customer: "Jane Alvarez", serial_no: "T85-KW-0777" });
 	});

@@ -75,3 +75,105 @@ def test_a_site_that_has_them_all_is_not_written(site):
 def test_a_site_without_the_serial_no_doctype_is_left_alone(site):
 	assert module.apply_serial_search() is False
 	assert site.writes == 0
+
+
+class Lookup:
+	"""The Serial No search of a site: what Frappe's `get_list` is asked, and the rows it gives back."""
+
+	def __init__(
+		self, search_fields="item_code,item_name,customer", valid=("item_code", "item_name", "customer")
+	):
+		self.rows = [("T85-1", "T85", "T85 Treadmill", "Jane")]
+		self.asked = None
+		self.search_fields = search_fields
+		self.valid = valid
+
+	def get_list(self, doctype, **kwargs):
+		self.asked = {"doctype": doctype, **kwargs}
+		return self.rows
+
+
+@pytest.fixture
+def lookup(request):
+	lookup = Lookup(**getattr(request, "param", {}))
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_list.side_effect = lookup.get_list
+		meta = frappe.get_meta.return_value
+		meta.search_fields = lookup.search_fields
+		meta.has_field.side_effect = lambda name: name in lookup.valid
+		yield lookup
+
+
+def find(txt, start=0, page_len=10, filters=None, **more):
+	return module.serial_no_query("Serial No", txt, "name", start, page_len, filters or {}, **more)
+
+
+def test_a_serial_is_found_by_the_start_of_its_number_in_name_order(lookup):
+	find("T85-")
+
+	assert lookup.asked["filters"] == [["Serial No", "name", "like", "T85-%"]]
+	assert lookup.asked["order_by"] == "name asc"
+
+
+def test_the_rows_show_the_model_and_the_customer_under_the_number(lookup):
+	assert find("T85") == [("T85-1", "T85", "T85 Treadmill", "Jane")]
+	assert lookup.asked["fields"] == ["name", "item_code", "item_name", "customer"]
+	assert lookup.asked["as_list"] is True
+
+
+def test_the_page_the_caller_asked_for_is_the_page_asked(lookup):
+	find("T85", start=20, page_len=5)
+
+	assert (lookup.asked["limit_start"], lookup.asked["limit_page_length"]) == (20, 5)
+
+
+def test_the_filters_of_the_caller_stay_with_the_start_of_the_number(lookup):
+	find("T85", filters={"customer": "Jane"})
+
+	assert lookup.asked["filters"] == [
+		["Serial No", "customer", "=", "Jane"],
+		["Serial No", "name", "like", "T85%"],
+	]
+
+
+def test_a_filter_list_of_the_caller_stays_too(lookup):
+	find("T85", filters=[["Serial No", "item_code", "in", ["T85", "E35"]]])
+
+	assert lookup.asked["filters"] == [
+		["Serial No", "item_code", "in", ["T85", "E35"]],
+		["Serial No", "name", "like", "T85%"],
+	]
+
+
+def test_a_percent_sign_typed_is_not_a_wildcard_that_makes_a_scan(lookup):
+	find("%58")
+
+	assert lookup.asked["filters"] == [["Serial No", "name", "like", "58%"]]
+
+
+def test_spaces_around_what_is_typed_do_not_count(lookup):
+	find("  T85 ")
+
+	assert lookup.asked["filters"] == [["Serial No", "name", "like", "T85%"]]
+
+
+def test_the_rights_of_the_person_are_the_ones_of_the_call(lookup):
+	find("T85", ignore_user_permissions=True, reference_doctype="Issue")
+
+	assert lookup.asked["ignore_user_permissions"] is True
+	assert lookup.asked["reference_doctype"] == "Issue"
+
+
+def test_the_rows_are_dicts_when_the_caller_asks_for_dicts(lookup):
+	find("T85", as_dict=True)
+
+	assert lookup.asked["as_list"] is False
+
+
+@pytest.mark.parametrize(
+	"lookup", [{"search_fields": "item_code, name, gone_field", "valid": ("item_code",)}], indirect=True
+)
+def test_a_search_field_the_site_took_out_or_does_not_have_is_not_asked_for(lookup):
+	find("T85")
+
+	assert lookup.asked["fields"] == ["name", "item_code"]

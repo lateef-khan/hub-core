@@ -459,6 +459,9 @@ after_migrate = [
 # Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
 
+# Every Serial No link search (the Serial No box of an Issue, "Pick a serial") finds a serial by the start of its number, which uses the primary key. Frappe's own search matches the text anywhere in four fields and reads the whole table (service/desk/serial_search.py).
+standard_queries = {"Serial No": "hub_erp.service.desk.serial_search.serial_no_query"}
+
 # The front door of the service side (service/desk/): the Service Desk Workspace, the Service Agent Role Profile, and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #
 # The case screen: a Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
