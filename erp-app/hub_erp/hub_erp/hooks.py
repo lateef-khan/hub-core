@@ -577,7 +577,16 @@ web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css", "/assets
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
 # The second one gives the Customer list the origin of Chatwoot's Desk, for its Dashboard App tab (service/chatwoot_tab.py).
-extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.service.chatwoot_tab.extend_boot"]
+extend_bootinfo = [
+	"hub_erp.external_apps.apps.extend_boot",
+	"hub_erp.service.chatwoot_tab.extend_boot",
+	"hub_erp.layout_menu.groups.extend_boot",
+]
+
+# The saved layouts of a DocType's list that its layout menu shows as submenus: a function for each DocType that returns
+# the groups (layout_menu/groups.py, docs/layout-menu-groups.md). Each fulfillment point's tabs are one submenu of the
+# Sales Order list.
+layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}
 
 # The Item Explorer (item_explorer/) lists parts with their stock. The BOM form's "Compare with previous version" button opens it in compare mode (`doctype_js` above).
 
@@ -640,6 +649,8 @@ app_include_js = [
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
 	"item_explorer_bom_box.bundle.js",
+	# Submenus in a list's layout menu, for the DocTypes listed in `layout_menu_groups` above (layout_menu/).
+	"/assets/hub_erp/js/layout_menu_groups.js",
 ]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.

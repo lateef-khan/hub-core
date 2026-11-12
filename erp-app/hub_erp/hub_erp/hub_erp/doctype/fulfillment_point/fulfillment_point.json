@@ -1,6 +1,6 @@
 {
  "actions": [],
- "allow_rename": 0,
+ "allow_rename": 1,
  "autoname": "field:point_name",
  "creation": "2026-11-11 09:00:00.000000",
  "doctype": "DocType",
@@ -20,7 +20,7 @@
  ],
  "fields": [
   {
-   "description": "The name staff see. Its tabs start with it: \"<name>: <stage>\".",
+   "description": "The name staff see. Its tabs start with it: \"<name>: <stage>\". Rename it from its title; its tabs follow.",
    "fieldname": "point_name",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -104,7 +104,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-12 09:00:00.000000",
+ "modified": "2026-11-13 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Fulfillment Point",

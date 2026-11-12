@@ -17,12 +17,13 @@ import json
 
 import frappe
 
-from hub_erp.shipping.fulfillment_points import POINT_FIELD
+from hub_erp.shipping.fulfillment_points import FULFILLMENT_POINT, POINT_FIELD
 from hub_erp.shipping.orders import LINE_SHIPPED_ON_FIELD, LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
 from hub_erp.shipping.stage import DONE_STAGES, STAGES, TYPE_STAGES
 from hub_erp.shipping.types.queue_tab import QueueTab
 
 LIST_FILTER = "List Filter"
+POINT_TAB = "Fulfillment Point Tab"
 
 
 def default_tab_name(point: str, stage: str) -> str:
@@ -121,6 +122,33 @@ def sync_tabs(point: str, rows, enabled: bool) -> None:
 		)
 
 
+def rename_tabs(old: str, new: str, rows, enabled: bool) -> None:
+	"""A point was renamed (Fulfillment Point `after_rename`; Frappe has already moved the lines and the other links to
+	`new`). The tabs of `old` filter on its name, so they are pointed at `new` first, or they would no longer be its tabs.
+	A tab name that starts with "<old>: " starts with "<new>: " now, in the Tabs table and on the layout; a name staff
+	chose stays. A tab that staff changed in Desk is theirs and is not touched."""
+	for layout in shared_layouts():
+		stage = own_stage(old, layout.filters)
+		if stage is not None:
+			frappe.db.set_value(LIST_FILTER, layout.name, {"filters": json.dumps(tab_filters(new, stage))})
+
+	renamed = []
+	for row in rows:
+		name = renamed_tab_name(old, new, row.get("tab_name"))
+
+		if name != row.get("tab_name"):
+			frappe.db.set_value(POINT_TAB, row.name, {"tab_name": name})
+
+		renamed.append({"stage": row.get("stage"), "tab_name": name, "show": row.get("show")})
+
+	sync_tabs(new, renamed, enabled)
+
+
+def renamed_tab_name(old: str, new: str, tab_name: str) -> str:
+	prefix = f"{old}: "
+	return f"{new}: {tab_name.removeprefix(prefix)}" if tab_name.startswith(prefix) else tab_name
+
+
 def remove_tabs(point: str) -> None:
 	"""Deletes the point's tabs: the point is gone."""
 	sync_tabs(point, [], enabled=False)
@@ -143,3 +171,24 @@ def tab_values(tab: QueueTab) -> dict:
 		"sort_order": tab.sort_order,
 		"layout_order": tab.layout_order,
 	}
+
+
+def point_tab_groups() -> list[dict]:
+	"""The layout menu groups of Sales Order (`layout_menu_groups` in hooks.py, `layout_menu/groups.py`): one group for each
+	point that has tabs, named after the point, with its own tabs in menu order. A tab is a layout `name` and the `label` its
+	row shows inside the submenu: the tab's name without its "<point>: " start. A layout is a point's tab by its filters
+	(`own_stage`), as in `sync_tabs`, so a tab that staff changed, and every other layout, stays where it is."""
+	layouts = sorted(shared_layouts(), key=lambda layout: layout.layout_order or 0)
+	groups = []
+	for point in frappe.get_all(
+		FULFILLMENT_POINT, filters={"disabled": 0}, pluck="name", order_by="creation"
+	):
+		tabs = [
+			{"name": layout.filter_name, "label": layout.filter_name.removeprefix(f"{point}: ")}
+			for layout in layouts
+			if own_stage(point, layout.filters) is not None
+		]
+		if tabs:
+			groups.append({"label": point, "layouts": tabs})
+
+	return groups
