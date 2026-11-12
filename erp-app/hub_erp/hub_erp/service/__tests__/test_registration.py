@@ -393,3 +393,42 @@ def test_the_unit_notes_warn_when_the_day_bought_is_before_the_ship_day():
 	notes = unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-01")
 	assert notes["warnings"] == ["Bought on is before the day this unit shipped, 03-02-2026. Check the date."]
 	assert unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-02")["warnings"] == []
+
+
+def can_take_over(unit, *, dealers=("Fitness Outlet",), may_write=True, exists=True, serial_no="SR-1"):
+	"""`can_take_over` of a serial on a site whose dealers are `dealers`. `unit` is the row the database holds."""
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in dealers),
+	):
+		frappe.db.exists.return_value = exists
+		frappe.has_permission.return_value = may_write
+		frappe.db.get_value.return_value = unit
+		return module.can_take_over(serial_no)
+
+
+# The documented rule (`registration.py` docstring): a unit with a warehouse is refused; one with no owner or a dealer owner is
+# taken over; one another customer owns is refused.
+@pytest.mark.parametrize(
+	("warehouse", "owner", "answer"),
+	[
+		(None, None, True),
+		(None, "Fitness Outlet", True),
+		(None, "Ken Wu", False),
+		("Stores - SC", None, False),
+		("Stores - SC", "Fitness Outlet", False),
+	],
+)
+def test_a_unit_can_be_taken_over_when_it_is_out_of_stock_and_has_no_owner_or_a_dealer_owner(
+	warehouse, owner, answer
+):
+	assert can_take_over(Row(warehouse=warehouse, customer=owner)) is answer
+
+
+def test_a_serial_that_does_not_exist_cannot_be_taken_over():
+	assert can_take_over(None, exists=False) is False
+	assert can_take_over(None, serial_no="  ") is False
+
+
+def test_a_unit_the_person_may_not_change_cannot_be_taken_over():
+	assert can_take_over(Row(warehouse=None, customer=None), may_write=False) is False

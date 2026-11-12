@@ -26,6 +26,9 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
+- **Register a serial, with no case.** The summary's header has a **Register a serial** button next to **New case**. It opens the Register dialog
+  (`public/js/register_serial.js`, see [the pickers of the case](pickers.md#service-the-pickers-of-the-case)) for this customer; the customer can be changed in the dialog. The dialog takes over a serial that
+  exists with no owner or a dealer owner, and makes a new one. After it saves, the summary is read again, so the new machine is in **Machines**.
 - **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on. Every part of it
   reads an index, so it stays fast on a shop with hundreds of thousands of units and tens of thousands of customers. Each DocType is read with the
   caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,

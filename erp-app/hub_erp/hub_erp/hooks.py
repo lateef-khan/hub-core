@@ -324,7 +324,12 @@ doctype_js = {
 		"public/js/issue.js",
 		"public/js/rma_buttons.js",
 	],
-	"Customer": ["public/js/form_section.js", "public/js/customer.js"],
+	"Customer": [
+		"public/js/service_coverage.js",
+		"public/js/form_section.js",
+		"public/js/register_serial.js",
+		"public/js/customer.js",
+	],
 	"Delivery Note": [
 		"public/js/form_section.js",
 		"public/js/case_path.js",

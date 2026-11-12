@@ -3,7 +3,8 @@
 // by the start of its number (Frappe's link search of Serial No, which hooks.py `standard_queries` gives `serial_no_query`, so a person
 // sees what their rights allow, each with its model and customer), and, next to it, the customer's registered serials with what each
 // one's coverage says (the pills of coverage_pill.js). "Pick" puts one on the case. "Register a serial" opens the Register dialog
-// (register_serial.js) and shows only when the serial typed in the search box is not known yet, a brand-new unit. The customer's list is `hub_erp.service.customer_summary.get`.
+// (register_serial.js) and shows when the serial typed in the search box is not known yet (a brand-new unit), or is known and a customer
+// can take it over (`hub_erp.service.registration.can_take_over`: out of stock, with no owner or a dealer as owner). The customer's list is `hub_erp.service.customer_summary.get`.
 frappe.provide("hub_erp.service");
 
 // The rows of the list as HTML. `current` is the serial on the case: it says so and has no Pick button.
@@ -84,12 +85,19 @@ hub_erp.service.pick_serial = function (frm) {
 
 		frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }).then((found) => {
 			if (mine !== searching) return;
+
 			const fresh = hub_erp.service.is_new_serial(typed, found);
 			results.html(
 				hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
 					(fresh ? `<div class="text-muted">${__("{0} is not a known serial yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
 			);
 			offer_register(fresh);
+			if (fresh) return;
+
+			// The serial typed exists: the server says whether a customer can take it over. Only the latest search may show the answer.
+			return frappe.xcall("hub_erp.service.registration.can_take_over", { serial_no: typed }).then((can) => {
+				if (mine === searching) offer_register(!!can);
+			});
 		});
 	};
 	const pick = (serial_no) => {

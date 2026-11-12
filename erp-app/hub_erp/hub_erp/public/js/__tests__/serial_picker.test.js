@@ -85,7 +85,7 @@ describe("a serial that is not known yet", () => {
 });
 
 describe("picking a serial", () => {
-	function open({ frm, units = UNITS, found = FOUND }) {
+	function open({ frm, units = UNITS, found = FOUND, takeable = false }) {
 		const handlers = {};
 		const list = { html: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.click = handler)) };
 		const results = { html: vi.fn(), empty: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.pick = handler)) };
@@ -103,7 +103,11 @@ describe("picking a serial", () => {
 			dialog.config = config;
 			return dialog;
 		});
-		const xcall = vi.fn((method) => Promise.resolve(method !== "frappe.desk.search.search_link" ? { units } : found));
+		const answers = {
+			"frappe.desk.search.search_link": () => found,
+			"hub_erp.service.registration.can_take_over": () => takeable,
+		};
+		const xcall = vi.fn((method, args) => Promise.resolve(method in answers ? answers[method](args) : { units }));
 		const debounce = (fn) => fn;
 		const { hub_erp } = runDeskScript("serial_picker.js", {
 			// Desk's `__` fills {0}, {1}...
@@ -206,11 +210,52 @@ describe("picking a serial", () => {
 		expect(service.register_serial.mock.calls[0][0]).toMatchObject({ customer: "Jane Alvarez", serial_no: "T85-KW-0777" });
 	});
 
-	it("does not offer Register a serial for a serial the search finds", async () => {
+	it("does not offer Register a serial for a serial the search finds that cannot be taken over, such as one another customer owns", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary } = open({ frm });
+		const { handlers, typed, primary, xcall } = open({ frm, takeable: false });
 		typed.search = "T85-JA-0001";
 		await handlers.input();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.can_take_over", { serial_no: "T85-JA-0001" });
+	});
+
+	it("offers Register a serial for the serial typed when the search finds it and the server says it can be taken over", async () => {
+		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn().mockResolvedValue() };
+		const { handlers, typed, primary, dialog, service } = open({ frm, takeable: true });
+		typed.search = " t85-ja-0001 ";
+		await handlers.input();
+		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
+		dialog.config.primary_action();
+		expect(service.register_serial.mock.calls[0][0]).toMatchObject({ customer: "Jane Alvarez", serial_no: "t85-ja-0001" });
+	});
+
+	it("asks the server about the serial typed only, and not for a serial that is not known yet", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const { handlers, typed, primary, xcall } = open({ frm, found: FOUND, takeable: true });
+		typed.search = "T85-JA-00";
+		await handlers.input();
+		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
+		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over")).toHaveLength(0);
+	});
+
+	it("drops the answer of an older search when a newer one has been typed", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const { handlers, typed, primary, xcall } = open({ frm, takeable: false });
+		let release;
+		const held = new Promise((resolve) => (release = resolve));
+		const answer = xcall.getMockImplementation();
+		xcall.mockImplementation((method, args) =>
+			method === "hub_erp.service.registration.can_take_over" && args.serial_no === "T85-JA-0001" ? held : answer(method, args)
+		);
+
+		typed.search = "T85-JA-0001";
+		await handlers.input();
+		typed.search = "T85-JA-0010";
+		await handlers.input();
+		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
+		release(true);
+		await new Promise((resolve) => setTimeout(resolve));
+
+		expect(primary.toggle).toHaveBeenLastCalledWith(false);
 	});
 });

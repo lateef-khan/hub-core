@@ -17,8 +17,15 @@ dialog has two ways to a serial, and neither is limited to the customer on the c
 
 The serial of the case says **This case**. A pick puts the serial on the form, and the form's own handler fills the Customer from the
 serial when the case has none and shows the coverage. A pick from the customer's list also sets the dialog's customer on the case.
-The button **Register a serial** shows only when the serial typed in the search is not known yet (the search finds no serial with that number; case
-and spaces do not count), for a brand-new unit. It opens the Register dialog with that serial typed.
+The button **Register a serial** shows in two cases, and it opens the Register dialog with the serial typed:
+
+- The serial typed is not known yet (the search finds no serial with that number; case and spaces do not count): a brand-new unit.
+- The serial typed is one the search found, and the server says a customer can take it over (`registration.can_take_over`): the unit is
+  out of stock (it has no warehouse) and its owner is empty or a dealer, the same rule `register_serial` applies (`registration.py`, one
+  helper for both). A unit that came from the Sage feed has no owner, so it can be registered here. A unit another customer owns, or that is still in stock, shows only **Pick**.
+
+Staff never hand-type an existing serial: they search, find it in the list, and Register from there. The Pick window asks `can_take_over`
+only for the serial typed exactly, not for each row, and it drops the answer of an older search when a newer one has been typed.
 
 The **Serial No** box of the Issue form is not filtered either: it lists every serial whose number starts with what is typed, the exact
 one first, and each one shows its model and customer under the number. Every Serial No box on the site now matches the serial number
@@ -33,7 +40,7 @@ The columns shown are the Serial No search fields, to which `service/desk/serial
 (a Property Setter, once on each migrate; a field a company took out in Customize Form stays out). A typed `_` stands for any one
 character, as `LIKE` reads it, and a typed `%` is dropped. The Warranty Claim form's Serial No box has no filter.
 
-**Register a serial** opens the Register dialog.
+**Register a serial** opens the Register dialog. It is also on the Customer form, with no case (see [Customer 360](customer-360.md)).
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
 and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
