@@ -91,6 +91,15 @@ def test_a_half_cent_rounds_up():
 	assert rule.get_shipping_amount_from_rules(100.30) == 15.05
 
 
+def test_an_empty_cart_with_no_total_yet_charges_nothing():
+	"""A cart emptied of its last item has a net total of None, not 0 (the update_cart 500 on /cart)."""
+	rule = Rule(
+		"Net Total", band(0.01, 10, amount=5), band(10.01, 100, amount=15), band(100.01, 0, percent=15)
+	)
+
+	assert rule.get_shipping_amount_from_rules(None) == 0.0
+
+
 def test_a_net_total_in_no_band_charges_nothing():
 	rule = Rule("Net Total", band(10, 20, amount=8))
 
