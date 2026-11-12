@@ -23,10 +23,13 @@ def tab_row(stage, tab_name, show=1):
 @pytest.fixture
 def site():
 	"""The List Filters for everyone on Sales Order, by name, as Frappe stores them."""
-	state = {"layouts": {}, "made": [], "deleted": [], "changed": {}}
+	state = {"layouts": {}, "made": [], "deleted": [], "changed": {}, "points": [], "row_names": {}}
 	counter = iter(range(1, 1000))
 
 	def get_all(doctype, **kwargs):
+		if doctype == "Fulfillment Point":
+			return list(state["points"])
+
 		return [Row(name=name, **layout) for name, layout in state["layouts"].items()]
 
 	def get_doc(values):
@@ -41,6 +44,10 @@ def site():
 		return doc
 
 	def set_value(doctype, name, values, **kwargs):
+		if doctype == "Fulfillment Point Tab":
+			state["row_names"][name] = values["tab_name"]
+			return
+
 		state["layouts"][name].update(values)
 		state["changed"][name] = values
 
@@ -230,3 +237,107 @@ def test_a_tab_saved_again_in_desk_with_the_same_filters_is_still_the_points(sit
 		layout["filters"] = json.dumps([[*rule, False] for rule in json.loads(layout["filters"])])
 	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
 	assert len(site["made"]) == 6
+
+
+def numbered_rows(rows):
+	"""The point's Tabs table as saved: each row has its own name."""
+	return [Row(name=f"row-{number}", **row) for number, row in enumerate(rows, 1)]
+
+
+def test_a_renamed_point_renames_its_tabs_and_keeps_filtering_on_its_lines(site):
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	made = len(site["made"])
+	module.rename_tabs("Ship queue", "Spirit queue", numbered_rows(ship_rows("Ship queue")), enabled=True)
+	tabs = tabs_by_name(site)
+	assert sorted(tabs) == [
+		"Spirit queue: Awaiting payment",
+		"Spirit queue: Back ordered",
+		"Spirit queue: On hold",
+		"Spirit queue: Picking",
+		"Spirit queue: Ready",
+		"Spirit queue: Shipped (7 days)",
+	]
+	assert json.loads(tabs["Spirit queue: Ready"]["filters"]) == [
+		["Sales Order Item", "fulfillment_point", "=", "Spirit queue"],
+		["Sales Order Item", "fulfillment_stage", "=", "Ready"],
+	]
+	assert len(site["made"]) == made
+	assert site["deleted"] == []
+
+
+def test_a_renamed_point_renames_the_rows_of_its_tabs_table_that_start_with_its_name(site):
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	rows = numbered_rows([tab_row("Ready", "To pick"), tab_row("Back ordered", "Ship queue: Back ordered")])
+	module.rename_tabs("Ship queue", "Spirit queue", rows, enabled=True)
+	assert site["row_names"] == {"row-2": "Spirit queue: Back ordered"}
+
+
+def test_a_renamed_point_keeps_a_tab_name_staff_chose(site):
+	rows = [tab_row("Ready", "To pick")]
+	module.sync_tabs("Ship queue", module.tab_rows("Ship queue", "Ship", rows), enabled=True)
+	module.rename_tabs(
+		"Ship queue", "Spirit queue", numbered_rows(module.tab_rows("Ship queue", "Ship", rows)), enabled=True
+	)
+	assert "To pick" in tabs_by_name(site)
+	assert json.loads(tabs_by_name(site)["To pick"]["filters"])[0] == [
+		"Sales Order Item",
+		"fulfillment_point",
+		"=",
+		"Spirit queue",
+	]
+
+
+def test_a_renamed_point_leaves_another_points_tabs_alone(site):
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	module.sync_tabs("Counter", module.tab_rows("Counter", "Pickup", []), enabled=True)
+	module.rename_tabs("Ship queue", "Spirit queue", numbered_rows(ship_rows()), enabled=True)
+	assert "Counter: Ready" in tabs_by_name(site)
+	assert json.loads(tabs_by_name(site)["Counter: Ready"]["filters"])[0][3] == "Counter"
+
+
+def test_the_layout_menu_groups_each_points_own_tabs_in_menu_order_with_the_stage_as_label(site):
+	site["points"] = ["Ship queue", "Counter"]
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	module.sync_tabs("Counter", module.tab_rows("Counter", "Pickup", []), enabled=True)
+	groups = module.point_tab_groups()
+	assert [group["point"] for group in groups] == ["Ship queue", "Counter"]
+	assert groups[0]["tabs"] == [
+		{"name": "Ship queue: Awaiting payment", "label": "Awaiting payment"},
+		{"name": "Ship queue: Back ordered", "label": "Back ordered"},
+		{"name": "Ship queue: On hold", "label": "On hold"},
+		{"name": "Ship queue: Picking", "label": "Picking"},
+		{"name": "Ship queue: Ready", "label": "Ready"},
+		{"name": "Ship queue: Shipped (7 days)", "label": "Shipped (7 days)"},
+	]
+	assert groups[1]["tabs"][-1] == {"name": "Counter: Collected (7 days)", "label": "Collected (7 days)"}
+
+
+def test_a_tab_with_a_name_staff_chose_is_labelled_with_that_name(site):
+	site["points"] = ["Ship queue"]
+	rows = [tab_row("Ready", "To pick")]
+	module.sync_tabs("Ship queue", module.tab_rows("Ship queue", "Ship", rows), enabled=True)
+	tabs = module.point_tab_groups()[0]["tabs"]
+	assert tabs[0] == {"name": "To pick", "label": "To pick"}
+
+
+def test_the_layout_menu_leaves_out_other_layouts_and_tabs_staff_changed(site):
+	site["points"] = ["Ship queue"]
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	site["layouts"]["LF-drafts"] = {
+		"filter_name": "Drafts",
+		"filters": json.dumps([["Sales Order", "docstatus", "=", 0]]),
+		"layout_order": 0,
+	}
+	ready = next(
+		name for name, layout in site["layouts"].items() if layout["filter_name"] == "Ship queue: Ready"
+	)
+	site["layouts"][ready]["filters"] = json.dumps([["Sales Order", "customer", "=", "CUST-1"]])
+	names = [tab["name"] for tab in module.point_tab_groups()[0]["tabs"]]
+	assert "Drafts" not in names
+	assert "Ship queue: Ready" not in names
+	assert len(names) == 5
+
+
+def test_a_point_with_no_tabs_has_no_group(site):
+	site["points"] = ["Ship queue"]
+	assert module.point_tab_groups() == []

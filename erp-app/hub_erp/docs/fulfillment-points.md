@@ -32,7 +32,7 @@ every user, which Frappe lets only a System Manager change.
 
 | Field | What it does |
 | --- | --- |
-| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". It cannot be renamed |
+| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". Rename it from its title in Desk (Frappe's own rename): every line, order default, Shipping Rule and Partner Request that holds it follows, and so do its tabs (see **Renaming a point** below). A point cannot be merged into another |
 | Fulfillment Type | Ship, Pickup or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
 | Partner | The Supplier who does the work, on a Partner point. The company hooks `hub_erp_partner_send` and `hub_erp_partner_cancel` get the point with it, so the company's integration knows whom to send the work to (see **Sending work to a partner** below) |
 | Warehouse | Where the point's stock is picked from, optional. When set, a draft Sales Order's stock lines on this point take it as their warehouse (see **A point's warehouse** below) |
@@ -207,6 +207,22 @@ as its Tabs table says, in its order (the layout's `layout_order`). It renames a
 tab of a stage it no longer shows, and deletes all of them when it is disabled or deleted. A tab is the point's while
 its filters are exactly the ones the point makes; a tab staff changed in Desk is theirs, and stays as they left it. The
 point makes no tab with the name of another shared layout, so it never makes a second tab beside one staff changed.
+
+**In the layout menu** (Sales Order list > the view menu > List), each point's tabs show as one submenu named after the
+point, with the stage as each row's name ("Ship queue" > "Awaiting payment"). Other shared layouts and a person's own
+layouts stay as rows. A layout is a point's tab by its filters, the same test as above, so a tab staff changed in Desk
+stays a plain row. This is one script (`public/js/point_tab_menu.js`) that wraps
+`frappe.views.ListViewSelect.prototype.get_layout_submenu`, and the server call `shipping/layouts.py` `point_tab_groups`.
+
+## Renaming a point
+
+Rename a point from its title in Desk. Frappe moves every Link to it (`rename_doc`: the Sales Order lines, the orders'
+Set Fulfillment Point, the Shipping Rules, the Partner Requests). `after_rename` then moves the tabs
+(`layouts.rename_tabs`): their filters name the new point, and a tab name that starts with "<old>: " starts with
+"<new>: ", in the Tabs table and on the layout. A tab name staff chose stays. The default flag and the "made once" mark
+need nothing: the first is on the record, and the second holds no name, so the renamed default point is not made again
+under "Ship queue". A site that already has the point does the rename by hand, in Desk. A point cannot be merged into
+another, because its lines would keep the stages of its type.
 
 ## Built-ins checked first
 
