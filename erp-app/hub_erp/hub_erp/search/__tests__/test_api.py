@@ -42,4 +42,4 @@ def test_the_rows_asked_for_are_capped(site):
 
 def test_a_doctype_with_no_rule_is_refused(site):
 	with pytest.raises(PermissionError):
-		api.find("Item", "1150")
+		api.find("Bike", "1150")

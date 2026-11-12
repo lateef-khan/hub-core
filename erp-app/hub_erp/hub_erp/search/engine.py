@@ -8,9 +8,11 @@
 2. Each field of `fields_prefix`, from its start (`by_field`).
 3. The words, through Global Search (`words_matching`).
 4. Each Link field of `linked`, when it points at a document that the linked DocType's rule finds (`by_link`).
+5. The rule's own `index`, which finds the text anywhere in a value (`by_index`), such as ERPNext's Item Search Index.
 
 The rows of the parts are joined in that order, each document once, and the page the caller asked for is cut from them. A
-part is asked for no more rows than the page needs. Nothing matches the middle of a value: no index can serve it.
+part is asked for no more rows than the page needs. Only an `index` matches the middle of a value: no other index can serve
+it.
 
 Every read is the caller's own (`frappe.get_list`: role permissions, User Permissions and `permission_query_conditions`),
 with the caller's filters, so a Global Search hit is kept only when `get_list` gives it back too. A server caller that has
@@ -24,7 +26,7 @@ from frappe import _
 
 from hub_erp.search.rule import SearchRule
 from hub_erp.search.rules import rule_of
-from hub_erp.shared.like import like_prefix
+from hub_erp.shared.like import like_contains, like_prefix
 
 # The shortest word Global Search's FULLTEXT index holds on MariaDB (`ft_min_word_len`). A shorter word is checked on the values.
 INDEXED_WORD = 4
@@ -72,6 +74,8 @@ def find(
 				doctype, field, linked, text, limit=limit, **asked
 			)
 		)
+	if rule.index:
+		parts.append(lambda limit: by_index(doctype, text, rule, limit=limit, **asked))
 
 	found = {}
 	for part in parts:
@@ -146,6 +150,43 @@ def by_link(
 		ignore_permissions=ignore_permissions,
 		**read,
 	)
+
+
+def by_index(doctype: str, text: str, rule: SearchRule, *, filters=(), limit: int, **read) -> list[dict]:
+	"""The documents the rule's index finds (`index_names`), read again with the text: the name that is exactly the text,
+	then the names that start with it, then the rest in name order. The read is on the primary key, as the index has
+	already narrowed it."""
+	names = index_names(doctype, text, rule=rule)
+	if not names:
+		return []
+
+	within = [*filters, [doctype, "name", "in", names]]
+	first = by_number(doctype, text, filters=within, limit=limit, **read)
+	rest = _read(
+		doctype,
+		filters=within,
+		or_filters=[[doctype, field, "like", like_contains(text)] for field in rule.index_fields],
+		order_by="name asc",
+		limit_page_length=limit,
+		**read,
+	)
+
+	return first + rest
+
+
+def index_names(doctype: str, text: str, fields=None, *, rule: SearchRule | None = None) -> list[str]:
+	"""The names the rule's `index` gives for `text` in `fields` (the rule's `index_fields` when none): every document
+	whose fields hold the text, and maybe a few more, so a caller reads them again with the text. Empty when the text is
+	shorter than the rule's fewest characters, or when the index cannot answer. Nothing else is asked then: the index is
+	the one way the rule finds a document."""
+	rule = rule or rule_of(doctype)
+	text = str(text or "").strip()
+	if not rule or not rule.index or len(text) < rule.min_chars:
+		return []
+
+	found = frappe.get_attr(rule.index)(text, list(fields or rule.index_fields))
+
+	return list(found or [])
 
 
 def words_matching(doctype: str, text: str, *, filters=(), limit: int, **read) -> list[tuple[dict, str]]:

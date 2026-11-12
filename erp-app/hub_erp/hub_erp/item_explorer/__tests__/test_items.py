@@ -6,7 +6,8 @@ import pytest
 
 from hub_erp.item_explorer import items as module
 from hub_erp.item_explorer.types.item_info import ItemInfo
-from hub_erp.search.__tests__.fake_site import like
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import FakeSite
 
 
 def item(**values):
@@ -127,7 +128,7 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 		]
 		found = module.list_items(
 			frozenset({"B", "A"}),
-			{"item_name": "bolt"},
+			{},
 			[["Item", "disabled", "=", 0]],
 			"item_name",
 			True,
@@ -139,7 +140,6 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 	assert frappe.get_list.call_args.kwargs == {
 		"filters": [
 			["Item", "item_group", "in", ["A", "B"]],
-			["Item", "item_name", "like", "%bolt%"],
 			["Item", "disabled", "=", 0],
 		],
 		"fields": module.ITEM_FIELDS,
@@ -150,23 +150,44 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 	}
 
 
-def test_a_percent_sign_or_an_underscore_under_a_heading_is_matched_as_typed():
-	with mock.patch.object(module, "frappe") as frappe:
-		frappe.get_list.return_value = []
-		module.list_items(None, {"item_code": "A_1", "item_name": "50%"}, [], "item_code", False, 0, 20)
-	[[*_code, code], [*_name, name]] = frappe.get_list.call_args.kwargs["filters"]
-
-	assert like("PART-A_1", code) and not like("PART-AB1", code)
-	assert like("Belt 50% off", name) and not like("Belt 500", name)
+ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
 
 
-def test_the_text_under_item_filters_the_code_and_the_text_under_item_name_filters_the_name():
-	with mock.patch.object(module, "frappe") as frappe:
-		frappe.get_list.return_value = []
-		module.list_items(None, {"item_code": "BO", "item_name": "hex"}, [], "item_code", False, 0, 20)
-	kwargs = frappe.get_list.call_args.kwargs
-	assert kwargs["filters"] == [["Item", "name", "like", "%BO%"], ["Item", "item_name", "like", "%hex%"]]
-	assert kwargs["order_by"] == "`tabItem`.`name` asc"
+@pytest.fixture
+def site():
+	site = FakeSite()
+	site.add("Item", "BELT-T85", item_name="Drive belt", disabled=0)
+	site.add("Item", "T85", item_name="T85 Treadmill", disabled=0)
+	site.add("Item", "HEX-50%", item_name="Hex bolt, 50% off", disabled=0)
+	site.add("Item", "HEX-500", item_name="Hex bolt 500", disabled=0)
+	site.item_search_index(ITEM_INDEX)
+	with site.serving(engine, module):
+		yield site
+
+
+def listed(texts):
+	"""The codes of the Items listed, in code order: the fake site does not sort by a quoted column."""
+	return sorted(part.name for part in module.list_items(None, texts, [], "item_code", False, 0, 20))
+
+
+def test_the_text_under_item_finds_the_code_anywhere_and_the_text_under_item_name_the_name(site):
+	assert listed({"item_code": "t85"}) == ["BELT-T85", "T85"]
+	assert listed({"item_name": "readm"}) == ["T85"]
+	assert listed({"item_code": "belt", "item_name": "drive"}) == ["BELT-T85"]
+
+
+def test_a_percent_sign_under_a_heading_is_matched_as_typed(site):
+	assert listed({"item_code": "HEX-50%"}) == ["HEX-50%"]
+
+
+def test_a_text_shorter_than_three_characters_filters_nothing_yet(site):
+	assert listed({"item_code": "T8"}) == ["BELT-T85", "HEX-50%", "HEX-500", "T85"]
+
+
+def test_a_text_lists_no_item_until_the_item_index_is_built(site):
+	site.item_search_index(ITEM_INDEX, built=False)
+
+	assert listed({"item_code": "T85"}) == []
 
 
 def test_every_item_is_listed_when_no_group_no_text_and_no_item_filter_are_given():
@@ -211,8 +232,8 @@ def test_every_sort_column_is_a_field_of_the_item(column):
 def test_the_total_counts_the_items_the_user_may_read_with_the_same_filters_as_the_page():
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.qb.from_.return_value.select.return_value.run.return_value = [(12345,)]
-		assert module.count_items(None, {"item_name": "bolt"}, [["Item", "disabled", "=", 0]]) == 12345
+		assert module.count_items(None, {}, [["Item", "disabled", "=", 0]]) == 12345
 	kwargs = frappe.get_list.call_args.kwargs
-	assert kwargs["filters"] == [["Item", "item_name", "like", "%bolt%"], ["Item", "disabled", "=", 0]]
+	assert kwargs["filters"] == [["Item", "disabled", "=", 0]]
 	assert (kwargs["distinct"], kwargs["order_by"], kwargs["run"]) == (True, None, 0)
 	frappe.qb.from_.assert_called_once_with(frappe.get_list.return_value)

@@ -14,13 +14,17 @@ every rule, and every search box that has a rule asks that engine. To make a sea
    what the DocType puts in Global Search.
 4. **Links** (`linked`): a Link field that points at a document the linked DocType's own rule finds, such as a Task by its
    customer's name.
+5. **An outside index** (`index`): an index that finds the text anywhere in a value, such as ERPNext's Item Search Index
+   (see [Items](#items)). Its answer is read again with the text: the name that is exactly the text first, then the names
+   that start with it, then the rest.
 
 The rows are joined in that order, each document once, and the page asked for is cut from them.
 
 What a search does not do:
 
-- **It never matches the middle of a value.** `85-JA` does not find `F85-JA-0001`. No index can read the middle of a
-  value, so a "contains" search (`LIKE '%text%'`) reads the whole table. Type a number from its first character.
+- **It never matches the middle of a value**, except through an outside index (`index`, the Item rule). `85-JA` does not
+  find `F85-JA-0001`. MariaDB's indexes cannot read the middle of a value, so a "contains" search (`LIKE '%text%'`) reads
+  the whole table. Type a number from its first character.
 - **A word is found by its start.** `alv` finds "Jane Alvarez"; `varez` does not. Global Search holds the words of four letters
   or more (MariaDB's `ft_min_word_len`); a shorter word is checked on the values of the hits. Global Search is filled up to
   15 minutes after a save, so a new document is found by its number at once and by its words a little later.
@@ -35,6 +39,7 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 | Caller | What it is |
 | --- | --- |
 | A Link box | `search/link_query.py` `link_query`, through Frappe's `standard_queries` (hooks.py). Frappe's own Link box calls `frappe.desk.search.search_link`, which hands the DocType to the rule. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` (such as ERPNext's Item boxes) does not use the rule. |
+| The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each asks the Item rule's index with `engine.index_names`, then reads the Items with its own filters and rights. See [Items](#items). |
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
 | The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
 
@@ -63,6 +68,7 @@ a newer one.
 | Sales Invoice | yes | `customer` | yes | 1 |
 | Task | yes | `serial_no`, `customer`, `warranty_claim` | yes | 1 |
 | Warranty Coverage | yes | `serial_no` | – | 1 |
+| Item | – | – | – | 3, through ERPNext's Item Search Index only (`index`, on `name` and `item_name`) |
 
 A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`,
 at most 50 customers a search). Field Service, the contractor portal's job lists and the contractor's money pages search
@@ -75,6 +81,36 @@ or its coverage item for the same reason; its `serial_no` and `customer` have an
 A small table that does not grow with use (Supplier, Warehouse, Assignment Rule) needs no rule: Frappe's own search reads it in
 a few milliseconds. A rule is added where a measurement shows a cost, or where the table grows with use.
 
+## Items
+
+An Item is found by its code or its name, anywhere in it, the middle of a word too, through **ERPNext's Item Search Index**
+and nothing else. The index is ERPNext's own (`erpnext/stock/doctype/item/item_search.py`): a SQLite FTS5 "trigram" index (it
+cuts the text into pieces of three letters) of each Item's code, name, search fields and barcodes, kept in a file in the
+site folder (`sites/<site>/item_search.db`). ERPNext's own Item boxes (`erpnext.controllers.queries.item_query`) read it
+too, so every Item search on the site finds the same Items.
+
+- **Turned on by `search/indexes.py`**, on every install and migrate, on a site that has not chosen: Global Defaults >
+  "Enable Item Search Index". A site whose Global Defaults holds a value for it, on or off, keeps it. A site that saved
+  Global Defaults after its ERPNext update holds a value (off), so turn it on there by hand.
+- **Built in the background.** Turning it on starts Frappe's build job (`build_index_in_background`, one job a site), and
+  Frappe's scheduler finishes a build that stopped, every three hours. ERPNext measures about 20 minutes for 3 million Items.
+  ERPNext's hooks update it on every Item save and rename.
+- **Until the first build is done, an Item search finds nothing**: Item Explorer's Item and Item Name boxes list no Item,
+  Register a serial's Item list is empty, the BOM picker finds a BOM by its number only, and the shop's search and its
+  drop-down show no part. ERPNext's own Item boxes keep their old search ("contains", the whole table) until then.
+- **Three characters at least.** The index cannot answer a shorter text. Item Explorer's boxes filter nothing until the
+  third character; the other searches find nothing.
+- **A very common text finds nothing.** When the index has 25,000 Items or more for the text, it does not answer. Type
+  more of it.
+- **One server.** The index is a file of the server that answers; Hub Core runs one, so every worker reads the same file.
+
+| Search | What it finds |
+| --- | --- |
+| Item Explorer, the boxes under Item and Item Name (`item_explorer/items.py`) | the Items whose code, or name, holds the text: the index's Items, read again with the text in that column, with the page's own filters and the user's rights (`get_list`) |
+| Register a serial, the Item list (`service/registration.py` `registrable_items`) | the registrable Items whose code or name holds the text, with the user's Item permissions |
+| The BOM picker (`item_explorer/boms.py` `search_boms`) | a BOM by the start of its number, or by its Item, whose code or name holds the text. A month or a day (`2026-10`) is the start of Created |
+| The shop's search (`shop/search.py`) | the published parts whose code or name holds the text, listed by Webshop with its own filters, ranking, prices and stock, the part with the code typed first. A part is no longer found by its long description |
+
 ## Searches outside the rules
 
 A few searches read a small table, or match a value inside a list, and have no rule. Each escapes the text typed with
@@ -82,9 +118,6 @@ A few searches read a small table, or match a value inside a list, and have no r
 
 | Search | Where |
 | --- | --- |
-| The Item search of Register a serial | `service/registration.py` `registrable_items` |
-| The boxes under the Item Explorer's Item and Item Name headings | `item_explorer/items.py` |
-| The BOM picker | `item_explorer/boms.py` `search_boms` |
 | The Contractor Explorer's Assignment Rule filter (Frappe's search checks, `validate_and_sanitize_search_inputs`, too) | `service/contractors/api.py` `rule_query` |
 | The Installation Note lines of a serial | `service/installation.py` `latest_note` |
 
@@ -98,6 +131,7 @@ missing and leaves the rest.
 | Serial No `customer` | Property Setter (`search_index`) | a customer's units, the Customer list's search |
 | Contact Phone `phone` | Property Setter (`search_index`) | a whole phone number in the Customer list's search |
 | Task `serial_no`, Task `customer` | Property Setter (`search_index`) | the Task rule |
+| ERPNext's Item Search Index | Global Defaults > "Enable Item Search Index", on a site that has not chosen | the Item rule, and ERPNext's own Item boxes |
 
 Each is a Property Setter, as Customize Form's "Index" makes one, for a field of another app and for a Custom Field Hub Core
 adds alike, so Frappe keeps the index when it syncs the table. A site whose Customize Form already has one for it, on or off,
@@ -137,6 +171,7 @@ Measured on a production site in November 2026 (MariaDB 11.8, 468,537 Serial Nos
 | A Serial No box, "Pick a serial" | 4.9 to 5.5 s: every field contains the text, sorted by relevance, the whole table read from disk | 0.8 to 2.0 ms: the number from its start, the primary key |
 | The Customer list's search box | 16 to 40 ms | the same parts, now from the engine |
 | A Warranty Coverage box (54,460 coverages) | 78 to 90 ms: every search field contains the text | not measured: the number and the serial from their start, both on an index |
+| The Item searches (31,000 Items): Item Explorer, Register a serial, the BOM picker | 16 to 112 ms: the code and the name contain the text, the whole table | not measured: the Item Search Index, then the Items it gives on the primary key |
 | Ctrl+K (Global Search) | 10 to 240 ms | – |
 
 The empty tables of that site (Task, Issue, Warranty Claim, RMA, the orders) were not timed. Their cost grows with use, which a

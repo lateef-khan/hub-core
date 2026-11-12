@@ -109,7 +109,7 @@ def test_a_call_that_names_no_link_field_keeps_the_user_permissions(site):
 
 def test_a_doctype_with_no_rule_is_refused(site):
 	with pytest.raises(PermissionError):
-		search("Item", "")
+		search("Bike", "")
 
 	assert site.reads == []
 

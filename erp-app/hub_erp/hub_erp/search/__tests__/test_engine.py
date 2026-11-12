@@ -219,3 +219,59 @@ def test_a_document_is_found_by_a_link_to_a_document_the_linked_rule_finds(site)
 
 	assert names(engine.find("Task", "alvarez", rule=rule)) == ["TASK-1"]
 	assert engine.find("Task", "varez", rule=rule) == []
+
+
+# --- an outside index: ERPNext's Item Search Index ----------------------------------------------------------------------
+
+ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
+
+
+def items(site, *, built=True):
+	site.add("Item", "BELT-T85", item_name="Drive belt for the T85")
+	site.add("Item", "T85", item_name="T85 Treadmill")
+	site.add("Item", "T85-DECK", item_name="Deck board")
+	site.add("Item", "E35", item_name="E35 Elliptical")
+	site.item_search_index(ITEM_INDEX, built=built)
+
+
+def test_an_item_is_found_by_its_code_exactly_then_from_its_start_then_by_the_text_anywhere(site):
+	items(site)
+
+	assert names(engine.find("Item", "t85")) == ["T85", "T85-DECK", "BELT-T85"]
+
+
+def test_an_item_is_found_by_the_middle_of_a_word_of_its_name(site):
+	items(site)
+
+	assert names(engine.find("Item", "llipt")) == ["E35"]
+
+
+def test_an_item_search_shorter_than_three_characters_finds_nothing(site):
+	items(site)
+
+	assert engine.find("Item", "T8") == []
+
+
+def test_an_item_search_finds_nothing_until_the_index_is_built_not_even_the_exact_code(site):
+	items(site, built=False)
+
+	assert engine.find("Item", "T85") == []
+
+
+@pytest.mark.parametrize(("typed", "found"), [("BELT-50%", ["BELT-50%"]), ("PART-A_1", ["PART-A_1"])])
+def test_a_percent_sign_or_an_underscore_in_an_item_search_is_matched_as_typed(site, typed, found):
+	site.add("Item", "BELT-50%", item_name="Belt, 50% off")
+	site.add("Item", "BELT-500", item_name="Belt 500")
+	site.add("Item", "PART-A_1", item_name="Part")
+	site.add("Item", "PART-AB1", item_name="Part")
+	site.item_search_index(ITEM_INDEX)
+
+	assert names(engine.find("Item", typed)) == found
+
+
+def test_an_item_search_keeps_the_callers_filters_and_rights(site):
+	items(site)
+	site.hidden.add(("Item", "T85"))
+
+	assert names(engine.find("Item", "t85", [["Item", "item_name", "like", "%board%"]])) == ["T85-DECK"]
+	assert names(engine.find("Item", "t85")) == ["T85-DECK", "BELT-T85"]

@@ -25,6 +25,16 @@ HUB_CORE_RULES = (
 	SearchRule("Sales Order", fields_prefix=("customer",), words=True),
 	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
 	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
+	# An Item, by its code or its name, the middle of a word too, through ERPNext's Item Search Index (Global Defaults,
+	# turned on by `indexes.py`) and nothing else: until the index is built, an Item search finds nothing. The index
+	# needs three characters.
+	SearchRule(
+		"Item",
+		number=False,
+		index="erpnext.stock.doctype.item.item_search.get_item_search_candidates",
+		index_fields=("name", "item_name"),
+		min_chars=3,
+	),
 	# A coverage, by its number or the start of its serial. Its customer and coverage item are shown under it, not
 	# searched: the middle of a serial or a customer is no index's.
 	SearchRule("Warranty Coverage", fields_prefix=("serial_no",)),

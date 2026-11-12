@@ -72,6 +72,8 @@ FRAPPE_MODULES = (
 	"frappe.rate_limiter",
 	"frappe.translate",
 	"frappe.query_builder",
+	"frappe.search",
+	"frappe.search.sqlite_search",
 	"frappe.query_builder.functions",
 	"frappe.utils",
 	"frappe.utils.background_jobs",

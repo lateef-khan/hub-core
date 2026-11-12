@@ -71,12 +71,36 @@ class FakeSite:
 		# Global Search's rows: {doctype, name, content}, the content as Frappe writes it ("Label : value ||| ...").
 		self.index: list[dict] = []
 		self.reads: list[tuple[str, str, dict]] = []
+		# The outside indexes of the rules (`SearchRule.index`), by their dotted path.
+		self.outside: dict[str, object] = {}
 
 	def add(self, doctype: str, name: str, **values) -> None:
 		self.tables.setdefault(doctype, []).append(Row(name=name, **values))
 
 	def indexed(self, doctype: str, name: str, *values: str) -> None:
 		self.index.append({"doctype": doctype, "name": name, "content": " ||| ".join(values)})
+
+	def item_search_index(self, path: str, *, built: bool = True) -> None:
+		"""ERPNext's Item Search Index (erpnext/stock/doctype/item/item_search.py, `get_item_search_candidates`) at `path`. A
+		trigram index finds each piece of the text between `%` and `_` of three letters or more anywhere in an Item's
+		fields, ignoring case, so it gives a superset of the Items that hold the text as typed. It answers None when it is
+		off or not built, when no piece is long enough, or when the text holds a backslash."""
+
+		def candidates(txt, fields):
+			pieces = [piece.strip() for piece in re.split(r"[%_]", txt) if len(piece.strip()) >= 3]
+			if not built or "\\" in txt or not pieces:
+				return None
+
+			return [
+				row["name"]
+				for row in self.tables.get("Item", [])
+				if all(
+					any(piece.casefold() in str(row.get(f) or "").casefold() for f in fields)
+					for piece in pieces
+				)
+			]
+
+		self.outside[path] = candidates
 
 	def get_list(self, doctype, **kwargs):
 		self.reads.append(("get_list", doctype, kwargs))
@@ -92,6 +116,7 @@ class FakeSite:
 		*,
 		readable_only,
 		filters=(),
+		or_filters=(),
 		fields=None,
 		order_by=None,
 		limit_start=0,
@@ -104,6 +129,7 @@ class FakeSite:
 			for row in self.tables.get(doctype, [])
 			if not (readable_only and (doctype, row["name"]) in self.hidden)
 			and all(matches(row, field, operator, value) for _, field, operator, value in filters)
+			and (not or_filters or any(matches(row, field, op, value) for _, field, op, value in or_filters))
 		]
 		if order_by:
 			field, direction = order_by.split()
@@ -152,6 +178,7 @@ class FakeSite:
 			exc(message)
 		)
 		frappe.parse_json.side_effect = lambda value: value
+		frappe.get_attr.side_effect = lambda path: self.outside[path]
 		with mock.patch.multiple("hub_erp.search.rules", hook_functions=mock.DEFAULT) as hooks:
 			hooks["hook_functions"].return_value = []
 			patches = [mock.patch.object(module, "frappe", frappe) for module in modules]
