@@ -34,12 +34,25 @@ that edits or deletes them is not put back. Roles are the company's (ADR 0011).
 Manager is ERPNext's role for Warranty Claims and visits and gives no right on manufacturing. Made once like the others (the site
 default `hub_erp_service_manager_profile_made`); a site that made the other profiles before gets it on its next migrate.
 
-**What Support Team lacks in ERPNext** (`service/desk/rights.py`). The role gets **read** on Support Settings, because ERPNext's Issue form
-reads two of its fields as it opens and only System Manager may read it, so every Issue showed "No permission for Support Settings". It
-gets **read, write and create** on Serial No, because ERPNext lets only Stock Manager and Item Manager make one, so the person who takes the
-call could not register the customer's unit. Each is a Custom DocPerm row, made once (the site default `hub_erp_support_team_rights_made`),
-so a company that takes a right away in Role Permissions Manager keeps it taken away. As with the agent's rows, Serial No and Support
-Settings then follow their Custom DocPerm rows, not the standard rows an ERPNext update brings.
+**What Support Team lacks in ERPNext** (`service/desk/rights.py`). ERPNext gives the role no right on these, so the Service Agent
+(Support Team, Maintenance User, Projects User, Stock User) could not do the whole of a call. Each is a Custom DocPerm row:
+
+| DocType | Support Team gets | Why |
+|---|---|---|
+| Support Settings | read | ERPNext's Issue form reads two of its fields as it opens and only System Manager may read it, so every Issue showed "No permission for Support Settings" |
+| Serial No | read, write, create | ERPNext lets only Stock Manager and Item Manager make one, so the person who takes the call could not register the customer's unit |
+| Customer | read, write, create | ERPNext lets only Sales User and Sales Master Manager make one, so the Customer list had no Add Customer button for service staff |
+| Customer Group | read | The Customer form's Link field lists only what the user may read |
+| Territory | read | The same |
+
+Address and Contact need no row: Frappe gives both to the role `All` (read, write and create), so a Service Agent makes an address and
+a contact for a customer already. Delete, submit and the accounting rights are not given, and Sales roles do not change.
+
+Each DocType has its own marker (a site default, `hub_erp_support_team_rights_<doctype>_made`), set when its rights were given, so a
+company that takes a right away in Role Permissions Manager keeps it taken away. A DocType added to the list later therefore reaches a
+site that ran an earlier version on its next migrate: the first version had one marker, `hub_erp_support_team_rights_made`, for Support
+Settings and Serial No, and a site that holds it is taken to have those two and gets the other three. A right is never taken away. As with
+the agent's rows, these DocTypes then follow their Custom DocPerm rows, not the standard rows an ERPNext update brings.
 
 **A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
 for the Subject, so a case made from a unit or from the Customer form's summary hid its customer and unit. Quick Entry is turned off with a Property
