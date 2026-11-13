@@ -9,8 +9,8 @@ from unittest import mock
 import pytest
 
 from hub_erp import hooks
-from hub_erp.service.contractors import money_viewer
 from hub_erp.service.contractors import money_page as module
+from hub_erp.service.contractors import money_viewer
 
 PAGES = [
 	"purchase-orders",
