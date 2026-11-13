@@ -211,6 +211,18 @@ def test_the_value_a_word_matched_comes_with_its_document(site):
 	assert (row["name"], value) == ("CUST-0001", "jane@example.com")
 
 
+def test_a_filtered_search_finds_its_document_past_the_first_global_search_rows(site):
+	for number in range(1, 8):
+		name = f"TASK-{number}"
+		site.add("Task", name, subject="Treadmill belt")
+		site.indexed("Task", name, "Subject : Treadmill belt")
+	rule = SearchRule("Task", number=False, words=True)
+
+	found = engine.find("Task", "belt", [["Task", "name", "in", ["TASK-7"]]], page_len=1, rule=rule)
+
+	assert names(found) == ["TASK-7"]
+
+
 def test_a_document_is_found_by_a_link_to_a_document_the_linked_rule_finds(site):
 	customers(site)
 	site.add("Task", "TASK-1", customer="CUST-0001")

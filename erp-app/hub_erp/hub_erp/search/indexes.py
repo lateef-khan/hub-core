@@ -11,9 +11,10 @@ whose DocTypes these are.
 - Task `serial_no` and `customer`: the Task rule finds a visit by the start of each (Field Service, the contractor portal,
   the contractor's money pages).
 - ERPNext's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it only,
-  and ERPNext's own Item boxes use it too. It is turned on once, on a site that has not chosen: a site whose Global
-  Defaults holds a value for it, on or off, keeps it. Frappe's job then builds the index in the background, and its
-  scheduler finishes a build that stopped. Until the build is done, an Item search finds nothing.
+  and ERPNext's own Item boxes use it too. It is turned on once a site, whatever Global Defaults holds; the site default
+  `hub_erp_item_search_index_on` records that it was, so a site that turns it off later keeps that. Frappe's job then
+  builds the index in the background, and its scheduler finishes a build that stopped. Until the build is done, an Item
+  search finds nothing.
 
 Each field is indexed by a Property Setter, as Customize Form makes one ("Index" on the field), and its column is
 brought up to it (`frappe.db.updatedb`, which Customize Form calls too). A site whose Customize Form already has a Property
@@ -38,6 +39,7 @@ INDEXED_BY_SETTER = (
 
 GLOBAL_DEFAULTS = "Global Defaults"
 ITEM_SEARCH_INDEX = "enable_item_search_index"
+ITEM_SEARCH_INDEX_APPLIED = "hub_erp_item_search_index_on"
 
 
 def apply_search_indexes() -> list[str]:
@@ -55,13 +57,14 @@ def apply_search_indexes() -> list[str]:
 
 
 def turn_on_item_search_index() -> bool:
-	"""Turns on ERPNext's Item Search Index on a site that has not chosen, and starts its build. True when it did."""
+	"""Turns on ERPNext's Item Search Index once a site, and starts its build. True when it did."""
 	if not frappe.get_meta(GLOBAL_DEFAULTS).has_field(ITEM_SEARCH_INDEX):
 		return False
-	if ITEM_SEARCH_INDEX in frappe.db.get_singles_dict(GLOBAL_DEFAULTS):
+	if frappe.db.get_default(ITEM_SEARCH_INDEX_APPLIED):
 		return False
 
 	frappe.db.set_single_value(GLOBAL_DEFAULTS, ITEM_SEARCH_INDEX, 1)
+	frappe.db.set_default(ITEM_SEARCH_INDEX_APPLIED, "1")
 	build_index_in_background()
 
 	return True

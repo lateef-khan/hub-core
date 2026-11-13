@@ -89,9 +89,9 @@ cuts the text into pieces of three letters) of each Item's code, name, search fi
 site folder (`sites/<site>/item_search.db`). ERPNext's own Item boxes (`erpnext.controllers.queries.item_query`) read it
 too, so every Item search on the site finds the same Items.
 
-- **Turned on by `search/indexes.py`**, on every install and migrate, on a site that has not chosen: Global Defaults >
-  "Enable Item Search Index". A site whose Global Defaults holds a value for it, on or off, keeps it. A site that saved
-  Global Defaults after its ERPNext update holds a value (off), so turn it on there by hand.
+- **Turned on by `search/indexes.py`** once a site, on the first install or migrate, whatever Global Defaults >
+  "Enable Item Search Index" holds. The site default `hub_erp_item_search_index_on` records that it was, so a site that
+  turns it off later keeps that choice.
 - **Built in the background.** Turning it on starts Frappe's build job (`build_index_in_background`, one job a site), and
   Frappe's scheduler finishes a build that stopped, every three hours. ERPNext measures about 20 minutes for 3 million Items.
   ERPNext's hooks update it on every Item save and rename.
@@ -131,7 +131,7 @@ missing and leaves the rest.
 | Serial No `customer` | Property Setter (`search_index`) | a customer's units, the Customer list's search |
 | Contact Phone `phone` | Property Setter (`search_index`) | a whole phone number in the Customer list's search |
 | Task `serial_no`, Task `customer` | Property Setter (`search_index`) | the Task rule |
-| ERPNext's Item Search Index | Global Defaults > "Enable Item Search Index", on a site that has not chosen | the Item rule, and ERPNext's own Item boxes |
+| ERPNext's Item Search Index | Global Defaults > "Enable Item Search Index", turned on once a site; a later choice is kept | the Item rule, and ERPNext's own Item boxes |
 
 Each is a Property Setter, as Customize Form's "Index" makes one, for a field of another app and for a Custom Field Hub Core
 adds alike, so Frappe keeps the index when it syncs the table. A site whose Customize Form already has one for it, on or off,

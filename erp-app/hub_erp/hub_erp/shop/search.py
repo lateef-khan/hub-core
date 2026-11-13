@@ -136,11 +136,15 @@ def _found(term: str) -> list[str]:
 
 
 def _of_parts(args: dict, found: list[str]) -> dict:
-	"""Webshop's listing arguments for the parts found, in place of its own search. No Item has a blank code, so a
-	text the index finds nothing for lists nothing."""
-	field_filters = {**(args.get("field_filters") or {}), "item_code": found or [""]}
+	"""Webshop's listing arguments for the parts found, in place of its own search, kept to the parts an `item_code` filter
+	already holds (the finished goods picked). No Item has a blank code, so a text the index finds nothing for lists
+	nothing."""
+	field_filters = dict(args.get("field_filters") or {})
+	scoped = set(field_filters.get("item_code") or [])
+	if scoped:
+		found = [code for code in found if code in scoped]
 
-	return {**args, "search": None, "field_filters": field_filters}
+	return {**args, "search": None, "field_filters": {**field_filters, "item_code": found or [""]}}
 
 
 def _has_exact(rows: Sequence, term: str) -> bool:

@@ -121,6 +121,30 @@ def test_the_listing_asks_webshop_for_the_parts_the_item_index_finds_in_place_of
 	assert asked["field_filters"] == {"brand": ["Acme"], "item_code": ["5512", "A-5512", "B-5512"]}
 
 
+def test_a_search_with_a_finished_good_picked_lists_only_the_found_parts_that_fit_it(listing):
+	with mock.patch.object(
+		module.finished_good_filter,
+		"scope",
+		side_effect=lambda args: {**args, "field_filters": {"item_code": ["A-5512", "R-1"]}},
+	):
+		module.get_product_filter_data({"search": "5512"})
+
+	asked = module.webshop_get_product_filter_data.call_args.args[0]
+	assert asked["field_filters"] == {"item_code": ["A-5512"]}
+
+
+def test_a_search_that_finds_no_part_fitting_the_finished_good_picked_lists_nothing(listing):
+	with mock.patch.object(
+		module.finished_good_filter,
+		"scope",
+		side_effect=lambda args: {**args, "field_filters": {"item_code": ["R-1"]}},
+	):
+		module.get_product_filter_data({"search": "5512"})
+
+	asked = module.webshop_get_product_filter_data.call_args.args[0]
+	assert asked["field_filters"] == {"item_code": [""]}
+
+
 @pytest.mark.parametrize(("term", "built"), [("55", True), ("5512", False)])
 def test_a_search_the_item_index_does_not_answer_lists_no_part(term, built):
 	empty = {"items": [], "settings": {}, "items_count": 0}
