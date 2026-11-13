@@ -29,8 +29,8 @@ from frappe import _
 from frappe.utils import cint, getdate, today
 
 from hub_erp.search import engine
-from hub_erp.service import phone_visit
-from hub_erp.service.contractors import offer_flow, portal
+from hub_erp.service import field_jobs, phone_visit
+from hub_erp.service.contractors import offer_flow
 from hub_erp.service.contractors.contractor_user import check_contractor
 
 PURCHASE_ORDER = "Purchase Order"
@@ -138,7 +138,7 @@ def job_orders(suppliers: list[str], search: str | None) -> list[str]:
 		if tasks
 		else []
 	)
-	found = set(portal.matching(ours, text)) | {row["name"] for row in by_number}
+	found = set(field_jobs.matching(ours, text)) | {row["name"] for row in by_number}
 
 	return list(dict.fromkeys(offer.purchase_order for offer in offers if offer.reference_name in found))
 
@@ -168,8 +168,8 @@ def jobs_of(orders: list[str], suppliers: list[str]) -> dict[str, dict]:
 			fields=["name", "customer", "item_code", "exp_start_date", "contractor"],
 		)
 	}
-	customers = portal.names_of(CUSTOMER, "customer_name", {task.customer for task in tasks.values()})
-	items = portal.names_of(ITEM, "item_name", {task.item_code for task in tasks.values()})
+	customers = field_jobs.names_of(CUSTOMER, "customer_name", {task.customer for task in tasks.values()})
+	items = field_jobs.names_of(ITEM, "item_name", {task.item_code for task in tasks.values()})
 
 	jobs = {}
 	for offer in offers:
