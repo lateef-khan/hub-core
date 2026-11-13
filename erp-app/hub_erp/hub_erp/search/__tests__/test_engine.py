@@ -157,6 +157,15 @@ def test_a_document_is_found_by_the_start_of_the_words_it_holds_in_global_search
 	)
 
 
+def test_a_stopword_in_the_text_is_left_out_and_the_other_words_find_the_document(site):
+	site.add("Customer", "CUST-0004", customer_name="Best Electronics")
+	site.indexed("Customer", "CUST-0004", "Customer Name : Best Electronics", "ID : CUST-0004")
+
+	assert names(
+		engine.find("Customer", "best electronics", rule=SearchRule("Customer", number=False, words=True))
+	) == ["CUST-0004"]
+
+
 def test_the_middle_of_a_word_finds_nothing(site):
 	customers(site)
 

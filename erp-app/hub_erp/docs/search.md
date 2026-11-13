@@ -44,14 +44,14 @@ What a search does not do:
   find `F85-JA-0001`. MariaDB's indexes cannot read the middle of a value, so a "contains" search (`LIKE '%text%'`) reads
   the whole table. Type a number from its first character.
 - **A word is found by its start.** `alv` finds "Jane Alvarez"; `varez` does not. Global Search holds the words of four letters
-  or more (MariaDB's `ft_min_word_len`), so a shorter word of the text is left out of the question (when every word is
-  shorter, the longest is asked, as the start of a word). Every word left in must start a word of the document's Global
-  Search text, in one value or in several: the index is the only check, and it does not read a hit again. So the words of
-  the labels (`Customer Name : Jane`) match too, `customer` finds every Customer, and `jane example` finds a Jane with an
-  `example` email on another line. A word that MyISAM treats as a stopword (`best`, `next`, `well`, ...) is not in the index,
-  so a text that has one finds nothing by its words; the number and the fields from their start still find it. Global
-  Search is filled up to 15 minutes after a save, so a new document is found by its number at once and by its words a little
-  later.
+  or more (MariaDB's `ft_min_word_len`) and not the words of MyISAM's built-in stopword list (`best`, `next`, `well`, ...;
+  `search/stopwords.py`). So a shorter word or a stopword of the text is left out of the question: `best electronics`
+  asks for `electronics`, and `next day delivery` asks for `delivery` (when every word is left out, the longest is asked,
+  as the start of a word). Every word left in must start a word of the document's Global Search text, in one value or in
+  several: the index is the only check, and it does not read a hit again. So the words of the labels
+  (`Customer Name : Jane`) match too, `customer` finds every Customer, and `jane example` finds a Jane with an `example`
+  email on another line. Global Search is filled up to 15 minutes after a save, so a new document is found by its number
+  at once and by its words a little later.
 - **A typed `%`, `_` or `\` is matched as typed**, not as a wildcard (`shared/like.py`).
 
 Every read is the caller's own (`frappe.get_list`): role permissions, User Permissions, `permission_query_conditions`, and the

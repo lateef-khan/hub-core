@@ -35,10 +35,11 @@ from frappe.query_builder.functions import Match
 
 from hub_erp.search.rule import SearchRule, Through
 from hub_erp.search.rules import rule_of
+from hub_erp.search.stopwords import STOPWORDS
 from hub_erp.shared.like import like_contains, like_prefix
 
-# The shortest word Global Search's FULLTEXT index holds on MariaDB (`ft_min_word_len`). A shorter word is left out of the
-# question. When every word is shorter, the longest one is asked, as the start of a word.
+# The shortest word Global Search's FULLTEXT index holds on MariaDB (`ft_min_word_len`). A shorter word, like a stopword, is
+# left out of the question. When every word is left out, the longest one is asked, as the start of a word.
 INDEXED_WORD = 4
 GLOBAL_SEARCH = "__global_search"
 GLOBAL_SEARCH_SEPARATOR = "|||"
@@ -146,18 +147,19 @@ def number_filter(doctype: str, text: str) -> list:
 def words_condition(doctype: str, table, text: str):
 	"""The documents of `doctype` that Global Search's FULLTEXT index finds by the words of `text`, as a condition on `table`:
 	its name is among the hits of a sub-query. Every word of `INDEXED_WORD` letters or more must start a word of the document's
-	Global Search text, in one value or in several (`+jane* +gmail*`); a shorter word is left out. When every word is
-	shorter, the longest is asked. None when `text` has no word.
+	Global Search text, in one value or in several (`+jane* +gmail*`); a shorter word is left out, and so is a word of
+	MyISAM's stopword list (`STOPWORDS`: "best", "next", "well", ...), which the index does not hold. When every word is left
+	out, the longest is asked. None when `text` has no word.
 
 	The index holds the words of the document, and the labels of its values too (`Customer Name : Jane`), so the label's
-	words match as well. A word that MyISAM treats as a stopword ("best", "next", "well", ...) is not in the index, so a text
-	that asks for one finds nothing by its words; the parts that read a field from its start still find it. Global Search
-	is filled up to 15 minutes after a save."""
+	words match as well. Global Search is filled up to 15 minutes after a save."""
 	words = words_of(text)
 	if not words:
 		return None
 
-	asked = [word for word in words if len(word) >= INDEXED_WORD] or [max(words, key=len)]
+	asked = [word for word in words if len(word) >= INDEXED_WORD and word not in STOPWORDS] or [
+		max(words, key=len)
+	]
 	hits = frappe.qb.Table(GLOBAL_SEARCH)
 
 	# Frappe's `Match` writes `AGAINST ('+<text>*' IN BOOLEAN MODE)`, so the words go in joined by `* +`.
