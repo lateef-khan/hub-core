@@ -6,6 +6,9 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import FakeSite
+from hub_erp.shop import found_parts
 from hub_erp.shop import listing as module
 
 GROUP = "Spirit Warehouse - SM"
@@ -347,3 +350,44 @@ def test_install_twice_wraps_once(api):
 def test_install_does_nothing_on_a_bench_without_webshop():
 	with mock.patch.object(module.importlib, "import_module", side_effect=ModuleNotFoundError):
 		module.install()
+
+
+# The search
+
+ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
+
+
+def listed_parts(term, *, built=True, item_codes=None):
+	"""The codes of the Website Items that Webshop's own read lists for a search of `term` (its `filters`, read by Frappe),
+	on a shop of three published parts, and an unpublished one, and with `item_codes` as the field filter on `item_code`
+	that Webshop turns a picked finished good into."""
+	site = FakeSite()
+	for code, name in {"5512": "Belt", "A-5512": "Belt kit", "R-1": "Roller"}.items():
+		site.add("Item", code, item_name=name)
+		site.add("Website Item", f"WEB-{code}", item_code=code, published=1)
+	site.add("Item", "B-5512", item_name="Belt guard")
+	site.add("Website Item", "WEB-B-5512", item_code="B-5512", published=0)
+	site.item_search_index(ITEM_INDEX, built=built)
+	with site.serving(engine, found_parts):
+		query = module.wrap(ProductQuery)()
+		if item_codes:
+			query.filters.append(["item_code", "in", item_codes])
+		query.build_search_filters(term)
+		filters = [["Website Item", *each] if isinstance(each, list) else each for each in query.filters]
+
+		return [
+			row["item_code"] for row in site.get_all("Website Item", filters=filters, fields=["item_code"])
+		]
+
+
+@pytest.mark.parametrize("built", [True, False])
+def test_a_search_lists_the_published_parts_whose_item_the_item_rule_finds(built):
+	assert listed_parts("5512", built=built) == ["5512", "A-5512"]
+	assert listed_parts("elt k", built=built) == ["A-5512"]
+	assert listed_parts("55", built=built) == []
+
+
+@pytest.mark.parametrize("built", [True, False])
+def test_a_search_with_a_finished_good_picked_lists_only_the_found_parts_that_fit_it(built):
+	assert listed_parts("5512", built=built, item_codes=["A-5512", "R-1"]) == ["A-5512"]
+	assert listed_parts("5512", built=built, item_codes=["R-1"]) == []

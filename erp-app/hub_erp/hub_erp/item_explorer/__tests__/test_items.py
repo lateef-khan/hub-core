@@ -193,10 +193,12 @@ def test_a_text_shorter_than_three_characters_filters_nothing_yet(site):
 	assert listed({"item_code": "T8"}) == ["BELT-T85", "HEX-50%", "HEX-500", "T85"]
 
 
-def test_a_text_lists_no_item_until_the_item_index_is_built(site):
+def test_a_text_finds_the_items_in_the_table_when_the_item_index_cannot_answer(site):
 	site.item_search_index(ITEM_INDEX, built=False)
 
-	assert listed({"item_code": "T85"}) == []
+	assert listed({"item_code": "t85"}) == ["BELT-T85", "T85"]
+	assert listed({"item_name": "readm"}) == ["T85"]
+	assert listed({"item_code": "belt", "item_name": "drive"}) == ["BELT-T85"]
 
 
 def test_every_item_is_listed_when_no_group_no_text_and_no_item_filter_are_given():

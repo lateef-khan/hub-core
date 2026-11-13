@@ -11,7 +11,7 @@ published parts) the first page took about 2.4 seconds:
   (the party and the price list, the price, the stock, the UOMs), then the "in stock" mark (the stock again), then the
   wishlist. About 13 queries for each part, of which the list uses the price and the mark.
 
-`wrap` makes a subclass of `ProductQuery` that changes those two steps and nothing else:
+`wrap` makes a subclass of `ProductQuery` that changes those two steps, and what a search term filters by (see below):
 
 - The count is the database's: `count(*)` over Webshop's own query (the same filters, order and start), so it counts
   the same rows and sends one. Frappe's list view counts the same way (`frappe/desk/reportview.py` `get_count`).
@@ -21,6 +21,8 @@ published parts) the first page took about 2.4 seconds:
 - The "in stock" mark is one query for the page for each Website Warehouse, over the Bins of the warehouse and, for a
   group, of every warehouse under it (as `group_stock.py` reads one part). A part on back order, or one that is not a
   stock item, is marked as Webshop marks it. The wishlist is one query.
+- A search term filters by the parts the Item rule finds (`found_parts.py`), in place of Webshop's `like %term%` on four
+  fields: one more row in `filters`, so the page, the count and the other filters are Webshop's own.
 
 Webshop's source is not ours to edit, so hooks.py runs `install()` before every web request and every background job,
 as for `group_stock.py`. It puts the subclass where Webshop's listing call makes its `ProductQuery`.
@@ -33,6 +35,7 @@ from typing import NamedTuple
 import frappe
 from frappe.query_builder.functions import Count  # pyright: ignore[reportAttributeAccessIssue]  Count comes from pypika by star import
 
+from hub_erp.shop.found_parts import found_parts
 from hub_erp.shop.group_stock import group_bounds
 
 API_MODULE = "webshop.webshop.api"
@@ -132,6 +135,9 @@ def wrap(product_query):
 	"""Webshop's `ProductQuery`, with the count and the parts of a page read for the whole page."""
 
 	class ShopProductQuery(product_query):
+		def build_search_filters(self, search_term):
+			self.filters.append(found_parts(search_term))
+
 		def query_items(self, start=0):
 			listing = {
 				"filters": self.filters,

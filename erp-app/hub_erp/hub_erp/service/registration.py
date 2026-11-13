@@ -42,7 +42,6 @@ from hub_erp.search import engine
 from hub_erp.service import claims, coverage, rule, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
-from hub_erp.shared.like import like_contains
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
@@ -109,20 +108,15 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 	The user's Item permissions (User Permissions and the like) apply.
 
 	The text is found anywhere in the code or the name through the Item rule's index (ERPNext's Item Search Index,
-	docs/search.md), and the Items it gives are read again with the text. A text the index does not answer (shorter than
-	three characters, or before the index is built) finds no Item."""
+	docs/search.md), and the Items it gives are read again with the text; when the index cannot answer, the Item table is
+	read for the text. A text shorter than three characters finds no Item."""
 	frappe.has_permission("Item", "read", throw=True)
 	params, conditions = {}, []
 	text = (txt or "").strip()
 	if text:
-		found = engine.index_names("Item", text, ["name", "item_name"])
-		if not found:
-			return []
-
-		params.update(found=tuple(found), text=like_contains(text))
-		conditions.append(
-			"AND `tabItem`.name IN %(found)s AND (`tabItem`.name LIKE %(text)s OR `tabItem`.item_name LIKE %(text)s)"
-		)
+		found, values = engine.index_names_query("Item", text, ["name", "item_name"]).walk()
+		params.update(values)
+		conditions.append(f"AND `tabItem`.name IN ({found})")
 	query = REGISTRABLE_QUERY.format(
 		fields=", ".join(f"`tabItem`.{fieldname}" for fieldname in rule.REGISTRABLE_FIELDS),
 		has_terms=HAS_TERMS,

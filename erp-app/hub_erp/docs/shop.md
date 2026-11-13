@@ -186,9 +186,10 @@ Webshop finds a part by `like %term%` on its code, name and long description, wh
 (`webshop/webshop/product_data_engine/query.py:200-221`). Two calls stand in for Webshop's
 (`override_whitelisted_methods`): the listing page's `get_product_filter_data` and the search box's `search`. Each finds
 the parts through the Item rule's index (ERPNext's Item Search Index, see [Search](search.md#items)), the code or the
-name anywhere, from the third character. The listing hands those parts to Webshop's own call, which lists them by
-ranking with its filters, prices and stock; the drop-down shows the first ten published ones by ranking, with Webshop's
-category suggestions. A template, which the index leaves out, is found by the start of its code. Until the index is built, a search shows no other part. A part is no longer found by its long
+name anywhere, from the third character. The listing hands the typed text to Webshop's own call as it came; the `ProductQuery`
+that `shop/listing.py` installs turns it into one more filter, the Website Items whose Item the Item rule finds
+(`shop/found_parts.py`), so Webshop lists them by ranking with its filters, prices and stock; the drop-down shows the first ten published ones by ranking, with Webshop's
+category suggestions. A template, which the index leaves out, is found by the start of its code. When the index cannot answer, the Item table is read for the text. A part is no longer found by its long
 description. Each puts the published part whose code is exactly the typed text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
 does not hold the part, it is added at the front and every hit stays, so that page may hold one more part than
 its length. A later page of a plain search drops the part, since the first page shows it. The part goes through
@@ -424,6 +425,8 @@ where Webshop's listing call makes one, with those two steps changed and nothing
   group, of every warehouse under it (as [Stock in a group warehouse](#stock-in-a-group-warehouse-shopgroup_stockpy)).
   A part on back order is not in stock; a part that is not a stock item is in stock, or with a warehouse gets
   Webshop's own answer (a product bundle's parts). The wishlist is one query.
+- A search term filters by the parts the Item rule finds (`shop/found_parts.py`), in place of Webshop's `like %term%` on four
+  fields: one more row in `filters`, so the page, the count and the other filters, a picked finished good too, stay Webshop's.
 
 The parts, their order, their prices, the marks and the count are Webshop's. A page of 24 parts runs about 100
 queries instead of about 320, and the count sends one row instead of 9,083. `shop/__tests__/test_live_listing.py`

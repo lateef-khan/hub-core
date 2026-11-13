@@ -71,8 +71,16 @@ class Query:
 	"""A query that another query holds (`isin(query)`, `run=False`): the values of its one field, read when the other
 	query is."""
 
-	def __init__(self, values: Callable[[], list]):
+	def __init__(self, values: Callable[[], list], doctype: str | None = None):
 		self.names = values
+		self.doctype = doctype
+
+	def walk(self) -> tuple[str, dict]:
+		"""What Frappe gives a caller that writes its own SQL: the sub-query's text and the values it binds. The fake site
+		has the values the query finds already, so it binds them as one list of the DocType's names."""
+		names = tuple(self.names())
+
+		return f"SELECT `name` FROM `tab{self.doctype}` WHERE `name` IN %(param1)s", {"param1": names}
 
 
 class Field:
@@ -243,7 +251,7 @@ class FakeSite:
 		if not run:
 			field = (kwargs.get("fields") or ["name"])[0]
 
-			return Query(lambda: [row.get(field) for row in self._rows(doctype, **kwargs)])
+			return Query(lambda: [row.get(field) for row in self._rows(doctype, **kwargs)], doctype)
 
 		self.reads.append((reader, doctype, kwargs))
 

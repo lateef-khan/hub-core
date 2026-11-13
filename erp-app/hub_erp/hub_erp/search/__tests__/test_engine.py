@@ -313,6 +313,54 @@ def test_a_template_or_a_disabled_item_is_found_by_the_start_of_its_code_only(si
 	assert names(engine.find("Item", "frame")) == []
 
 
+def found(query):
+	"""The names a sub-query holds (`index_names_query`), read as the database reads them."""
+	return query.names()
+
+
+@pytest.mark.parametrize("built", [True, False])
+def test_the_items_the_index_finds_are_a_query_another_query_holds_with_or_without_an_answer_from_the_index(
+	site, built
+):
+	items(site, built=built)
+
+	assert found(engine.index_names_query("Item", "t85")) == ["BELT-T85", "T85", "T85-DECK"]
+	assert found(engine.index_names_query("Item", "llipt")) == ["E35"]
+
+
+@pytest.mark.parametrize("built", [True, False])
+def test_the_items_of_a_query_are_those_with_the_text_in_the_fields_asked(site, built):
+	items(site, built=built)
+
+	assert found(engine.index_names_query("Item", "85-d")) == ["T85-DECK"]
+	assert found(engine.index_names_query("Item", "85-d", ["item_name"])) == []
+	assert found(engine.index_names_query("Item", "deck", ["item_name"])) == ["T85-DECK"]
+
+
+@pytest.mark.parametrize("built", [True, False])
+def test_a_text_shorter_than_the_rules_fewest_characters_finds_no_item_in_a_query(site, built):
+	items(site, built=built)
+
+	assert found(engine.index_names_query("Item", "T8")) == []
+	assert found(engine.index_names_query("Item", "  ")) == []
+
+
+def test_a_template_or_a_disabled_item_is_in_a_query_by_the_start_of_its_code_only(site):
+	items(site)
+	site.add("Item", "T85-FRAME", item_name="T85 frame", has_variants=1)
+	site.add("Item", "TREAD-T85", item_name="Tread for the T85", has_variants=1)
+
+	assert found(engine.index_names_query("Item", "t85")) == ["BELT-T85", "T85", "T85-DECK", "T85-FRAME"]
+	assert found(engine.index_names_query("Item", "frame")) == []
+
+
+def test_a_template_is_in_a_query_as_any_other_item_when_the_index_cannot_answer(site):
+	items(site, built=False)
+	site.add("Item", "TREAD-T85", item_name="Tread for the T85", has_variants=1)
+
+	assert "TREAD-T85" in found(engine.index_names_query("Item", "t85"))
+
+
 # --- no fixed list cuts a search short ----------------------------------------------------------------------------------
 
 
