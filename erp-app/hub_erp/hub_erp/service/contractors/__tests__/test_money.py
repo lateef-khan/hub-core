@@ -346,7 +346,7 @@ def site():
 			module, "get_parents_for_user", side_effect=lambda parenttype: ["Acme Repair", "Not A Contractor"]
 		),
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
-		mock.patch.object(module.portal, "frappe", frappe),
+		mock.patch.object(module.field_jobs, "frappe", frappe),
 		mock.patch.object(module.phone_visit, "PAGE_SIZE", 2),
 	):
 		frappe.PermissionError = Denied

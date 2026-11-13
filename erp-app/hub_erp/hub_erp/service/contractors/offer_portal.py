@@ -19,6 +19,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, getdate, now_datetime
 
+from hub_erp.service import field_jobs
 from hub_erp.service.contractors import explorer, offer_flow, offers, portal, settings
 from hub_erp.service.contractors.contractor_user import check_contractor
 
@@ -77,8 +78,8 @@ def my_offers(company: str | None = None) -> list[dict]:
 def jobs_of(names: set[str]) -> dict:
 	"""Each job of `names` with the facts an offer shows: the model's name, the postal code and the problem."""
 	rows = frappe.get_all(TASK, filters={"name": ("in", list(names))}, fields=JOB_FIELDS)
-	items = portal.names_of(ITEM, "item_name", {row.item_code for row in rows})
-	postal_codes = portal.names_of(ADDRESS, "pincode", {row.service_address for row in rows})
+	items = field_jobs.names_of(ITEM, "item_name", {row.item_code for row in rows})
+	postal_codes = field_jobs.names_of(ADDRESS, "pincode", {row.service_address for row in rows})
 	claims = {
 		claim.name: claim
 		for claim in frappe.get_all(

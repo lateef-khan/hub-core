@@ -24,6 +24,8 @@ finished (Pending Review or Completed) or cancelled, and a job the office took a
 job is taken away when the contractor has an Accepted offer for it (an Assignment Offer: an Accept, or a Contractor the office
 sets on the visit's form, `offers.record_booking`) and the Task's Contractor is now another or none.
 A Completed job is an approved one.
+
+Who owns a job, and the readers of the job screens, are in `service/field_jobs.py`.
 """
 
 import frappe
@@ -31,18 +33,17 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, strip_html_tags, today
 
 from hub_erp.geolocation.geocoding.points import points_of
-from hub_erp.service import phone_visit, visits
-from hub_erp.service.contractors import finish_rules, offer_flow
+from hub_erp.service import field_jobs, phone_visit, visits
+from hub_erp.service.contractors import finish_rules
 from hub_erp.service.contractors.contractor_user import check_contractor
 from hub_erp.service.customer_summary import address_line
+from hub_erp.service.field_jobs import taken_away
 from hub_erp.shared.company_hooks import hook_flag
 
 TASK = "Task"
-SUPPLIER = "Supplier"
 CLAIM = "Warranty Claim"
 CLAIM_PART = "Warranty Claim Part"
 CUSTOMER = "Customer"
-CONTACT = "Contact"
 ITEM = "Item"
 FILE = "File"
 FILE_DOCUMENT_TYPE = "File Document Type"
@@ -52,7 +53,7 @@ PHOTO_KIND = "Photo"
 HIDE_HOURS = "hub_erp_hide_contractor_hours"
 
 # A job waiting for the office's review is finished as far as the contractor is concerned: locked, with no customer details.
-FINISHED = (*phone_visit.DONE, visits.PENDING_REVIEW)
+FINISHED = (*field_jobs.DONE, visits.PENDING_REVIEW)
 
 LIST_FIELDS = [*phone_visit.LIST_FIELDS, "contractor", "completed_on", "review_date"]
 
@@ -61,80 +62,19 @@ def show_hours() -> bool:
 	return not hook_flag(HIDE_HOURS)
 
 
-def refuse() -> None:
-	frappe.throw(_("This job is not yours."), frappe.PermissionError)
-
-
 def chosen(companies: list[str], company: str | None) -> list[str]:
 	"""All of the caller's contractors, or the one asked for."""
 	if not company:
 		return companies
 	if company not in companies:
-		refuse()
+		field_jobs.refuse()
 
 	return [company]
 
 
-TAKEN_AWAY = """
-	select offer.reference_name, offer.party
-	from `tabAssignment Offer` offer
-	join `tabTask` job on job.name = offer.reference_name
-	where offer.reference_doctype = %(task_doctype)s
-		and offer.party_type = %(supplier)s
-		and offer.status = %(accepted)s
-		and offer.party in %(companies)s
-		and (job.contractor is null or job.contractor not in %(companies)s)
-		and (%(task)s is null or offer.reference_name = %(task)s)
-"""
-
-
-def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
-	"""The jobs the office took from a contractor of the caller, each with the contractor that had it. `task` narrows it
-	to one job. One query, by the offers' supplier."""
-	rows = frappe.db.sql(
-		TAKEN_AWAY,
-		{
-			"task_doctype": TASK,
-			"supplier": SUPPLIER,
-			"accepted": offer_flow.ACCEPTED,
-			"companies": tuple(companies),
-			"task": task,
-		},
-	)
-
-	return {name: contractor for name, contractor in rows}
-
-
-def job_owner(task: str, companies: list[str]) -> tuple[str, bool]:
-	"""The contractor that has the job, and whether the job was taken away from it. A job that is not a visit, that
-	does not exist, or that is another company's gives the same refusal, so the call tells nothing about it."""
-	row = frappe.db.get_value(
-		TASK, task, ["contractor", "warranty_claim", "maintenance_schedule_detail"], as_dict=True
-	)
-	if row and (row.warranty_claim or row.maintenance_schedule_detail):
-		if row.contractor in companies:
-			return row.contractor, False
-
-		gone = taken_away(companies, task)
-		if task in gone:
-			return gone[task], True
-
-	refuse()
-
-
 def open_job(task: str):
 	"""The Task, when it is the caller's contractor's and not finished."""
-	lost = job_owner(task, check_contractor())[1]
-	if lost:
-		refuse()
-
-	doc = frappe.get_doc(TASK, task)
-	if doc.status in phone_visit.DONE:
-		frappe.throw(_("{0} is already finished.").format(task), frappe.ValidationError)
-	if visits.waiting(doc.status, doc.review_date):
-		frappe.throw(_("{0} is waiting for the office to review it.").format(task), frappe.ValidationError)
-
-	return doc
+	return field_jobs.open_job(task, check_contractor())
 
 
 @frappe.whitelist()
@@ -151,11 +91,11 @@ def my_visits(search: str | None = None, company: str | None = None) -> dict:
 		for name in frappe.get_all(
 			TASK,
 			filters={"contractor": ("in", companies), **filters},
-			or_filters=phone_visit.IS_A_VISIT,
+			or_filters=field_jobs.IS_A_VISIT,
 			pluck="name",
 		)
 	]
-	rows = rows_of(matching(names, search), "exp_start_date asc, creation asc", limit=100)
+	rows = rows_of(field_jobs.matching(names, search), "exp_start_date asc, creation asc", limit=100)
 
 	by_group = {key: [] for key, _label in phone_visit.GROUPS}
 	for card in cards_of(rows, {}):
@@ -183,7 +123,7 @@ def done_visits(start: int = 0, search: str | None = None, company: str | None =
 		for name in frappe.get_all(
 			TASK,
 			filters={"contractor": ("in", companies), **filters},
-			or_filters=phone_visit.IS_A_VISIT,
+			or_filters=field_jobs.IS_A_VISIT,
 			pluck="name",
 		)
 	]
@@ -192,7 +132,7 @@ def done_visits(start: int = 0, search: str | None = None, company: str | None =
 	# to search, so a search finds none.
 	searching = bool((search or "").strip())
 	gone = taken_away(companies)
-	names = matching(finished, search, by_customer=False) + ([] if searching else list(gone))
+	names = field_jobs.matching(finished, search, by_customer=False) + ([] if searching else list(gone))
 
 	rows = rows_of(
 		names,
@@ -216,45 +156,12 @@ def rows_of(names: list[str], order_by: str, **page) -> list:
 	)
 
 
-def matching(names: list[str], search: str | None, by_customer: bool = True) -> list[str]:
-	"""The jobs of `names` whose serial no or warranty claim contains `search`, and, with `by_customer`, whose customer
-	(its name too) does. All of `names` when there is no search."""
-	text = (search or "").strip()
-	if not text or not names:
-		return names
-
-	like = f"%{text}%"
-	or_filters = [[TASK, "serial_no", "like", like], [TASK, "warranty_claim", "like", like]]
-	if by_customer:
-		or_filters.append([TASK, "customer", "like", like])
-		customers = frappe.get_all(
-			CUSTOMER,
-			filters={"customer_name": ("like", like)},
-			pluck="name",
-			limit=phone_visit.SEARCH_RESULT_LIMIT,
-		)
-		if customers:
-			or_filters.append([TASK, "customer", "in", customers])
-
-	return frappe.get_all(TASK, filters={"name": ("in", names)}, or_filters=or_filters, pluck="name")
-
-
-def names_of(doctype: str, field: str, names: set) -> dict:
-	names = {name for name in names if name}
-	if not names:
-		return {}
-
-	return dict(
-		frappe.get_all(doctype, filters={"name": ("in", list(names))}, fields=["name", field], as_list=True)
-	)
-
-
 def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 	"""The list rows with the names the contractor reads. A finished or cancelled job has no customer name or address;
 	a job taken away has no unit either, and says Cancelled."""
 	shown = [row for row in rows if row.name not in gone and not is_finished(row.status, row.review_date)]
-	customers = names_of(CUSTOMER, "customer_name", {row.customer for row in shown})
-	items = names_of(ITEM, "item_name", {row.item_code for row in rows})
+	customers = field_jobs.names_of(CUSTOMER, "customer_name", {row.customer for row in shown})
+	items = field_jobs.names_of(ITEM, "item_name", {row.item_code for row in rows})
 	places = points_of(row.service_address for row in shown)
 
 	cards = []
@@ -296,18 +203,18 @@ def status_of(status: str, review_date) -> str:
 @frappe.whitelist()
 def get_visit(task: str) -> dict:
 	"""One job, for the job screen."""
-	company, lost = job_owner(task, check_contractor())
+	company, lost = field_jobs.job_owner(task, check_contractor())
 
 	return visit_of(frappe.get_doc(TASK, task), company, lost)
 
 
 def visit_of(doc, company: str, lost: bool) -> dict:
 	waiting = visits.waiting(doc.status, doc.get("review_date"))
-	done = lost or doc.status in phone_visit.DONE or waiting
+	done = lost or doc.status in field_jobs.DONE or waiting
 	hidden = done
 	claim = None if lost else claim_of(doc)
-	customer = {} if hidden or not doc.customer else customer_of(doc.customer)
-	address_name = None if hidden else address_of(doc)
+	customer = {} if hidden or not doc.customer else field_jobs.customer_of(doc.customer)
+	address_name = None if hidden else field_jobs.address_of(doc)
 	address = address_line(address_name) if address_name else None
 	point = points_of([address_name]).get(address_name) if address_name else None
 	item_name = frappe.db.get_value(ITEM, doc.item_code, "item_name") if doc.item_code else None
@@ -359,39 +266,8 @@ def problem_of(doc, claim) -> str:
 	return strip_html_tags((claim.complaint if claim else None) or doc.description or "").strip()
 
 
-def customer_of(customer: str) -> dict:
-	"""The customer's name and phone, the phone of the primary Contact when the Customer has none."""
-	values = frappe.db.get_value(
-		CUSTOMER, customer, ["customer_name", "mobile_no", "customer_primary_contact"], as_dict=True
-	)
-	if not values:
-		return {}
-
-	phone = values.mobile_no
-	if not phone and values.customer_primary_contact:
-		person = frappe.db.get_value(
-			CONTACT, values.customer_primary_contact, ["mobile_no", "phone"], as_dict=True
-		)
-		phone = person and (person.mobile_no or person.phone)
-
-	return {"customer_name": values.customer_name, "phone": phone}
-
-
-def address_of(doc) -> str | None:
-	"""The visit's Service Address, else the Customer's primary address."""
-	name = doc.service_address
-	if not name and doc.customer:
-		name = frappe.db.get_value(CUSTOMER, doc.customer, "customer_primary_address")
-
-	return name or None
-
-
 def parts_of(doc, claim) -> list[dict]:
-	"""The claim's Parts rows this job may show: a row names the visit that used it, and one with no visit belongs to every
-	visit of the claim. Whether a part is covered is the company's billing, so it is left out."""
-	if not claim:
-		return []
-
+	"""The claim's Parts rows this job may show. Whether a part is covered is the company's billing, so it is left out."""
 	return [
 		{
 			"name": row.name,
@@ -401,8 +277,7 @@ def parts_of(doc, claim) -> list[dict]:
 			"qty": flt(row.qty),
 			"installed": cint(row.installed),
 		}
-		for row in claim.get("parts")
-		if row.task in (None, "", doc.name)
+		for row in field_jobs.parts_of(doc, claim)
 	]
 
 

@@ -36,7 +36,7 @@ from frappe.utils import cint, flt, get_datetime, getdate, strip_html_tags, toda
 
 from hub_erp.geolocation.geocoding.points import points_of
 from hub_erp.geolocation.types.point import Point
-from hub_erp.service import coverage, visits
+from hub_erp.service import coverage, field_jobs, visits
 from hub_erp.service.customer_summary import address_line, contact_of
 
 TASK = "Task"
@@ -45,7 +45,7 @@ TIMESHEET = "Timesheet"
 TIME_ROW = "Timesheet Detail"
 ADDRESS = "Address"
 
-DONE = (visits.COMPLETED, visits.CANCELLED)
+DONE = field_jobs.DONE
 COMPLETION_STATUSES = (visits.PARTIAL, visits.FULL)
 # What Frappe's Signature field stores: a PNG as a data URL. A phone's pad is far below the cap.
 SIGNATURE_PREFIX = "data:image/png;base64,"
@@ -57,11 +57,8 @@ PAGE_SIZE = 20
 # The ToDo of a finished job is still Open, or Closed when a person closed it; a Cancelled one is not the caller's job.
 ASSIGNED = ("Open", "Closed")
 TAKEN_AWAY = "Cancelled"
-SEARCH_RESULT_LIMIT = 50
-IS_A_VISIT = [
-	[TASK, "warranty_claim", "is", "set"],
-	[TASK, "maintenance_schedule_detail", "is", "set"],
-]
+SEARCH_RESULT_LIMIT = field_jobs.SEARCH_RESULT_LIMIT
+IS_A_VISIT = field_jobs.IS_A_VISIT
 
 GROUPS = (
 	("today", "Today"),
@@ -324,7 +321,7 @@ def get_visit(task: str) -> dict:
 		"tel": tel_number(phone),
 		"address": address,
 		"maps_url": maps_url(address),
-		**point_at(doc.service_address or customer_address(doc.customer)),
+		**point_at(doc.service_address or field_jobs.primary_address(doc.customer)),
 		"label": customer.get("customer_name") or doc.customer or doc.subject,
 		"serial_no": doc.serial_no,
 		"item_code": doc.item_code,
@@ -342,11 +339,6 @@ def get_visit(task: str) -> dict:
 		"is_done": doc.status in DONE,
 		"can_write": frappe.has_permission(TASK, "write", doc=doc),
 	}
-
-
-def customer_address(customer: str | None) -> str | None:
-	"""The Customer's primary Address, where a visit with no Service Address takes place."""
-	return frappe.db.get_value("Customer", customer, "customer_primary_address") if customer else None
 
 
 def taken_away_visit(doc) -> dict:
@@ -389,7 +381,7 @@ def visit_of(task: str, ptype: str):
 	"""The Task when it is a visit and the caller has the right. A visit taken away from the caller may not be written."""
 	doc = frappe.get_doc(TASK, task)
 	doc.check_permission(ptype)
-	if not (doc.warranty_claim or doc.maintenance_schedule_detail):
+	if not field_jobs.is_visit(doc):
 		frappe.throw(_("{0} is not a service visit.").format(task), frappe.ValidationError)
 	if ptype == "write" and taken_away(task):
 		frappe.throw(_("{0} was taken away from you.").format(task), frappe.PermissionError)
@@ -417,8 +409,7 @@ def parts_of(doc, claim) -> list[dict]:
 			"covered": cint(row.covered),
 			"this_visit": row.task == doc.name,
 		}
-		for row in claim.get("parts")
-		if row.task in (None, "", doc.name)
+		for row in field_jobs.parts_of(doc, claim)
 	]
 
 
