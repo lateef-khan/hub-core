@@ -50,6 +50,7 @@ import { onMounted, ref, watch } from "vue";
 
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
+import { newest } from "../../../shared/use_search.js";
 import { VirtualList } from "../../../shared/virtual_list.js";
 import { useReloads } from "../../field_service/lib/context.js";
 import { moneyCall } from "../lib/money.js";
@@ -76,43 +77,43 @@ const loading = ref(true);
 const loadingMore = ref(false);
 const failed = ref(false);
 const moreFailed = ref(false);
-// Counts the first-page reads: an answer for a tab or search the person has left is dropped.
-let reading = 0;
+// The first-page reads: an answer for a tab or search the person has left is dropped.
+const reads = newest();
 
 const page = (start) => moneyCall(host, props.method, { ...props.args, start });
 
 async function reload() {
-	const mine = ++reading;
+	const mine = reads.next();
 	loading.value = true;
 	failed.value = false;
 	moreFailed.value = false;
 	loadingMore.value = false;
 	try {
 		const answer = await page(0);
-		if (mine !== reading) return;
+		if (!reads.isNewest(mine)) return;
 		items.value = answer[props.field];
 		hasMore.value = answer.has_more;
 	} catch {
-		if (mine === reading) failed.value = true;
+		if (reads.isNewest(mine)) failed.value = true;
 	} finally {
-		if (mine === reading) loading.value = false;
+		if (reads.isNewest(mine)) loading.value = false;
 	}
 }
 
 async function loadMore() {
 	if (loadingMore.value || !hasMore.value) return;
-	const mine = reading;
+	const mine = reads.latest();
 	loadingMore.value = true;
 	moreFailed.value = false;
 	try {
 		const answer = await page(items.value.length);
-		if (mine !== reading) return;
+		if (!reads.isNewest(mine)) return;
 		items.value = [...items.value, ...answer[props.field]];
 		hasMore.value = answer.has_more;
 	} catch {
-		if (mine === reading) moreFailed.value = true;
+		if (reads.isNewest(mine)) moreFailed.value = true;
 	} finally {
-		if (mine === reading) loadingMore.value = false;
+		if (reads.isNewest(mine)) loadingMore.value = false;
 	}
 }
 

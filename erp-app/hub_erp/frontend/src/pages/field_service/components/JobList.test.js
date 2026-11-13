@@ -87,6 +87,23 @@ describe("the open jobs", () => {
 		expect(host.call).toHaveBeenLastCalledWith("my_visits", { search: "F85" });
 	});
 
+	it("shows only the jobs of the newest search when an older answer comes back last", async () => {
+		const waiting = {};
+		const my_visits = ({ search }) => new Promise((resolve) => (waiting[search ?? ""] = resolve));
+		const { wrapper } = await listed({ tab: "today" }, { my_visits });
+		waiting[""]({ groups: [] });
+
+		await wrapper.setProps({ search: "F8" });
+		await wrapper.setProps({ search: "F85" });
+		waiting.F85({ groups: [{ key: "today", label: "Today", visits: [card({ name: "TASK-85" })] }] });
+		await flushPromises();
+		waiting.F8({ groups });
+		await flushPromises();
+
+		expect(wrapper.findAll("li")).toHaveLength(1);
+		expect(wrapper.get("a").attributes("href")).toBe("/field-service/TASK-85");
+	});
+
 	it("says the jobs did not load, and loads them again on Try again", async () => {
 		let attempts = 0;
 		const { wrapper } = await listed(

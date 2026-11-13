@@ -11,6 +11,7 @@ from frappe.utils import cint, flt, format_datetime
 
 from hub_erp.service.contractors import explorer, offers, rules, settings
 from hub_erp.service.offer_rules.names import RULE
+from hub_erp.shared.like import like_contains
 
 TASK = "Task"
 SUPPLIER = "Supplier"
@@ -24,6 +25,7 @@ def check_access() -> None:
 
 
 @frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
 def rule_query(doctype, txt, searchfield, start, page_len, filters):
 	"""The Link search of the explorer's Assignment Rule filter: the names of the "Offer in Turn" rules to contractors.
 	Only a System Manager may read Assignment Rule, so this reads the names for anyone who may open the explorer."""
@@ -32,7 +34,7 @@ def rule_query(doctype, txt, searchfield, start, page_len, filters):
 
 	return frappe.get_all(
 		RULE,
-		filters={**rules.CONTRACTOR_RULES, "name": ("like", f"%{txt or ''}%")},
+		filters={**rules.CONTRACTOR_RULES, "name": ("like", like_contains(txt or ""))},
 		fields=["name"],
 		order_by="name asc",
 		limit_start=cint(start),

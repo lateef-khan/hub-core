@@ -21,6 +21,8 @@ import frappe
 from erpnext.stock.utils import get_valid_serial_nos
 from frappe.utils import getdate
 
+from hub_erp.shared.like import like_contains
+
 SERIAL_NO = "Serial No"
 INSTALLATION_NOTE = "Installation Note"
 EMPTY = {"installed_at": None, "installation_date": None, "installation_note": None}
@@ -65,7 +67,11 @@ def latest_note(serial_no: str, cancelled: str, customer: str | None):
 	or None."""
 	rows = frappe.get_all(
 		"Installation Note Item",
-		filters={"serial_no": ["like", f"%{serial_no}%"], "docstatus": 1, "parent": ["!=", cancelled]},
+		filters={
+			"serial_no": ["like", like_contains(serial_no)],
+			"docstatus": 1,
+			"parent": ["!=", cancelled],
+		},
 		fields=["parent", "serial_no"],
 	)
 	names = sorted({row.parent for row in rows if serial_no in get_valid_serial_nos(row.serial_no)})

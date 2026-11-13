@@ -6,6 +6,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import Row
 from hub_erp.service import customer_360 as module
 
 F85 = "F85-JA-0001"
@@ -44,6 +46,7 @@ def site():
 	index = []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(engine, "frappe", frappe),
 		mock.patch.object(module, "global_search") as global_search,
 		mock.patch.object(module, "home_region", return_value="US"),
 		mock.patch.object(module, "customer_summary") as customer_summary,
@@ -314,7 +317,7 @@ def test_a_search_too_short_finds_nothing_and_asks_nothing(site, query):
 
 
 def customer_row(name="Jane Alvarez", mobile="+1 512 555 0142", email="jane@example.com"):
-	return SimpleNamespace(name=name, customer_name=name, mobile_no=mobile, email_id=email)
+	return Row(name=name, customer_name=name, mobile_no=mobile, email_id=email)
 
 
 def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_email(site):
@@ -327,13 +330,13 @@ def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_emai
 		"kind": "Customer",
 		"match": "+1 512 555 0142 · jane@example.com",
 	}
-	assert site.frappe.get_list.call_args_list[0].kwargs["filters"] == {"name": ("like", "jane%")}
+	assert site.frappe.get_list.call_args_list[0].kwargs["filters"] == [["Customer", "name", "like", "jane%"]]
 
 
 def test_a_serial_no_or_an_order_number_finds_the_owner(site):
 	site.frappe.get_meta.return_value.has_field.return_value = False
-	site.lists["Serial No"] = [SimpleNamespace(name=F85, customer="Jane Alvarez")]
-	site.lists["Sales Order"] = [SimpleNamespace(name="SAL-ORD-2026-00007", customer="Peak Fitness Gym")]
+	site.lists["Serial No"] = [Row(name=F85, customer="Jane Alvarez")]
+	site.lists["Sales Order"] = [Row(name="SAL-ORD-2026-00007", customer="Peak Fitness Gym")]
 	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"], ["Peak Fitness Gym", "Peak"]]
 	assert [(row["customer_name"], row["kind"], row["match"]) for row in module.find("2026")] == [
 		("Jane Alvarez", "Serial No", F85),
@@ -343,14 +346,14 @@ def test_a_serial_no_or_an_order_number_finds_the_owner(site):
 
 def test_the_same_customer_is_listed_once_for_each_thing_that_points_at_it(site):
 	site.frappe.get_meta.return_value.has_field.return_value = False
-	site.lists["Serial No"] = [SimpleNamespace(name=F85, customer="Jane Alvarez")] * 2
+	site.lists["Serial No"] = [Row(name=F85, customer="Jane Alvarez")] * 2
 	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"]]
 	assert [row["match"] for row in module.find("F85")] == [F85]
 
 
 def test_a_doctype_the_caller_may_not_read_is_skipped_and_the_customers_name_falls_back_to_its_id(site):
 	site.denied.update({"Customer", "Sales Order"})
-	site.lists["Serial No"] = [SimpleNamespace(name=F85, customer="CUST-0001")]
+	site.lists["Serial No"] = [Row(name=F85, customer="CUST-0001")]
 	assert [(row["customer_name"], row["kind"]) for row in module.find("F85")] == [("CUST-0001", "Serial No")]
 	asked = [call.args[0] for call in site.frappe.get_list.call_args_list]
 	assert "Customer" not in asked and "Sales Order" not in asked
@@ -384,14 +387,23 @@ def like(value, pattern):
 	return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("%")), value or "") is not None
 
 
+def name_asked(kwargs):
+	"""The `(operator, value)` the call asked of `name`, from a filter dict or from filter rows."""
+	filters = kwargs["filters"]
+	if isinstance(filters, dict):
+		return filters["name"]
+	[asked] = [(operator, value) for _doctype, field, operator, value in filters if field == "name"]
+	return asked
+
+
 def readable_customers(names, hidden):
 	"""What `frappe.get_list` answers to a Customer asked by `name in names` or by `name like`: the customers it holds that the
 	caller may read."""
 
 	def rows(kwargs):
-		asked = kwargs["filters"]["name"]
+		asked = name_asked(kwargs)
 		return [
-			SimpleNamespace(name=name, customer_name=name, mobile_no=None, email_id=None)
+			Row(name=name, customer_name=name, mobile_no=None, email_id=None)
 			for name in names
 			if name not in hidden and (name in asked[1] if asked[0] == "in" else like(name, asked[1]))
 		]
@@ -455,7 +467,7 @@ def numbers(site):
 		]
 
 	def contact_rows(kwargs):
-		return [SimpleNamespace(name=name) for name in kwargs["filters"]["name"][1] if name in contacts]
+		return [SimpleNamespace(name=name) for name in name_asked(kwargs)[1] if name in contacts]
 
 	site.frappe.get_all.side_effect = get_all
 	site.lists["Customer"] = readable_customers(customers, hidden)
@@ -578,13 +590,9 @@ def prefix_lists(site, doctype, names):
 	"""`site.lists[doctype]`: the units or documents of `names`, each with an owner, as the database reads `name like 'text%'`."""
 
 	def rows(kwargs):
-		kind, pattern = kwargs["filters"]["name"]
+		kind, pattern = name_asked(kwargs)
 		assert kind == "like" and pattern.endswith("%") and not pattern.startswith("%")
-		return [
-			SimpleNamespace(name=name, customer=owner)
-			for name, owner in names
-			if name.startswith(pattern[:-1])
-		]
+		return [Row(name=name, customer=owner) for name, owner in names if name.startswith(pattern[:-1])]
 
 	site.lists[doctype] = rows
 

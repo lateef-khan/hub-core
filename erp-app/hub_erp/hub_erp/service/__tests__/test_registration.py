@@ -6,6 +6,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import FakeSite, like
 from hub_erp.service import registration as module
 
 # Frappe's own lists of the field types that hold no value.
@@ -121,6 +123,48 @@ def test_the_first_page_reads_no_more_of_a_large_catalog_than_it_shows():
 	assert page == [(row.name, "Treadmill") for row in rows[:20]]
 	frappe.db.sql.assert_called_once()
 	assert frappe.db.sql.call_args.args[1]["limit"] == 20
+
+
+ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
+
+
+def search_items(txt, *, built=True):
+	"""`registrable_items` on a site whose Item Search Index holds four Items: what it asked the database, or None."""
+	site = FakeSite()
+	site.add("Item", "BELT-T85", item_name="Drive belt")
+	site.add("Item", "T85", item_name="T85 Treadmill")
+	site.add("Item", "HEX-50%", item_name="Hex bolt")
+	site.add("Item", "HEX-500", item_name="Hex bolt")
+	site.item_search_index(ITEM_INDEX, built=built)
+	with (
+		site.serving(engine),
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=""),
+	):
+		frappe.db.sql.return_value = []
+		found = module.registrable_items("Item", txt, "name", 0, 20)
+
+	assert found == []
+	return frappe.db.sql.call_args
+
+
+def test_the_item_search_reads_the_items_the_item_index_finds_again_with_the_text():
+	query, params = search_items("t85").args
+
+	assert params["found"] == ("BELT-T85", "T85")
+	assert "`tabItem`.name IN %(found)s" in query
+	assert like("T85 Treadmill", params["text"]) and not like("Treadmill", params["text"])
+
+
+def test_a_percent_sign_in_the_item_search_is_matched_as_typed():
+	_query, params = search_items("HEX-50%").args
+
+	assert like("HEX-50%", params["text"]) and not like("HEX-500", params["text"])
+
+
+@pytest.mark.parametrize(("typed", "built"), [("T8", True), ("T85", False)])
+def test_an_item_search_the_index_does_not_answer_finds_nothing(typed, built):
+	assert search_items(typed, built=built) is None
 
 
 def test_a_new_serial_of_an_item_that_gives_no_warranty_is_refused():

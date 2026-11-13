@@ -38,9 +38,11 @@ from frappe.desk.reportview import get_match_cond
 from frappe.model import no_value_fields, table_fields
 from frappe.utils import formatdate, getdate, nowdate
 
+from hub_erp.search import engine
 from hub_erp.service import claims, coverage, rule, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
+from hub_erp.shared.like import like_contains
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
@@ -104,13 +106,22 @@ def extra_fields() -> list[dict]:
 @frappe.validate_and_sanitize_search_inputs
 def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) -> list[tuple[str, str]]:
 	"""The Item field's choices: `(Item, Item name)` for each Item that can be registered, by its name or Item name.
-	The user's Item permissions (User Permissions and the like) apply."""
+	The user's Item permissions (User Permissions and the like) apply.
+
+	The text is found anywhere in the code or the name through the Item rule's index (ERPNext's Item Search Index,
+	docs/search.md), and the Items it gives are read again with the text. A text the index does not answer (shorter than
+	three characters, or before the index is built) finds no Item."""
 	frappe.has_permission("Item", "read", throw=True)
 	params, conditions = {}, []
-	for index, word in enumerate((txt or "").split()):
-		params[f"word{index}"] = f"%{word}%"
+	text = (txt or "").strip()
+	if text:
+		found = engine.index_names("Item", text, ["name", "item_name"])
+		if not found:
+			return []
+
+		params.update(found=tuple(found), text=like_contains(text))
 		conditions.append(
-			f"AND (`tabItem`.name LIKE %(word{index})s OR `tabItem`.item_name LIKE %(word{index})s)"
+			"AND `tabItem`.name IN %(found)s AND (`tabItem`.name LIKE %(text)s OR `tabItem`.item_name LIKE %(text)s)"
 		)
 	query = REGISTRABLE_QUERY.format(
 		fields=", ".join(f"`tabItem`.{fieldname}" for fieldname in rule.REGISTRABLE_FIELDS),

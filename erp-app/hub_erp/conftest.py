@@ -9,6 +9,8 @@ import importlib.util
 import sys
 from unittest.mock import MagicMock
 
+import pytest
+
 FRAPPE_MODULES = (
 	"erpnext",
 	"erpnext.buying",
@@ -72,6 +74,8 @@ FRAPPE_MODULES = (
 	"frappe.rate_limiter",
 	"frappe.translate",
 	"frappe.query_builder",
+	"frappe.search",
+	"frappe.search.sqlite_search",
 	"frappe.query_builder.functions",
 	"frappe.utils",
 	"frappe.utils.background_jobs",
@@ -174,3 +178,14 @@ if not _frappe_is_installed():
 	sys.modules["webshop.webshop.doctype.override_doctype.payment_request"].PaymentRequest = type(
 		"PaymentRequest", (), {"set_as_paid": lambda self: "paid"}
 	)
+
+
+@pytest.fixture(autouse=True)
+def _a_request_of_its_own():
+	"""Each test is a request of its own, as each call is on a site: the search rules one request gathers
+	(`hub_erp.search.rules`) are not seen by the next."""
+	import frappe
+
+	from hub_erp.search import rules
+
+	setattr(frappe.local, rules.REQUEST_KEY, None)

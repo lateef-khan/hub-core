@@ -90,8 +90,8 @@
 										:value="typed[header.column.id] || ''"
 										:placeholder="__('Filter')"
 										:aria-label="__('Filter {0}', [header.column.columnDef.header])"
-										@input="typeIn(header.column.id, $event.target.value)"
-										@keydown.enter="sendTexts.flush()"
+										@input="texts.typeIn(header.column.id, $event.target.value)"
+										@keydown.enter="texts.flush()"
 									/>
 								</div>
 							</div>
@@ -321,7 +321,7 @@ import {
 import FileViewer from "./FileViewer.vue";
 import PickedTray from "../explorer_grid/PickedTray.vue";
 import { extensionOf, moreCount } from "./attachments.js";
-import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
+import { columnTexts } from "../explorer_grid/column_filters.js";
 import { lineOnlyLabels } from "./column_filters.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { numberText, visibleColumns } from "./columns.js";
@@ -414,15 +414,8 @@ function stepViewer(step) {
 // What the user typed under the headings (`typed`), and what has been sent on (`store.columnFilters`, a moment after the
 // last key). The filters of a call are the page's controls and those texts.
 const typed = reactive({});
-const sendTexts = debounce(() => {
-	props.store.columnFilters = cleanTexts(typed);
-}, FILTER_DELAY_MS);
+const texts = columnTexts(typed, (clean) => (props.store.columnFilters = clean));
 const filters = computed(() => ({ ...props.store.filters, columns: props.store.columnFilters }));
-
-function typeIn(column, text) {
-	typed[column] = text;
-	sendTexts();
-}
 
 // The server sorts. The sort is part of the page query's key, so a sort seen before comes from the cache.
 const sorting = ref([]);

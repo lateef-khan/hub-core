@@ -58,7 +58,7 @@ shows as `0142` until the clean-up (below) rewrites it; and it loads the flags f
 ## Search
 
 [Customer 360](service/customer-360.md) and [the front door](service/front-door.md) read the one form: a whole number by an exact match on `Contact Phone.phone` (a `search_index`
-Property Setter, `service/phone_index.py`), the start of a number through Global Search (an `in_global_search` Property Setter on the same field, `service/desk/search.py`). No hidden
+Property Setter, `search/indexes.py`), the start of a number through Global Search (an `in_global_search` Property Setter on the same field, `service/desk/search.py`). No hidden
 field is kept. Both Property Setters are made once on every install and migrate, so a company that changes one in Customize Form keeps its choice.
 
 ## What was checked in ERPNext and Frappe first

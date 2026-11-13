@@ -6,6 +6,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import FakeSite
 from hub_erp.shop import finished_good_filter as module
 from hub_erp.shop import search
 
@@ -388,33 +390,39 @@ def test_total_count_is_there_with_a_search_term_too(spirit, webshop):
 
 @pytest.fixture
 def exact_part():
-	"""The published part 12 exists, and Webshop's own query builds its listing row."""
+	"""The published part 512 exists, the Item Search Index holds it, and Webshop's own query builds its listing row."""
+	site = FakeSite()
+	site.add("Item", "512", item_name="Belt")
+	site.item_search_index("erpnext.stock.doctype.item.item_search.get_item_search_candidates")
 	with (
-		mock.patch.object(search, "_published_code", side_effect=lambda term: "12" if term == "12" else None),
-		mock.patch.object(search, "_listing_row", return_value={"item_code": "12"}),
+		site.serving(engine),
+		mock.patch.object(
+			search, "_published_code", side_effect=lambda term: "512" if term == "512" else None
+		),
+		mock.patch.object(search, "_listing_row", return_value={"item_code": "512"}),
 	):
 		yield
 
 
 def hits(*numbers):
-	return [{"item_code": f"A-{n}12"} for n in numbers]
+	return [{"item_code": f"A-{n}512"} for n in numbers]
 
 
 @pytest.mark.parametrize(
 	("items", "items_count", "args", "total"),
 	[
-		# Part 12 is hit number 40 of 100: page one puts it in front, page two drops it. Both count 100.
-		(hits(*range(24)), 100, {"search": "12"}, 100),
+		# Part 512 is hit number 40 of 100: page one puts it in front, page two drops it. Both count 100.
+		(hits(*range(24)), 100, {"search": "512"}, 100),
 		(
-			[*hits(*range(15)), {"item_code": "12"}, *hits(*range(15, 23))],
+			[*hits(*range(15)), {"item_code": "512"}, *hits(*range(15, 23))],
 			76,
-			{"search": "12", "start": 24},
+			{"search": "512", "start": 24},
 			100,
 		),
-		(hits(*range(24)), 100, {"search": "12", "start": 48, "from_filters": True}, 100),
+		(hits(*range(24)), 100, {"search": "512", "start": 48, "from_filters": True}, 100),
 		# Webshop counts fewer parts than the page shows: the count is never smaller than the cards.
-		([], 0, {"search": "12"}, 1),
-		(hits(1, 2), 1, {"search": "12", "start": 24}, 26),
+		([], 0, {"search": "512"}, 1),
+		(hits(1, 2), 1, {"search": "512", "start": 24}, 26),
 	],
 )
 def test_total_count_is_the_parts_the_search_has_with_the_exact_part_once(

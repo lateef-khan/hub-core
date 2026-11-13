@@ -182,11 +182,14 @@ its docstring says why and how. Search for `TODO(paypal-nvp)` to find every piec
 
 ## Search (`shop/search.py`)
 
-Webshop finds a part by `like %term%` on its code, name and long description and lists the hits by ranking
-(`webshop/webshop/product_data_engine/query.py:200-221`), so a part code may not be on the first page. Two calls
-stand in for Webshop's (`override_whitelisted_methods`): the listing page's `get_product_filter_data` and the
-search box's `search`. Each runs Webshop's call and puts the published part whose code is exactly the typed
-text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
+Webshop finds a part by `like %term%` on its code, name and long description, which reads the whole table
+(`webshop/webshop/product_data_engine/query.py:200-221`). Two calls stand in for Webshop's
+(`override_whitelisted_methods`): the listing page's `get_product_filter_data` and the search box's `search`. Each finds
+the parts through the Item rule's index (ERPNext's Item Search Index, see [Search](search.md#items)), the code or the
+name anywhere, from the third character. The listing hands those parts to Webshop's own call, which lists them by
+ranking with its filters, prices and stock; the drop-down shows the first ten published ones by ranking, with Webshop's
+category suggestions. A template, which the index leaves out, is found by the start of its code. Until the index is built, a search shows no other part. A part is no longer found by its long
+description. Each puts the published part whose code is exactly the typed text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
 does not hold the part, it is added at the front and every hit stays, so that page may hold one more part than
 its length. A later page of a plain search drops the part, since the first page shows it. The part goes through
 Webshop's own query, so its price, stock and cart state look like the rest.

@@ -200,6 +200,7 @@ function pageHtml(kind, cardHeight) {
 		...["views.js", "grid.js", "list.js", "search.js"].map(webshopJs),
 		read(app, "hub_erp/public/js/shop_drawing_cards.js"),
 		gridBundle,
+		read(app, "hub_erp/public/js/search/search_box.js"),
 		read(app, "hub_erp/public/js/shop_finished_good_filter.js"),
 		kind === "part" ? "" : read(webshopDir, "webshop/www/all-products/index.js"),
 	];

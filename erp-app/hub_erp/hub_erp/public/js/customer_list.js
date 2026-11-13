@@ -12,9 +12,6 @@
 	const erpnext_onload = settings.onload;
 	const FIND = "hub_erp.service.customer_360.find";
 	const FIELD = "hub_customer_search";
-	// The server answers nothing for less.
-	const MIN_LENGTH = 2;
-	const PAUSE_MS = 300;
 	// What Chatwoot's Dashboard App frame is sent (`appContext`, as a JSON string) and what it posts to ask for that again.
 	const APP_CONTEXT = "appContext";
 	const FETCH_INFO = "chatwoot-dashboard-app:fetch-info";
@@ -58,34 +55,25 @@
 
 		// The customers the box found, or null while it asks nothing. A search that found none is [""]: no Customer has that name.
 		let customers = null;
-		let latest = 0;
 
-		const search = frappe.utils.debounce(async () => {
-			const mine = ++latest;
-			const query = (box.get_value() || "").trim();
-
-			let found = null;
-			if (query.length >= MIN_LENGTH) {
-				try {
-					const rows = await frappe.xcall(FIND, { query });
-					found = [...new Set(rows.map((row) => row.customer))];
-				} catch {
-					// frappe.xcall has already told the person; the list stays as it was.
-					return;
-				}
-			}
-			if (mine !== latest) return;
-
-			customers = found && (found.length ? found : [""]);
-			area.debounced_refresh_list_view();
-		}, PAUSE_MS);
+		// Frappe's Data control runs `onchange` once typing pauses; the search box keeps only the newest answer.
+		const searching = hub_erp.search.box({
+			text: () => box.get_value(),
+			ask: (query) => frappe.xcall(FIND, { query }),
+			show: (rows) => {
+				const found = rows && [...new Set(rows.map((row) => row.customer))];
+				customers = found && (found.length ? found : [""]);
+				area.debounced_refresh_list_view();
+			},
+			min_chars: hub_erp.search.min_chars("Customer", 2),
+		});
 
 		const box = listview.page.add_field(
 			{
 				fieldtype: "Data",
 				fieldname: FIELD,
 				label: __("Name, phone, email, serial, order"),
-				onchange: search,
+				onchange: () => searching.run(),
 			},
 			area.standard_filters_wrapper
 		);
@@ -106,7 +94,7 @@
 		// "Clear all filters" empties the standard boxes (which is `fields_dict`), so it empties this one too.
 		const clear = area.clear.bind(area);
 		area.clear = (...args) => {
-			latest++;
+			searching.cancel();
 			customers = null;
 			box.set_input("");
 			return clear(...args);

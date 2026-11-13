@@ -16,6 +16,9 @@ export function runDeskScript(names, overrides = {}) {
 		__: (text) => text,
 		window: { open: vi.fn() },
 		Promise,
+		// The browser's timers, read when called, so a test's fake timers drive them.
+		setTimeout: (...args) => setTimeout(...args),
+		clearTimeout: (...args) => clearTimeout(...args),
 		...overrides.globals,
 	};
 	sandbox.frappe = {

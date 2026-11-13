@@ -32,17 +32,16 @@ search, the company and List or Map are in the address, so the browser's back bu
 
 <script setup>
 import { TabButtons, TextInput } from "frappe-ui";
-import { computed, ref, watch } from "vue";
+import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
-import { debounce } from "../lib/debounce.js";
+import { useSearch } from "../../../shared/use_search.js";
 import { DONE, OFFERS, jobTabs, tabOf } from "../lib/tabs.js";
 import JobList from "./JobList.vue";
 import OfferList from "./OfferList.vue";
 
-const SEARCH_DELAY = 300;
 const LIST = "list";
 const MAP = "map";
 const views = [
@@ -61,17 +60,13 @@ const tab = computed(() => tabOf(route.query.tab, contractor));
 const offering = computed(() => tab.value === OFFERS);
 // A company that is not one of the person's is left out of the address, so the list is of all of them.
 const company = computed(() => (companies.includes(route.query.company) ? route.query.company : ""));
-const search = computed(() => String(route.query.q || "").trim());
+const { search, typed } = useSearch();
 const view = computed(() => (route.query.view === MAP ? MAP : LIST));
 // Done and Offers have no map: a finished job and an offer show no address.
 const mappable = computed(() => !offering.value && tab.value !== DONE);
-const typed = ref(String(route.query.q || ""));
 
 const setQuery = (changes) => router.replace({ query: { ...route.query, ...changes } });
 const chooseTab = (value) => setQuery({ tab: value });
 const chooseCompany = (value) => setQuery({ company: value || undefined });
 const chooseView = (value) => setQuery({ view: value === MAP ? MAP : undefined });
-const searchLater = debounce((value) => setQuery({ q: value.trim() || undefined }), SEARCH_DELAY);
-
-watch(typed, searchLater);
 </script>

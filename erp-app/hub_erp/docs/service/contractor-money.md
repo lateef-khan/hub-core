@@ -27,9 +27,10 @@ portal's header, side menu and footer, with the row marked), as [Field Service](
   is not listed** (nor a cancelled one), and an invoice of no job shows the job as "-". The page for one invoice (`get_invoice`) has the lines, a job card (the job's number, a link to its Field Service screen, customer and unit, and
   its Purchase Order, a link), a payment card (the day, the check no., the amount of the payment and the other invoices the same payment pays) and **Download PDF**.
 - **Both lists** are the shared virtual list ([the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
-  box finds an order or invoice by its number or by its job (the job's number, customer, serial no or claim). The tab and the search are in the address.
+  box finds an order or invoice by the start of its number or by its job: the start of the job's number, customer, serial no or claim,
+  or the customer's name (the Task search rule, [Search](../search.md)). The middle of a number finds nothing. The tab and the search are in the address.
 - **The job** of an order is found by its Assignment Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: Hub Core has no field for the visit on either
-  document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by its number.
+  document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by the start of its number.
 - **The PDF** is Frappe's print view, `/printview?doctype=...&name=...`, with no format named: it prints in the default print format of the document type (Customize Form / Print Format Builder, which the company already sets in
   ERPNext), else Standard. There is no setting for it. The print view asks ERPNext's own rule whether the person may read the document.
 - **Who may read what** is ERPNext's own portal rule, not a rule of Hub Core: `get_parents_for_user("Supplier")` names the Suppliers whose Portal Users hold the person, and the lists read all of them, contractor or not: the pages

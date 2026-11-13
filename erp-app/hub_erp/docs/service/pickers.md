@@ -32,15 +32,15 @@ been typed. A person who may not make a Serial No gets no **Register** on any ro
 The **Serial No** box of the Issue form is not filtered either: it lists every serial whose number starts with what is typed, the exact
 one first, and each one shows its model and customer under the number. Every Serial No box on the site now matches the serial number
 from its start, the exact match first, and no longer matches item or customer text. Every Serial No link box and "Pick a serial" use one search,
-`serial_no_query` (`service/desk/serial_search.py`), which hooks.py `standard_queries` gives to Serial No. It matches the number only,
+the Serial No search rule (`link_query` and `search/rules.py`, see [Search](../search.md)), which Hub Core's search router gives to Serial No. It matches the number only,
 from its start (`name LIKE 'text%'`, which reads the primary key and answers in milliseconds on a table of 470,000 serials), and
-keeps the caller's filters, page and rights (`get_list`). It searches Serial No only, and it skips User Permissions only for a link
+keeps the caller's filters, page and rights (`get_list`). It searches a DocType with a rule only, and it skips User Permissions only for a link
 field marked "Ignore User Permissions", the same check Frappe's link search makes. Frappe's own search matches the text anywhere in the number, the model, the
 model name and the customer, which reads the whole table (about 4.8 seconds a call). The model and the customer are shown, not
 searched: a customer's name or the middle of a number finds nothing here (the Customer list's search box finds a customer by serial).
 The columns shown are the Serial No search fields, to which `service/desk/serial_search.py` adds `item_code`, `item_name` and `customer`
-(a Property Setter, once on each migrate; a field a company took out in Customize Form stays out). A typed `_` stands for any one
-character, as `LIKE` reads it, and a typed `%` is dropped. The Warranty Claim form's Serial No box has no filter.
+(a Property Setter, once on each migrate; a field a company took out in Customize Form stays out). A typed `%`, `_` or `\` is
+matched as typed. The Warranty Claim form's Serial No box has no filter.
 
 **Register a serial** opens the Register dialog. It is also on the Customer form, with no case (see [Customer 360](customer-360.md)).
 
@@ -57,7 +57,10 @@ no value for any other field.
 - When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to ERPNext needs
   the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
 
-- The Item list is `registration.registrable_items`, and a new serial's Item is checked again on the server with the same rule
+- The Item list is `registration.registrable_items`. It finds the text anywhere in an Item's code or name through the Item
+  rule's index (ERPNext's Item Search Index, see [Search](../search.md#items)), from the third character, and finds no Item
+  until the index is built. A disabled Item or a template, which the index leaves out, is found by the start of its code,
+  and is then dropped, as it is not registrable. A new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
   and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` gives days) or has Has Serial No on. A
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.

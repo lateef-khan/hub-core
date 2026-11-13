@@ -14,16 +14,20 @@ from frappe import _
 from frappe.desk.reportview import get_match_cond
 
 from hub_erp.item_explorer.types.bom_version import BomVersion
+from hub_erp.search import engine
+from hub_erp.shared.like import like_contains, like_prefix
 
 BOM = "BOM"
+ITEM = "Item"
 SUBMITTED = 1
 CANCELLED = 2
 SEPARATOR = " · "
 # An amended BOM is `<name>-<n>`: `001-1` is the first amendment of 001.
 VERSION_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 
-# `%(name)s` parameters only. Each search word must be in the BOM name, its item code, its item name, or the start
-# of its Created time (`2026`, `2026-10`, `2026-10-15`).
+# `%(name)s` parameters only. The text finds a BOM by the start of its number, or by its Item, which the Item rule's index
+# finds anywhere in the code or the name (docs/search.md). A day or a month (`2026-10`, `2026-10-15`) is the start of its
+# Created time.
 SEARCH_QUERY = """
 SELECT `tabBOM`.name, `tabBOM`.item, `tabBOM`.item_name, `tabBOM`.creation, `tabBOM`.docstatus, `tabBOM`.is_default, `tabBOM`.is_active
 FROM `tabBOM`
@@ -34,10 +38,14 @@ ORDER BY `tabBOM`.item, `tabBOM`.creation DESC, `tabBOM`.name DESC
 LIMIT %(page_len)s OFFSET %(start)s
 """
 
-WORD_CONDITION = """AND (
-		`tabBOM`.name LIKE %(word{index})s OR `tabBOM`.item LIKE %(word{index})s OR `tabBOM`.item_name LIKE %(word{index})s
-		OR CAST(`tabBOM`.creation AS CHAR) LIKE %(start{index})s
+TEXT_CONDITION = """AND (
+		`tabBOM`.name LIKE %(name_start)s
+		OR (`tabBOM`.item IN %(items)s AND (`tabBOM`.item LIKE %(item_text)s OR `tabBOM`.item_name LIKE %(item_text)s))
 	)"""
+NAME_CONDITION = "AND `tabBOM`.name LIKE %(name_start)s"
+DAY_CONDITION = "AND CAST(`tabBOM`.creation AS CHAR) LIKE %(day{index})s"
+# A word that is a month or a day of the Created time.
+DAY_WORD = re.compile(r"^\d{4}-\d{1,2}(?:-\d{1,2})?$")
 
 FILTER_FIELDS = ("item", "is_active", "is_default", "docstatus")
 
@@ -89,6 +97,10 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 
 	Only submitted BOMs, unless `filters` says another `docstatus`. `filters` may also limit `item`,
 	`is_active` and `is_default`. The user's BOM permissions (User Permissions and the like) apply.
+
+	The words that are a month or a day (`2026-10`) match the start of Created; the rest is one text, found at the
+	start of the BOM's number, or in its Item through the Item rule's index. While the index cannot answer (the text is
+	shorter than three characters, or the index is not built yet), the text finds a BOM by its number only.
 	"""
 	params = {"docstatus": SUBMITTED, "start": int(start), "page_len": int(page_len)}
 	conditions = []
@@ -100,10 +112,19 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 				else:
 					params[fieldname] = filters[fieldname]
 					conditions.append(f"AND `tabBOM`.{fieldname} = %({fieldname})s")
-	for index, word in enumerate((txt or "").split()):
-		params[f"word{index}"] = f"%{word}%"
-		params[f"start{index}"] = f"{word}%"
-		conditions.append(WORD_CONDITION.format(index=index))
+	words = (txt or "").split()
+	for index, day in enumerate(word for word in words if DAY_WORD.match(word)):
+		params[f"day{index}"] = like_prefix(day)
+		conditions.append(DAY_CONDITION.format(index=index))
+
+	text = " ".join(word for word in words if not DAY_WORD.match(word))
+	if text:
+		params["name_start"] = like_prefix(text)
+		items = engine.index_names(ITEM, text, ["name", "item_name"])
+		if items:
+			params.update(items=tuple(items), item_text=like_contains(text))
+		conditions.append(TEXT_CONDITION if items else NAME_CONDITION)
+
 	query = SEARCH_QUERY.format(conditions="\n\t".join(conditions), match_conditions=get_match_cond(BOM))
 	rows = frappe.db.sql(query, params, as_dict=True)
 	return [(bom.name, label(bom)) for bom in map(describe, rows)]

@@ -391,6 +391,7 @@ after_install = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
+	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
@@ -411,6 +412,7 @@ after_migrate = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
+	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.apply.seed_service",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
@@ -463,9 +465,6 @@ after_migrate = [
 # The usage job (usage/) and the ordering job (ordering/) run daily. The ordering job makes draft Purchase Orders from the Item Reorder rows.
 # Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
-
-# Every Serial No link search (the Serial No box of an Issue, "Pick a serial") finds a serial by the start of its number, which uses the primary key. Frappe's own search matches the text anywhere in four fields and reads the whole table (service/desk/serial_search.py).
-standard_queries = {"Serial No": "hub_erp.service.desk.serial_search.serial_no_query"}
 
 # The front door of the service side (service/desk/): the Service Desk Workspace and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #
@@ -554,6 +553,10 @@ update_website_context = [
 	"hub_erp.navigation.portal_menu.update_website_context",
 ]
 override_whitelisted_methods = {
+	# One door for every Link box search (search/router.py, docs/search.md): an Item box with no query of its own runs the
+	# system's Item search, a DocType with a search rule runs the rule, everything else runs Frappe's own search unchanged.
+	"frappe.desk.search.search_link": "hub_erp.search.router.search_link",
+	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
@@ -582,6 +585,8 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
 	"shop_grid.bundle.js",
+	# The one search box (docs/search.md), for the finished good filter's box.
+	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
@@ -608,6 +613,8 @@ extend_bootinfo = [
 	"hub_erp.external_apps.apps.extend_boot",
 	"hub_erp.service.chatwoot_tab.extend_boot",
 	"hub_erp.layout_menu.groups.extend_boot",
+	# The fewest characters of each search rule, for the search boxes (search/boot.py, public/js/search/search_box.js).
+	"hub_erp.search.boot.extend_boot",
 ]
 
 # The saved layouts of a DocType's list that its layout menu shows as submenus: a function for each DocType that returns
@@ -659,6 +666,8 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
 app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
+	# The one search box of the Desk (docs/search.md), before the scripts that use it.
+	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
 	# HACK(payreq-pencil): ERPNext's payment schedule picker sets in_place_edit false, so Frappe shows a pencil that

@@ -10,6 +10,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.search import engine
+from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service.contractors import contractor_user
 from hub_erp.service.contractors import money as module
 
@@ -37,7 +39,7 @@ def is_match(row, field, operator, operand):
 	if operator == "in":
 		return have in operand
 	if operator == "like":
-		return operand.strip("%").lower() in str(have or "").lower()
+		return like(have, operand)
 	if operator == "is":
 		return (operand == "set") == bool(have)
 	if operator == "=":
@@ -48,8 +50,16 @@ def is_match(row, field, operator, operand):
 
 
 def matches(row, filters):
-	for field, wanted in (filters or {}).items():
-		operator, operand = wanted if isinstance(wanted, tuple) else ("=", wanted)
+	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]`."""
+	pairs = (
+		[
+			(field, wanted if isinstance(wanted, tuple) else ("=", wanted))
+			for field, wanted in (filters or {}).items()
+		]
+		if isinstance(filters, dict) or not filters
+		else [(field, (operator, value)) for _doctype, field, operator, value in filters]
+	)
+	for field, (operator, operand) in pairs:
 		if not is_match(row, field, operator, operand):
 			return False
 	return True
@@ -347,6 +357,7 @@ def site():
 		),
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
 		mock.patch.object(module.portal, "frappe", frappe),
+		mock.patch.object(engine, "frappe", frappe),
 		mock.patch.object(module.phone_visit, "PAGE_SIZE", 2),
 	):
 		frappe.PermissionError = Denied
@@ -356,6 +367,8 @@ def site():
 		frappe.db.get_value.side_effect = get_value
 		frappe.db.get_default.return_value = "USD"
 		frappe.get_doc.side_effect = get_doc
+		# Global Search holds nothing here: the search finds by the start of a value.
+		frappe.db.sql.return_value = []
 		frappe.has_website_permission = readable
 		yield SimpleNamespace(
 			frappe=frappe, tables=tables, companies=companies, readable=readable, asked=asked
@@ -452,6 +465,13 @@ def test_the_orders_are_searched_by_their_number_and_by_the_customer_serial_or_n
 	assert names(module.my_orders(search="dana")["orders"]) == ["PO-1"]
 	assert names(module.my_orders(search="SN-10")["orders"]) == ["PO-1"]
 	assert names(module.my_orders(search="T1")["orders"]) == ["PO-1"]
+
+
+def test_the_middle_of_a_number_finds_no_order_or_invoice(site):
+	site.tables["Purchase Order"].append(order("PO-6", day="2026-11-02"))
+
+	assert names(module.my_orders(search="O-6")["orders"]) == []
+	assert names(module.my_invoices("all", search="INV-7")["invoices"]) == []
 
 
 def test_a_job_the_office_took_away_is_found_only_by_its_number(site):

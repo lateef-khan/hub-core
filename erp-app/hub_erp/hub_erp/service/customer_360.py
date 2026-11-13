@@ -24,11 +24,11 @@ Every part is read with the caller's own rights, as in the summary. A part the c
 The summary never saves anything: a step opens a draft in its form (`claims.make_warranty_claim`, `rma.actions.make_rma`).
 """
 
-import re
-
 import frappe
 from frappe.utils import cint, cstr, global_search
 
+from hub_erp.search import engine
+from hub_erp.search.rules import rule_of
 from hub_erp.service import customer_history, customer_summary
 from hub_erp.shared.phone import home_region, normalize
 
@@ -52,14 +52,11 @@ PAGE_MAX = 100
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
 
-# The search takes at least this many letters; a phone number is searched from `MIN_DIGITS` digits on, by the start of its
-# national number (`customers_by_phone`).
-MIN_QUERY = 2
+# A phone number is searched from `MIN_DIGITS` digits on, by the start of its national number (`customers_by_phone`). The
+# fewest characters of any search are the Customer search rule's (`search/rules.py`).
 MIN_DIGITS = 4
 # The most rows the search gives: enough that the Customer list does not cut a long list of matches.
 FIND_LIMIT = 200
-# The shortest word Global Search's FULLTEXT index holds on MariaDB (`ft_min_word_len`); a shorter word is checked on the values.
-INDEXED_WORD = 4
 # The documents whose number a person may type, from its start, to find the customer. Each has a `customer` field.
 FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISSUE, WARRANTY_CLAIM, RMA)
 
@@ -303,13 +300,13 @@ def find(query: str) -> list[dict]:
 	"""The customers that a typed name, phone number, email, serial no or order number points at, as
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped. Each part reads an index: a customer's id and a serial no or document
-	number from their start (`like 'text%'`), the words of a customer's name and email through Global Search, and a phone number
-	through the one stored form of every number (`customers_by_phone`): a whole number by an exact match on the Contact's phone row,
-	the start of a number through Global Search, a Contact hit being the Customers that link to it (kind `Contact`). At most
-	`FIND_LIMIT` rows come back."""
+	caller's rights, and one the caller may not read is skipped. Each part is a part of a search rule (`search/engine.py`) and
+	reads an index: a customer's id and a serial no or document number from their start, the words of a customer's name and
+	email through Global Search, and a phone number through the one stored form of every number (`customers_by_phone`): a whole
+	number by an exact match on the Contact's phone row, the start of a number through Global Search, a Contact hit being the
+	Customers that link to it (kind `Contact`). At most `FIND_LIMIT` rows come back."""
 	text = cstr(query).strip()
-	if len(text) < MIN_QUERY:
+	if len(text) < rule_of(CUSTOMER).min_chars:
 		return []
 	found = customers_matching(text, FIND_LIMIT)
 	for by_index in (customers_by_words, customers_by_phone):
@@ -323,78 +320,32 @@ def find(query: str) -> list[dict]:
 
 
 def customers_matching(text: str, limit: int) -> list[dict]:
-	"""The customers whose id starts with `text`, read by the id's index: `name like 'text%'`."""
-	if not frappe.has_permission(CUSTOMER, "read"):
-		return []
-	rows = frappe.get_list(
-		CUSTOMER,
-		filters={"name": ("like", f"{text}%")},
-		fields=["name", "customer_name", "mobile_no", "email_id"],
-		order_by="name asc",
-		limit=limit,
+	"""The customers whose id starts with `text`, read by the id's index (the Customer rule's number)."""
+	rows = engine.by_number(
+		CUSTOMER, text, fields=["name", "customer_name", "mobile_no", "email_id"], limit=limit
 	)
 	return [
 		{
-			"customer": row.name,
-			"customer_name": row.customer_name,
+			"customer": row["name"],
+			"customer_name": row["customer_name"],
 			"kind": CUSTOMER,
-			"match": " · ".join(part for part in (row.mobile_no, row.email_id) if part),
+			"match": " · ".join(part for part in (row["mobile_no"], row["email_id"]) if part),
 		}
 		for row in rows
 	]
 
 
-def words_of(text: str) -> list[str]:
-	return re.findall(r"\w+", text.lower())
-
-
 def customers_by_words(text: str, limit: int) -> list[dict]:
 	"""The customers with every word of `text` at the start of a word of one of their values in Global Search (customer name,
-	alias, tax id, mobile no, email and the rest), as `customer_name`, `email_id` and the rest are in Frappe's FULLTEXT index
-	and not read by `like`. The index is asked for every word it holds (`INDEXED_WORD` letters or more) as a word start, all
-	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached. The longest word
-	is also asked alone, and its hits are added, as a word that MyISAM does not index (a stopword) fails the query that requires
-	it. Every word is checked here on the values, without the `Label : ` that Global Search puts in front of each. The hits are kept only
-	when the caller may read them. Text with no letter is a number, which `customers_by_phone` searches."""
-	words = words_of(text)
-	if not any(char.isalpha() for char in text) or not frappe.has_permission(CUSTOMER, "read"):
+	alias, tax id, mobile no, email and the rest), each with the value that matched (the Customer rule's words,
+	`engine.words_matching`). Text with no letter is a number, which `customers_by_phone` searches."""
+	if not any(char.isalpha() for char in text):
 		return []
-	asked = [word for word in words if len(word) >= INDEXED_WORD] or [max(words, key=len)]
 
-	# MyISAM leaves its stopwords ("best", "next", "well", ...) out of the index, so a customer with one of them in its name fails the
-	# query that requires every word, even when another customer passes it. The longest word alone finds it, and the check below does the rest.
-	hits = {}
-	for terms in dict.fromkeys([tuple(asked), (max(asked, key=len),)]):
-		for hit in frappe.db.sql(
-			"""select name, content from `__global_search`
-			where doctype = %s and match(content) against (%s in boolean mode)
-			limit %s""",
-			(CUSTOMER, " ".join(f"+{word}*" for word in terms), limit),
-			as_dict=True,
-		):
-			hits.setdefault(hit["name"], hit)
-	if not hits:
-		return []
-	readable = {
-		row.name
-		for row in frappe.get_list(CUSTOMER, filters={"name": ("in", list(hits))}, fields=["name"], limit=0)
-	}
-
-	found = []
-	for hit in hits.values():
-		values = [part.split(" : ", 1)[-1].strip() for part in (hit["content"] or "").split("|||")]
-		having = [value for value in values if starts_every_word(value, words)]
-		if having and hit["name"] in readable:
-			found.append(
-				{"customer": hit["name"], "customer_name": None, "kind": CUSTOMER, "match": having[0]}
-			)
-	return found[:limit]
-
-
-def starts_every_word(content: str, words: list[str]) -> bool:
-	"""True when each of `words` is the start of a word of `content`."""
-	in_content = words_of(content)
-	return all(any(word.startswith(start) for word in in_content) for start in words)
+	return [
+		{"customer": row["name"], "customer_name": None, "kind": CUSTOMER, "match": value}
+		for row, value in engine.words_matching(CUSTOMER, text, limit=limit)
+	]
 
 
 def customers_by_phone(text: str, limit: int) -> list[dict]:
@@ -478,17 +429,17 @@ def customers_of_contacts(contacts: list[str]) -> list[dict]:
 
 
 def documents_matching(doctype: str, text: str, limit: int) -> list[dict]:
-	if not frappe.has_permission(doctype, "read"):
-		return []
-	rows = frappe.get_list(
+	"""The documents of `doctype` with a customer whose number starts with `text` (the DocType's rule's number)."""
+	rows = engine.by_number(
 		doctype,
-		filters={"name": ("like", f"{text}%"), "customer": ("is", "set")},
+		text,
+		filters=[[doctype, "customer", "is", "set"]],
 		fields=["name", "customer"],
-		order_by="name asc",
 		limit=limit,
 	)
 	return [
-		{"customer": row.customer, "customer_name": None, "kind": doctype, "match": row.name} for row in rows
+		{"customer": row["customer"], "customer_name": None, "kind": doctype, "match": row["name"]}
+		for row in rows
 	]
 
 

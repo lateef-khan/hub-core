@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // coverage_pill.js draws the pills; the picker only places them.
@@ -85,13 +85,17 @@ describe("a serial that is not known yet", () => {
 });
 
 describe("picking a serial", () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
 	function open({ frm, units = UNITS, found = FOUND, takeable = [] }) {
 		const handlers = {};
+		const listeners = { input: [], keydown: [] };
 		const list = { html: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.click = handler)) };
 		const results = { html: vi.fn(), empty: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.pick = handler)) };
 		const primary = { toggle: vi.fn(), hide: vi.fn() };
-		const input = { on: vi.fn((_event, handler) => (handlers.input = handler)) };
 		const typed = { search: "" };
+		const input = { on: vi.fn((event, handler) => listeners[event].push(handler)), val: () => typed.search };
 		const dialog = {
 			fields_dict: { list: { $wrapper: list }, results: { $wrapper: results }, search: { $input: input } },
 			get_value: (name) => (name === "search" ? typed.search : "Jane Alvarez"),
@@ -108,8 +112,7 @@ describe("picking a serial", () => {
 			"hub_erp.service.registration.can_take_over_many": () => takeable,
 		};
 		const xcall = vi.fn((method, args) => Promise.resolve(method in answers ? answers[method](args) : { units }));
-		const debounce = (fn) => fn;
-		const { hub_erp } = runDeskScript("serial_picker.js", {
+		const { hub_erp } = runDeskScript(["search/search_box.js", "serial_picker.js"], {
 			// Desk's `__` fills {0}, {1}...
 			globals: {
 				hub_erp: { service: { coverage_pill, register_serial: vi.fn() } },
@@ -118,11 +121,16 @@ describe("picking a serial", () => {
 			frappe: {
 				ui: { Dialog },
 				xcall,
-				utils: { escape_html: (text) => String(text).replace(/</g, "&lt;"), debounce },
+				utils: { escape_html: (text) => String(text).replace(/</g, "&lt;") },
 			},
 		});
 		hub_erp.service.pick_serial(frm);
-		return { dialog, list, results, primary, typed, handlers, xcall, service: hub_erp.service };
+		// A person types, then stops for longer than the box waits.
+		const type = async () => {
+			for (const listener of listeners.input) listener();
+			await vi.advanceTimersByTimeAsync(300);
+		};
+		return { dialog, list, results, primary, typed, handlers, type, xcall, service: hub_erp.service };
 	}
 
 	it("lists the units of the customer on the case with customer_summary.get", async () => {
@@ -160,9 +168,9 @@ describe("picking a serial", () => {
 
 	it("searches every serial of Serial No by the typed text, not only the customer's", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, xcall, results } = open({ frm });
+		const { type, typed, xcall, results } = open({ frm });
 		typed.search = "T85-JA-0001";
-		await handlers.input();
+		await type();
 		expect(xcall).toHaveBeenCalledWith("frappe.desk.search.search_link", {
 			doctype: "Serial No",
 			txt: "T85-JA-0001",
@@ -173,9 +181,9 @@ describe("picking a serial", () => {
 
 	it("asks the link search once for what is typed, as the serial typed comes first when there is one", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary, xcall, results } = open({ frm });
+		const { type, typed, primary, xcall, results } = open({ frm });
 		typed.search = "t85-ja-0001";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
 		expect(xcall.mock.calls.filter(([method]) => method === "frappe.desk.search.search_link")).toHaveLength(1);
 		expect(results.html.mock.calls.at(-1)[0]).toContain('data-serial="T85-JA-0001"');
@@ -183,10 +191,10 @@ describe("picking a serial", () => {
 
 	it("hides Register a serial as soon as the typed serial changes", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary } = open({ frm, found: [] });
+		const { type, typed, primary } = open({ frm, found: [] });
 		typed.search = "T85-KW-0777";
 		primary.hide.mockClear();
-		await handlers.input();
+		await type();
 		expect(primary.hide).toHaveBeenCalled();
 	});
 
@@ -201,9 +209,9 @@ describe("picking a serial", () => {
 
 	it("offers Register a serial for a serial the search does not find, and opens it with that serial", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn().mockResolvedValue() };
-		const { handlers, typed, primary, dialog, service, results } = open({ frm, found: [] });
+		const { type, typed, primary, dialog, service, results } = open({ frm, found: [] });
 		typed.search = " T85-KW-0777 ";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
 		expect(results.html.mock.calls.at(-1)[0]).toContain("T85-KW-0777 is not a known serial yet.");
 		dialog.config.primary_action();
@@ -212,17 +220,17 @@ describe("picking a serial", () => {
 
 	it("does not offer Register a serial for a serial the search finds", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary } = open({ frm, takeable: ["T85-JA-0001"] });
+		const { type, typed, primary } = open({ frm, takeable: ["T85-JA-0001"] });
 		typed.search = "T85-JA-0001";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
 	});
 
 	it("asks the server once which rows found can be taken over, and gives only those a Register button", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, results, xcall } = open({ frm, takeable: ["T85-JA-0001"] });
+		const { type, typed, results, xcall } = open({ frm, takeable: ["T85-JA-0001"] });
 		typed.search = "T85-JA-00";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(results.html.mock.calls.at(-1)[0]).toContain('data-register="1"'));
 		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toEqual([
 			["hub_erp.service.registration.can_take_over_many", { serial_nos: ["T85-JA-0001", "T85-JA-0010"] }],
@@ -244,16 +252,16 @@ describe("picking a serial", () => {
 
 	it("does not ask the server when the search finds nothing", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, primary, xcall } = open({ frm, found: [] });
+		const { type, typed, primary, xcall } = open({ frm, found: [] });
 		typed.search = "T85-KW-0777";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
 		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toHaveLength(0);
 	});
 
 	it("drops the answer of an older search when a newer one has been typed", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { handlers, typed, results, xcall } = open({ frm });
+		const { type, typed, results, xcall } = open({ frm });
 		let release;
 		const held = new Promise((resolve) => (release = resolve));
 		const answer = xcall.getMockImplementation();
@@ -263,14 +271,35 @@ describe("picking a serial", () => {
 		);
 
 		typed.search = "T85-JA-0001";
-		await handlers.input();
+		await type();
 		typed.search = "T85-JA-0010";
-		await handlers.input();
+		await type();
 		await vi.waitFor(() => expect(asked).toBe(2));
-		await new Promise((resolve) => setTimeout(resolve));
+		await vi.advanceTimersByTimeAsync(0);
 		release(["T85-JA-0001"]);
-		await new Promise((resolve) => setTimeout(resolve));
+		await vi.advanceTimersByTimeAsync(0);
 
 		expect(results.html.mock.calls.at(-1)[0]).not.toContain("data-register");
+	});
+
+	it("shows only the answer to the newest text when an older answer comes back last", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const answers = {};
+		const { type, typed, results, xcall } = open({ frm });
+		xcall.mockImplementation((method, args) =>
+			method === "frappe.desk.search.search_link"
+				? new Promise((resolve) => (answers[args.txt] = resolve))
+				: Promise.resolve(method === "hub_erp.service.registration.can_take_over_many" ? [] : { units: [] })
+		);
+		typed.search = "T85";
+		await type();
+		typed.search = "T85-JA-0010";
+		await type();
+		answers["T85-JA-0010"]([FOUND[1]]);
+		answers["T85"](FOUND);
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(results.html.mock.calls.at(-1)[0]).toContain("T85-JA-0010");
+		expect(results.html.mock.calls.at(-1)[0]).not.toContain("T85-JA-0001");
 	});
 });
