@@ -208,7 +208,7 @@ at the moment it goes to Needs a Person is cancelled.
 
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
-the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on ERPNext's Purchase Orders portal row, which opens Hub Core's Purchase Orders page for a contractor user ([Purchase Orders and Purchase Invoices](contractor-money.md)). The Assignment Offer keeps its
+the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on ERPNext's Purchase Orders portal row, which opens Hub Core's Purchase Orders page ([Purchase Orders and Purchase Invoices](contractor-money.md)). The Assignment Offer keeps its
 name in `purchase_order`.
 
 - **Lines.** By the contractor's labor pricing (`pricing.order_lines`): *Flat per visit*, the Visit fee Item once; *Per hour*, the Labor hour Item for the offer's estimated hours; *Visit fee + per hour*, both. Each is at the

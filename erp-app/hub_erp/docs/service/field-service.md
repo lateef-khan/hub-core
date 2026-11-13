@@ -79,7 +79,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   the same way: a contractor user lands on the portal at `/portal`, and a website user with no Supplier lands on `/me`. A contractor opens Field Service from the portal menu row (below).
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as a technician gets
   one (above). A contractor who is also a technician sees one row, not both (Entry, above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
-  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages for a contractor user (see
+  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages (see
   [A contractor's Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)).
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
   the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
@@ -121,7 +121,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 ## A contractor's Purchase Orders and Invoices
 
 Field Service does not show a contractor's money: it has no tab, call or screen for it, and a technician's views and the page's phone bar are as they were. A contractor user reads their Purchase Orders and Purchase Invoices from ERPNext's own
-**Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; for a contractor user the pages they open are Hub Core's own Vue pages,
+**Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; the pages they open are Hub Core's own Vue pages (as they are for every person shown those rows),
 with the job of each line, the paid date and check no., the totals and the PDF. See [A contractor's Purchase Orders and Purchase Invoices](contractor-money.md).
 
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).

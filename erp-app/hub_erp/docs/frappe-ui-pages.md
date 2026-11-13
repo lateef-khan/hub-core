@@ -3,7 +3,7 @@
 Apps that are built with frappe-ui (Desk pages, the website page Field Service, and parts of a Desk form) share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
 (`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first.
-`src/pages/contractor_money/` is a second website page: the Purchase Orders and Purchase Invoices of a contractor user, at ERPNext's own portal rows (see [Service: a contractor's Purchase Orders and Purchase Invoices](service/contractor-money.md)). It uses a few of Field Service's helpers (`field_service/lib/`).
+`src/pages/contractor_money/` is a second website page: the Purchase Orders and Purchase Invoices of everyone who is shown ERPNext's own portal rows for them (a Supplier user, contractor or not, and a desk user) (see [Service: a contractor's Purchase Orders and Purchase Invoices](service/contractor-money.md)). It uses a few of Field Service's helpers (`field_service/lib/`).
 `src/pages/customer_360/` is not a page either: it is the summary at the top of the Customer form (see [Service: the Customer summary and search](service/customer-360.md#service-the-customer-summary-and-search)), mounted by `public/js/customer.js` with `mountPart`.
 `src/pages/address_suggestions/` is not a page either: it is the list of address suggestions under every Address Line 1 box,
 in the Desk and the shop (see [Maps: Address suggestions](maps.md#address-suggestions-geolocationautocomplete)), mounted by
