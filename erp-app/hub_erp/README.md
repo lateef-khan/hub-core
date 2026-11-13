@@ -140,7 +140,8 @@ One file for each topic, in `docs/`.
 - [Parts and billing](docs/service/parts-and-billing.md): A claim's Quotation, Sales Order, Sales Invoice and Stock Entry
 - [The pickers of the case](docs/service/pickers.md): Pick a serial, Register a serial and Send items
 - [RMA](docs/service/rma.md): The return authorization and its four outcomes
-- [The front door](docs/service/front-door.md): The Service Desk Workspace, roles and search
+- [The front door](docs/service/front-door.md): The Service Desk Workspace and search
+- [Rights by screen](docs/service/rights-by-screen.md): What a person needs for each service screen, for a company to grant
 - [The case screen](docs/service/case-screen.md): The agent's screen for one customer's report
 - [The case path](docs/service/case-path.md): How the records of one case link to each other
 - [Field Service](docs/service/field-service.md): The page of the technician and of the contractor, `/field-service`

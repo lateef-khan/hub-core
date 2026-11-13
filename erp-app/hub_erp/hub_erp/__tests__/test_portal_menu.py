@@ -9,9 +9,10 @@ import pytest
 from hub_erp import hooks
 from hub_erp.navigation import portal_menu
 from hub_erp.service import field_service
-from hub_erp.service.desk import role_profile
 
 FIELD_SERVICE_ROUTE = "/field-service"
+# What a person needs for the page: Projects User works Tasks, Maintenance User reads the Warranty Claim, Stock User the Serial No.
+TECHNICIAN_ROLES = ("Maintenance User", "Projects User", "Stock User")
 
 HOOKS = {
 	"standard_portal_menu_items": hooks.standard_portal_menu_items,
@@ -57,12 +58,10 @@ def _tile_shows_for(roles):
 @pytest.mark.parametrize(
 	"roles",
 	[
-		pytest.param(role_profile.TECHNICIAN_ROLES, id="a technician"),
+		pytest.param(TECHNICIAN_ROLES, id="a technician"),
 		# ERPNext gives a portal user of a Supplier the role Supplier (erpnext/portal/utils.py).
 		pytest.param(("Supplier",), id="a contractor user"),
-		pytest.param(
-			(*role_profile.TECHNICIAN_ROLES, "Supplier"), id="a technician who is also a contractor user"
-		),
+		pytest.param((*TECHNICIAN_ROLES, "Supplier"), id="a technician who is also a contractor user"),
 	],
 )
 def test_the_portal_menu_has_one_field_service_row_for_those_who_use_the_page(roles):

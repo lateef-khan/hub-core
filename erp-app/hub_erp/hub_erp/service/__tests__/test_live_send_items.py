@@ -1,6 +1,6 @@
 # License: MIT
 """Checks of the item picker's calls on a real ERPNext site: the picker's BOM, what the picked items cost, and the Warranty
-Claim and Sales Order that Send items makes in one step. They run as a person with the Service Agent's roles, who takes the call.
+Claim and Sales Order that Send items makes in one step. They run as a person with the roles of a person who takes the call (see ROLES).
 
 They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):
@@ -40,7 +40,9 @@ from hub_erp.service.__tests__.test_live_claims import (
 )
 
 REP = "ssi-rep@example.com"
-ROLES = ("Support Team", "Maintenance User", "Projects User", "Stock User")
+# The four roles ERPNext spreads the service work over, and Stock Manager, which lets the person register a Serial No
+# (a company app gives its service staff that right as it chooses; Hub Core gives none).
+ROLES = ("Support Team", "Maintenance User", "Projects User", "Stock User", "Stock Manager")
 
 
 def make_rep():

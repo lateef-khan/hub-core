@@ -17,8 +17,8 @@ does, with the caller's own rights, so the hooks of `visits.py` still move the c
 - `complete_visit`: the visit is Completed with its Completion Status, Work Done and the customer's signature.
 
 A visit is a Task that serves a Warranty Claim or a Maintenance Schedule row. The customer's phone and address are read
-with the caller's rights and left out when the caller may not read them (the Role Profile "Technician" has the roles
-that may).
+with the caller's rights and left out when the caller may not read them (Maintenance User may read the Address and the
+Contact; see docs/service/rights-by-screen.md).
 
 A visit taken away from the caller is one whose ERPNext assignment (the ToDo) to the caller was Cancelled, as it is when
 the office assigns it to someone else or cancels the Task, and which the caller has no other live assignment to. The Task

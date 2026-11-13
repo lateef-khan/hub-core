@@ -56,13 +56,11 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
 - **Rights.** A technician's calls use the caller's rights: they need read on the Task to list or open a job, write to start or complete it, and
   create on Timesheet to log time. The customer's phone and the address come from `customer_summary.contact_of` and the Address, and
   are left out when the caller may not read them (the page then says so).
-- **Role Profile "Technician"** (made once, with the Service Agent; the company edits or deletes it): Maintenance User, Projects User
-  and Stock User. Projects User works Tasks and Timesheets, Maintenance User reads the claim, the Address and the Contact, and Stock User
-  reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
+- **Roles.** A technician needs Projects User, Maintenance User and Stock User, or rights of the same reach. Projects User works Tasks and Timesheets, Maintenance User reads the claim, the Address and the Contact, and Stock User
+  reads the Customer and the Serial No. Hub Core makes no Role Profile for them: a company makes its own (see [Rights by screen](rights-by-screen.md)).
 - **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. It is `/portal` and not `/me`, because `/portal` is the
   portal home with the menu as its sidebar and `/me` is the account page. A technician opens the portal from the app drawer's
-  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
-  profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
+  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: Projects User, the role that works Tasks (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
   the roles of the Field Service rows from the hooks. Frappe adds every row whose role the person has, so a person with both roles would get two rows: the `update_website_context` hook
   (`navigation/portal_menu.update_website_context`) runs after Frappe builds a page's sidebar and keeps the first row of each route, so the person sees one "Field Service" row. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.

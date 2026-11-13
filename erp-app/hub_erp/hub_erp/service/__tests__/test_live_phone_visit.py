@@ -1,6 +1,6 @@
 # License: MIT
 """Checks of Field Service on a real ERPNext site: the calls behind the website page `/field-service`, with the rights of
-a person who has only the roles of the Role Profile "Technician".
+a person who has only the roles Maintenance User, Projects User and Stock User.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
 Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
@@ -41,8 +41,9 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_item,
 	make_masters,
 )
-from hub_erp.service.desk.role_profile import TECHNICIAN_PROFILE, TECHNICIAN_ROLES, make_technician_profile
 
+# What a person needs for Field Service: the roles ERPNext gives Tasks, Warranty Claims and Serial Nos.
+TECHNICIAN_ROLES = ("Maintenance User", "Projects User", "Stock User")
 TECHNICIAN = "sc-technician@example.com"
 COLLEAGUE = "sc-colleague@example.com"
 PROJECT_NAME = "SC Phone Visits"
@@ -88,7 +89,6 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		make_item(LABOR)
 		list_item(WORK_COMPONENT, LABOR)
 		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
-		make_technician_profile()
 		make_user(TECHNICIAN, TECHNICIAN_ROLES)
 		make_user(COLLEAGUE, TECHNICIAN_ROLES)
 		frappe.db.set_value("Customer", CUSTOMER, "mobile_no", PHONE)
@@ -110,9 +110,7 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		claim = make_claim(serial_no=serial_no, customer_address=address.name, **values).insert()
 		return claim, address
 
-	def test_the_technician_profile_is_the_roles_the_page_needs_and_the_page_opens_for_them_only(self):
-		roles = frappe.get_all("Has Role", filters={"parent": TECHNICIAN_PROFILE}, pluck="role")
-		assert sorted(roles) == sorted(TECHNICIAN_ROLES)
+	def test_the_page_opens_for_the_technician_roles_only(self):
 		with as_user(TECHNICIAN):
 			assert field_service.may_open()
 		with as_user(OUTSIDER):

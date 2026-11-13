@@ -24,22 +24,14 @@ Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for 
 and Issue and Task are rows beside Warranty Claim (see [Where the screens are](../screens.md#where-the-screens-are)). A company with the module map
 `hub_erp_module_access` lists Quality Management for the service roles, or they do not see it.
 
-**The Role Profile "Service Agent".** Support Team, Maintenance User, Projects User and Stock User: ERPNext gives Issue,
-Warranty Claim, Task and Serial No to four different roles, and a user with only some of them is refused when they make a
-claim. The Workspace, its cards and the profile are made once (the site default `hub_erp_service_desk_made`), so a company
-that edits or deletes them is not put back. Roles are the company's (ADR 0011).
-
-**The Role Profile "Service Manager".** The Service Agent's four roles and Maintenance Manager, the default Warranty Approver Role
-(see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)): the person who may give a line under the warranty that the coverage does not cover. Maintenance
-Manager is ERPNext's role for Warranty Claims and visits and gives no right on manufacturing. Made once like the others (the site
-default `hub_erp_service_manager_profile_made`); a site that made the other profiles before gets it on its next migrate.
-
-**What Support Team lacks in ERPNext** (`service/desk/rights.py`). The role gets **read** on Support Settings, because ERPNext's Issue form
-reads two of its fields as it opens and only System Manager may read it, so every Issue showed "No permission for Support Settings". It
-gets **read, write and create** on Serial No, because ERPNext lets only Stock Manager and Item Manager make one, so the person who takes the
-call could not register the customer's unit. Each is a Custom DocPerm row, made once (the site default `hub_erp_support_team_rights_made`),
-so a company that takes a right away in Role Permissions Manager keeps it taken away. As with the agent's rows, Serial No and Support
-Settings then follow their Custom DocPerm rows, not the standard rows an ERPNext update brings.
+**Roles and rights are the company's.** Hub Core makes no Role Profile and gives no extra right to an ERPNext role (ADR 0011). ERPNext
+spreads the service work over four roles, and each gives its record to a different one: `Support Team` works Issues, `Maintenance User`
+works Warranty Claims, `Projects User` works Tasks (the visits) and `Stock User` reads Serial Nos. A company app makes the Role Profiles
+it wants and grants the rights its screens need; [Rights by screen](rights-by-screen.md) lists them, for example the right to read
+Support Settings that the Issue form needs, and the right to create a Serial No or a Customer. An earlier version made the Role Profiles
+"Service Agent", "Technician" and "Service Manager" and gave Support Team rights on Support Settings and Serial No; a site that has them
+keeps them as data, and Hub Core no longer reads the site defaults it set (`hub_erp_service_desk_made` still holds that the Workspace
+was made). The Workspace and its cards are made once, so a company that edits or deletes them is not put back.
 
 **A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
 for the Subject, so a case made from a unit or from the Customer form's summary hid its customer and unit. Quick Entry is turned off with a Property

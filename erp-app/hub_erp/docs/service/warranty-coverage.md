@@ -149,8 +149,8 @@ delivery) gets its dates back.
 
 **A second owner** (`service/transfer.py`, `public/js/serial_warranty.js`). A unit that was resold or given away is the new owner's to
 use, and a support user decides what happens to its warranty. Both actions are on the Serial No form under **Warranty**, ask for a reason,
-and need the right to change the Serial No and to cancel a Warranty Coverage, and to create one for a transfer (Support Team, Stock Manager,
-Sales Manager and System Manager have them). The reason stays in the voided coverage's Void Reason and in a Comment on the Serial No.
+and need the right to change the Serial No and to cancel a Warranty Coverage, and to create one for a transfer (Stock Manager, Sales Manager and
+System Manager have them, and Support Team has them on Warranty Coverage; the right to change a Serial No is the company's to give its service staff, see [Rights by screen](rights-by-screen.md)). The reason stays in the voided coverage's Void Reason and in a Comment on the Serial No.
 
 | Button | Does |
 | --- | --- |

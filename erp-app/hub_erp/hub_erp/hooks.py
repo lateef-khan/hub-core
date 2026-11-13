@@ -467,7 +467,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Every Serial No link search (the Serial No box of an Issue, "Pick a serial") finds a serial by the start of its number, which uses the primary key. Frappe's own search matches the text anywhere in four fields and reads the whole table (service/desk/serial_search.py).
 standard_queries = {"Serial No": "hub_erp.service.desk.serial_search.serial_no_query"}
 
-# The front door of the service side (service/desk/): the Service Desk Workspace, the Service Agent Role Profile, and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
+# The front door of the service side (service/desk/): the Service Desk Workspace and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #
 # The case screen: a Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
 # Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
@@ -532,7 +532,7 @@ standard_portal_menu_items = [
 ]
 
 # A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
-# Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. It comes from the hook, not
+# Tasks) is a `portal_menu_items` row. It comes from the hook, not
 # Portal Settings, so no migrate is needed; Frappe caches each user's menu, so it shows after a cache clear. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
 # A person with both roles would see this row and the one above, so `navigation/portal_menu.update_website_context` keeps the first.
 portal_menu_items = [
