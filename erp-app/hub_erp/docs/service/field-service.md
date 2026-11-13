@@ -41,7 +41,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   start; the server takes its own end, so the Timesheet never mixes the phone's clock with the server's. It writes one row on the Task
   (billable by `visits.default_billable`) into the caller's draft Timesheet of that visit, or a new one; a day of stops and starts is one
   Timesheet. One timer is at most 24 hours: a longer one is refused and not billed. When a stop fails, the page offers *Discard timer*,
-  which clears the phone's timer and writes nothing (the time is then added on the Task form); a done visit with a running timer
+  which clears the phone's timer and writes nothing (the office then adds the time); a done visit with a running timer
   shows *Discard timer* in place of *Stop timer*.
 - **Complete job** (`phone_visit.complete_visit`): the technician chooses *Done* (Fully Completed) or *Needs another visit* (Partially
   Completed), writes Work Done, the name of who signed, and draws the signature on a canvas (black ink on white paper in every theme,

@@ -299,7 +299,7 @@ describe("the timer", () => {
 
 		await button(wrapper, "Stop timer").trigger("click");
 		await flushPromises();
-		expect(wrapper.text()).toContain("The time was not written. Try again, or discard the timer and add the time on the Task form.");
+		expect(wrapper.text()).toContain("The time was not written. Try again, or discard the timer and ask the office to add the time.");
 
 		await button(wrapper, "Discard timer").trigger("click");
 		await flushPromises();

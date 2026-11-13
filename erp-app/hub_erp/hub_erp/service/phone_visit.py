@@ -497,7 +497,7 @@ def hours_between(start: datetime, end: datetime) -> float:
 		frappe.throw(_("The visit's time must end after it starts."), frappe.ValidationError)
 	if hours > MAX_SESSION_HOURS:
 		frappe.throw(
-			_("One timer cannot be longer than {0} hours. Add the time on the Task form instead.").format(
+			_("One timer cannot be longer than {0} hours. Ask the office to add the time instead.").format(
 				MAX_SESSION_HOURS
 			),
 			frappe.ValidationError,

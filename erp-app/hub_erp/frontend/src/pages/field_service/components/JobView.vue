@@ -235,7 +235,7 @@ async function stopTimer() {
 		tick();
 		return true;
 	} catch {
-		timerError.value = __("The time was not written. Try again, or discard the timer and add the time on the Task form.");
+		timerError.value = __("The time was not written. Try again, or discard the timer and ask the office to add the time.");
 		return false;
 	} finally {
 		busy.value = "";
