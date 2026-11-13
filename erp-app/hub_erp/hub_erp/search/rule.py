@@ -18,6 +18,8 @@ class SearchRule:
 	  as ERPNext's Item Search Index. It is called as `index(text, fields)` and gives the names that may hold the text,
 	  or None when it cannot answer (it is off, not built yet, or the text is too short or too common). The names are
 	  read again with the text, so a typed `%` or `_` is matched as typed.
+	- `unindexed`: `(field, value)` pairs of the documents the `index` leaves out: a document that has any one of them is
+	  not in it. Such a document is found by its name from its start (the primary key), never by the middle of a value.
 
 	Nothing else matches the middle of a number or a field: no other index can serve that.
 	`min_chars` is the fewest characters a search box waits for before it asks. `page_len` is the number of rows a
@@ -31,5 +33,6 @@ class SearchRule:
 	linked: tuple[tuple[str, str], ...] = ()
 	index: str | None = None
 	index_fields: tuple[str, ...] = ()
+	unindexed: tuple[tuple[str, object], ...] = ()
 	min_chars: int = 1
 	page_len: int = 20

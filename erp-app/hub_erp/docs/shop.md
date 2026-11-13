@@ -188,7 +188,7 @@ Webshop finds a part by `like %term%` on its code, name and long description, wh
 the parts through the Item rule's index (ERPNext's Item Search Index, see [Search](search.md#items)), the code or the
 name anywhere, from the third character. The listing hands those parts to Webshop's own call, which lists them by
 ranking with its filters, prices and stock; the drop-down shows the first ten published ones by ranking, with Webshop's
-category suggestions. Until the index is built, a search shows no part. A part is no longer found by its long
+category suggestions. A template, which the index leaves out, is found by the start of its code. Until the index is built, a search shows no other part. A part is no longer found by its long
 description. Each puts the published part whose code is exactly the typed text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
 does not hold the part, it is added at the front and every hit stays, so that page may hold one more part than
 its length. A later page of a plain search drops the part, since the first page shows it. The part goes through

@@ -176,6 +176,15 @@ def test_the_text_under_item_finds_the_code_anywhere_and_the_text_under_item_nam
 	assert listed({"item_code": "belt", "item_name": "drive"}) == ["BELT-T85"]
 
 
+def test_the_text_under_item_finds_a_template_and_a_disabled_item_by_the_start_of_their_code_only(site):
+	site.add("Item", "T85-FRAME", item_name="T85 frame", has_variants=1, disabled=0)
+	site.add("Item", "T85-OLD", item_name="Old T85", disabled=1)
+	site.add("Item", "BASE-T85", item_name="T85 base", has_variants=1, disabled=0)
+
+	assert listed({"item_code": "t85"}) == ["BELT-T85", "T85", "T85-FRAME", "T85-OLD"]
+	assert listed({"item_name": "t85"}) == ["T85"]
+
+
 def test_a_percent_sign_under_a_heading_is_matched_as_typed(site):
 	assert listed({"item_code": "HEX-50%"}) == ["HEX-50%"]
 

@@ -24,6 +24,10 @@ def site():
 		{"serial_no": "Link", "customer": "Link", "coverage_item": "Link"},
 		search_fields="serial_no,customer,coverage_item",
 	)
+	site.metas["Item"] = Meta(
+		{"item_name": "Data", "has_variants": "Check", "disabled": "Check", "end_of_life": "Date"},
+		title_field="item_name",
+	)
 	with site.serving(engine, link_query):
 		yield site
 
@@ -122,3 +126,25 @@ def test_a_coverage_is_found_by_its_number_then_by_the_start_of_its_serial_with_
 	assert search("Warranty Coverage", "T85") == [("WC-0001", "T85-1", "Jane", "FRAME")]
 	assert [row[0] for row in search("Warranty Coverage", "WC")] == ["WC-0001", "WC-0002", "WC-0003"]
 	assert search("Warranty Coverage", "85-1") == []
+
+
+ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
+
+
+def test_an_item_box_finds_a_template_by_the_start_of_its_code_and_an_end_of_life_item_through_the_index(
+	site,
+):
+	site.add("Item", "T85", item_name="T85 Treadmill", has_variants=1)
+	site.add("Item", "T85-BLUE", item_name="T85 Treadmill, blue", end_of_life="2020-01-01")
+	site.item_search_index(ITEM_INDEX)
+
+	assert search("Item", "T85") == [("T85", "T85 Treadmill"), ("T85-BLUE", "T85 Treadmill, blue")]
+	assert search("Item", "blue") == [("T85-BLUE", "T85 Treadmill, blue")]
+
+
+def test_an_item_box_leaves_a_disabled_item_out_unless_the_caller_includes_it(site):
+	site.add("Item", "T85-OLD", item_name="Old T85", disabled=1)
+	site.item_search_index(ITEM_INDEX)
+
+	assert search("Item", "T85") == []
+	assert search("Item", "T85", filters={"include_disabled": 1}) == [("T85-OLD", "Old T85")]

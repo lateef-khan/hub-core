@@ -299,3 +299,13 @@ def test_an_item_search_keeps_the_callers_filters_and_rights(site):
 
 	assert names(engine.find("Item", "t85", [["Item", "item_name", "like", "%board%"]])) == ["T85-DECK"]
 	assert names(engine.find("Item", "t85")) == ["T85-DECK", "BELT-T85"]
+
+
+def test_a_template_or_a_disabled_item_is_found_by_the_start_of_its_code_only(site):
+	items(site)
+	site.add("Item", "T85-FRAME", item_name="T85 frame", has_variants=1)
+	site.add("Item", "T85-OLD", item_name="Old T85", disabled=1)
+	site.add("Item", "TREAD-T85", item_name="Tread for the T85", has_variants=1)
+
+	assert names(engine.find("Item", "t85")) == ["T85", "T85-DECK", "T85-FRAME", "T85-OLD", "BELT-T85"]
+	assert names(engine.find("Item", "frame")) == []

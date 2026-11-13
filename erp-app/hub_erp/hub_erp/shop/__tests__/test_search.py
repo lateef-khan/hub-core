@@ -178,5 +178,17 @@ def test_the_drop_down_shows_the_published_parts_the_item_index_finds_the_exact_
 	assert result["category_results"] == [{"name": "Belts"}]
 
 
+def test_the_drop_down_shows_a_published_template_by_the_start_of_its_code():
+	site = parts_site()
+	site.add("Item", "T-900", item_name="Treadmill", has_variants=1)
+	site.add("Website Item", "WEB-T-900", item_code="T-900", published=1, ranking=1)
+	with (
+		site.serving(engine, module),
+		mock.patch.object(module, "get_category_suggestions", return_value={}),
+	):
+		assert codes(module.search("T-90")["product_results"]) == ["T-900"]
+		assert module.search("readmill")["product_results"] == []
+
+
 def test_the_drop_down_shows_no_part_until_the_item_index_is_built():
 	assert drop_down("5512", built=False)["product_results"] == []

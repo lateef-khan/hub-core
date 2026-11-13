@@ -83,8 +83,9 @@ class FakeSite:
 	def item_search_index(self, path: str, *, built: bool = True) -> None:
 		"""ERPNext's Item Search Index (erpnext/stock/doctype/item/item_search.py, `get_item_search_candidates`) at `path`. A
 		trigram index finds each piece of the text between `%` and `_` of three letters or more anywhere in an Item's
-		fields, ignoring case, so it gives a superset of the Items that hold the text as typed. It answers None when it is
-		off or not built, when no piece is long enough, or when the text holds a backslash."""
+		fields, ignoring case, so it gives a superset of the Items that hold the text as typed. Like ERPNext's, it leaves out
+		templates and disabled Items. It answers None when it is off or not built, when no piece is long enough, or when the
+		text holds a backslash."""
 
 		def candidates(txt, fields):
 			pieces = [piece.strip() for piece in re.split(r"[%_]", txt) if len(piece.strip()) >= 3]
@@ -94,7 +95,9 @@ class FakeSite:
 			return [
 				row["name"]
 				for row in self.tables.get("Item", [])
-				if all(
+				if not row.get("has_variants")
+				and not row.get("disabled")
+				and all(
 					any(piece.casefold() in str(row.get(f) or "").casefold() for f in fields)
 					for piece in pieces
 				)
@@ -122,6 +125,7 @@ class FakeSite:
 		limit_start=0,
 		limit_page_length=None,
 		as_list=False,
+		pluck=None,
 		**_options,
 	):
 		rows = [
@@ -136,6 +140,9 @@ class FakeSite:
 			rows.sort(key=lambda row: str(row.get(field) or "").casefold(), reverse=direction == "desc")
 		end = None if not limit_page_length else limit_start + limit_page_length
 		rows = rows[limit_start:end]
+		if pluck:
+			return [row.get(pluck) for row in rows]
+
 		fields = fields or ["name"]
 		if as_list:
 			return [tuple(row.get(field) for field in fields) for row in rows]

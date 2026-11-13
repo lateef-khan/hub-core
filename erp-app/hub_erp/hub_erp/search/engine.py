@@ -8,7 +8,8 @@
 2. Each field of `fields_prefix`, from its start (`by_field`).
 3. The words, through Global Search (`words_matching`).
 4. Each Link field of `linked`, when it points at a document that the linked DocType's rule finds (`by_link`).
-5. The rule's own `index`, which finds the text anywhere in a value (`by_index`), such as ERPNext's Item Search Index.
+5. The rule's own `index`, which finds the text anywhere in a value (`by_index`), such as ERPNext's Item Search Index, and
+   the documents it leaves out by the start of their name.
 
 The rows of the parts are joined in that order, each document once, and the page the caller asked for is cut from them. A
 part is asked for no more rows than the page needs. Only an `index` matches the middle of a value: no other index can serve
@@ -34,6 +35,8 @@ INDEXED_WORD = 4
 LINKED_LIMIT = 50
 # The most Global Search hits read. The caller's filters and rights come after, so the page's own limit would cut its documents.
 WORDS_HITS_LIMIT = 1000
+# The most documents an index leaves out that one search finds by the start of their name.
+UNINDEXED_LIMIT = 1000
 
 
 def find(
@@ -178,17 +181,28 @@ def by_index(doctype: str, text: str, rule: SearchRule, *, filters=(), limit: in
 
 def index_names(doctype: str, text: str, fields=None, *, rule: SearchRule | None = None) -> list[str]:
 	"""The names the rule's `index` gives for `text` in `fields` (the rule's `index_fields` when none): every document
-	whose fields hold the text, and maybe a few more, so a caller reads them again with the text. Empty when the text is
-	shorter than the rule's fewest characters, or when the index cannot answer. Nothing else is asked then: the index is
-	the one way the rule finds a document."""
+	whose fields hold the text, and maybe a few more, so a caller reads them again with the text. When the name is asked,
+	the documents the index leaves out (`unindexed`) whose name starts with the text are added. Empty when the text is
+	shorter than the rule's fewest characters. When the index cannot answer, it gives none: nothing else stands in for it.
+	Every caller reads the names again with its own rights, so they are read here with none."""
 	rule = rule or rule_of(doctype)
 	text = str(text or "").strip()
 	if not rule or not rule.index or len(text) < rule.min_chars:
 		return []
 
-	found = frappe.get_attr(rule.index)(text, list(fields or rule.index_fields))
+	fields = list(fields or rule.index_fields)
+	found = list(frappe.get_attr(rule.index)(text, fields) or [])
+	if rule.unindexed and "name" in fields:
+		found += frappe.get_all(
+			doctype,
+			filters=[[doctype, "name", "like", like_prefix(text)]],
+			or_filters=[[doctype, field, "=", value] for field, value in rule.unindexed],
+			pluck="name",
+			order_by="name asc",
+			limit_page_length=UNINDEXED_LIMIT,
+		)
 
-	return list(found or [])
+	return list(dict.fromkeys(found))
 
 
 def words_matching(doctype: str, text: str, *, filters=(), limit: int, **read) -> list[tuple[dict, str]]:

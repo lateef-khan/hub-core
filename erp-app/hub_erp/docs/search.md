@@ -16,7 +16,7 @@ every rule, and every search box that has a rule asks that engine. To make a sea
    customer's name.
 5. **An outside index** (`index`): an index that finds the text anywhere in a value, such as ERPNext's Item Search Index
    (see [Items](#items)). Its answer is read again with the text: the name that is exactly the text first, then the names
-   that start with it, then the rest.
+   that start with it, then the rest. The documents the index leaves out (`unindexed`) are found by the start of their name.
 
 The rows are joined in that order, each document once, and the page asked for is cut from them.
 
@@ -53,8 +53,7 @@ to Frappe's own function with every other argument as it came:
 | The box | What its search runs |
 | --- | --- |
 | An Item box that names the system's Item search (`erpnext.controllers.queries.item_query`, the sales and purchase lines) | that search, unchanged |
-| An Item box with no `query` of its own | the system's Item search (`item_query`), which reads the Item Search Index (see [Items](#items)) |
-| An Item box with no `query` whose filters name `has_variants`, `disabled`, `end_of_life` or `include_disabled` | Frappe's own search, unchanged: `item_query` always leaves templates, disabled and end-of-life Items out, so it could not find what the box asks for |
+| An Item box with no `query` of its own (Pricing Rule, Blanket Order, report filters and the like) | the Item rule (`link_query`), which reads the Item Search Index and also finds templates and disabled Items by the start of their code (see [Items](#items)) |
 | A box with its own `query` (the BOM, Packing Slip, Product Bundle, Quality Inspection and Serial and Batch Bundle Item boxes, or any other DocType's custom query) | its own query, unchanged |
 | A box of a DocType with a rule and no `query` of its own | the rule (`link_query`) |
 | Every other box, and Frappe's check that a typed value is one the box allows (`for_link_validation`) | Frappe's own search, unchanged |
@@ -89,7 +88,7 @@ a newer one.
 | Sales Invoice | yes | `customer` | yes | 1 |
 | Task | yes | `serial_no`, `customer`, `warranty_claim` | yes | 1 |
 | Warranty Coverage | yes | `serial_no` | – | 1 |
-| Item | – | – | – | 3, through ERPNext's Item Search Index only (`index`, on `name` and `item_name`) |
+| Item | – | – | – | 3, through ERPNext's Item Search Index only (`index`, on `name` and `item_name`); templates and disabled Items by the start of their code |
 
 A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`,
 at most 50 customers a search). Field Service, the contractor portal's job lists and the contractor's money pages search
@@ -107,9 +106,15 @@ a few milliseconds. A rule is added where a measurement shows a cost, or where t
 An Item is found by its code or its name, anywhere in it, the middle of a word too, through **ERPNext's Item Search Index**
 and nothing else. The index is ERPNext's own (`erpnext/stock/doctype/item/item_search.py`): a SQLite FTS5 "trigram" index (it
 cuts the text into pieces of three letters) of each Item's code, name, search fields and barcodes, kept in a file in the
-site folder (`sites/<site>/item_search.db`). Every Item Link box reads it too, through the system's Item search
-(`erpnext.controllers.queries.item_query`): the sales and purchase lines name that search, and the router sends an Item box
-with no query of its own to it (see [One door](#one-door)). So every Item search on the site finds the same Items.
+site folder (`sites/<site>/item_search.db`). The sales and purchase lines' Item boxes read it through the system's Item search
+(`erpnext.controllers.queries.item_query`); the router sends an Item box with no query of its own to the Item rule (see
+[One door](#one-door)).
+
+The index leaves out templates (`has_variants`) and disabled Items (ERPNext's `ItemSearch` indexes only `disabled = 0` and
+`has_variants = 0`). So the Item rule also finds them by their code from its start (`unindexed`, the primary key), never by
+their name or the middle of a word. Every Hub Core Item search (the Item Link boxes with no query, Item Explorer's Item box,
+Register a serial, the BOM picker and the shop) gets them this way. A Link box leaves a disabled Item out unless its filters
+hold `include_disabled`, as Frappe's own search does. An end-of-life Item is in the index and is found as any other.
 
 - **Turned on by `search/indexes.py`** once a site, on the first install or migrate, whatever Global Defaults >
   "Enable Item Search Index" holds. The site default `hub_erp_item_search_index_on` records that it was, so a site that
@@ -117,9 +122,11 @@ with no query of its own to it (see [One door](#one-door)). So every Item search
 - **Built in the background.** Turning it on starts Frappe's build job (`build_index_in_background`, one job a site), and
   Frappe's scheduler finishes a build that stopped, every three hours. ERPNext measures about 20 minutes for 3 million Items.
   ERPNext's hooks update it on every Item save and rename.
-- **Until the first build is done, an Item search finds nothing**: Item Explorer's Item and Item Name boxes list no Item,
-  Register a serial's Item list is empty, the BOM picker finds a BOM by its number only, and the shop's search and its
-  drop-down show no part. The Item Link boxes keep the system's old search ("contains", the whole table) until then.
+- **Until the first build is done, an Item search finds only templates and disabled Items, by their code from its start**:
+  Item Explorer's Item and Item Name boxes list no other Item, Register a serial's Item list has no other Item, the BOM
+  picker finds no other Item's BOM, the shop's search and its drop-down show no other part, and an Item box with no query
+  finds no other Item. The sales and purchase lines' Item boxes keep the system's old search ("contains", the whole table)
+  until then.
 - **Three characters at least.** The index cannot answer a shorter text. Item Explorer's boxes filter nothing until the
   third character; the other searches find nothing.
 - **A very common text finds nothing.** When the index has 25,000 Items or more for the text, it does not answer. Type

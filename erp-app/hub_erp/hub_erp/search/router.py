@@ -5,10 +5,8 @@ A Link box asks Frappe's `frappe.desk.search.search_link` over HTTP; the Advance
 `frappe.desk.search.search_widget`. hooks.py `override_whitelisted_methods` sends both calls here. The router only picks
 the query the search runs, then hands the call to Frappe's own function with every other argument as it came:
 
-- An Item box with no query of its own runs the system's Item search (`item_query`, which reads the Item Search Index),
-  as the Item boxes of the sales and purchase lines already do. A box whose filters name what that search always leaves
-  out (templates, disabled or end-of-life Items) keeps Frappe's own search, so it still finds them.
-- A box of a DocType with a search rule (`rules.py`) and no query of its own runs the rule (`link_query`).
+- A box of a DocType with a search rule (`rules.py`) and no query of its own runs the rule (`link_query`). An Item box
+  with no query runs the Item rule, which also finds templates and disabled Items by the start of their code.
 - Every other box, every box that names its own query, and Frappe's check that a typed value is one the box allows
   (`for_link_validation`) run as they would without Hub Core.
 
@@ -16,19 +14,12 @@ The signatures copy Frappe's (v16.54). Frappe drops an argument the router does 
 a new argument in a later Frappe needs a line here.
 """
 
-import json
-
 import frappe
 from frappe.desk import search as frappe_search
 
 from hub_erp.search.rules import rule_of
 
-ITEM = "Item"
-ITEM_QUERY = "erpnext.controllers.queries.item_query"
 RULE_QUERY = "hub_erp.search.link_query.link_query"
-
-# The Items the system's Item search always leaves out are found by these fields.
-LEFT_OUT_BY_ITEM_QUERY = ("has_variants", "disabled", "end_of_life", "include_disabled")
 
 
 @frappe.whitelist()
@@ -48,7 +39,7 @@ def search_link(
 	return frappe_search.search_link(
 		doctype=doctype,
 		txt=txt,
-		query=query_for(doctype, query, filters),
+		query=query_for(doctype, query),
 		filters=filters,
 		page_length=page_length,
 		searchfield=searchfield,
@@ -80,7 +71,7 @@ def search_widget(
 	return frappe_search.search_widget(
 		doctype=doctype,
 		txt=txt,
-		query=query_for(doctype, query, filters, for_link_validation),
+		query=query_for(doctype, query, for_link_validation),
 		searchfield=searchfield,
 		start=start,
 		page_length=page_length,
@@ -95,34 +86,13 @@ def search_widget(
 	)
 
 
-def query_for(doctype: str, query: str | None, filters, for_link_validation: bool = False) -> str | None:
-	"""The query a box's search runs: its own when it names one, the system's Item search or the DocType's rule when it
-	names none, and None (Frappe's own search) for everything else."""
+def query_for(doctype: str, query: str | None, for_link_validation: bool = False) -> str | None:
+	"""The query a box's search runs: its own when it names one, the DocType's rule when it names none, and None (Frappe's
+	own search) for everything else."""
 	if query or for_link_validation:
 		return query
-
-	if doctype == ITEM:
-		return None if names_any(filters, LEFT_OUT_BY_ITEM_QUERY) else ITEM_QUERY
 
 	if rule_of(doctype) is not None:
 		return RULE_QUERY
 
 	return None
-
-
-def names_any(filters, fieldnames: tuple[str, ...]) -> bool:
-	"""Whether a box's filters (a dict, a list of `[doctype, field, operator, value]` or `[field, operator, value]`, or
-	either as JSON) filter on one of `fieldnames`."""
-	if isinstance(filters, str):
-		filters = json.loads(filters) if filters else None
-
-	if isinstance(filters, dict):
-		named = set(filters)
-	else:
-		named = {
-			row[1] if len(row) > 3 else row[0]
-			for row in filters or ()
-			if isinstance(row, list | tuple) and row
-		}
-
-	return not named.isdisjoint(fieldnames)

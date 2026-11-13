@@ -116,7 +116,7 @@ ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
 
 
 def found_boms(txt, *, built=True, filters=None):
-	"""The BOM numbers `search_boms` finds on a database of five BOMs, its query run as MariaDB would run it: the Items
+	"""The BOM numbers `search_boms` finds on a database of six BOMs, its query run as MariaDB would run it: the Items
 	in ERPNext's Item Search Index, and Test Company's BOMs the only ones the user may read."""
 	db = sqlite3.connect(":memory:")
 	db.row_factory = sqlite3.Row
@@ -133,6 +133,7 @@ def found_boms(txt, *, built=True, filters=None):
 			("BOM-F80-001", "F80", "Sole F80", "2026-10-16 09:30:00", "Other Company"),
 			("BOM-HEX-50%-001", "HEX-50%", "Hex bolt", "2026-10-16 09:30:00", "Test Company"),
 			("BOM-HEX-500-001", "HEX-500", "Hex bolt", "2026-10-16 09:30:00", "Test Company"),
+			("BOM-F90-001", "F90", "Sole F90 frame", "2026-09-01 09:30:00", "Test Company"),
 		],
 	)
 	site = FakeSite()
@@ -143,6 +144,8 @@ def found_boms(txt, *, built=True, filters=None):
 		"HEX-500": "Hex bolt",
 	}.items():
 		site.add("Item", code, item_name=name)
+	# A template: ERPNext's Item Search Index leaves it out.
+	site.add("Item", "F90", item_name="Sole F90 frame", has_variants=1)
 	site.item_search_index(ITEM_INDEX, built=built)
 
 	def sql(query, params, as_dict):
@@ -168,6 +171,11 @@ def found_boms(txt, *, built=True, filters=None):
 def test_a_bom_is_found_by_its_item_code_or_name_anywhere_through_the_item_index():
 	assert found_boms("ole f6") == ["BOM-F63-002", "BOM-F63-001"]
 	assert found_boms("f63") == ["BOM-F63-002", "BOM-F63-001"]
+
+
+def test_a_templates_bom_is_found_by_the_start_of_the_templates_code_only():
+	assert found_boms("f90") == ["BOM-F90-001"]
+	assert found_boms("ole f9") == []
 
 
 def test_a_bom_is_found_by_the_start_of_its_number():

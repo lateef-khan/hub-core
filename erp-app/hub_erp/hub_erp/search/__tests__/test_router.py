@@ -70,33 +70,16 @@ def test_a_sales_line_item_box_runs_the_system_item_search_with_everything_it_se
 	assert answer is frappe_search.search_link.return_value
 
 
-def test_an_item_box_with_no_query_runs_the_system_item_search(frappe_search):
+def test_an_item_box_with_no_query_runs_the_item_rule_with_everything_it_sent(frappe_search):
 	sent = link_box(
-		filters={"is_stock_item": 1}, reference_doctype="Installation Note Item", link_fieldname="item_code"
+		txt="T85",
+		reference_doctype="Pricing Rule Item Code",
+		link_fieldname="item_code",
 	)
 
 	router.search_link(**sent)
 
-	frappe_search.search_link.assert_called_once_with(**sent | {"query": ITEM_QUERY})
-
-
-@pytest.mark.parametrize(
-	"filters",
-	[
-		{"has_variants": 1},
-		'{"disabled": 1}',
-		[["Item", "end_of_life", "<", "2026-01-01"]],
-		'[["include_disabled", "=", 1]]',
-	],
-)
-def test_an_item_box_that_filters_on_what_the_system_item_search_leaves_out_keeps_frappes_own_search(
-	frappe_search, filters
-):
-	sent = link_box(filters=filters)
-
-	router.search_link(**sent)
-
-	frappe_search.search_link.assert_called_once_with(**sent)
+	frappe_search.search_link.assert_called_once_with(**sent | {"query": RULE_QUERY})
 
 
 def test_an_item_box_with_its_own_query_keeps_it(frappe_search):
