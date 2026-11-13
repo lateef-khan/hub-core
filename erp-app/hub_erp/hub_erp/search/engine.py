@@ -32,8 +32,8 @@ from hub_erp.shared.like import like_contains, like_prefix
 INDEXED_WORD = 4
 # The most documents of a linked DocType that a search asks about, such as the customers whose name starts with the text.
 LINKED_LIMIT = 50
-# The most Global Search hits read when the caller filters: its filters come after, so a small cap would cut its documents.
-FILTERED_WORDS_LIMIT = 1000
+# The most Global Search hits read. The caller's filters and rights come after, so the page's own limit would cut its documents.
+WORDS_HITS_LIMIT = 1000
 
 
 def find(
@@ -200,14 +200,14 @@ def words_matching(doctype: str, text: str, *, filters=(), limit: int, **read) -
 	asked alone, and its hits are added: MyISAM leaves its stopwords ("best", "next", "well", ...) out of the index, so a
 	document with one of them fails the query that requires it. Every word is then checked here on the values, without the
 	`Label : ` that Global Search puts in front of each. A hit is kept only when the caller's own read gives it back, with the
-	caller's filters, so with filters Global Search is read up to `FILTERED_WORDS_LIMIT` hits. Global Search is filled up to
-	15 minutes after a save."""
+	caller's filters and rights, so Global Search is read up to `WORDS_HITS_LIMIT` hits and the read keeps `limit`. Global
+	Search is filled up to 15 minutes after a save."""
 	words = words_of(text)
 	if not words:
 		return []
 
 	asked = [word for word in words if len(word) >= INDEXED_WORD] or [max(words, key=len)]
-	hits_limit = max(limit, FILTERED_WORDS_LIMIT) if filters else limit
+	hits_limit = max(limit, WORDS_HITS_LIMIT)
 	hits = {}
 	for terms in dict.fromkeys([tuple(asked), (max(asked, key=len),)]):
 		for hit in frappe.db.sql(

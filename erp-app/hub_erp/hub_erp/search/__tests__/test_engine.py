@@ -223,6 +223,18 @@ def test_a_filtered_search_finds_its_document_past_the_first_global_search_rows(
 	assert names(found) == ["TASK-7"]
 
 
+def test_a_search_finds_the_one_document_the_user_may_read_past_the_first_global_search_rows(site):
+	for number in range(1, 8):
+		name = f"TASK-{number}"
+		site.add("Task", name, subject="Treadmill belt")
+		site.indexed("Task", name, "Subject : Treadmill belt")
+		if number != 7:
+			site.hidden.add(("Task", name))
+	rule = SearchRule("Task", number=False, words=True)
+
+	assert names(engine.find("Task", "belt", page_len=1, rule=rule)) == ["TASK-7"]
+
+
 def test_a_document_is_found_by_a_link_to_a_document_the_linked_rule_finds(site):
 	customers(site)
 	site.add("Task", "TASK-1", customer="CUST-0001")
