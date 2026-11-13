@@ -384,7 +384,8 @@ doctype_list_js = {
 # (`service.apply.seed_service`) need ERPNext's setup wizard to have run, so only `after_migrate` runs them here; on a
 # new site, site setup runs them right after the wizard (site_setup/run.py).
 # The records made once from the role choices (the review Workflows, the Service Desk Workspace, the draft-PO Notification)
-# are not made in `after_install`: the company app, whose rows they read, installs after hub_erp (docs/access.md).
+# are not made in `after_install`: the company app, whose rows they read, installs after hub_erp. Site setup makes them
+# (docs/access.md).
 # `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",

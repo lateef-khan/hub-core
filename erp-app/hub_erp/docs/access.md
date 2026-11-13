@@ -55,10 +55,10 @@ that has the record. The code is the record of what a new site gets; to bring an
 your own against that site once. Hub Core ships no migration code for it.
 
 A made-once record is not made while hub_erp installs. The company app needs hub_erp (`required_apps`), so it installs
-after hub_erp, and its rows are not there yet. The Notification is made by site setup (`hub_erp.site_setup.run.run`),
-which runs after every app is installed. The Workspace and the Workflows are made by the first `bench migrate` after
-that. The company's `site.sh` runs no migrate: the compose `migrate` service runs it on the next start of the stack
-(`just erpnext up` or `prod-up`), or a release's `prod-update` does.
+after hub_erp, and its rows are not there yet. Site setup (`hub_erp.site_setup.run.run`), which
+the company's `site.sh` runs after every app is installed, makes them: the Notification, the review Workflows and the
+Service Desk Workspace. So the agent's drafts wait for a person from the start. A later migrate makes one that is still
+missing, and never changes one that is there.
 
 `override_readers` is read on each migrate, but writes only what is missing (a right not given yet). A role taken out of
 the row keeps what it got.

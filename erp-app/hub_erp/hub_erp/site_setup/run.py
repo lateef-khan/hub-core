@@ -38,7 +38,9 @@ from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
+from hub_erp.service.agent_access.apply import apply_agent_access
 from hub_erp.service.apply import seed_service
+from hub_erp.service.desk.apply import apply_service_desk
 from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
 from hub_erp.shop.apply import apply_shop
@@ -90,6 +92,8 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Service: wrote {_names(seed_service())}.")
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
 	_say(f"Purchasing: set the defaults of {_names(apply_purchasing())}.")
+	_say(f"Agent access: made {_names(apply_agent_access())}.")
+	_say(f"Service Desk: made {_names(apply_service_desk())}.")
 	_say(f"Shop: wrote {_names(apply_shop())}.")
 	_say(f"Help menu: hid {_names(hide_frappe_help_items())}.")
 	_say(f"Brand: {brand.name}; saved {_names(apply_brand(brand))}.")

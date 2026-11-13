@@ -19,7 +19,7 @@ not override the status either (`override_status`), so a list and a form show th
 The Workflows are setup data, made once for a DocType that has none. A company changes them in the Workflow
 form, and a second run does not put them back. One that already has a Workflow of its own keeps it. The reviewers are
 rows of the role choices table (`access/choices.py`): a later change of a row does not reach a Workflow made already.
-A Workflow is made on a migrate, not while hub_erp installs: the company app that replaces the rows installs after
+A Workflow is made by site setup (`site_setup/run.py`) or a migrate, not while hub_erp installs: the company app that replaces the rows installs after
 hub_erp. A reviewers' role the site lacks gets no row; a Workflow none of whose roles is there waits for a later run.
 """
 

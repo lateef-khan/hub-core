@@ -33,6 +33,8 @@ STEPS = (
 	"seed_service",
 	"turn_off_onboarding",
 	"apply_purchasing",
+	"apply_agent_access",
+	"apply_service_desk",
 	"apply_shop",
 	"hide_frappe_help_items",
 	"apply_brand",

@@ -10,7 +10,7 @@ users change it in the Notification list at any time: who gets it, the text, the
 It is made on the first run only, and only when a Notification of that name is not there. A site default then
 records it, so a Notification a user edited, renamed or deleted is never made or changed again, and a later change of
 the `draft_po_recipients` row does not reach it. It is not made while hub_erp installs: the company app that replaces
-that row installs after hub_erp. Site setup or the first migrate makes it, once every app is installed.
+that row installs after hub_erp. Site setup makes it, once every app is installed.
 
 It needs the site's outgoing Email Account, which the front door email setup (`front_door/email.py`) already
 makes; with none, Frappe's email step fails first and skips both the email and the bell. The link filters on

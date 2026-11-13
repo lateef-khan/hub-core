@@ -6,7 +6,7 @@ company's choice, so Hub Core makes none (docs/service/rights-by-screen.md).
 
 It does nothing on a site without ERPNext: Issue, Warranty Claim, Task, Customer and Serial No are ERPNext's.
 The Workspace and its cards are setup data, made once; the links and the flags are brought back
-if they are gone. The Workspace is made on a migrate, not while hub_erp installs: the company app that replaces its
+if they are gone. The Workspace is made by site setup (`site_setup/run.py`) or a migrate, not while hub_erp installs: the company app that replaces its
 role rows (`access/choices.py`) installs after hub_erp. With none of the `service_desk` roles on the site it waits for
 a later run.
 """
