@@ -233,8 +233,11 @@ printf '\n_mail-missing:\n    {{prod}} config --quiet\n    @../hub/open-webui/ma
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the services with the mail server off: $(just open-webui _services)"
 # A company that does not use it never pulls or creates its image: `pull` and `up` take the images of the
 # services in the command, and the mail profile is not in it.
+# The Open WebUI pin is checked once, in the production names below; here it is read from compose.
 printf '\n_images:\n    {{prod}} --profile setup config --images | sort -u | tr %s " "\n' "'\\n'" >> open-webui/justfile
-[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/open-webui/open-webui:v0.13.0-slim " ] \
+printf '\n_webui-image:\n    {{prod}} config --images open-webui\n' >> open-webui/justfile
+webui_image=$(just open-webui _webui-image)
+[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 $webui_image " ] \
     || fail "the images with the mail server off: $(just open-webui _images)"
 # `just secrets init` generated the bridge key; the company fills the other three.
 hub/secrets/set.sh prod OPENWEBUI_MAIL_API_KEY ""
@@ -249,7 +252,7 @@ hub/secrets/set.sh prod OPENWEBUI_MAIL_API_KEY mail-sample-key
 [ "$(just open-webui _mail-missing)" = "OPENWEBUI_MAIL_CLIENT_ID " ] || fail "the mail settings it names as missing with only the client id empty: $(just open-webui _mail-missing)"
 hub/secrets/set.sh prod OPENWEBUI_MAIL_CLIENT_ID mail-sample-client
 [ "$(just open-webui _services)" = "hub-agents ms365-mail open-webui " ] || fail "the services with the mail server on: $(just open-webui _services)"
-[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/lateef-khan/hub-mail:0.0.1 ghcr.io/open-webui/open-webui:v0.13.0-slim " ] \
+[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/lateef-khan/hub-mail:0.0.1 $webui_image " ] \
     || fail "the images with the mail server on: $(just open-webui _images)"
 [ -z "$(just open-webui _mail-missing)" ] || fail "the mail settings it names as missing with all four set: $(just open-webui _mail-missing)"
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED true
