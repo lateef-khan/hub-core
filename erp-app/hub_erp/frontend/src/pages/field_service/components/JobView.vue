@@ -86,7 +86,7 @@ its Issue close by the Task's own hooks. -->
 					<Alert
 						v-if="timerError"
 						theme="red"
-						:title="timerError"
+						:description="timerError"
 						:primary-action="running ? { label: __('Discard timer'), onClick: discardTimer } : undefined"
 					/>
 					<p class="text-xs text-ink-gray-5">{{ __("Logged on this job") }}: {{ hoursLabel(visit.hours_logged) }}</p>
@@ -235,7 +235,7 @@ async function stopTimer() {
 		tick();
 		return true;
 	} catch {
-		timerError.value = __("The time was not written. Try again, or discard the timer and add the time on the Task form.");
+		timerError.value = __("The time was not written. Try again, or discard the timer and ask the office to add the time.");
 		return false;
 	} finally {
 		busy.value = "";
