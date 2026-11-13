@@ -30,7 +30,7 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         let settings = Settings::load().unwrap();
 
-        assert_eq!(settings.role, "Desk Staff");
+        assert!(settings.roles.allows(&["Desk Staff".to_owned()]));
         assert_eq!(settings.sweep_every, 5);
         assert!(settings.inbox_ids().is_empty());
         Ok(())
@@ -85,6 +85,85 @@ fn ids_and_secrets_of_digits_are_read_as_text() {
         assert_eq!(settings.client_secret.expose_secret(), "9876543210");
         assert_eq!(settings.erp_api_key, "1234567890");
         assert_eq!(settings.erp_api_secret.expose_secret(), "5555555555");
+        Ok(())
+    });
+}
+
+fn held(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+fn roles_from(value: &str) -> Settings {
+    let mut settings = None;
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env("OPENWEBUI_DESK_ROLE", value);
+        settings = Some(Settings::load().unwrap());
+        Ok(())
+    });
+    settings.unwrap()
+}
+
+#[test]
+fn one_role_name_lets_in_only_a_user_who_holds_it() {
+    let roles = roles_from("Desk Staff").roles;
+
+    assert!(roles.allows(&held(&["Sales User", "Desk Staff"])));
+    assert!(!roles.allows(&held(&["Sales User"])));
+}
+
+#[test]
+fn a_user_with_any_listed_role_is_let_in() {
+    let roles = roles_from("Desk Admin,Desk Manager,Desk Staff").roles;
+
+    assert!(roles.allows(&held(&["Desk Manager"])));
+    assert!(roles.allows(&held(&["Sales User", "Desk Staff"])));
+    assert!(!roles.allows(&held(&["Sales User", "Desk"])));
+}
+
+#[test]
+fn spaces_around_names_and_empty_items_are_ignored() {
+    let roles = roles_from("  Desk Admin ,, Desk Staff ,").roles;
+
+    assert!(roles.allows(&held(&["Desk Admin"])));
+    assert!(roles.allows(&held(&["Desk Staff"])));
+    assert!(!roles.allows(&held(&[""])));
+}
+
+#[test]
+fn a_list_of_only_separators_counts_as_not_set() {
+    for value in [",", " , ,"] {
+        Jail::expect_with(|jail| {
+            set_required(jail);
+            jail.set_env("OPENWEBUI_DESK_ROLE", value);
+
+            let error = Settings::load().unwrap_err();
+
+            assert_eq!(
+                error,
+                SettingsError::Missing {
+                    name: "OPENWEBUI_DESK_ROLE".into()
+                }
+            );
+            Ok(())
+        });
+    }
+}
+
+#[test]
+fn a_blank_role_counts_as_not_set() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env("OPENWEBUI_DESK_ROLE", "");
+
+        let error = Settings::load().unwrap_err();
+
+        assert_eq!(
+            error,
+            SettingsError::Missing {
+                name: "OPENWEBUI_DESK_ROLE".into()
+            }
+        );
         Ok(())
     });
 }

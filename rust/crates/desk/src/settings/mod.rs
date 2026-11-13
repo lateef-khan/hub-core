@@ -5,6 +5,7 @@
 
 mod blank_as_none;
 mod chatwoot_settings;
+mod roles;
 
 use hub_settings::SettingsError;
 use secrecy::SecretString;
@@ -12,6 +13,7 @@ use serde::Deserialize;
 use url::Url;
 
 pub use chatwoot_settings::ChatwootSettings;
+pub use roles::Roles;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
@@ -24,8 +26,10 @@ pub struct Settings {
     /// The id of the ERPNext OAuth client staff sign in with.
     pub client_id: String,
     pub client_secret: SecretString,
-    /// The ERPNext role that gives access to Chatwoot.
-    pub role: String,
+    /// The ERPNext roles that give access to Chatwoot; a user with any one of them may come in.
+    /// Set as `OPENWEBUI_DESK_ROLE`, a comma-separated list.
+    #[serde(rename = "role")]
+    pub roles: Roles,
     /// Where staff reach this program from outside; ERPNext sends them back to
     /// `<public url>/desk/callback`.
     pub public_url: Url,
@@ -47,8 +51,17 @@ fn default_sweep_every() -> u64 {
 }
 
 impl Settings {
+    /// A role list of only commas and spaces counts as not set, like a blank value.
     pub fn load() -> Result<Self, SettingsError> {
-        hub_settings::load("OPENWEBUI_DESK_")
+        let settings: Self = hub_settings::load("OPENWEBUI_DESK_")?;
+
+        if settings.roles.is_empty() {
+            return Err(SettingsError::Missing {
+                name: "OPENWEBUI_DESK_ROLE".into(),
+            });
+        }
+
+        Ok(settings)
     }
 
     /// The inboxes to put new staff in, in a fixed order, those that are set.

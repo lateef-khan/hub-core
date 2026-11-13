@@ -22,7 +22,7 @@ use url::Url;
 use crate::link::LinkPerson;
 use crate::members::Members;
 use crate::open_guard::OpenGuard;
-use crate::settings::Settings;
+use crate::settings::{Roles, Settings};
 pub use userinfo::Userinfo;
 
 const AUTHORIZE: [&str; 3] = ["api", "method", "frappe.integrations.oauth2.authorize"];
@@ -37,7 +37,7 @@ pub struct SignIn {
     oauth: OAuthClient,
     http: reqwest::Client,
     userinfo_url: Url,
-    role: String,
+    roles: Roles,
     secure_cookie: bool,
     link: LinkPerson,
     members: Members,
@@ -82,7 +82,7 @@ impl SignIn {
                 .build()
                 .expect("the HTTP client starts"),
             userinfo_url: erp_url(&settings.erp_url, USERINFO),
-            role: settings.role.clone(),
+            roles: settings.roles.clone(),
             secure_cookie: settings.public_url.scheme() == "https",
             link,
             members,

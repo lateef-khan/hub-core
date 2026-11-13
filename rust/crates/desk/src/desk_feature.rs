@@ -41,7 +41,7 @@ impl DeskFeature {
                 "OPENWEBUI_DESK_ERP_API_KEY or OPENWEBUI_DESK_ERP_API_SECRET: {error}"
             ))
         })?;
-        let sweep = Sweep::new(members.clone(), erp, settings.role.clone());
+        let sweep = Sweep::new(members.clone(), erp, settings.roles.clone());
         let every = Duration::from_secs(settings.sweep_every.max(1) * 60);
 
         let sign_in = SignIn::new(

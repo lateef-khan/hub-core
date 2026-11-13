@@ -36,7 +36,7 @@ async fn world() -> World {
         erp_public_url: Some(Url::parse(ERP_PUBLIC).unwrap()),
         client_id: "desk".into(),
         client_secret: SecretString::from("s3cret"),
-        role: ROLE.into(),
+        roles: ROLE.to_owned().into(),
         public_url: Url::parse(PUBLIC).unwrap(),
         erp_api_key: "api-key".into(),
         erp_api_secret: SecretString::from("api-secret"),
