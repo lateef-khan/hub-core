@@ -892,7 +892,12 @@ def test_a_desk_user_reads_the_submitted_orders_and_invoices_of_every_supplier_t
 	assert sorted(names(module.my_orders()["orders"])) == ["PO-1", "PO-3"]
 	assert names(module.my_orders("billed")["orders"]) == ["PO-2"]
 	assert sorted(names(module.my_invoices("not_paid")["invoices"])) == ["PINV-2", "PINV-5"]
-	assert module.invoice_totals()["not_paid"] == 175 + 60 + 50 + 175
+	assert module.invoice_totals() == {
+		"not_paid": 175 + 60 + 50 + 175,
+		"overdue": 50,
+		"paid_last_30_days": 145 + 50 + 180,
+		"currency": "USD",
+	}
 
 
 def test_a_desk_user_is_not_shown_what_their_rights_hide(desk_user):

@@ -123,8 +123,8 @@ def job_contractors() -> list[str] | None:
 
 def by_own_rights(doctype: str, **read) -> list:
 	"""A desk user's read of a DocType the pages only add to a line (a job's Task, a payment's Payment Entry), by their own
-	rights. None when they may not read the DocType at all, which `frappe.get_list` would refuse with an error for the whole
-	page."""
+	rights. An empty list when they may not read the DocType at all, which `frappe.get_list` would refuse with an error
+	for the whole page."""
 	if not frappe.has_permission(doctype, "read"):
 		return []
 
