@@ -3,7 +3,7 @@
 //! as long as Chatwoot lets it. So each member the program linked is checked against ERPNext:
 //! when the ERPNext user is off, missing, or no longer holds any of the roles, the Chatwoot user leaves
 //! the account (Chatwoot drops their inbox memberships) and is marked not ready. A person who
-//! gets the role back is put in the account again the next time they sign in.
+//! gets one of the roles back is put in the account again the next time they sign in.
 //!
 //! Members the program did not link, such as the administrator who set Chatwoot up, are left
 //! alone.
