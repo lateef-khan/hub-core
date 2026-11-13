@@ -34,16 +34,11 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
   so a long list of matches is not cut short.
   - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in Frappe's Global Search index (a FULLTEXT index),
-    and `find` asks it for every typed word of four letters or more at once, each as a required word start (`jane.doe@gmail.com` asks `+jane* +gmail*`), so a
-    common word such as `gmail` does not fill the 200 rows before the customer typed is reached. Only the hits the caller may read are kept. Each word typed must
-    be the **start of a word** in one of the customer's values: `jane`, `alv` and `jane alvarez` find Jane Alvarez, and so does `jane@example.com`. The **middle**
-    of a word (`varez`) does not. Global Search writes each value as `Label : value` (`Mobile No : +1 512 ...`); the label is not a value, so `austin mobile`
-    finds Austin Mobile Gym Service and not every Austin customer that has a mobile number.
-    Global Search does not index words of fewer than four letters on MariaDB, so a shorter word (`gym` in `peak gym`) is checked on the values of the hits, and a
-    name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The customer's id (its name) is also matched from its start,
-    by the primary key. MariaDB's MyISAM tables also leave a list of common words (such as `best`) out of the index, so `find` always also asks for the longest
-    word alone, adds those hits, and checks every word on the values: `best fitness` finds `Best Fitness Equipment` even when `Bestway Fitness` passes the
-    query that asks for every word. `Bestway Fitness` is found too, as `best` starts its word `Bestway`.
+    and `find` asks it, in the caller's own read, for the Customer rule's words (`engine.words_matching`): `jane`, `alv` and `jane alvarez` find Jane
+    Alvarez, and so does `jane@example.com`; the **middle** of a word (`varez`) does not. A word shorter than four letters or a MyISAM stopword (`best`)
+    is left out of the question, and the labels of Global Search's lines match too (`customer` finds every customer); the rules are in
+    [Search](../search.md#how-a-search-finds). A name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The
+    customer's id (its name) is also matched from its start, by the primary key.
   - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
     (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
     longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
