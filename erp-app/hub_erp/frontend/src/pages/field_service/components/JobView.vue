@@ -86,7 +86,7 @@ its Issue close by the Task's own hooks. -->
 					<Alert
 						v-if="timerError"
 						theme="red"
-						:title="timerError"
+						:description="timerError"
 						:primary-action="running ? { label: __('Discard timer'), onClick: discardTimer } : undefined"
 					/>
 					<p class="text-xs text-ink-gray-5">{{ __("Logged on this job") }}: {{ hoursLabel(visit.hours_logged) }}</p>

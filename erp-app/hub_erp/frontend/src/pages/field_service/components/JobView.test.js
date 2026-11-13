@@ -301,6 +301,10 @@ describe("the timer", () => {
 		await flushPromises();
 		expect(wrapper.text()).toContain("The time was not written. Try again, or discard the timer and ask the office to add the time.");
 
+		// On a phone the whole message must show, not one line cut short.
+		const message = wrapper.findAll("[role=alert] [data-slot]").find((el) => el.text().includes("ask the office"));
+		expect(message.classes()).not.toContain("truncate");
+
 		await button(wrapper, "Discard timer").trigger("click");
 		await flushPromises();
 		expect(button(wrapper, "Start timer")).toBeDefined();
