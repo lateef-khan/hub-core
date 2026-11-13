@@ -357,11 +357,15 @@ def site():
 		return SimpleNamespace(**row, items=[SimpleNamespace(**item) for item in items], doctype=doctype)
 
 	def get_list(doctype, **kwargs):
-		"""`frappe.get_list`: what `get_all` finds, less the documents the caller's own rights hide."""
+		"""`frappe.get_list`: what `get_all` finds, less the documents the caller's own rights hide. A caller with no right on
+		the DocType is refused, as Frappe refuses them."""
+		if doctype in no_right:
+			raise Denied(f"No permission for {doctype}")
 		return get_all(doctype, by_rights=True, **kwargs)
 
 	readable = mock.Mock(return_value=True)
 	hidden = set()
+	no_right = set()
 	parents = ["Acme Repair", "Not A Contractor"]
 	who = SimpleNamespace(user="sam@acme.example", roles=["Supplier"], user_type="Website User")
 	with (
@@ -393,6 +397,7 @@ def site():
 		# Global Search holds nothing here: the search finds by the start of a value.
 		frappe.db.sql.return_value = []
 		frappe.has_website_permission = readable
+		frappe.has_permission.side_effect = lambda doctype, ptype=None, **kwargs: doctype not in no_right
 		session.PermissionError = Denied
 		session.throw.side_effect = throw
 		session.session.user = who.user
@@ -404,6 +409,7 @@ def site():
 			readable=readable,
 			asked=asked,
 			hidden=hidden,
+			no_right=no_right,
 			parents=parents,
 			who=who,
 		)
@@ -944,6 +950,23 @@ def test_a_desk_user_is_not_shown_a_payment_their_rights_hide(desk_user):
 	assert (row["paid_on"], row["check_no"]) == (None, None)
 	assert module.get_invoice("PINV-1")["payments"] == []
 	assert module.invoice_totals()["paid_last_30_days"] == 0
+
+
+def test_a_desk_user_with_no_right_on_payment_entry_or_task_gets_the_lists_without_payments_or_jobs(
+	desk_user,
+):
+	"""ERPNext's own list works for them (a Purchase User reads invoices but no Payment Entry), so the pages do too."""
+	desk_user.parents[:] = ["Acme Repair"]
+	desk_user.no_right.update({"Payment Entry", "Task"})
+
+	row = next(row for row in module.my_invoices("paid")["invoices"] if row["name"] == "PINV-1")
+	orders = module.my_orders()["orders"]
+
+	assert (row["paid_on"], row["check_no"], row["job"]) == (None, None, None)
+	assert sorted((order["name"], order["job"]) for order in orders) == [("PO-1", None), ("PO-3", None)]
+	assert names(module.my_orders(search="dana")["orders"]) == []
+	assert module.invoice_totals()["paid_last_30_days"] == 0
+	assert module.get_invoice("PINV-1")["payments"] == []
 
 
 def test_a_user_of_a_custom_user_type_reads_by_their_own_rights_as_erpnexts_own_list_does(desk_user):

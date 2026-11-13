@@ -121,6 +121,16 @@ def job_contractors() -> list[str] | None:
 	return None if is_desk_user() else contractor_user.contractors_of()
 
 
+def by_own_rights(doctype: str, **read) -> list:
+	"""A desk user's read of a DocType the pages only add to a line (a job's Task, a payment's Payment Entry), by their own
+	rights. None when they may not read the DocType at all, which `frappe.get_list` would refuse with an error for the whole
+	page."""
+	if not frappe.has_permission(doctype, "read"):
+		return []
+
+	return frappe.get_list(doctype, **read)
+
+
 def refuse_invoice() -> None:
 	frappe.throw(_("This invoice is not yours."), frappe.PermissionError)
 
@@ -206,7 +216,7 @@ def jobs_of(orders: list[str], contractors: list[str] | None) -> dict[str, dict]
 		fields=["purchase_order", "reference_name"],
 		order_by="creation desc",
 	)
-	read_tasks = frappe.get_list if contractors is None else frappe.get_all
+	read_tasks = by_own_rights if contractors is None else frappe.get_all
 	tasks = {
 		task.name: task
 		for task in read_tasks(
@@ -357,7 +367,7 @@ def orders_of_invoices(names: list[str]) -> dict[str, list[str]]:
 def payment_entries(filters: dict, **read) -> list:
 	"""The Payment Entries that pass `filters`. A desk user reads them by their own rights; anyone else reads them past their
 	rights, so each caller asks only for the Payment Entries of invoices the person may read."""
-	read_entries = frappe.get_list if is_desk_user() else frappe.get_all
+	read_entries = by_own_rights if is_desk_user() else frappe.get_all
 
 	return read_entries(PAYMENT_ENTRY, filters=filters, **read)
 
