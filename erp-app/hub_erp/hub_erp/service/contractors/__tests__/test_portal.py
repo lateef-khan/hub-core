@@ -13,6 +13,7 @@ import pytest
 from hub_erp.geolocation.geocoding import points
 from hub_erp.search import engine
 from hub_erp.search.__tests__.fake_site import like
+from hub_erp.service import field_jobs
 from hub_erp.service.contractors import contractor_user, finish_rules
 from hub_erp.service.contractors import portal as module
 
@@ -251,7 +252,9 @@ def site():
 		mock.patch.object(contractor_user, "frappe", frappe),
 		mock.patch.object(points, "frappe", frappe),
 		mock.patch.object(engine, "frappe", frappe),
+		mock.patch.object(field_jobs, "frappe", frappe),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(field_jobs, "_", side_effect=lambda text: text),
 		mock.patch.object(finish_rules, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
 		mock.patch.object(module, "flt", side_effect=lambda value: float(value or 0)),
