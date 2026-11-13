@@ -29,9 +29,9 @@ HUB_CORE_RULES = (
 	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
 	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
 	# An Item, by its code or its name, the middle of a word too, through ERPNext's Item Search Index (Global Defaults,
-	# turned on by `indexes.py`) and nothing else: until the index is built, an Item search finds nothing. The index
-	# needs three characters. The index leaves out templates and disabled Items, so they are found by their code from its
-	# start.
+	# turned on by `indexes.py`). When the index cannot answer (not built yet, or a text that 25,000 Items hold), the Item
+	# table is read for the page only. The rule needs three characters. The index leaves out templates and disabled Items,
+	# so they are found by their code from its start.
 	SearchRule(
 		"Item",
 		number=False,

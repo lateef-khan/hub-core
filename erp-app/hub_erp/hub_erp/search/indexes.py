@@ -10,11 +10,11 @@ whose DocTypes these are.
   (`customer_360.customers_by_phone`).
 - Task `serial_no` and `customer`: the Task rule finds a visit by the start of each (Field Service, the contractor portal,
   the contractor's money pages).
-- ERPNext's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it only,
-  and ERPNext's own Item boxes use it too. It is turned on once a site, whatever Global Defaults holds; the site default
+- ERPNext's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it, and
+  ERPNext's own Item boxes use it too. It is turned on once a site, whatever Global Defaults holds; the site default
   `hub_erp_item_search_index_on` records that it was, so a site that turns it off later keeps that. Frappe's job then
-  builds the index in the background, and its scheduler finishes a build that stopped. Until the build is done, an Item
-  search finds nothing.
+  builds the index in the background, and its scheduler finishes a build that stopped. Until the build is done, the Item
+  rule reads the Item table for the page only.
 
 Each field is indexed by a Property Setter, as Customize Form makes one ("Index" on the field), and its column is
 brought up to it (`frappe.db.updatedb`, which Customize Form calls too). A site whose Customize Form already has a Property

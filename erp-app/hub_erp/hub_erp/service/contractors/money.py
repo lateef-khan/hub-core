@@ -37,6 +37,7 @@ from frappe import _
 from frappe.utils import cint, getdate, today
 
 from hub_erp.search import engine
+from hub_erp.search.rule import SearchRule, Through
 from hub_erp.service import field_jobs, phone_visit
 from hub_erp.service.contractors import contractor_user, offer_flow
 from hub_erp.service.contractors.money_viewer import check_viewer, is_desk_user
@@ -55,8 +56,22 @@ ITEM = "Item"
 SUBMITTED = 1
 PAID = "Paid"
 PAYMENT_DAYS = 30
-# The most Tasks a desk user's search reads before it asks for their offers: the search does not grow with the site.
-DESK_JOB_HITS = 1000
+
+# A desk user's search finds an order through its job: the Task that the order's accepted Assignment Offer points at, found
+# by the Task search rule. The offer is the linking record, and the database follows it in the same query as the list.
+ORDERS_BY_JOB = SearchRule(
+	PURCHASE_ORDER,
+	number=False,
+	through=(
+		Through(
+			OFFER,
+			"purchase_order",
+			TASK,
+			"reference_name",
+			(("party_type", SUPPLIER), ("reference_doctype", TASK), ("status", offer_flow.ACCEPTED)),
+		),
+	),
+)
 
 ORDER_TABS = {
 	"to_bill": {"status": ("in", ["To Receive and Bill", "To Bill"])},
@@ -105,14 +120,28 @@ def listed_suppliers() -> list[str] | None:
 	return None if is_desk_user() else suppliers
 
 
-def records(doctype: str, suppliers: list[str] | None, filters: dict, **read) -> list:
+def records(doctype: str, suppliers: list[str] | None, filters: dict, *, condition=None, **read) -> list:
 	"""The documents of `doctype` that pass `filters` and that the caller's list may show. A Supplier user reads the
 	documents of their Suppliers past their own rights, as ERPNext's portal list does. A desk user (`suppliers` is None)
-	reads them by their own rights, as ERPNext's list does for them."""
+	reads them by their own rights, as ERPNext's list does for them. `condition` is a search condition of the query builder
+	(`desk_search`) that goes into the same read."""
 	if suppliers is None:
-		return frappe.get_list(doctype, filters=filters, **read)
+		return frappe.get_list(doctype, filters=with_condition(doctype, filters, condition), **read)
 
-	return frappe.get_all(doctype, filters={**filters, "supplier": ("in", suppliers)}, **read)
+	return frappe.get_all(
+		doctype,
+		filters=with_condition(doctype, {**filters, "supplier": ("in", suppliers)}, condition),
+		**read,
+	)
+
+
+def with_condition(doctype: str, filters: dict, condition) -> dict | list:
+	"""`filters`, and `condition` too when there is one: Frappe's `filters` hold a condition of the query builder among the
+	filter rows."""
+	if condition is None:
+		return filters
+
+	return [*engine.as_filter_list(doctype, filters), condition]
 
 
 def job_contractors() -> list[str] | None:
@@ -151,46 +180,74 @@ def page_start(start) -> int:
 # Jobs
 
 
-def job_orders(contractors: list[str] | None, search: str | None) -> list[str]:
-	"""The Purchase Orders whose job the Task search rule finds by `search` (`portal.matching`: the start of the job's number,
-	serial no, claim or customer, or the customer's name). None are found when there is no search. A job the office took away
-	is found only by the start of its number, which its row shows. For a desk user (`contractors` is None) the jobs are the
-	Tasks their rights let them read, found first, so the search reads only the offers of those."""
+def job_orders(contractors: list[str], search: str | None) -> list[str]:
+	"""The Purchase Orders of a contractor user's jobs that the Task search rule finds by `search` (`portal.matching`: the
+	start of the job's number, serial no, claim or customer, or the customer's name). None are found when there is no
+	search. A job the office took away is found only by the start of its number, which its row shows. A desk user's search
+	does not come here: it is one condition of the list's own read (`desk_search`)."""
 	text = (search or "").strip()
 	if not text:
 		return []
 
-	offer_filters = {
-		"party_type": SUPPLIER,
-		"reference_doctype": TASK,
-		"status": offer_flow.ACCEPTED,
-		"purchase_order": ("is", "set"),
-	}
-	fields = ["reference_name", "purchase_order"]
-	if contractors is None:
-		found = {row["name"] for row in engine.find(TASK, text, page_len=DESK_JOB_HITS)}
-		if not found:
-			return []
-
-		offers = frappe.get_all(
-			OFFER, filters={**offer_filters, "reference_name": ("in", list(found))}, fields=fields
+	offers = frappe.get_all(
+		OFFER,
+		filters={
+			"party_type": SUPPLIER,
+			"reference_doctype": TASK,
+			"status": offer_flow.ACCEPTED,
+			"purchase_order": ("is", "set"),
+			"party": ("in", contractors),
+		},
+		fields=["reference_name", "purchase_order"],
+	)
+	tasks = list(dict.fromkeys(offer.reference_name for offer in offers))
+	ours = frappe.get_all(
+		TASK, filters={"name": ("in", tasks), "contractor": ("in", contractors)}, pluck="name"
+	)
+	by_number = (
+		engine.by_number(
+			TASK, text, filters=[[TASK, "name", "in", tasks]], limit=len(tasks), ignore_permissions=True
 		)
-	else:
-		offers = frappe.get_all(OFFER, filters={**offer_filters, "party": ("in", contractors)}, fields=fields)
-		tasks = list(dict.fromkeys(offer.reference_name for offer in offers))
-		ours = frappe.get_all(
-			TASK, filters={"name": ("in", tasks), "contractor": ("in", contractors)}, pluck="name"
-		)
-		by_number = (
-			engine.by_number(
-				TASK, text, filters=[[TASK, "name", "in", tasks]], limit=len(tasks), ignore_permissions=True
-			)
-			if tasks
-			else []
-		)
-		found = set(field_jobs.matching(ours, text)) | {row["name"] for row in by_number}
+		if tasks
+		else []
+	)
+	found = set(field_jobs.matching(ours, text)) | {row["name"] for row in by_number}
 
 	return list(dict.fromkeys(offer.purchase_order for offer in offers if offer.reference_name in found))
+
+
+def desk_order_search(text: str):
+	"""The condition of a desk user's search of their orders: the start of the order's number, or its job. It goes into the
+	list's own read (`records`), so the database finds, filters, checks the rights of and pages the orders in one query,
+	however many jobs the text finds.
+
+	A job is the Task that the order's accepted Assignment Offer points at, found by the Task search rule with the user's
+	rights on Task, so a job they may not read finds nothing."""
+	by_number = engine.number_condition(frappe.qb.DocType(PURCHASE_ORDER), text)
+	by_job = engine.condition_of(PURCHASE_ORDER, text, ORDERS_BY_JOB)
+
+	return by_number if by_job is None else by_number | by_job
+
+
+def desk_invoice_search(text: str):
+	"""The condition of a desk user's search of their invoices: the start of the invoice's number, or the job of an order it
+	bills (`desk_order_search`)."""
+	table = frappe.qb.DocType(PURCHASE_INVOICE)
+	by_number = engine.number_condition(table, text)
+	orders = engine.names_found(PURCHASE_ORDER, text, ORDERS_BY_JOB)
+	if orders is None:
+		return by_number
+
+	lines = frappe.qb.DocType(PURCHASE_INVOICE_ITEM)
+	invoices = frappe.get_all(
+		PURCHASE_INVOICE_ITEM,
+		filters=[lines["purchase_order"].isin(orders)],
+		fields=["parent"],
+		parent_doctype=PURCHASE_INVOICE,
+		run=False,
+	)
+
+	return by_number | table["name"].isin(invoices)
 
 
 def jobs_of(orders: list[str], contractors: list[str] | None) -> dict[str, dict]:
@@ -259,8 +316,10 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 
 	contractors = job_contractors()
 	text = (search or "").strip()
-	or_filters = []
-	if text:
+	condition, or_filters = None, []
+	if text and contractors is None:
+		condition = desk_order_search(text)
+	elif text:
 		or_filters.append(engine.number_filter(PURCHASE_ORDER, text))
 		by_job = job_orders(contractors, text)
 		if by_job:
@@ -270,6 +329,7 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 		PURCHASE_ORDER,
 		suppliers,
 		{"docstatus": SUBMITTED, **ORDER_TABS[tab]},
+		condition=condition,
 		or_filters=or_filters or None,
 		fields=ORDER_FIELDS,
 		order_by="transaction_date desc, creation desc",
@@ -438,8 +498,10 @@ def my_invoices(tab: str = "not_paid", start: int = 0, search: str | None = None
 
 	contractors = job_contractors()
 	text = (search or "").strip()
-	or_filters = []
-	if text:
+	condition, or_filters = None, []
+	if text and contractors is None:
+		condition = desk_invoice_search(text)
+	elif text:
 		or_filters.append(engine.number_filter(PURCHASE_INVOICE, text))
 		by_orders = job_orders(contractors, text)
 		by_job = (
@@ -459,6 +521,7 @@ def my_invoices(tab: str = "not_paid", start: int = 0, search: str | None = None
 		PURCHASE_INVOICE,
 		suppliers,
 		{"docstatus": SUBMITTED, **INVOICE_TABS[tab]},
+		condition=condition,
 		or_filters=or_filters or None,
 		fields=INVOICE_FIELDS,
 		order_by="posting_date desc, creation desc",

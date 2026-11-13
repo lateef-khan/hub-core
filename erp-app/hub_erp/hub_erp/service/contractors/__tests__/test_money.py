@@ -13,7 +13,7 @@ import pytest
 
 from hub_erp.access import choices
 from hub_erp.search import engine
-from hub_erp.search.__tests__.fake_site import like
+from hub_erp.search.__tests__.fake_site import Condition, Query, QueryBuilder, full_text_match, like
 from hub_erp.service.contractors import contractor_user, money_viewer
 from hub_erp.service.contractors import money as module
 
@@ -52,14 +52,20 @@ def is_match(row, field, operator, operand):
 
 
 def matches(row, filters):
-	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]`."""
+	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]` and the query builder's
+	conditions the search adds."""
+	if isinstance(filters, list) and not all(
+		each.holds(row) for each in filters if isinstance(each, Condition)
+	):
+		return False
+
 	pairs = (
 		[
 			(field, wanted if isinstance(wanted, tuple) else ("=", wanted))
 			for field, wanted in (filters or {}).items()
 		]
 		if isinstance(filters, dict) or not filters
-		else [(field, (operator, value)) for _doctype, field, operator, value in filters]
+		else [(each[1], (each[2], each[3])) for each in filters if not isinstance(each, Condition)]
 	)
 	for field, (operator, operand) in pairs:
 		if not is_match(row, field, operator, operand):
@@ -318,14 +324,18 @@ def site():
 		limit_page_length=None,
 		as_list=False,
 		by_rights=False,
+		run=True,
 		**kwargs,
 	):
-		asked.append(doctype)
 		rows = [row for row in tables[doctype] if matches(row, filters)]
 		if by_rights:
 			rows = [row for row in rows if row.get("name") not in hidden]
 		if or_filters:
 			rows = [row for row in rows if any(is_match(row, f, o, v) for _doctype, f, o, v in or_filters)]
+		if not run:
+			return Query(lambda: [row.get((fields or ["name"])[0]) for row in rows])
+
+		asked.append(doctype)
 		if order_by:
 			field, direction = order_by.split(",")[0].split()
 			rows = sorted(
@@ -388,6 +398,7 @@ def site():
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
 		mock.patch.object(module.field_jobs, "frappe", frappe),
 		mock.patch.object(engine, "frappe", frappe),
+		mock.patch.object(engine, "Match", full_text_match),
 		mock.patch.object(module.phone_visit, "PAGE_SIZE", 2),
 	):
 		frappe.PermissionError = Denied
@@ -396,6 +407,7 @@ def site():
 		frappe.get_all.side_effect = get_all
 		frappe.get_list.side_effect = get_list
 		frappe.db.get_value.side_effect = get_value
+		frappe.qb = QueryBuilder(lambda table: [] if table == "__global_search" else tables.get(table, []))
 		frappe.db.get_default.return_value = "USD"
 		frappe.get_doc.side_effect = get_doc
 		# Global Search holds nothing here: the search finds by the start of a value.
@@ -930,6 +942,33 @@ def test_a_desk_user_searches_the_orders_by_the_job_of_any_supplier_that_they_ma
 
 	assert names(module.my_orders(search="ray")["orders"]) == []
 	assert names(module.my_orders(search="T3")["orders"]) == []
+
+
+def test_a_desk_user_finds_the_order_of_a_job_past_the_first_thousand_jobs_their_search_finds(desk_user):
+	"""Ray Kim has 1,001 jobs. Only the last one's order is billed, so the billed tab lists it alone."""
+	tasks, offers, orders = (
+		desk_user.tables["Task"],
+		desk_user.tables["Assignment Offer"],
+		desk_user.tables["Purchase Order"],
+	)
+	for number in range(1, 1002):
+		tasks.append(Row(name=f"T-RAY-{number}", customer="CUST-3", contractor="Bolt Service"))
+		offers.append(
+			Row(
+				reference_doctype="Task",
+				reference_name=f"T-RAY-{number}",
+				party_type="Supplier",
+				party="Bolt Service",
+				status="Accepted",
+				purchase_order=f"PO-RAY-{number}",
+				creation=f"{number:05}",
+			)
+		)
+		orders.append(
+			order(f"PO-RAY-{number}", supplier="Bolt Service", per_billed=100 if number == 1001 else 0)
+		)
+
+	assert names(module.my_orders("billed", search="ray")["orders"]) == ["PO-RAY-1001"]
 
 
 def test_a_desk_user_on_no_suppliers_portal_users_is_refused_one_order_and_one_invoice_like_erpnexts_own_page(

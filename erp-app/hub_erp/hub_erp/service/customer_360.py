@@ -336,8 +336,8 @@ def customers_matching(text: str, limit: int) -> list[dict]:
 
 
 def customers_by_words(text: str, limit: int) -> list[dict]:
-	"""The customers with every word of `text` at the start of a word of one of their values in Global Search (customer name,
-	alias, tax id, mobile no, email and the rest), each with the value that matched (the Customer rule's words,
+	"""The customers whose Global Search text (customer name, alias, tax id, mobile no, email and the rest) has every word of
+	`text` of four letters or more at the start of a word, each with the value that shows it (the Customer rule's words,
 	`engine.words_matching`). Text with no letter is a number, which `customers_by_phone` searches."""
 	if not any(char.isalpha() for char in text):
 		return []

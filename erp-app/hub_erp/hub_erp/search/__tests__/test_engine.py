@@ -157,6 +157,15 @@ def test_a_document_is_found_by_the_start_of_the_words_it_holds_in_global_search
 	)
 
 
+def test_a_stopword_in_the_text_is_left_out_and_the_other_words_find_the_document(site):
+	site.add("Customer", "CUST-0004", customer_name="Best Electronics")
+	site.indexed("Customer", "CUST-0004", "Customer Name : Best Electronics", "ID : CUST-0004")
+
+	assert names(
+		engine.find("Customer", "best electronics", rule=SearchRule("Customer", number=False, words=True))
+	) == ["CUST-0004"]
+
+
 def test_the_middle_of_a_word_finds_nothing(site):
 	customers(site)
 
@@ -169,15 +178,6 @@ def test_a_word_hit_the_caller_may_not_read_or_outside_the_filters_is_left_out(s
 
 	assert engine.find("Customer", "alvarez", rule=CUSTOMER) == []
 	assert engine.find("Customer", "peak", {"customer_name": "Someone Else"}, rule=CUSTOMER) == []
-
-
-def test_a_stopword_in_the_text_does_not_hide_the_document_that_holds_it(site):
-	site.add("Customer", "CUST-0009", customer_name="Best Fitness Equipment")
-	site.indexed("Customer", "CUST-0009", "Customer Name : Best Fitness Equipment")
-
-	assert names(
-		engine.find("Customer", "best equipment", rule=SearchRule("Customer", number=False, words=True))
-	) == ["CUST-0009"]
 
 
 def test_the_number_then_the_fields_then_the_words_each_document_once(site):
@@ -276,10 +276,12 @@ def test_an_item_search_shorter_than_three_characters_finds_nothing(site):
 	assert engine.find("Item", "T8") == []
 
 
-def test_an_item_search_finds_nothing_until_the_index_is_built_not_even_the_exact_code(site):
+def test_an_item_search_where_the_index_cannot_answer_reads_the_item_table_for_the_page(site):
 	items(site, built=False)
 
-	assert engine.find("Item", "T85") == []
+	assert names(engine.find("Item", "t85")) == ["T85", "T85-DECK", "BELT-T85"]
+	assert names(engine.find("Item", "llipt")) == ["E35"]
+	assert engine.find("Item", "T8") == []
 
 
 @pytest.mark.parametrize(("typed", "found"), [("BELT-50%", ["BELT-50%"]), ("PART-A_1", ["PART-A_1"])])
@@ -309,3 +311,35 @@ def test_a_template_or_a_disabled_item_is_found_by_the_start_of_its_code_only(si
 
 	assert names(engine.find("Item", "t85")) == ["T85", "T85-DECK", "T85-FRAME", "T85-OLD", "BELT-T85"]
 	assert names(engine.find("Item", "frame")) == []
+
+
+# --- no fixed list cuts a search short ----------------------------------------------------------------------------------
+
+
+def test_a_task_is_found_through_any_of_the_customers_its_text_finds_however_many(site):
+	for number in range(1, 61):
+		site.add("Customer", f"CUST-{number}", customer_name=f"Alvarez {number}")
+		site.add("Task", f"TASK-{number}", customer=f"CUST-{number}")
+	rule = SearchRule("Task", number=False, linked=(("customer", "Customer"),))
+
+	assert len(engine.find("Task", "alvarez", page_len=100, rule=rule)) == 60
+
+
+def test_an_item_template_or_disabled_item_is_found_by_the_start_of_its_code_however_many_share_it(site):
+	items(site)
+	for number in range(1, 1002):
+		site.add("Item", f"T85-OLD-{number:04}", item_name="Old", disabled=1)
+
+	assert len(engine.find("Item", "t85-old", page_len=2000)) == 1001
+
+
+def test_a_word_hit_past_the_first_thousand_global_search_rows_is_found_by_a_filtered_search(site):
+	for number in range(1, 1501):
+		name = f"TASK-{number}"
+		site.add("Task", name, subject="Treadmill belt")
+		site.indexed("Task", name, "Subject : Treadmill belt")
+	rule = SearchRule("Task", number=False, words=True)
+
+	found = engine.find("Task", "belt", [["Task", "name", "in", ["TASK-1500"]]], page_len=1, rule=rule)
+
+	assert names(found) == ["TASK-1500"]
