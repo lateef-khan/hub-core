@@ -105,14 +105,21 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	),
 	# Tax Group beside Tax Rule in the Taxes section (v16's Accounts sidebar has no Tax Category row to sit by).
 	ACCOUNTS: (Placement("DocType", "Tax Rule", True, (Row("DocType", "Tax Group", "Tax Group"),)),),
-	# Frappe's Integrations sidebar has no row for Geolocation Settings, the other settings page of a provider that is
-	# picked from a list, so the tax service goes after the last of the top-level rows, Webhook.
+	# The tax service goes after the last of Frappe's top-level rows, Webhook. Geolocation Settings, the other settings
+	# page of a provider that is picked from a list, goes right after Tax Service, so a site that has Tax Service
+	# already gets it in the same place.
 	INTEGRATIONS: (
 		Placement(
 			"DocType",
 			"Webhook",
 			False,
 			(Row("DocType", "Tax Service Settings", "Tax Service", "receipt-text"),),
+		),
+		Placement(
+			"DocType",
+			"Tax Service Settings",
+			False,
+			(Row("DocType", "Geolocation Settings", "Geolocation", "map-pin"),),
 		),
 	),
 	SETUP: (

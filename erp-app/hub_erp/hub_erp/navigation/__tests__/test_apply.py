@@ -40,6 +40,16 @@ QUALITY_SIDEBAR = (
 	("Link", "DocType", "Quality Inspection Template", 1),
 )
 
+# Frappe's Integrations sidebar as the captain sees it on a site that has the Tax Service row.
+INTEGRATIONS_SIDEBAR = (
+	("Link", "DocType", "Connected App", 0),
+	("Link", "DocType", "Push Notification", 0),
+	("Link", "DocType", "Webhook", 0),
+	("Link", "DocType", "Tax Service Settings", 0),
+	("Link", "DocType", "Google Settings", 0),
+	("Link", "DocType", "Social Login Key", 0),
+)
+
 WARRANTY_AND_RMA = (
 	Placement(
 		"DocType",
@@ -121,6 +131,22 @@ def test_a_section_with_the_anchor_name_is_not_the_anchor():
 	arrangement = [{"type": "Section Break", "link_type": "DocType", "link_to": "Maintenance Visit"}]
 
 	assert module.position_after(arrangement, WARRANTY_AND_RMA[0]) == 1
+
+
+def test_a_site_with_tax_service_gets_geolocation_settings_right_after_it():
+	arrangement = sidebar(*INTEGRATIONS_SIDEBAR)
+
+	added = module.insert_missing(arrangement, PLACEMENTS[INTEGRATIONS])
+
+	assert added == ["Geolocation"]
+	assert names(arrangement)[:6] == [
+		"Connected App",
+		"Push Notification",
+		"Webhook",
+		"Tax Service Settings",
+		"Geolocation Settings",
+		"Google Settings",
+	]
 
 
 # The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
