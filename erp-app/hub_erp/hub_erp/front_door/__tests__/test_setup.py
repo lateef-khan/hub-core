@@ -5,6 +5,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.access import roles
 from hub_erp.front_door import setup
 from hub_erp.shared import company_hooks
 
@@ -57,6 +58,7 @@ def site():
 		mock.patch.object(setup, "frappe") as frappe,
 		mock.patch.object(setup, "update_site_config") as update_site_config,
 		mock.patch.object(company_hooks, "frappe") as hook_reader,
+		mock.patch.object(roles, "frappe", frappe),
 	):
 		frappe.conf = {}
 		frappe.db.exists.side_effect = lambda doctype, name=None: doctype == "Role" and name == SUPPORT_TEAM

@@ -15,8 +15,8 @@ Administrator, Guest and the Hub's API user are left alone.
 
 import frappe
 
+from hub_erp.access.hub_roles import HUB_API_USER
 from hub_erp.front_door.person_id import STANDARD_USERS
-from hub_erp.hub_api.rights import USER as HUB_API_USER
 from hub_erp.shared.company_hooks import hook_flag
 from hub_erp.usernames.person_name import split_full_name
 from hub_erp.usernames.types.named_user import NamedUser

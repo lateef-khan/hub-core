@@ -21,7 +21,11 @@ from collections.abc import Mapping
 
 import frappe
 
-from hub_erp.ai_reader.ai_reader_user import USER as AI_READER_USER
+from hub_erp.access.agent.apply import apply_agent_access
+from hub_erp.access.hub_roles import AI_READER_USER
+from hub_erp.access.hub_roles import HUB_API_USER as USER
+from hub_erp.access.module_access import MAP_KEY, module_map, site_modules, unmapped_modules
+from hub_erp.access.module_access import apply_to_all_users as apply_module_access
 from hub_erp.ai_reader.ai_reader_user import ensure_ai_reader_user
 from hub_erp.ai_reader.ai_reader_user import load_known_pair as load_ai_reader_pair
 from hub_erp.branding.apply_brand import apply_brand
@@ -30,15 +34,11 @@ from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
-from hub_erp.hub_api.rights import USER
-from hub_erp.module_access.apply import MAP_KEY, module_map, site_modules, unmapped_modules
-from hub_erp.module_access.apply import apply_to_all_users as apply_module_access
 from hub_erp.onboarding.onboarding import turn_off_onboarding
 from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
-from hub_erp.service.agent_access.apply import apply_agent_access
 from hub_erp.service.apply import seed_service
 from hub_erp.service.desk.apply import apply_service_desk
 from hub_erp.shared.company_hooks import hook_functions

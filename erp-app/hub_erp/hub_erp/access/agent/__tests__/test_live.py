@@ -5,7 +5,7 @@ record out of a person's first state, and cannot edit a record a person has take
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
 Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
-    bench --site <site> run-tests --module hub_erp.service.agent_access.__tests__.test_live
+    bench --site <site> run-tests --module hub_erp.access.agent.__tests__.test_live
 
 Everything the tests make is rolled back at the end.
 """
@@ -27,9 +27,10 @@ from frappe.model.workflow import WorkflowTransitionError, apply_workflow
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.service.agent_access import workflows
-from hub_erp.service.agent_access.apply import apply_agent_access
-from hub_erp.service.agent_access.rights import ROLE, USER
+from hub_erp.access.agent import workflows
+from hub_erp.access.agent.apply import apply_agent_access
+from hub_erp.access.hub_roles import AGENT_ROLE as ROLE
+from hub_erp.access.hub_roles import AGENT_USER as USER
 from hub_erp.service.patches import let_people_accept_their_own_review as patch
 
 COMPANY = "Test Company"

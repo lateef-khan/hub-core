@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.module_access import apply
+from hub_erp.access import module_access as apply
 
 # The modules.txt of frappe, erpnext, crm and a company app in Frappe 16.52.
 SITE_MODULES = [

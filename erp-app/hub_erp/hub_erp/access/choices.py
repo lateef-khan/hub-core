@@ -39,12 +39,12 @@ HUB_CORE_CHOICES = (
 	RoleChoice(SERVICE_DESK, ("Support Team", "Maintenance User")),
 	# The roles whose home page becomes the Service Desk, when they have none.
 	RoleChoice(SERVICE_DESK_HOME, ("Support Team",)),
-	# The roles that edit and accept a Warranty Claim the agent drafted (`service/agent_access/workflows.py`). "Support
+	# The roles that edit and accept a Warranty Claim the agent drafted (`access/agent/workflows.py`). "Support
 	# Team" is not in ERPNext's permissions for Warranty Claim, so its users need that grant.
 	RoleChoice(CLAIM_REVIEWERS, ("Maintenance User", "Support Team")),
 	# The roles that edit and accept a visit (Task) the agent drafted.
 	RoleChoice(VISIT_REVIEWERS, ("Projects User",)),
-	# The roles that read a claim's Coverage Override, so they see why a line is free (`service/override_rights.py`).
+	# The roles that read a claim's Coverage Override, so they see why a line is free (`access/override_rights.py`).
 	RoleChoice(OVERRIDE_READERS, ("Maintenance User",)),
 	# Who may give a line under the warranty that the coverage does not cover, while Support Settings names nobody
 	# (`service/settings.py`).

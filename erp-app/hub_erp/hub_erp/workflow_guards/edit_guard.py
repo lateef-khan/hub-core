@@ -9,7 +9,7 @@ buttons change. A row added, removed or changed, or any other field, is refused.
 one of their transitions.
 
 It runs at `before_validate`, before ERPNext works out totals and taxes, so only what the user sent is compared. A new
-record and code that saves with `ignore_permissions` are not checked. `service/agent_access/edit_guard.py` keeps its
+record and code that saves with `ignore_permissions` are not checked. `access/agent/edit_guard.py` keeps its
 own stricter rule for the AI agent on every Workflow.
 """
 

@@ -14,7 +14,7 @@ from typing import NamedTuple
 import frappe
 
 from hub_erp.access.choices import SERVICE_DESK, SERVICE_DESK_HOME, roles_for
-from hub_erp.service.agent_access.rights import USER as AGENT_USER
+from hub_erp.access.hub_roles import AGENT_USER
 
 MODULE = "Hub ERP"
 # Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none (`code_only_modules` in hooks.py), so a

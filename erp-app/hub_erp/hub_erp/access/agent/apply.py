@@ -7,10 +7,10 @@ It does nothing on a site without ERPNext: the DocTypes are ERPNext's. A second 
 
 import frappe
 
-from hub_erp.service.agent_access.role import ensure_role
-from hub_erp.service.agent_access.track_changes import apply_track_changes
-from hub_erp.service.agent_access.user import ensure_user
-from hub_erp.service.agent_access.workflows import apply_workflows
+from hub_erp.access.agent.track_changes import apply_track_changes
+from hub_erp.access.agent.workflows import apply_workflows
+from hub_erp.access.hub_roles import AGENT_ROLE, AGENT_USER, ensure_agent_role
+from hub_erp.access.role_user import ensure_role_user
 
 ERPNEXT_APP = "erpnext"
 
@@ -20,9 +20,10 @@ def apply_agent_access() -> list[str]:
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
 	changed = []
-	if rights := ensure_role():
+	if rights := ensure_agent_role():
 		changed.append(f"rights of the Hub Agent role on {', '.join(rights)}")
-	if ensure_user():
+	# The user gets no API key: someone who may use the agent makes one in the user's form (API Access).
+	if ensure_role_user(AGENT_USER, "Hub Agent", AGENT_ROLE):
 		changed.append("the Hub Agent user")
 	if workflows := apply_workflows():
 		changed.append(f"review Workflows of {', '.join(workflows)}")

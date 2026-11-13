@@ -11,8 +11,8 @@ from collections.abc import Mapping
 import frappe
 from frappe.utils.password import get_decrypted_password
 
-from hub_erp.hub_api.rights import ROLE, USER
-from hub_erp.hub_api.role import ensure_role
+from hub_erp.access.hub_roles import HUB_API_ROLE, HUB_API_USER, ensure_hub_api_role
+from hub_erp.access.role_user import ensure_role_user
 from hub_erp.hub_api.types.api_pair import ApiPair
 
 
@@ -28,28 +28,14 @@ def ensure_hub_api_user(known: ApiPair | None) -> ApiPair | None:
 
 	Each run sets the user's one role and its enabled flag again.
 	"""
-	ensure_role()
-	if not frappe.db.exists("User", USER):
-		frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": USER,
-				"first_name": "Hub",
-				"send_welcome_email": 0,
-				"roles": [{"role": ROLE}],
-			}
-		).insert()
+	ensure_hub_api_role()
+	ensure_role_user(HUB_API_USER, "Hub", HUB_API_ROLE)
 
-	user = frappe.get_doc("User", USER)
-	if [row.role for row in user.roles] != [ROLE] or not user.enabled:
-		user.set("roles", [{"role": ROLE}])
-		user.enabled = 1
-		user.save()
-
+	user = frappe.get_doc("User", HUB_API_USER)
 	if (
 		known
 		and user.api_key == known.key
-		and known.secret == get_decrypted_password("User", USER, "api_secret", raise_exception=False)
+		and known.secret == get_decrypted_password("User", HUB_API_USER, "api_secret", raise_exception=False)
 	):
 		return None
 	pair = ApiPair(frappe.generate_hash(length=32), frappe.generate_hash(length=32))

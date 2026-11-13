@@ -28,6 +28,7 @@ from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
+from hub_erp.access.hub_roles import AGENT_USER as AGENT
 from hub_erp.service import billing, warranty_gate
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
@@ -45,7 +46,6 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_item,
 	make_masters,
 )
-from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.apply import apply_service_fields, seed_service
 
 BELT = PART  # a stock part: 40.00 in stock, sold at 60.00

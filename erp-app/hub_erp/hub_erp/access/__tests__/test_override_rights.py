@@ -8,8 +8,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.access import choices
+from hub_erp.access import override_rights as module
 from hub_erp.access.types.role_choice import RoleChoice
-from hub_erp.service import override_rights as module
 
 
 @pytest.fixture
@@ -28,9 +28,9 @@ def site():
 def test_the_first_run_gives_the_readers_read_and_the_approver_read_and_write(site):
 	assert module.apply_override_rights() == ["Maintenance User", "Hub Agent", "Maintenance Manager"]
 	assert [call.args for call in site.grant.call_args_list] == [
-		("Maintenance User", ("read",)),
-		("Hub Agent", ("read",)),
-		("Maintenance Manager", ("read", "write")),
+		("Warranty Claim", "Maintenance User", 1, ("read",)),
+		("Warranty Claim", "Hub Agent", 1, ("read",)),
+		("Warranty Claim", "Maintenance Manager", 1, ("read", "write")),
 	]
 	site.frappe.db.set_default.assert_called_once_with(
 		module.GRANTED, "Hub Agent:read\nMaintenance Manager:read+write\nMaintenance User:read"
@@ -51,14 +51,14 @@ def test_a_new_approver_role_gets_its_rights_once(site):
 	)
 	site.settings.approver_role.return_value = "Quality Manager"
 	assert module.apply_override_rights() == ["Quality Manager"]
-	site.grant.assert_called_once_with("Quality Manager", ("read", "write"))
+	site.grant.assert_called_once_with("Warranty Claim", "Quality Manager", 1, ("read", "write"))
 
 
 def test_a_reader_named_as_approver_also_gets_write(site):
 	site.frappe.db.get_default.return_value = "Hub Agent:read\nMaintenance User:read"
 	site.settings.approver_role.return_value = "Maintenance User"
 	assert module.apply_override_rights() == ["Maintenance User"]
-	site.grant.assert_called_once_with("Maintenance User", ("read", "write"))
+	site.grant.assert_called_once_with("Warranty Claim", "Maintenance User", 1, ("read", "write"))
 
 
 def test_a_role_the_site_lacks_waits_for_a_later_run(site):
@@ -80,7 +80,7 @@ def test_the_company_apps_readers_read_the_override_with_the_agent(site):
 		]
 
 	assert site.grant.call_args_list[:3] == [
-		mock.call("Service Agent", ("read",)),
-		mock.call("Dispatcher", ("read",)),
-		mock.call("Hub Agent", ("read",)),
+		mock.call("Warranty Claim", "Service Agent", 1, ("read",)),
+		mock.call("Warranty Claim", "Dispatcher", 1, ("read",)),
+		mock.call("Warranty Claim", "Hub Agent", 1, ("read",)),
 	]

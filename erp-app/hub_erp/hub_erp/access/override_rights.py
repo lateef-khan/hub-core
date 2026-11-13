@@ -13,11 +13,11 @@ before; the gate itself asks for the role in the setting (`warranty_gate.py`).
 """
 
 import frappe
-from frappe.permissions import add_permission
 
 from hub_erp.access.choices import OVERRIDE_READERS, roles_for
+from hub_erp.access.hub_roles import AGENT_ROLE
+from hub_erp.access.rights import grant
 from hub_erp.service import settings
-from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.service.custom_fields import OVERRIDE_PERMLEVEL
 
 WARRANTY_CLAIM = "Warranty Claim"
@@ -39,7 +39,7 @@ def apply_override_rights() -> list[str]:
 		key = f"{role}:{'+'.join(rights)}"
 		if key in granted or not frappe.db.exists("Role", role):
 			continue
-		grant(role, rights)
+		grant(WARRANTY_CLAIM, role, OVERRIDE_PERMLEVEL, rights)
 		granted.add(key)
 		changed.append(role)
 	if changed:
@@ -51,17 +51,3 @@ def on_support_settings_update(doc, method=None) -> None:
 	"""The `on_update` hook of Support Settings: a new approver role gets its rights at once."""
 	if doc.has_value_changed(settings.APPROVER_ROLE):
 		apply_override_rights()
-
-
-def grant(role: str, rights: tuple[str, ...]) -> None:
-	"""Adds the rights to the role's row at the override's permlevel, making the row when there is none. Takes no right
-	away."""
-	row = {"parent": WARRANTY_CLAIM, "role": role, "permlevel": OVERRIDE_PERMLEVEL, "if_owner": 0}
-	if not frappe.db.exists("Custom DocPerm", row):
-		add_permission(WARRANTY_CLAIM, role, OVERRIDE_PERMLEVEL)
-	perm = frappe.get_doc("Custom DocPerm", row)
-	missing = {right: 1 for right in rights if not perm.get(right)}
-	if missing:
-		perm.update(missing)
-		perm.save()
-	frappe.clear_cache(doctype=WARRANTY_CLAIM)

@@ -26,6 +26,7 @@ import sys
 import frappe
 from frappe.installer import update_site_config
 
+from hub_erp.access.roles import make_missing_roles
 from hub_erp.front_door.person_id import give_every_user_a_person_id
 from hub_erp.shared.company_hooks import hook_list, hook_value
 from hub_erp.shared.entry_point import entry_point
@@ -78,7 +79,7 @@ def apply(
 	client_id = hook_value("hub_erp_client_id")
 	client_name = hook_value("hub_erp_client_name")
 
-	_say(f"Roles: made {_names(ensure_roles(roles))}.")
+	_say(f"Roles: made {_names(make_missing_roles(roles))}.")
 	_say(f"Person ids: gave a UUID to {_names(give_every_user_a_person_id())}.")
 	_say(
 		f"Issuer: Social Login Key frappe at {erp_url}; {'saved' if _ensure_issuer(erp_url) else 'already set'}."
@@ -105,20 +106,6 @@ def apply(
 		_say(f"OAuth Client {DESK_CLIENT_ID}: {'saved' if saved else 'already set'}.")
 	_say(f"Site config: wrote {_names(written)}.")
 	frappe.db.commit()
-
-
-def ensure_roles(roles: list[str]) -> list[str]:
-	"""Makes each of `roles` that the site lacks. A role that is there, such as ERPNext's own Support
-	Team, is left as it is. Returns the roles it made."""
-	made = []
-	for name in roles:
-		if not frappe.db.exists("Role", name):
-			# desk_access: a user with only these roles is still a System User, so they reach the Apps screen.
-			frappe.get_doc({"doctype": "Role", "role_name": name, "desk_access": 1}).insert(
-				ignore_permissions=True
-			)
-			made.append(name)
-	return made
 
 
 def _ensure_issuer(erp_url: str) -> bool:

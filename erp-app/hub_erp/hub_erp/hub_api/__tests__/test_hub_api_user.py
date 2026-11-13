@@ -20,55 +20,30 @@ def test_a_pair_in_secrets_is_known_only_when_it_has_both_halves():
 
 @pytest.fixture
 def site():
-	user = mock.MagicMock(api_key="old-key", enabled=1)
-	user.roles = [mock.Mock(role=ROLE)]
+	user = mock.MagicMock(api_key="old-key")
 	with (
 		mock.patch.object(hub_api_user, "frappe") as frappe,
-		mock.patch.object(hub_api_user, "ensure_role") as ensure_role,
+		mock.patch.object(hub_api_user, "ensure_hub_api_role") as ensure_role,
+		mock.patch.object(hub_api_user, "ensure_role_user") as ensure_user,
 		mock.patch.object(hub_api_user, "get_decrypted_password") as password,
 	):
-		frappe.db.exists.return_value = True
 		frappe.get_doc.return_value = user
 		frappe.generate_hash.side_effect = ["new-key", "new-secret"]
 		password.return_value = "old-secret"
-		yield frappe, user, ensure_role
+		yield user, ensure_role, ensure_user
 
 
 def test_the_pair_in_secrets_that_is_the_users_stays_and_nothing_is_saved(site):
-	_, user, ensure_role = site
+	user, ensure_role, ensure_user = site
 	assert hub_api_user.ensure_hub_api_user(ApiPair("old-key", "old-secret")) is None
 	ensure_role.assert_called_once_with()
+	ensure_user.assert_called_once_with(USER, "Hub", ROLE)
 	user.save.assert_not_called()
 
 
 @pytest.mark.parametrize("known", [None, ApiPair("old-key", "wrong"), ApiPair("wrong", "old-secret")])
 def test_a_pair_that_is_not_the_users_is_replaced(site, known):
-	_, user, _ = site
+	user, _, _ = site
 	assert hub_api_user.ensure_hub_api_user(known) == ApiPair("new-key", "new-secret")
 	assert (user.api_key, user.api_secret) == ("new-key", "new-secret")
-	user.save.assert_called_once_with()
-
-
-def test_a_user_who_does_not_exist_is_made_with_the_one_role_and_no_welcome_mail(site):
-	frappe, _, _ = site
-	frappe.db.exists.return_value = False
-	hub_api_user.ensure_hub_api_user(None)
-	frappe.get_doc.assert_any_call(
-		{
-			"doctype": "User",
-			"email": USER,
-			"first_name": "Hub",
-			"send_welcome_email": 0,
-			"roles": [{"role": ROLE}],
-		}
-	)
-
-
-def test_a_disabled_user_or_one_with_other_roles_is_put_right(site):
-	_, user, _ = site
-	user.enabled = 0
-	user.roles = [mock.Mock(role=ROLE), mock.Mock(role="System Manager")]
-	hub_api_user.ensure_hub_api_user(ApiPair("old-key", "old-secret"))
-	user.set.assert_called_once_with("roles", [{"role": ROLE}])
-	assert user.enabled == 1
 	user.save.assert_called_once_with()

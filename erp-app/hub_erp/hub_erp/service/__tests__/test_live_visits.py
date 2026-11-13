@@ -24,6 +24,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
+from hub_erp.access.hub_roles import AGENT_USER as AGENT
 from hub_erp.service import claims, visits
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
@@ -41,7 +42,6 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_item,
 	make_masters,
 )
-from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.apply import apply_service_fields, seed_service
 
 LABOR = "SC-VISIT-LABOR"  # the service Item of the visit time
