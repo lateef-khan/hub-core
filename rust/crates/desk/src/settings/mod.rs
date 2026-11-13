@@ -51,8 +51,17 @@ fn default_sweep_every() -> u64 {
 }
 
 impl Settings {
+    /// A role list of only commas and spaces counts as not set, like a blank value.
     pub fn load() -> Result<Self, SettingsError> {
-        hub_settings::load("OPENWEBUI_DESK_")
+        let settings: Self = hub_settings::load("OPENWEBUI_DESK_")?;
+
+        if settings.roles.is_empty() {
+            return Err(SettingsError::Missing {
+                name: "OPENWEBUI_DESK_ROLE".into(),
+            });
+        }
+
+        Ok(settings)
     }
 
     /// The inboxes to put new staff in, in a fixed order, those that are set.

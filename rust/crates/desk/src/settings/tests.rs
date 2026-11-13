@@ -131,11 +131,23 @@ fn spaces_around_names_and_empty_items_are_ignored() {
 }
 
 #[test]
-fn a_list_of_only_separators_lets_in_nobody() {
-    let roles = roles_from(" , ,").roles;
+fn a_list_of_only_separators_counts_as_not_set() {
+    for value in [",", " , ,"] {
+        Jail::expect_with(|jail| {
+            set_required(jail);
+            jail.set_env("OPENWEBUI_DESK_ROLE", value);
 
-    assert!(!roles.allows(&held(&["Desk Staff", ""])));
-    assert!(!roles.allows(&[]));
+            let error = Settings::load().unwrap_err();
+
+            assert_eq!(
+                error,
+                SettingsError::Missing {
+                    name: "OPENWEBUI_DESK_ROLE".into()
+                }
+            );
+            Ok(())
+        });
+    }
 }
 
 #[test]
