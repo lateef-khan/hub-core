@@ -101,6 +101,7 @@ One file for each topic, in `docs/`.
 - [External apps](docs/external-apps.md): Apps the drawer opens in a frame inside ERPNext
 - [Where the screens are](docs/screens.md): Each Hub ERP screen as a row in the ERPNext sidebar
 - [Agent access](docs/agent-access.md): The AI agent's user, its role and the review Workflows
+- [Role choices](docs/access.md): The roles each Hub Core screen or action uses, and how the company app names its own
 
 ### Items, shop and stock
 

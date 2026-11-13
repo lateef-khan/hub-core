@@ -11,6 +11,8 @@ saved this field before SLA tracking came with it gets the switch once from `pat
 
 import frappe
 
+from hub_erp.access.choices import WARRANTY_APPROVER, role_for
+
 SUPPORT_SETTINGS = "Support Settings"
 
 DELIVERY_DATE = "Delivery date"
@@ -18,9 +20,9 @@ INVOICE_DATE = "Invoice date"
 DEFAULT_STARTS_ON = DELIVERY_DATE
 TRACK_SLA = "track_service_level_agreement"
 STARTS_ON = "warranty_starts_on"
-# Who may give a line under the warranty that the coverage does not cover (`warranty_gate.py`). Blank: the default.
+# Who may give a line under the warranty that the coverage does not cover (`warranty_gate.py`). Blank: the role of the
+# table's `warranty_approver` row (`access/choices.py`).
 APPROVER_ROLE = "warranty_approver_role"
-DEFAULT_APPROVER_ROLE = "Maintenance Manager"
 # The Warranty Component that covers a claim part whose Item is in no component (blank: not covered), and the one whose
 # coverage makes an RMA replacement free (blank: any component covering the old unit does).
 UNLISTED_PARTS_COMPONENT = "unlisted_parts_component"
@@ -34,10 +36,10 @@ def warranty_starts_on() -> str:
 
 
 def approver_role() -> str:
-	"""The role that may override the coverage on a Warranty Claim."""
-	return (
-		frappe.db.get_single_value(SUPPORT_SETTINGS, APPROVER_ROLE) or ""
-	).strip() or DEFAULT_APPROVER_ROLE
+	"""The role that may override the coverage on a Warranty Claim: the setting, else the table's row."""
+	return (frappe.db.get_single_value(SUPPORT_SETTINGS, APPROVER_ROLE) or "").strip() or role_for(
+		WARRANTY_APPROVER
+	)
 
 
 def unlisted_parts_component() -> str | None:

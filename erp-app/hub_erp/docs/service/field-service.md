@@ -61,9 +61,9 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   reads the Customer and the Serial No. Hub Core makes no Role Profile for them: a company makes its own (see [Rights by screen](rights-by-screen.md)).
 - **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. It is `/portal` and not `/me`, because `/portal` is the
   portal home with the menu as its sidebar and `/me` is the account page. A technician opens the portal from the app drawer's
-  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: Projects User, the role that works Tasks (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
-  the roles of the Field Service rows from the hooks. Frappe adds every row whose role the person has, so a person with both roles would get two rows: the `update_website_context` hook
-  (`navigation/portal_menu.update_website_context`) runs after Frappe builds a page's sidebar and keeps the first row of each route, so the person sees one "Field Service" row. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
+  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: a technician is a person with a role of the `field_service` row of the [role choices](../access.md#role-choices) (default Projects User, the role that works Tasks; a company app names its own), and a contractor user has Supplier (below). A static hook row names one fixed role, so the technician's row is added at run time:
+  the `update_website_context` hook `service/field_service.add_field_service_row` runs after Frappe builds a page's sidebar and adds the row last, unless the menu has one already, so a person who is both sees one "Field Service" row. It follows a change of the row at the next page, with no cache clear. The tile follows the same rule
+  (`service/field_service.has_app_permission`): a role of the `field_service` row, or the role of a Field Service row from the hooks. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
 
 ## A contractor's Field Service
@@ -77,8 +77,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.
 - **Landing.** Hub Core sets no landing rule for contractors. The password sign-in and the "Login with email link" (`/signin?key=...`) both follow Frappe's own landing, so they land
   the same way: a contractor user lands on the portal at `/portal`, and a website user with no Supplier lands on `/me`. A contractor opens Field Service from the portal menu row (below).
-- **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
-  for Projects User (above). A contractor who is also a technician sees one row, not both (Entry, above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
+- **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as a technician gets
+  one (above). A contractor who is also a technician sees one row, not both (Entry, above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
   portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages for a contractor user (see
   [A contractor's Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)).
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when

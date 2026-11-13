@@ -40,12 +40,14 @@ order it.
 - **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
   The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job
   sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
-  Notification"), the Email channel, and one recipient row, the role "Purchase User". The text links to the
+  Notification"), the Email channel, and one recipient row for each role of the `draft_po_recipients` row of the [role choices](access.md#role-choices) that the
+  site has (default "Purchase User"). The text links to the
   group's draft Purchase Orders. It is a normal Notification, not a standard one, so users change it in the
   Notification list at any time: the recipients, the CC, the text, the bell or the email, or switch it off.
   The site default `hub_erp_draft_po_notification_made` records the first run, so a Notification a user
   edited, renamed or deleted is never made or changed again. A site that has a Notification of that name
-  already keeps it as it is. A site without the "Purchase User" role waits for the next run.
+  already keeps it as it is. A site with none of those roles waits for the next run. A later change of the row does not
+  reach a Notification made already.
   It needs the site's outgoing Email Account, which the front door email setup (`front_door/email.py`)
   already makes; with none, Frappe's email step fails first and skips both the email and the bell.
   The link filters on Purchase Order's own `supplier_group` field, which the ordering job sets on the

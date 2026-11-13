@@ -4,6 +4,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.access import choices
+from hub_erp.access.types.role_choice import RoleChoice
 from hub_erp.service import settings as module
 
 
@@ -33,3 +35,18 @@ def test_a_saved_setting_is_never_overwritten_and_the_sla_switch_stays_as_the_us
 	frappe.db.get_value.return_value = "warranty_starts_on"
 	assert module.apply_defaults() == []
 	frappe.db.set_single_value.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("setting", "approver"),
+	[
+		pytest.param("Quality Manager", "Quality Manager", id="Support Settings names a role"),
+		pytest.param(" ", "Service Lead", id="Support Settings names none: the company app's row"),
+	],
+)
+def test_the_approver_is_the_setting_else_the_company_apps_role(frappe, setting, approver):
+	frappe.db.get_single_value.return_value = setting
+	with mock.patch.object(
+		choices, "hook_functions", return_value=[lambda: [RoleChoice("warranty_approver", ("Service Lead",))]]
+	):
+		assert module.approver_role() == approver

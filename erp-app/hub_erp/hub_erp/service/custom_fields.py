@@ -31,10 +31,10 @@ declaration, so a second run changes nothing. No ERPNext field is changed, hidde
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from hub_erp.access.choices import WARRANTY_APPROVER, role_for
 from hub_erp.purchasing.custom_fields import after, last_native_field
 from hub_erp.service.settings import (
 	APPROVER_ROLE,
-	DEFAULT_APPROVER_ROLE,
 	DEFAULT_STARTS_ON,
 	DELIVERY_DATE,
 	FREE_REPLACEMENT_COMPONENT,
@@ -136,6 +136,8 @@ def sales_invoice_item_fields() -> list[dict]:
 
 
 def support_settings_fields() -> list[dict]:
+	approver = role_for(WARRANTY_APPROVER)
+
 	return [
 		{
 			"fieldname": "hub_erp_warranty_section",
@@ -164,9 +166,9 @@ def support_settings_fields() -> list[dict]:
 			"fieldtype": "Link",
 			"options": "Role",
 			"label": "Warranty Approver Role",
-			"default": DEFAULT_APPROVER_ROLE,
+			"default": approver,
 			"description": "The role that may tick Coverage Override on a Warranty Claim, to give a line under the "
-			f"warranty that the coverage does not cover. Empty: {DEFAULT_APPROVER_ROLE}.",
+			f"warranty that the coverage does not cover. Empty: {approver}.",
 		},
 		{
 			"fieldname": UNLISTED_PARTS_COMPONENT,

@@ -17,13 +17,15 @@ not override the status either (`override_status`), so a list and a form show th
 "Proposed" only while a draft waits (`warranty_claim_list.js`, `task_list.js`).
 
 The Workflows are setup data, made once for a DocType that has none. A company changes them in the Workflow
-form, and a second run does not put them back. One that already has a Workflow of its own keeps it.
+form, and a second run does not put them back. One that already has a Workflow of its own keeps it. The reviewers are
+rows of the role choices table (`access/choices.py`): a later change of a row does not reach a Workflow made already.
 """
 
 from dataclasses import dataclass
 
 import frappe
 
+from hub_erp.access.choices import CLAIM_REVIEWERS, VISIT_REVIEWERS, roles_for
 from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.shared.ensure_document import ensure_document
 
@@ -34,16 +36,16 @@ STATE_FIELD = "workflow_state"
 
 @dataclass(frozen=True)
 class ReviewWorkflow:
+	"""`reviewers` is the key of the table's row whose roles edit and accept a draft."""
+
 	document_type: str
 	accepted_state: str
-	reviewers: tuple[str, ...]
+	reviewers: str
 
 
-# ERPNext's own roles that make these records. A company that dispatches with a role of its own edits the
-# Workflow. Warranty Claim: "Support Team" is not in ERPNext's permissions for it, so its users need that grant.
 WORKFLOWS = (
-	ReviewWorkflow("Warranty Claim", "Open", ("Maintenance User", "Support Team")),
-	ReviewWorkflow("Task", "Scheduled", ("Projects User",)),
+	ReviewWorkflow("Warranty Claim", "Open", CLAIM_REVIEWERS),
+	ReviewWorkflow("Task", "Scheduled", VISIT_REVIEWERS),
 )
 
 
@@ -78,6 +80,8 @@ def apply_workflows() -> list[str]:
 
 
 def make_workflow(spec: ReviewWorkflow) -> None:
+	reviewers = roles_for(spec.reviewers)
+
 	for state in (PROPOSED, spec.accepted_state):
 		ensure_document("Workflow State", state, {"workflow_state_name": state})
 	ensure_document("Workflow Action Master", ACTION, {"workflow_action_name": ACTION})
@@ -93,7 +97,7 @@ def make_workflow(spec: ReviewWorkflow) -> None:
 			"states": [
 				{"state": state, "doc_status": "0", "allow_edit": role}
 				for state in (PROPOSED, spec.accepted_state)
-				for role in spec.reviewers
+				for role in reviewers
 			],
 			"transitions": [
 				{
@@ -103,7 +107,7 @@ def make_workflow(spec: ReviewWorkflow) -> None:
 					"allowed": role,
 					"allow_self_approval": 1,
 				}
-				for role in spec.reviewers
+				for role in reviewers
 			],
 		}
 	).insert()

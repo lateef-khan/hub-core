@@ -8,7 +8,8 @@ RESET_SECONDS: a person typing does not wait for it on every key, and a job does
   close on time.
 - After RESET_SECONDS one call is let through. An answer closes the breaker; no answer opens it again.
 
-When a breaker opens, the admins (System Managers) get one alert in Frappe's notifications that says why (`FailureKind`),
+When a breaker opens, the admins (the roles of the table's `outage_alerts` row, System Manager unless the company app
+names others, `access/choices.py`) get one alert in Frappe's notifications that says why (`FailureKind`),
 not one per call. It is queued at once, not after the commit, so the rollback of a failed job or request does not drop
 it, and it is logged at the ERROR level, which production keeps. The alert comes again only after the service has
 answered once more, or a day later if it never does.
@@ -23,6 +24,7 @@ from frappe import _
 from frappe.utils import escape_html
 from frappe.utils.user import get_users_with_role
 
+from hub_erp.access.choices import OUTAGE_ALERTS, roles_for
 from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.service_error import ServiceError
 
@@ -32,7 +34,6 @@ ALERTED_SECONDS = 24 * 3600
 BREAKER = "hub_erp_address_service_breaker"
 ALERTED = "hub_erp_address_service_alerted"
 SETTINGS = "Geolocation Settings"
-ADMIN_ROLE = "System Manager"
 NOTIFY = "frappe.desk.doctype.notification_log.notification_log.make_notification_logs"
 
 
@@ -120,13 +121,20 @@ def went_down(name: str, error: ServiceError, standby: str) -> None:
 				subject=message,
 				email_content=f"{message}<br>{escape_html(str(error))}",
 			),
-			users=get_users_with_role(ADMIN_ROLE),
+			users=admins(),
 			enqueue_after_commit=False,
 		)
 	except Exception:
 		# The call goes on to the next service; the next outage tries the alert again.
 		frappe.cache.delete_value(key)
 		logger.exception(f"The alert of {name} could not be queued")
+
+
+def admins() -> list[str]:
+	"""The people of the `outage_alerts` roles, each once."""
+	return list(
+		dict.fromkeys(user for role in roles_for(OUTAGE_ALERTS) for user in get_users_with_role(role))
+	)
 
 
 def answered(name: str) -> None:

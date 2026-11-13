@@ -38,7 +38,8 @@ service that is down is passed over for 10 minutes and a person typing does not 
 - Its state is in Frappe's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
 - After 10 minutes one call is let through. An answer closes the breaker; no answer opens it for 10 more minutes.
 
-When a breaker opens, the System Managers get one Frappe notification that says why, such as "Geoapify is out of credit.
+When a breaker opens, the people of the `outage_alerts` row of the [role choices](access.md#role-choices) (default
+System Manager) get one Frappe notification that says why, such as "Geoapify is out of credit.
 LocationIQ is in use." or "Geoapify did not answer in time. LocationIQ is in use.", with the service's own answer (for
 example "Geoapify answered HTTP 503") in its text. It is queued at once, so the rollback of a failed job or request does
 not drop it, and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. It

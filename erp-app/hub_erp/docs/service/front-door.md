@@ -7,8 +7,9 @@ changes nothing.
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
 to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts
 (Find a customer, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
-person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
-Home Page of the role `Support Team`, so a person with that role lands on it after sign-in, with a password or with
+person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles of the `service_desk` row of the [role choices](../access.md#role-choices) see it
+(default `Support Team` and `Maintenance User`), and it is the Home Page of each role of the `service_desk_home` row that has none
+(default `Support Team`), so a person with that role lands on it after sign-in, with a password or with
 the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
 whose role has a home page there instead). Opening `/login` when already signed in still goes to the first app's home.
 **Plans to finish** shows how many draft Warranty
@@ -31,7 +32,8 @@ it wants and grants the rights its screens need; [Rights by screen](rights-by-sc
 Support Settings that the Issue form needs, and the right to create a Serial No or a Customer. An earlier version made the Role Profiles
 "Service Agent", "Technician" and "Service Manager" and gave Support Team rights on Support Settings and Serial No; a site that has them
 keeps them as data, and Hub Core no longer reads the site defaults it set (`hub_erp_service_desk_made` still holds that the Workspace
-was made). The Workspace and its cards are made once, so a company that edits or deletes them is not put back.
+was made). The Workspace and its cards are made once, so a company that edits or deletes them is not put back, and a later change of the
+`service_desk` row does not reach a site that has the Workspace.
 
 **A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
 for the Subject, so a case made from a unit or from the Customer form's summary hid its customer and unit. Quick Entry is turned off with a Property

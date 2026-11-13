@@ -35,6 +35,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
 #                         (tax_service/registry.py); hub_erp's own is named below
+#   hub_erp_role_choices  the functions that return the company's role choices, which replace Hub Core's rows by key: the
+#                         roles each Hub Core screen or action uses (access/choices.py)
 #   hub_erp_address_services  the address services Geolocation Settings offers, for suggestions and geocoding, a name
 #                         and the dotted path of an `AddressService` class (geolocation/registry.py); hub_erp's own are
 #                         named below
@@ -524,32 +526,22 @@ add_to_apps_screen = [
 
 # A contractor user (service/contractors/contractor_user.py) is a website user with the role Supplier, so ERPNext's portal menu
 # gets a "Field Service" row for that role. Portal Settings adds the row on migrate (its `sync_menu`); it drops a row whose
-# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay. A person with Supplier and
-# Projects User gets both Field Service rows from Frappe, so `navigation/portal_menu.update_website_context` (below) keeps one.
+# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay. A technician's row
+# is not a hook row: the company names the technician role (the `field_service` row of access/choices.py), so
+# `service/field_service.add_field_service_row` (below) adds it to the menu, once, for a person with that role.
 standard_portal_menu_items = [
 	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
-]
-
-# A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
-# Tasks) is a `portal_menu_items` row. It comes from the hook, not
-# Portal Settings, so no migrate is needed; Frappe caches each user's menu, so it shows after a cache clear. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
-# A person with both roles would see this row and the one above, so `navigation/portal_menu.update_website_context` keeps the first.
-portal_menu_items = [
-	{
-		"title": "Field Service",
-		"route": "/field-service",
-		"reference_doctype": "Task",
-		"role": "Projects User",
-	},
 ]
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
 boot_session = ["hub_erp.app_drawer.app_brands.extend_boot", "hub_erp.maps.tiles.extend_boot"]
-# The first website hook is the tile setting; the second makes the portal menu show one row for each route (a person with both roles of the two Field Service rows sees one).
+# The first website hook is the tile setting; the second adds a technician's Field Service row to the portal menu; the third
+# makes the portal menu show one row for each route.
 update_website_context = [
 	"hub_erp.maps.tiles.update_website_context",
+	"hub_erp.service.field_service.add_field_service_row",
 	"hub_erp.navigation.portal_menu.update_website_context",
 ]
 override_whitelisted_methods = {
