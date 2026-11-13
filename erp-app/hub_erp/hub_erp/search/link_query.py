@@ -1,8 +1,8 @@
 # License: MIT
-"""Frappe's link search of a DocType that has a search rule (`standard_queries` in hooks.py).
+"""Frappe's link search of a DocType that has a search rule.
 
-A Link box with no `query` of its own asks `frappe.desk.search.search_link`, which hands a DocType named in `standard_queries`
-to that query. Frappe's own search matches the text anywhere in the name and in every search field (`LIKE '%text%'`), then
+A Link box with no `query` of its own asks `frappe.desk.search.search_link`, and the search router (`router.py`) hands a
+DocType with a rule to this query. Frappe's own search matches the text anywhere in the name and in every search field (`LIKE '%text%'`), then
 sorts by relevance: no index can serve that, so a big table is read whole (4.8 seconds a call on 470,000 serials).
 `link_query` finds by the rule instead (`engine.find`), where each part reads an index.
 

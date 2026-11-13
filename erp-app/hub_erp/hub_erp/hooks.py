@@ -466,26 +466,6 @@ after_migrate = [
 # Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
 
-# The Link boxes of these DocTypes find by their search rule (search/rules.py, docs/search.md): a number from its start, the
-# indexed fields from their start and the words through Global Search, each read through an index. Frappe's own search matches
-# the text anywhere in every search field and reads the whole table (4.8 seconds a call on 470,000 serials).
-# A company app gives its own DocTypes to the same query in its hooks.py, after it adds their rules (`hub_erp_search_rules`).
-standard_queries = dict.fromkeys(
-	(
-		"Serial No",
-		"Customer",
-		"Issue",
-		"Warranty Claim",
-		"RMA",
-		"Sales Order",
-		"Delivery Note",
-		"Sales Invoice",
-		"Task",
-		"Warranty Coverage",
-	),
-	"hub_erp.search.link_query.link_query",
-)
-
 # The front door of the service side (service/desk/): the Service Desk Workspace and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #
 # The case screen: a Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
@@ -573,6 +553,10 @@ update_website_context = [
 	"hub_erp.navigation.portal_menu.update_website_context",
 ]
 override_whitelisted_methods = {
+	# One door for every Link box search (search/router.py, docs/search.md): an Item box with no query of its own runs the
+	# system's Item search, a DocType with a search rule runs the rule, everything else runs Frappe's own search unchanged.
+	"frappe.desk.search.search_link": "hub_erp.search.router.search_link",
+	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",

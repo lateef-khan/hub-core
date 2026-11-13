@@ -2,9 +2,8 @@
 """The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/search.md).
 
 A company app adds a rule, or replaces one of Hub Core's, with a function under `hub_erp_search_rules` in its hooks.py that
-returns its rules. A rule for a DocType that already has one replaces it, so the last installed app's wins. A Link box uses a
-rule only when the DocType's `standard_queries` names `hub_erp.search.link_query.link_query`: Hub Core's hooks.py does for
-its own rules, and a company app does in its own hooks.py for its DocTypes.
+returns its rules. A rule for a DocType that already has one replaces it, so the last installed app's wins. A Link box with no
+query of its own uses its DocType's rule, through the search router (`router.py`), whichever app adds the rule.
 """
 
 from hub_erp.search.rule import SearchRule

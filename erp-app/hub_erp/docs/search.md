@@ -38,10 +38,31 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 
 | Caller | What it is |
 | --- | --- |
-| A Link box | `search/link_query.py` `link_query`, through Frappe's `standard_queries` (hooks.py). Frappe's own Link box calls `frappe.desk.search.search_link`, which hands the DocType to the rule. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` (such as ERPNext's Item boxes) does not use the rule. |
+| A Link box | `search/link_query.py` `link_query`, through the router (see [One door](#one-door)) when the box names no `query` of its own. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` keeps it and does not use the rule. |
 | The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each asks the Item rule's index with `engine.index_names`, then reads the Items with its own filters and rights. See [Items](#items). |
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
 | The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
+
+## One door
+
+Every Link box search goes through one door, `search/router.py`. A Link box asks Frappe's `frappe.desk.search.search_link`
+over HTTP, and the Advanced Search and Add Multiple dialogs ask `frappe.desk.search.search_widget`. hooks.py
+`override_whitelisted_methods` sends both to the router. The router picks only the query the search runs, then hands the call
+to Frappe's own function with every other argument as it came:
+
+| The box | What its search runs |
+| --- | --- |
+| An Item box that names the system's Item search (`erpnext.controllers.queries.item_query`, the sales and purchase lines) | that search, unchanged |
+| An Item box with no `query` of its own | the system's Item search (`item_query`), which reads the Item Search Index (see [Items](#items)) |
+| An Item box with no `query` whose filters name `has_variants`, `disabled`, `end_of_life` or `include_disabled` | Frappe's own search, unchanged: `item_query` always leaves templates, disabled and end-of-life Items out, so it could not find what the box asks for |
+| A box with its own `query` (the BOM, Packing Slip, Product Bundle, Quality Inspection and Serial and Batch Bundle Item boxes, or any other DocType's custom query) | its own query, unchanged |
+| A box of a DocType with a rule and no `query` of its own | the rule (`link_query`) |
+| Every other box, and Frappe's check that a typed value is one the box allows (`for_link_validation`) | Frappe's own search, unchanged |
+
+So a rule needs no `standard_queries` entry: the router finds it with `rule_of`. The router's signatures copy Frappe's
+(v16.54). Frappe drops an argument the router does not name before it calls the router, so a new argument in a later Frappe
+needs a line in `router.py`. A company app that also overrides `search_link` or `search_widget` replaces the router: the last
+app's override wins.
 
 ## On a screen
 
@@ -86,8 +107,9 @@ a few milliseconds. A rule is added where a measurement shows a cost, or where t
 An Item is found by its code or its name, anywhere in it, the middle of a word too, through **ERPNext's Item Search Index**
 and nothing else. The index is ERPNext's own (`erpnext/stock/doctype/item/item_search.py`): a SQLite FTS5 "trigram" index (it
 cuts the text into pieces of three letters) of each Item's code, name, search fields and barcodes, kept in a file in the
-site folder (`sites/<site>/item_search.db`). ERPNext's own Item boxes (`erpnext.controllers.queries.item_query`) read it
-too, so every Item search on the site finds the same Items.
+site folder (`sites/<site>/item_search.db`). Every Item Link box reads it too, through the system's Item search
+(`erpnext.controllers.queries.item_query`): the sales and purchase lines name that search, and the router sends an Item box
+with no query of its own to it (see [One door](#one-door)). So every Item search on the site finds the same Items.
 
 - **Turned on by `search/indexes.py`** once a site, on the first install or migrate, whatever Global Defaults >
   "Enable Item Search Index" holds. The site default `hub_erp_item_search_index_on` records that it was, so a site that
@@ -97,7 +119,7 @@ too, so every Item search on the site finds the same Items.
   ERPNext's hooks update it on every Item save and rename.
 - **Until the first build is done, an Item search finds nothing**: Item Explorer's Item and Item Name boxes list no Item,
   Register a serial's Item list is empty, the BOM picker finds a BOM by its number only, and the shop's search and its
-  drop-down show no part. ERPNext's own Item boxes keep their old search ("contains", the whole table) until then.
+  drop-down show no part. The Item Link boxes keep the system's old search ("contains", the whole table) until then.
 - **Three characters at least.** The index cannot answer a shorter text. Item Explorer's boxes filter nothing until the
   third character; the other searches find nothing.
 - **A very common text finds nothing.** When the index has 25,000 Items or more for the text, it does not answer. Type
@@ -143,10 +165,9 @@ keeps its choice.
 2. Pick the parts. A number or a code: `number`. A field to find by from its start: `fields_prefix`, and make sure it has an
    index. Names, emails and other words: `words`, and make sure the DocType is in Global Search (`global_search_doctypes`
    and the fields' "In Global Search").
-3. For a stock or Hub Core DocType, add the rule to `HUB_CORE_RULES` in `search/rules.py`, its DocType to `standard_queries` in
-   hooks.py, and the index it needs to `search/indexes.py`.
-4. For a company DocType, the company app adds the rule through its own hook, and its DocType to `standard_queries` in its own
-   hooks.py:
+3. For a stock or Hub Core DocType, add the rule to `HUB_CORE_RULES` in `search/rules.py`, and the index it needs to
+   `search/indexes.py`. The router gives the DocType's Link boxes to the rule (see [One door](#one-door)).
+4. For a company DocType, the company app adds the rule through its own hook:
 
 ```python
 # acme_custom/search.py
@@ -159,7 +180,6 @@ def rules():
 
 # acme_custom/hooks.py
 hub_erp_search_rules = ["acme_custom.search.rules"]
-standard_queries = {"Bike": "hub_erp.search.link_query.link_query"}
 ```
 
 A company rule for a DocType that Hub Core has a rule for replaces Hub Core's.

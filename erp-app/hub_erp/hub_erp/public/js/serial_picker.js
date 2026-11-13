@@ -1,6 +1,6 @@
 // License: MIT
 // The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens a search box that finds any serial
-// by the start of its number (Frappe's link search of Serial No, which hooks.py `standard_queries` gives the Serial No search rule, so a person
+// by the start of its number (Frappe's link search of Serial No, which Hub Core's search router gives the Serial No search rule, so a person
 // sees what their rights allow, each with its model and customer), and, next to it, the customer's registered serials with what each
 // one's coverage says (the pills of coverage_pill.js). "Pick" puts one on the case. "Register a serial" opens the Register dialog
 // (register_serial.js) and shows when the serial typed in the search box is not known yet (a brand-new unit). A row the search found
