@@ -147,6 +147,6 @@ One file for each topic, in `docs/`.
 - [The case screen](docs/service/case-screen.md): The agent's screen for one customer's report
 - [The case path](docs/service/case-path.md): How the records of one case link to each other
 - [Field Service](docs/service/field-service.md): The page of the technician and of the contractor, `/field-service`
-- [A contractor's Purchase Orders and Purchase Invoices](docs/service/contractor-money.md): ERPNext's two portal rows, opening Hub Core's Vue pages for a contractor user
+- [A contractor's Purchase Orders and Purchase Invoices](docs/service/contractor-money.md): ERPNext's two portal rows, opening Hub Core's Vue pages for everyone who is shown them (a Supplier user, contractor or not, and a desk user)
 - [The Customer summary and search](docs/service/customer-360.md): The Customer list's one search box, and the summary at the top of the Customer form
 - [The frappe-ui pages](docs/frappe-ui-pages.md): The `frontend/` project that builds the Vue pages

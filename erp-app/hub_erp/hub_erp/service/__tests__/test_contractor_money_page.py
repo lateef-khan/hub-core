@@ -5,9 +5,10 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.service.contractors import money_viewer
 from hub_erp.www import contractor_money as page
 
-NOT_FOR_YOU = "Purchase Orders and Purchase Invoices are for contractors. Ask the office if you need access."
+NOT_FOR_YOU = "Purchase Orders and Purchase Invoices are for suppliers. Ask the office if you need access."
 
 
 class NotPermitted(Exception):
@@ -23,7 +24,8 @@ def frappe():
 	with (
 		mock.patch.object(page, "frappe") as frappe,
 		mock.patch.object(page, "_", side_effect=lambda text: text),
-		mock.patch.object(page, "is_contractor_user", return_value=True),
+		mock.patch.object(page, "sees_the_rows", return_value=True),
+		mock.patch.object(money_viewer, "_", side_effect=lambda text: text),
 		mock.patch.object(page.money_page, "frappe", frappe),
 	):
 		frappe.PermissionError = NotPermitted
@@ -33,7 +35,7 @@ def frappe():
 		yield frappe
 
 
-def test_a_contractor_user_gets_the_page_with_the_portals_side_menu_and_who_they_are(frappe):
+def test_a_person_who_is_shown_the_rows_gets_the_page_with_the_portals_side_menu_and_who_they_are(frappe):
 	context = page.get_context(SimpleNamespace())
 
 	assert context.contractor_money_boot == {"user": "sam@acme.example"}
@@ -58,10 +60,10 @@ def test_the_title_is_the_portal_rows_name(frappe, path, title):
 	assert page.get_context(SimpleNamespace()).title == title
 
 
-def test_a_person_who_is_no_contractor_user_who_opens_the_page_by_its_own_name_is_told_it_is_for_contractors(
+def test_a_person_who_is_shown_neither_row_who_opens_the_page_by_its_own_name_is_told_it_is_for_suppliers(
 	frappe,
 ):
-	page.is_contractor_user.return_value = False
+	page.sees_the_rows.return_value = False
 
 	with pytest.raises(NotPermitted, match=NOT_FOR_YOU):
 		page.get_context(SimpleNamespace())

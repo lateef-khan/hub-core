@@ -121,7 +121,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 ## A contractor's Purchase Orders and Invoices
 
 Field Service does not show a contractor's money: it has no tab, call or screen for it, and a technician's views and the page's phone bar are as they were. A contractor user reads their Purchase Orders and Purchase Invoices from ERPNext's own
-**Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; for a contractor user the pages they open are Hub Core's own Vue pages,
+**Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; the pages they open are Hub Core's own Vue pages (as they are for every person shown those rows),
 with the job of each line, the paid date and check no., the totals and the PDF. See [A contractor's Purchase Orders and Purchase Invoices](contractor-money.md).
 
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).
