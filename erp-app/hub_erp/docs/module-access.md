@@ -1,6 +1,6 @@
 # Module access
 
-ERPNext has no link from a role to the modules it shows. `module_access/` adds one, from the company
+ERPNext has no link from a role to the modules it shows. `access/module_access.py` adds one, from the company
 app's `hub_erp_module_access`: each user sees the modules of their roles, plus the modules of `All`,
 and every other module is blocked for them (`User.block_modules`, which the dock, sidebars,
 workspaces, desktop icons and dashboards honor). System Manager sees everything. This is navigation

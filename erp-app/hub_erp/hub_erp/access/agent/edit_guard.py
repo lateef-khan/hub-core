@@ -11,7 +11,7 @@ does for Frappe's own checks. A person's save is not touched.
 import frappe
 from frappe import _
 
-from hub_erp.service.agent_access.rights import ROLE
+from hub_erp.access.hub_roles import AGENT_ROLE
 
 
 def refuse_agent_edit(doc, method=None) -> None:
@@ -19,7 +19,7 @@ def refuse_agent_edit(doc, method=None) -> None:
 	if doc.is_new():
 		return
 	roles = set(frappe.get_roles())
-	if ROLE not in roles:
+	if AGENT_ROLE not in roles:
 		return
 	workflow_name = doc.meta.get_workflow()
 	if not workflow_name:

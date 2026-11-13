@@ -13,7 +13,7 @@ Frappe's Patch Log keeps it from running again.
 
 import frappe
 
-from hub_erp.service.agent_access.workflows import ACTION, PROPOSED, WORKFLOWS
+from hub_erp.access.agent.workflows import ACTION, PROPOSED, WORKFLOWS
 
 WORKFLOW = "Workflow"
 

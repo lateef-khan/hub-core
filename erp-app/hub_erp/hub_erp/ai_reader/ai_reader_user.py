@@ -15,10 +15,10 @@ from collections.abc import Mapping
 import frappe
 from frappe.utils.password import get_decrypted_password
 
+from hub_erp.access.hub_roles import AI_READER_ROLE, AI_READER_USER, ensure_ai_reader_role
+from hub_erp.access.role_user import ensure_role_user
 from hub_erp.hub_api.types.api_pair import ApiPair
 
-ROLE = "Hub AI Reader"
-USER = "hub-ai@erp.invalid"
 AUTH_SCHEME = "token "
 
 
@@ -38,29 +38,15 @@ def ensure_ai_reader_user(known: ApiPair | None) -> ApiPair | None:
 	Each run sets the role's desk access and the user's one role and enabled flag again. It adds no DocType
 	permission row and removes none.
 	"""
-	_ensure_role()
+	ensure_ai_reader_role()
+	ensure_role_user(AI_READER_USER, "Hub AI", AI_READER_ROLE)
 
-	if not frappe.db.exists("User", USER):
-		frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": USER,
-				"first_name": "Hub AI",
-				"send_welcome_email": 0,
-				"roles": [{"role": ROLE}],
-			}
-		).insert()
-
-	user = frappe.get_doc("User", USER)
-	if [row.role for row in user.roles] != [ROLE] or not user.enabled:
-		user.set("roles", [{"role": ROLE}])
-		user.enabled = 1
-		user.save()
-
+	user = frappe.get_doc("User", AI_READER_USER)
 	if (
 		known
 		and user.api_key == known.key
-		and known.secret == get_decrypted_password("User", USER, "api_secret", raise_exception=False)
+		and known.secret
+		== get_decrypted_password("User", AI_READER_USER, "api_secret", raise_exception=False)
 	):
 		return None
 
@@ -69,14 +55,3 @@ def ensure_ai_reader_user(known: ApiPair | None) -> ApiPair | None:
 	user.api_secret = pair.secret
 	user.save()
 	return pair
-
-
-def _ensure_role() -> None:
-	if not frappe.db.exists("Role", ROLE):
-		frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert()
-
-	role = frappe.get_doc("Role", ROLE)
-	if not role.desk_access or role.disabled:
-		role.desk_access = 1
-		role.disabled = 0
-		role.save()

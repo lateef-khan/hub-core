@@ -24,7 +24,7 @@ An agent can also assign a record to a person: ToDo is open to every user in ERP
 DocPerm rows, the same as the Role Permissions Manager makes. A DocType that has Custom DocPerm rows no longer
 follows the standard permissions that an ERPNext update brings, so a change to ERPNext's own rows for these
 DocTypes needs a look. A company app that wants the agent to do more (or less) adds its own rows for other
-DocTypes: only the DocTypes in `service/agent_access/rights.py` are put back on every run.
+DocTypes: only the DocTypes in `access/hub_roles.py` are put back on every run.
 
 The agent has no API key. Someone who may use it makes one in the user's form (**API Access**, Generate Keys).
 
@@ -72,9 +72,9 @@ person sets the parent link.
 Claim, Task, Quotation, Material Request and Timesheet, where ERPNext has it off, so every edit has a Version
 row. A DocType that already tracks changes, or that has a Property Setter for it, is left alone.
 
-**Checking it on a site.** `service/agent_access/__tests__/test_live.py` signs in as the agent and checks that
+**Checking it on a site.** `access/agent/__tests__/test_live.py` signs in as the agent and checks that
 it drafts, cannot submit, cancel or delete, cannot move a claim or a Task out of "Proposed", cannot edit an
 accepted claim or a submitted record, and that people can do each of those, a person included accepting the claim
 or Task they made themselves. It is skipped where Frappe is not
 installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`,
-then `bench --site erp run-tests --module hub_erp.service.agent_access.__tests__.test_live`.
+then `bench --site erp run-tests --module hub_erp.access.agent.__tests__.test_live`.

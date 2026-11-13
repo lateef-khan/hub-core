@@ -25,8 +25,8 @@ from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
+from hub_erp.access.hub_roles import AGENT_ROLE
 from hub_erp.service import sales, warranty_gate
-from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.service.rma import lines, rule
 from hub_erp.service.settings import SUPPORT_SETTINGS
 

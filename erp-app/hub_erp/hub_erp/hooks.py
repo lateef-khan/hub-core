@@ -22,7 +22,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_email_account  the name of the outgoing Email Account (front_door/email.py)
 #   hub_erp_company        the setup wizard's answers: the Company and the site's region (site_setup/)
 #   hub_erp_setup_steps    the company app's own setup steps, run after hub_erp's (site_setup/run.py)
-#   hub_erp_module_access  the modules each role shows (module_access/); none: users' modules are left alone
+#   hub_erp_module_access  the modules each role shows (access/module_access.py); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_hide_contractor_hours  True: Field Service's Finish form has no "Hours on site" for a contractor, as when the
 #                         company pays a flat rate (service/contractors/portal.py)
@@ -84,7 +84,7 @@ doc_events = {
 			"hub_erp.front_door.person_id.give_person_id",
 			"hub_erp.usernames.apply.give_username",
 		],
-		"validate": "hub_erp.module_access.apply.set_blocked_modules",
+		"validate": "hub_erp.access.module_access.set_blocked_modules",
 	},
 	"Item": {
 		"before_validate": "hub_erp.barcodes.item_barcode.add_item_code_barcode",
@@ -256,10 +256,10 @@ doc_events = {
 			"hub_erp.service.claims.resolve_issue_of",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
-		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
+		"after_insert": "hub_erp.access.agent.workflows.start_accepted",
 	},
-	# A new Warranty Approver Role gets its rights on the claim's override at once (service/override_rights.py).
-	"Support Settings": {"on_update": "hub_erp.service.override_rights.on_support_settings_update"},
+	# A new Warranty Approver Role gets its rights on the claim's override at once (access/override_rights.py).
+	"Support Settings": {"on_update": "hub_erp.access.override_rights.on_support_settings_update"},
 	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
 	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
 	"Installation Note": {
@@ -270,7 +270,7 @@ doc_events = {
 	"Assignment Rule": {"validate": "hub_erp.service.contractors.dispatcher_rule.refuse_enabling"},
 	"Task": {
 		"before_insert": "hub_erp.service.visits.claim_on_insert",
-		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
+		"after_insert": "hub_erp.access.agent.workflows.start_accepted",
 		"validate": [
 			"hub_erp.service.visits.require_completion_status",
 			"hub_erp.service.contractors.visit_skills.add_model_skills",
@@ -293,7 +293,7 @@ doc_events = {
 			# user sent with the saved record, so a number this hook rewrites is not read as the user's change.
 			"hub_erp.phone.hook.clean_phone_numbers",
 		],
-		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
+		"validate": "hub_erp.access.agent.edit_guard.refuse_agent_edit",
 		"before_submit": "hub_erp.workflow_guards.submit_guard.refuse_skipped_submit",
 		"on_update": [
 			# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing
@@ -394,7 +394,7 @@ after_install = [
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
-	"hub_erp.service.agent_access.apply.apply_agent_access",
+	"hub_erp.access.agent.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
 	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.desk.apply.apply_service_desk",
@@ -415,7 +415,7 @@ after_migrate = [
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
-	"hub_erp.service.agent_access.apply.apply_agent_access",
+	"hub_erp.access.agent.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service_fields",
 	"hub_erp.search.indexes.apply_search_indexes",
 	"hub_erp.service.apply.seed_service",
@@ -429,7 +429,7 @@ after_migrate = [
 	"hub_erp.geolocation.apply.apply_geolocation",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
-	"hub_erp.module_access.apply.apply_to_all_users",
+	"hub_erp.access.module_access.apply_to_all_users",
 ]
 
 # The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after ERPNext's own, so it checks the lines last.
@@ -440,7 +440,7 @@ after_migrate = [
 
 # RMA (service/rma/): a return with a line per unit. The `doc_events` tell each line when the drafts it made are submitted or cancelled.
 
-# The AI agent (service/agent_access/) is a user with the role `Hub Agent`: it may open drafts and never submit, cancel or delete.
+# The AI agent (access/agent/) is a user with the role `Hub Agent`: it may open drafts and never submit, cancel or delete.
 # The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a Workflow state's "Only Allow Edit For" only in the browser.
 
 # The visit (service/visits.py) is ERPNext's Task. A claim cannot be Cancelled while a Task of it is open, and a Timesheet row on it is billable unless the claim's labor is covered.

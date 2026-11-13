@@ -46,4 +46,4 @@ tells the truth. No ERPNext field is hidden or changed.
 
 **Checking it.** `service/__tests__/test_customer_summary.py`, `test_claims.py` and `test_visits.py` check the logic with Frappe mocked. The Desk
 scripts are checked with vitest (`public/js/__tests__/`, run through `node:vm`, so a test reads the file that ships; `npm test`). `service/__tests__/test_live_case_screen.py`
-and `service/agent_access/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.
+and `access/agent/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.

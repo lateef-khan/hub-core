@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.service.agent_access import edit_guard
+from hub_erp.access.agent import edit_guard
 
 
 def _workflow(*rows):

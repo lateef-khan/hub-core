@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import frappe
 
 from hub_erp.access.choices import CLAIM_REVIEWERS, VISIT_REVIEWERS, roles_for
-from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
+from hub_erp.access.hub_roles import AGENT_ROLE
 from hub_erp.shared.ensure_document import ensure_document
 
 PROPOSED = "Proposed"

@@ -16,6 +16,7 @@ Shipment and Purchase Receipt are ERPNext's.
 
 import frappe
 
+from hub_erp.access.override_rights import apply_override_rights
 from hub_erp.maps.map_view import seed_row
 from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
 from hub_erp.service.contractors.custom_fields import apply_contractor_fields
@@ -27,7 +28,6 @@ from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.dealers.custom_fields import apply_dealer_fields
 from hub_erp.service.dealers.seeds import seed_dealer_group
 from hub_erp.service.offer_rules.rule_type import apply_offer_rule_fields
-from hub_erp.service.override_rights import apply_override_rights
 from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
