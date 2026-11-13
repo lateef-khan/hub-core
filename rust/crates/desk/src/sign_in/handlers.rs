@@ -146,7 +146,7 @@ impl SignIn {
         .await
         .map_err(SignInError::Userinfo)?;
 
-        if !info.roles.contains(&self.role) {
+        if !self.roles.allows(&info.roles) {
             return Ok(Err("Your account may not use the Desk."));
         }
         let Some(email) = info.email.filter(|email| !email.is_empty()) else {

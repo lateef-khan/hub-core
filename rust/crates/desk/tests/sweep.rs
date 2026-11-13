@@ -20,7 +20,7 @@ fn sweep(chatwoot: &MockServer, erp: &MockServer) -> Sweep {
             &SecretString::from("api-secret"),
         )
         .unwrap(),
-        ROLE.into(),
+        ROLE.to_owned().into(),
     )
 }
 

@@ -1,7 +1,7 @@
 //! One pass over the Chatwoot account. Turning an ERPNext user off locks them out of new
 //! sign-ins at once, but their Chatwoot user stays in the account, and an open session can last
 //! as long as Chatwoot lets it. So each member the program linked is checked against ERPNext:
-//! when the ERPNext user is off, missing, or no longer holds the role, the Chatwoot user leaves
+//! when the ERPNext user is off, missing, or no longer holds any of the roles, the Chatwoot user leaves
 //! the account (Chatwoot drops their inbox memberships) and is marked not ready. A person who
 //! gets the role back is put in the account again the next time they sign in.
 //!
@@ -15,17 +15,22 @@ use tokio::time::{MissedTickBehavior, interval};
 
 use crate::erp::{ErpClient, ErpError};
 use crate::members::{Marker, Members};
+use crate::settings::Roles;
 
 #[derive(Debug, Clone)]
 pub struct Sweep {
     members: Members,
     erp: ErpClient,
-    role: String,
+    roles: Roles,
 }
 
 impl Sweep {
-    pub fn new(members: Members, erp: ErpClient, role: String) -> Self {
-        Self { members, erp, role }
+    pub fn new(members: Members, erp: ErpClient, roles: Roles) -> Self {
+        Self {
+            members,
+            erp,
+            roles,
+        }
     }
 
     /// Checks every linked member and takes out those who may no longer use Chatwoot.
@@ -97,7 +102,7 @@ impl Sweep {
             .erp
             .user(erp_user)
             .await?
-            .is_some_and(|user| user.enabled && user.roles.contains(&self.role)))
+            .is_some_and(|user| user.enabled && self.roles.allows(&user.roles)))
     }
 }
 
