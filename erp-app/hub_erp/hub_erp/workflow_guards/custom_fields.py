@@ -29,15 +29,15 @@ def workflow_fields() -> list[dict]:
 			"fieldname": SUBMIT_ONLY_THROUGH_WORKFLOW,
 			"fieldtype": "Check",
 			"label": "Submit only through the Workflow",
-			"description": "A Submit from the form or the API counts as one of this Workflow's Submit transitions "
-			"that the user may take, and is refused when there is none. Frappe alone lets a plain Submit skip the "
-			"Workflow.",
+			"description": "A Submit from the form or the API must be one of this Workflow's Submit transitions "
+			"that the user may take. If none is open, the Submit is refused. Without this box, "
+			"a plain Submit can skip the Workflow.",
 		},
 		{
 			"fieldname": ENFORCE_ALLOW_EDIT,
 			"fieldtype": "Check",
 			"label": "Enforce Only Allow Edit For on the server",
-			"description": "A user without the state's Only Allow Edit For role may change only the state. Frappe "
-			"alone checks that role in the browser only, so the API could change the record.",
+			"description": "A user without the state's Only Allow Edit For role may change only the state. "
+			"Without this box, only the browser checks that role, so an API call could change the record.",
 		},
 	]
