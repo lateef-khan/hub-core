@@ -1,8 +1,10 @@
 # Service: the front door
 
 The first screen of the service side, and what a person types to find a customer. It is data and setup code: no logic
-beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on every install and migrate; a second run
-changes nothing.
+beyond one `validate` hook. `service.desk.apply.apply_service_desk` runs on every install and migrate, and in site setup
+(`site_setup/run.py`); a second run changes nothing. The links and the search flags are made on install. The Service
+Desk Workspace and its home page are not: they read the company app's [role choices](../access.md#role-choices), which
+install after hub_erp, so site setup or a migrate makes them, once every app is installed.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
 to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts

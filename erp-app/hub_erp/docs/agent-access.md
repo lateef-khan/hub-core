@@ -51,7 +51,8 @@ a Workflow ("Warranty Claim Review", "Task Review"):
   reads "Proposed".
 - A record that was there before the Workflow starts in the accepted state, not in Proposed.
 - The Workflows are setup data: made once for a DocType that has none, and not put back after a company
-  changes them. A later change of a reviewers row does not reach a Workflow made already. A DocType that already has a Workflow keeps it, and the agent is then only as limited as that
+  changes them. They read the company app's [role choices](access.md#role-choices), which install after hub_erp, so
+  site setup (`site_setup/run.py`) or a migrate makes them, not the install. A later change of a reviewers row does not reach a Workflow made already. A DocType that already has a Workflow keeps it, and the agent is then only as limited as that
   Workflow makes it. Support Team has no right on Warranty Claim in ERPNext, so a company grants it before
   its users can accept claims.
 
