@@ -33,9 +33,8 @@ from hub_erp.service.contractors import money
 MARK = "ZQSEARCH"
 
 
-def no_answer(txt, fields):
+def no_answer(txt, fields) -> None:
 	"""An index that cannot answer, as ERPNext's Item Search Index does for a text that 25,000 Items hold."""
-	return None
 
 
 def insert(doctype: str, rows: list[dict]) -> None:
