@@ -29,6 +29,7 @@ WARRANTY_APPROVER = "warranty_approver"
 DRAFT_PO_RECIPIENTS = "draft_po_recipients"
 OUTAGE_ALERTS = "outage_alerts"
 FIELD_SERVICE = "field_service"
+SUPPLIER_MONEY = "supplier_money"
 
 # A key whose record holds one role only: Support Settings' Warranty Approver Role is a Link to one Role.
 SINGLE = frozenset({WARRANTY_APPROVER})
@@ -56,6 +57,9 @@ HUB_CORE_CHOICES = (
 	# Who gets the portal's "Field Service" row and the drawer's Portal tile (`service/field_service.py`). A contractor
 	# gets them through the role Supplier, which is ERPNext's and not a choice.
 	RoleChoice(FIELD_SERVICE, ("Projects User",)),
+	# The role of ERPNext's Purchase Orders and Purchase Invoices portal rows (`standard_portal_menu_items`). Who holds it
+	# gets Hub Core's Vue pages on those two rows (`service/contractors/money_viewer.py`).
+	RoleChoice(SUPPLIER_MONEY, ("Supplier",)),
 )
 
 KEYS = frozenset(row.key for row in HUB_CORE_CHOICES)

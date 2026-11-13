@@ -20,6 +20,7 @@ TODAYS_ROLES = {
 	"draft_po_recipients": ("Purchase User",),
 	"outage_alerts": ("System Manager",),
 	"field_service": ("Projects User",),
+	"supplier_money": ("Supplier",),
 }
 
 

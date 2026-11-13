@@ -2,7 +2,8 @@
 """Who the money pages answer: every person ERPNext's portal shows the Purchase Orders and Purchase Invoices rows to.
 
 ERPNext's two rows carry the role Supplier (its portal menu, `standard_portal_menu_items`), and a row is shown to a person
-who holds the role. That is a Supplier user, contractor or not, and a desk user who holds the role (an Administrator holds
+who holds the role. Hub Core keeps that role in the role table (`SUPPLIER_MONEY` in access/choices.py, default Supplier), so
+a company app that changes the roles of its portal rows changes it there. That is a Supplier user, contractor or not, and a desk user who holds the role (an Administrator holds
 every role). A guest is shown neither row and signs in first, as ERPNext's own pages ask.
 
 A desk user's lists are read by their own rights, as ERPNext's own list reads them (`is_desk_user`, ERPNext's own
@@ -13,18 +14,15 @@ import frappe
 from erpnext.controllers.website_list_for_contact import is_website_user
 from frappe import _
 
+from hub_erp.access.choices import SUPPLIER_MONEY, holds
 from hub_erp.service.contractors.contractor_user import GUEST
-
-# The role on ERPNext's Purchase Orders and Purchase Invoices rows.
-SUPPLIER_ROLE = "Supplier"
 
 
 def sees_the_rows() -> bool:
-	user = frappe.session.user
-	if user == GUEST:
+	if frappe.session.user == GUEST:
 		return False
 
-	return SUPPLIER_ROLE in frappe.get_roles(user)
+	return holds(SUPPLIER_MONEY)
 
 
 def is_desk_user() -> bool:

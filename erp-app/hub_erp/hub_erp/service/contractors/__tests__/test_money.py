@@ -11,6 +11,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.access import choices
 from hub_erp.search import engine
 from hub_erp.search.__tests__.fake_site import like
 from hub_erp.service.contractors import contractor_user, money_viewer
@@ -372,6 +373,9 @@ def site():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(money_viewer, "frappe") as session,
 		mock.patch.object(money_viewer, "_", side_effect=lambda text: text),
+		# The role of the rows comes from the role table, with no company app's row.
+		mock.patch.object(choices, "frappe") as role_table,
+		mock.patch.object(choices, "hook_functions", return_value=[]),
 		# ERPNext's own rule: a website user is a user whose type is Website User.
 		mock.patch.object(
 			money_viewer, "is_website_user", side_effect=lambda: who.user_type == "Website User"
@@ -401,7 +405,8 @@ def site():
 		session.PermissionError = Denied
 		session.throw.side_effect = throw
 		session.session.user = who.user
-		session.get_roles.side_effect = lambda user=None: who.roles
+		role_table.local = mock.Mock(**{choices.REQUEST_KEY: None})
+		role_table.get_roles.side_effect = lambda user=None: who.roles
 		yield SimpleNamespace(
 			frappe=frappe,
 			tables=tables,

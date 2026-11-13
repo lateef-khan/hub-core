@@ -9,6 +9,8 @@ from unittest import mock
 import pytest
 
 from hub_erp import hooks
+from hub_erp.access import choices
+from hub_erp.access.types.role_choice import RoleChoice
 from hub_erp.service.contractors import money_page as module
 from hub_erp.service.contractors import money_viewer
 
@@ -26,11 +28,19 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(money_viewer, "frappe") as session,
+		mock.patch.object(choices, "frappe") as roles,
+		mock.patch.object(choices, "hook_functions", return_value=[]) as company_rows,
 	):
 		frappe.local = SimpleNamespace(path="purchase-orders")
 		session.session.user = "sam@acme.example"
-		session.get_roles.return_value = ["Supplier"]
-		yield SimpleNamespace(session=session, at=lambda path: setattr(frappe.local, "path", path))
+		roles.local = mock.Mock(**{choices.REQUEST_KEY: None})
+		roles.get_roles.return_value = ["Supplier"]
+		yield SimpleNamespace(
+			session=session,
+			roles=roles,
+			company_rows=company_rows,
+			at=lambda path: setattr(frappe.local, "path", path),
+		)
 
 
 def renderer(endpoint="Purchase Order", status=None):
@@ -54,18 +64,31 @@ def test_it_leaves_every_other_address_to_frappe(site, path):
 	site.at(path)
 
 	assert renderer().can_render() is False
-	site.session.get_roles.assert_not_called()
+	site.roles.get_roles.assert_not_called()
 
 
 def test_a_person_who_is_shown_neither_row_keeps_erpnexts_own_pages(site):
-	site.session.get_roles.return_value = ["Customer"]
+	site.roles.get_roles.return_value = ["Customer"]
 
 	assert renderer().can_render() is False
 
 
+def test_a_company_apps_role_for_the_portal_rows_decides_who_gets_the_pages(site):
+	"""A company whose portal rows use another role replaces the `supplier_money` row of the role table."""
+	site.company_rows.return_value = [lambda: [RoleChoice("supplier_money", ("Acme Vendor",))]]
+	site.roles.get_roles.return_value = ["Supplier"]
+
+	assert renderer().can_render() is False
+
+	site.roles.get_roles.return_value = ["Acme Vendor"]
+	choices.frappe.local = mock.Mock(**{choices.REQUEST_KEY: None})
+
+	assert renderer().can_render() is True
+
+
 def test_a_guest_keeps_erpnexts_own_sign_in(site):
 	site.session.session.user = "Guest"
-	site.session.get_roles.return_value = ["Guest"]
+	site.roles.get_roles.return_value = ["Supplier", "Guest"]
 
 	assert renderer().can_render() is False
 

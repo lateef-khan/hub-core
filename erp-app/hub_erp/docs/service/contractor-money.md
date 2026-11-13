@@ -6,7 +6,7 @@ user who holds the role of the rows. The two rows, their routes and their role (
 inside ERPNext's portal frame (the portal's header, side menu and footer, with the row marked), as [Field Service](field-service.md) is. A person who sees a row sees the Vue page, and never ERPNext's plain list. The page of one record under a row, `/purchase-orders/<order>` and
 `/purchase-invoices/<invoice>`, is Hub Core's too. Field Service itself has no tab for any of it.
 
-- **Who gets it.** Whoever ERPNext shows the rows to (`money_viewer.sees_the_rows`): a person who holds the role Supplier, which is the role on both rows in ERPNext's portal menu, so a Supplier user and a desk user who holds
+- **Who gets it.** Whoever ERPNext shows the rows to (`money_viewer.sees_the_rows`): a person who holds the role of the `supplier_money` row of [the role table](../access.md) (default Supplier, the role on both rows in ERPNext's portal menu; a company app replaces it there if its rows use another role), so a Supplier user and a desk user who holds
   it (an Administrator holds every role). A Customer, a person with no portal role and a guest are shown neither row and are not answered by Hub Core: ERPNext's
   own list and page serve them as before, a guest with ERPNext's sign-in. The calls refuse a person who is shown neither row with "Purchase Orders and Purchase Invoices are for suppliers. Ask the office if you need
   access." (`money_viewer.check_viewer`), and the page, opened by its own name `/contractor_money`, says the same. These calls never use Field Service's "Field Service is for field staff and contractors" refusal.
