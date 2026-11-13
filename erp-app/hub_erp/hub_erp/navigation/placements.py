@@ -119,7 +119,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"DocType",
 			"Tax Service Settings",
 			False,
-			(Row("DocType", "Geolocation Settings", "Geolocation Settings", "map-pin"),),
+			(Row("DocType", "Geolocation Settings", "Geolocation", "map-pin"),),
 		),
 	),
 	SETUP: (

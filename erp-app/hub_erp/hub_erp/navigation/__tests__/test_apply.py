@@ -138,7 +138,7 @@ def test_a_site_with_tax_service_gets_geolocation_settings_right_after_it():
 
 	added = module.insert_missing(arrangement, PLACEMENTS[INTEGRATIONS])
 
-	assert added == ["Geolocation Settings"]
+	assert added == ["Geolocation"]
 	assert names(arrangement)[:6] == [
 		"Connected App",
 		"Push Notification",
