@@ -79,7 +79,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   the same way: a contractor user lands on the portal at `/portal`, and a website user with no Supplier lands on `/me`. A contractor opens Field Service from the portal menu row (below).
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as a technician gets
   one (above). A contractor who is also a technician sees one row, not both (Entry, above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
-  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages for a contractor user (see
+  portal row, and a company that wants one off unticks it in Portal Settings itself. A contractor reads their money in ERPNext's own Purchase Orders and Purchase Invoices rows, which open Hub Core's Vue pages (see
   [A contractor's Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)).
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
   the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
