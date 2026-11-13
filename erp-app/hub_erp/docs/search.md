@@ -152,8 +152,10 @@ keeps its choice.
 # acme_custom/search.py
 from hub_erp.search.rule import SearchRule
 
+
 def rules():
 	return [SearchRule("Bike", fields_prefix=("frame_number",), words=True)]
+
 
 # acme_custom/hooks.py
 hub_erp_search_rules = ["acme_custom.search.rules"]
