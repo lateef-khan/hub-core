@@ -1,0 +1,26 @@
+#!/bin/sh
+# Starts the Microsoft 365 mail server (ms-365-mcp-server, in app mode, with only the tools in
+# /etc/hub-mail/tools.txt) behind supergateway, which gives it a Streamable HTTP address for Open WebUI.
+# It stops at once, naming the setting, when one of the four is empty. The client id must be the
+# company's own: left empty, the server would use its maker's default app id.
+set -eu
+
+missing=
+for name in MS365_MCP_TENANT_ID MS365_MCP_CLIENT_ID MS365_MCP_CLIENT_SECRET SUPERGATEWAY_API_KEY; do
+    eval "value=\${$name:-}"
+    if [ -z "$value" ]; then
+        missing="$missing $name"
+    fi
+done
+if [ -n "$missing" ]; then
+    echo "hub-mail did not start. These settings are empty:$missing" >&2
+    exit 1
+fi
+
+# A session is one server process (about 100 MB), closed 5 minutes after its last call.
+exec /opt/hub-mail/node_modules/.bin/supergateway \
+    --stdio "ms-365-mcp-server --app-mode --enabled-tools-file /etc/hub-mail/tools.txt" \
+    --outputTransport streamableHttp \
+    --stateful --sessionTimeout 300000 \
+    --port 8000 \
+    --healthEndpoint /healthz

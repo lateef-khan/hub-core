@@ -122,6 +122,8 @@ services:
         aliases: [open-webui]
       # Reaches the Hub terminal (open-terminal) when it is on.
       terminal:
+      # Reaches the Microsoft 365 mail server (ms365-mail) when it is on.
+      mail:
     restart: unless-stopped
 
   # The Hub's one program: web chat, phone, knowledge search (kb), the call log
@@ -261,6 +263,45 @@ services:
     networks:
       terminal:
 
+  # The Microsoft 365 mail server: Softeria's ms-365-mcp-server in app mode, with three tools (read one
+  # folder's messages, read one message, make a reply draft) behind a bridge that gives it
+  # the Streamable HTTP address Open WebUI speaks (mail-image/README.md in Hub Core). It signs in to
+  # Microsoft with the company's own app registration and a client secret. Off unless
+  # OPENWEBUI_MAIL_ENABLED is true and OPENWEBUI_MAIL_TENANT_ID, OPENWEBUI_MAIL_CLIENT_ID,
+  # OPENWEBUI_MAIL_CLIENT_SECRET and OPENWEBUI_MAIL_API_KEY are set in secrets/<env>.env (`just
+  # open-webui up` says which is missing). Only Open WebUI reaches it, on the mail network, at
+  # http://ms365-mail:8000/mcp with the key as X-Api-Key: the company's agents.yaml has a `servers:`
+  # entry for it, and `just open-webui setup` makes the connection.
+  #
+  # Nothing of the company is mounted and it has no port on the host. Microsoft decides what it may
+  # read: the app's Exchange role is limited to the mailboxes the company chose, and has no right to send.
+  ms365-mail:
+    image: ghcr.io/lateef-khan/hub-mail:${HUB_CORE_VERSION:?run compose through the app's justfile}
+    profiles: [mail]
+    restart: unless-stopped
+    init: true
+    # Each open session is one server process of about 100 MB; one closes 5 minutes after its last call.
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      # Empty is allowed here: the container then stops at start and names the empty one.
+      MS365_MCP_TENANT_ID: ${MAIL_TENANT_ID:-}
+      MS365_MCP_CLIENT_ID: ${MAIL_CLIENT_ID:-}
+      MS365_MCP_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
+      # Open WebUI's connection sends this as the X-Api-Key header.
+      SUPERGATEWAY_API_KEY: ${MAIL_API_KEY:-}
+      # A list call returns at most this many messages.
+      MS365_MCP_MAX_TOP: "25"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:8000/healthz"]
+      interval: 10s
+      retries: 30
+    networks:
+      mail:
+
   # Makes Open WebUI match agents.yaml. Run once, by `just open-webui setup`; it prints the service
   # accounts' keys on standard output. It gets the whole of .secrets.env, because agents.yaml names
   # the header secrets of its MCP servers.
@@ -305,6 +346,9 @@ volumes:
 networks:
   # Between Open WebUI and the Hub terminal only.
   terminal:
+  # Between Open WebUI and the Microsoft 365 mail server only. Not internal: the server must reach
+  # Microsoft (login.microsoftonline.com and graph.microsoft.com).
+  mail:
   edge:
     external: true
     name: ${STACK_NAME}-edge
