@@ -1,8 +1,9 @@
 # License: MIT
 """An in-memory site for the search tests: tables of rows, what the caller may read, Global Search's index, and the answers
-MariaDB gives to the reads the engine makes."""
+MariaDB gives to the reads the engine makes, sub-queries included (`QueryBuilder`)."""
 
 import re
+from collections.abc import Callable
 from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest import mock
@@ -44,6 +45,132 @@ def matches(row: Row, field: str, operator: str, value) -> bool:
 	if operator == "is":
 		return bool(have) == (value == "set")
 	raise AssertionError(f"the fake site does not read {operator}")
+
+
+class Condition:
+	"""A condition of Frappe's query builder (`table[field].like(...)`, `.isin(...)`, `==`, joined with `|` and `&`): it holds
+	for a row or not."""
+
+	def __init__(self, holds: Callable[[Row], bool], *, subquery: bool = False):
+		self.holds = holds
+		# True when the condition asks another query (`isin(query)`), which a test that lists rows by hand has to run.
+		self.subquery = subquery
+
+	def __or__(self, other):
+		return Condition(
+			lambda row: self.holds(row) or other.holds(row), subquery=self.subquery or other.subquery
+		)
+
+	def __and__(self, other):
+		return Condition(
+			lambda row: self.holds(row) and other.holds(row), subquery=self.subquery or other.subquery
+		)
+
+
+class Query:
+	"""A query that another query holds (`isin(query)`, `run=False`): the values of its one field, read when the other
+	query is."""
+
+	def __init__(self, values: Callable[[], list]):
+		self.names = values
+
+
+class Field:
+	def __init__(self, name: str):
+		self.name = name
+
+	__hash__ = object.__hash__
+
+	def like(self, pattern: str) -> Condition:
+		return Condition(lambda row: like(row.get(self.name), pattern))
+
+	def isin(self, values) -> Condition:
+		asks_a_query = hasattr(values, "names")
+
+		return Condition(
+			lambda row: row.get(self.name) in (values.names() if asks_a_query else values),
+			subquery=asks_a_query,
+		)
+
+	def __eq__(self, value) -> Condition:
+		return Condition(lambda row: matches(row, self.name, "=", value))
+
+
+class Table:
+	def __init__(self, name: str):
+		self.name = name
+
+	def __getitem__(self, field: str) -> Field:
+		return Field(field)
+
+
+class Select(Query):
+	"""`frappe.qb.from_(table).select(field).where(condition)...`: the field of each row of the table that holds every condition."""
+
+	def __init__(self, rows: Callable[[], list]):
+		self.rows, self.field, self.conditions = rows, None, []
+		super().__init__(self.read)
+
+	def select(self, field: Field):
+		self.field = field.name
+
+		return self
+
+	def where(self, condition: Condition):
+		self.conditions.append(condition)
+
+		return self
+
+	def read(self) -> list:
+		return [
+			row.get(self.field) for row in self.rows() if all(each.holds(row) for each in self.conditions)
+		]
+
+
+class QueryBuilder:
+	"""`frappe.qb`: tables, and `from_` over the rows `rows_of(table name)` gives."""
+
+	def __init__(self, rows_of: Callable[[str], list]):
+		self.rows_of = rows_of
+
+	def DocType(self, name: str) -> Table:
+		return Table(name)
+
+	Table = DocType
+
+	def from_(self, table: Table) -> Select:
+		return Select(lambda: self.rows_of(table.name))
+
+
+def full_text_match(field: Field):
+	"""Frappe's `Match(field).Against(text)`: MariaDB's `MATCH(field) AGAINST ('+<text>*' IN BOOLEAN MODE)`, so each `+word*`
+	needs an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four letters or more
+	(`ft_min_word_len`), the labels of the content too, but not a stopword of MyISAM's built-in list (here "best", one of
+	its words)."""
+
+	def against(text: str) -> Condition:
+		asked = [term.strip("+*") for term in f"+{text}*".split()]
+
+		def holds(row) -> bool:
+			words = [
+				word
+				for word in re.split(r"\W+", str(row.get(field.name) or "").lower())
+				if len(word) >= 4 and word != "best"
+			]
+
+			return all(any(word.startswith(term) for word in words) for term in asked)
+
+		return Condition(holds)
+
+	return SimpleNamespace(Against=against)
+
+
+def holds_filter(row: Row, each) -> bool:
+	"""One of a read's filters, held by `row`: a filter row `[doctype, field, operator, value]`, or a query builder condition."""
+	if isinstance(each, Condition):
+		return each.holds(row)
+
+	return matches(row, each[1], each[2], each[3])
 
 
 class Meta:
@@ -106,12 +233,25 @@ class FakeSite:
 		self.outside[path] = candidates
 
 	def get_list(self, doctype, **kwargs):
-		self.reads.append(("get_list", doctype, kwargs))
-		return self._rows(doctype, readable_only=True, **kwargs)
+		return self._read(doctype, "get_list", readable_only=True, **kwargs)
 
 	def get_all(self, doctype, **kwargs):
-		self.reads.append(("get_all", doctype, kwargs))
-		return self._rows(doctype, readable_only=False, **kwargs)
+		return self._read(doctype, "get_all", readable_only=False, **kwargs)
+
+	def _read(self, doctype, reader, *, run=True, **kwargs):
+		"""A read, or with `run=False` the query another query holds: its first field's values, read when that query is."""
+		if not run:
+			field = (kwargs.get("fields") or ["name"])[0]
+
+			return Query(lambda: [row.get(field) for row in self._rows(doctype, **kwargs)])
+
+		self.reads.append((reader, doctype, kwargs))
+
+		return self._rows(doctype, **kwargs)
+
+	def rows_of(self, table: str) -> list:
+		"""The rows `qb.from_` reads: Global Search's, or a DocType's."""
+		return self.index if table == "__global_search" else self.tables.get(table, [])
 
 	def _rows(
 		self,
@@ -132,7 +272,7 @@ class FakeSite:
 			row
 			for row in self.tables.get(doctype, [])
 			if not (readable_only and (doctype, row["name"]) in self.hidden)
-			and all(matches(row, field, operator, value) for _, field, operator, value in filters)
+			and all(holds_filter(row, each) for each in filters)
 			and (not or_filters or any(matches(row, field, op, value) for _, field, op, value in or_filters))
 		]
 		if order_by:
@@ -152,24 +292,16 @@ class FakeSite:
 	def has_permission(self, doctype, ptype="read", *_args, **_kwargs):
 		return doctype not in self.denied
 
-	def global_search(self, query, values, as_dict=False):
-		"""MariaDB's answer to `match(content) against ('+jane* +gmail*' in boolean mode)` on `__global_search`: the rows of the
-		DocType with, for each `+word*`, an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four
-		letters or more (`ft_min_word_len`), the labels of the content too, but not a stopword of MyISAM's built-in list (here
-		"best", one of its words). The limit is applied to the rows that match."""
-		doctype, against, limit = values
-		asked = [term.strip("+*") for term in against.split()]
-		rows = []
-		for hit in self.index:
-			words = [
-				word for word in re.split(r"\W+", hit["content"].lower()) if len(word) >= 4 and word != "best"
-			]
-			if hit["doctype"] == doctype and all(
-				any(word.startswith(term) for word in words) for term in asked
-			):
-				rows.append({"name": hit["name"], "content": hit["content"]})
+	def global_search_values(self, query, values, as_dict=False):
+		"""The answer to `select name, content from __global_search where doctype = %s and name in %s`: the rows of those
+		documents."""
+		doctype, names = values
 
-		return rows[:limit]
+		return [
+			{"name": hit["name"], "content": hit["content"]}
+			for hit in self.index
+			if hit["doctype"] == doctype and hit["name"] in names
+		]
 
 	@contextmanager
 	def serving(self, *modules):
@@ -178,7 +310,8 @@ class FakeSite:
 		frappe.get_list.side_effect = self.get_list
 		frappe.get_all.side_effect = self.get_all
 		frappe.has_permission.side_effect = self.has_permission
-		frappe.db.sql.side_effect = self.global_search
+		frappe.db.sql.side_effect = self.global_search_values
+		frappe.qb = QueryBuilder(self.rows_of)
 		frappe.get_meta.side_effect = lambda doctype: self.metas.get(doctype, Meta({}))
 		frappe.PermissionError = PermissionError
 		frappe.throw.side_effect = lambda message, exc=Exception, **_kwargs: (_ for _ in ()).throw(
@@ -189,6 +322,11 @@ class FakeSite:
 		with mock.patch.multiple("hub_erp.search.rules", hook_functions=mock.DEFAULT) as hooks:
 			hooks["hook_functions"].return_value = []
 			patches = [mock.patch.object(module, "frappe", frappe) for module in modules]
+			patches += [
+				mock.patch.object(module, "Match", full_text_match)
+				for module in modules
+				if hasattr(module, "Match")
+			]
 			for patch in patches:
 				patch.start()
 			try:

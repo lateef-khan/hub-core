@@ -14,11 +14,29 @@ every rule, and every search box that has a rule asks that engine. To make a sea
    what the DocType puts in Global Search.
 4. **Links** (`linked`): a Link field that points at a document the linked DocType's own rule finds, such as a Task by its
    customer's name.
-5. **An outside index** (`index`): an index that finds the text anywhere in a value, such as ERPNext's Item Search Index
+5. **Through a linking record** (`through`): see [Through a linking record](#through-a-linking-record), such as a Purchase
+   Order by the Task its accepted Assignment Offer points at.
+6. **An outside index** (`index`): an index that finds the text anywhere in a value, such as ERPNext's Item Search Index
    (see [Items](#items)). Its answer is read again with the text: the name that is exactly the text first, then the names
    that start with it, then the rest. The documents the index leaves out (`unindexed`) are found by the start of their name.
+   When the index cannot answer, the table is read for the page only (see [Items](#items)).
 
 The rows are joined in that order, each document once, and the page asked for is cut from them.
+
+### One query, no fixed list
+
+Each part is a condition on the DocType's own table, and a part that needs another table (the words in Global Search, the
+linked documents, a linking record) holds it as a **sub-query**: `name IN (SELECT ...)`. The caller's own read
+(`frappe.get_list`, with the caller's filters, rights and page) runs the whole question in one query, so no part reads a
+list of names first and no list can cut a search short. `engine.parts_of` makes the conditions; `engine.condition_of` joins
+them into one for a caller that reads with its own order and page (the desk user's money search).
+
+The sub-query is Frappe's own: a `Criterion` of the query builder in the read's `filters` (`filters=[..., table["name"].isin(query)]`),
+and `query` is another read with `run=False` (`frappe.get_list(..., run=False)`), which gives the query instead of its rows with
+the caller's rights already in it. The other built-in ways do not fit: a `[doctype, field, "in", names]` filter needs the names
+read first, which is the list this removes (`in` does not take a query); a `link_field.target_field` filter joins one field of
+the linked table, so it cannot hold the linked DocType's whole rule (words, an index, its own links) or its rights; and
+`or_filters` ands a `Criterion` instead of oring it (Frappe 16.54), so the parts are joined with `|` before they go in.
 
 What a search does not do:
 
@@ -26,12 +44,18 @@ What a search does not do:
   find `F85-JA-0001`. MariaDB's indexes cannot read the middle of a value, so a "contains" search (`LIKE '%text%'`) reads
   the whole table. Type a number from its first character.
 - **A word is found by its start.** `alv` finds "Jane Alvarez"; `varez` does not. Global Search holds the words of four letters
-  or more (MariaDB's `ft_min_word_len`); a shorter word is checked on the values of the hits. Global Search is filled up to
-  15 minutes after a save, so a new document is found by its number at once and by its words a little later.
+  or more (MariaDB's `ft_min_word_len`), so a shorter word of the text is left out of the question (when every word is
+  shorter, the longest is asked, as the start of a word). Every word left in must start a word of the document's Global
+  Search text, in one value or in several: the index is the only check, and it does not read a hit again. So the words of
+  the labels (`Customer Name : Jane`) match too, `customer` finds every Customer, and `jane example` finds a Jane with an
+  `example` email on another line. A word that MyISAM treats as a stopword (`best`, `next`, `well`, ...) is not in the index,
+  so a text that has one finds nothing by its words; the number and the fields from their start still find it. Global
+  Search is filled up to 15 minutes after a save, so a new document is found by its number at once and by its words a little
+  later.
 - **A typed `%`, `_` or `\` is matched as typed**, not as a wildcard (`shared/like.py`).
 
 Every read is the caller's own (`frappe.get_list`): role permissions, User Permissions, `permission_query_conditions`, and the
-caller's filters. A Global Search hit is kept only when `get_list` gives it back too. A server caller that has already scoped
+caller's filters. A linked document is read with the caller's rights too. A server caller that has already scoped
 its read, such as the contractor portal, may read through `get_all` (`ignore_permissions=True`); a screen never can.
 
 ## Who asks the engine
@@ -39,7 +63,7 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 | Caller | What it is |
 | --- | --- |
 | A Link box | `search/link_query.py` `link_query`, through the router (see [One door](#one-door)) when the box names no `query` of its own. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` keeps it and does not use the rule. |
-| The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each asks the Item rule's index with `engine.index_names`, then reads the Items with its own filters and rights. See [Items](#items). |
+| The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each asks the Item rule's index with `engine.index_names` (the index's names, and the templates and disabled Items whose code starts with the text, all of them), then reads the Items with its own filters and rights. They hold the names in their own query, so they do not read the table when the index cannot answer. See [Items](#items). |
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
 | The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
 
@@ -88,10 +112,10 @@ a newer one.
 | Sales Invoice | yes | `customer` | yes | 1 |
 | Task | yes | `serial_no`, `customer`, `warranty_claim` | yes | 1 |
 | Warranty Coverage | yes | `serial_no` | – | 1 |
-| Item | – | – | – | 3, through ERPNext's Item Search Index only (`index`, on `name` and `item_name`); templates and disabled Items by the start of their code |
+| Item | – | – | – | 3, through ERPNext's Item Search Index (`index`, on `name` and `item_name`), or the Item table read for the page when the index cannot answer; templates and disabled Items by the start of their code |
 
-A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`,
-at most 50 customers a search). Field Service, the contractor portal's job lists and the contractor's money pages search
+A Task is also found by its customer's name: its `customer` points at a Customer that the Customer rule finds (`linked`, however
+many customers that is). Field Service, the contractor portal's job lists and the contractor's money pages search
 visits by this rule. The contractor's orders and invoices are found by the start of their number (`engine.number_filter`).
 
 Each field named has an index: ERPNext's own, or one `search/indexes.py` makes. A Serial No is not found by its model or its
@@ -103,8 +127,8 @@ a few milliseconds. A rule is added where a measurement shows a cost, or where t
 
 ## Items
 
-An Item is found by its code or its name, anywhere in it, the middle of a word too, through **ERPNext's Item Search Index**
-and nothing else. The index is ERPNext's own (`erpnext/stock/doctype/item/item_search.py`): a SQLite FTS5 "trigram" index (it
+An Item is found by its code or its name, anywhere in it, the middle of a word too, through **ERPNext's Item Search Index**.
+When the index cannot answer, the Item table is read for the page only (see below). The index is ERPNext's own (`erpnext/stock/doctype/item/item_search.py`): a SQLite FTS5 "trigram" index (it
 cuts the text into pieces of three letters) of each Item's code, name, search fields and barcodes, kept in a file in the
 site folder (`sites/<site>/item_search.db`). The sales and purchase lines' Item boxes read it through the system's Item search
 (`erpnext.controllers.queries.item_query`); the router sends an Item box with no query of its own to the Item rule (see
@@ -112,7 +136,7 @@ site folder (`sites/<site>/item_search.db`). The sales and purchase lines' Item 
 
 The index leaves out templates (`has_variants`) and disabled Items (ERPNext's `ItemSearch` indexes only `disabled = 0` and
 `has_variants = 0`). So the Item rule also finds them by their code from its start (`unindexed`, the primary key), never by
-their name or the middle of a word. Every Hub Core Item search (the Item Link boxes with no query, Item Explorer's Item box,
+their name or the middle of a word, however many there are: the database finds them in the same read as the index's Items. Every Hub Core Item search (the Item Link boxes with no query, Item Explorer's Item box,
 Register a serial, the BOM picker and the shop) gets them this way. A Link box leaves a disabled Item out unless its filters
 hold `include_disabled`, as Frappe's own search does. An end-of-life Item is in the index and is found as any other.
 
@@ -122,15 +146,19 @@ hold `include_disabled`, as Frappe's own search does. An end-of-life Item is in 
 - **Built in the background.** Turning it on starts Frappe's build job (`build_index_in_background`, one job a site), and
   Frappe's scheduler finishes a build that stopped, every three hours. ERPNext measures about 20 minutes for 3 million Items.
   ERPNext's hooks update it on every Item save and rename.
-- **Until the first build is done, an Item search finds only templates and disabled Items, by their code from its start**:
-  Item Explorer's Item and Item Name boxes list no other Item, Register a serial's Item list has no other Item, the BOM
-  picker finds no other Item's BOM, the shop's search and its drop-down show no other part, and an Item box with no query
-  finds no other Item. The sales and purchase lines' Item boxes keep the system's old search ("contains", the whole table)
-  until then.
-- **Three characters at least.** The index cannot answer a shorter text. Item Explorer's boxes filter nothing until the
-  third character; the other searches find nothing.
-- **A very common text finds nothing.** When the index has 25,000 Items or more for the text, it does not answer. Type
-  more of it.
+- **When the index cannot answer, the Item table is read for the page only.** It cannot answer before its first build is
+  done, when it is off, or when the text is very common (25,000 Items or more hold it). Then the Item rule, as ERPNext's own
+  Item box does, reads the Item table: the code from its start (the exact code first), the name from its start, then the
+  text anywhere in the code or the name, in code order, each with the caller's filters and rights, and each stopping when the
+  page is full. The first two read an index; the third reads rows in code order until the page is full, so it is the
+  slowest and is reached only when the first two did not fill the page. Templates and disabled Items are found as any other
+  Item, and a Link box leaves the disabled ones out as it does for the index.
+  Until the first build is done, the callers that hold the index's names themselves (Item Explorer's Item and Item Name
+  boxes, Register a serial's Item list, the BOM picker and the shop, see the table below) still find only templates and
+  disabled Items, by their code from its start; they do not read the table. The sales and purchase lines' Item boxes keep
+  the system's old search ("contains", the whole table) until then.
+- **Three characters at least.** The index cannot answer a shorter text, and the table is not read for one either. Item
+  Explorer's boxes filter nothing until the third character; the other searches find nothing.
 - **One server.** The index is a file of the server that answers; Hub Core runs one, so every worker reads the same file.
 
 | Search | What it finds |
@@ -139,6 +167,27 @@ hold `include_disabled`, as Frappe's own search does. An end-of-life Item is in 
 | Register a serial, the Item list (`service/registration.py` `registrable_items`) | the registrable Items whose code or name holds the text, with the user's Item permissions |
 | The BOM picker (`item_explorer/boms.py` `search_boms`) | a BOM by the start of its number, or by its Item, whose code or name holds the text. A month or a day (`2026-10`) is the start of Created |
 | The shop's search (`shop/search.py`) | the published parts whose code or name holds the text, listed by Webshop with its own filters, ranking, prices and stock, the part with the code typed first. A part is no longer found by its long description |
+
+## Through a linking record
+
+A document can be found by a record that ties it to another document: an Assignment Offer holds a Purchase Order in
+`purchase_order` and a Task in `reference_name`. `SearchRule.through` is a tuple of `Through` (`search/rule.py`): the linking
+`record` DocType, its `field` that holds this document's name, its `linked_field` that holds the name of a `linked` document,
+and the `(field, value)` pairs the record must hold (`where`). The document is found when such a record holds its name and the
+name of a document that the linked DocType's own rule finds, in one query:
+
+```sql
+purchase_order.name IN (SELECT purchase_order FROM `tabAssignment Offer`
+    WHERE status = 'Accepted' AND ... AND reference_name IN (<the Task rule's names>))
+```
+
+The linked documents are read with the caller's rights, as for `linked`; the linking record is read past rights, as it only
+ties the two documents, and the documents keep theirs. The record's `field` and `linked_field` need an index.
+
+Hub Core uses it for a desk user's money search (`service/contractors/money.py` `ORDERS_BY_JOB`, [contractor money](service/contractor-money.md)):
+a Purchase Order through the Task its accepted Assignment Offer points at. That rule is not in `HUB_CORE_RULES`: a rule there would
+also serve every Purchase Order Link box, which has its own search. A caller that reads with its own order and page takes
+`engine.condition_of(doctype, text, rule)` and puts it in its read's filters.
 
 ## Searches outside the rules
 

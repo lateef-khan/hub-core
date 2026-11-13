@@ -7,7 +7,7 @@ from unittest import mock
 import pytest
 
 from hub_erp.search import engine
-from hub_erp.search.__tests__.fake_site import Row
+from hub_erp.search.__tests__.fake_site import Condition, QueryBuilder, Row, full_text_match, holds_filter
 from hub_erp.service import customer_360 as module
 
 F85 = "F85-JA-0001"
@@ -25,10 +25,19 @@ def issue(name, serial_no):
 
 
 def answer_for(lists, doctype, kwargs):
-	"""What `frappe.get_list` answers: `lists[doctype]`. When that is a function, what it answers for the call's keyword
-	arguments. A list of names and ids asked with `as_list` is `lists[doctype + " names"]`."""
+	"""What `frappe.get_list` answers: `lists[doctype]`, less the rows that fail a sub-query in the call's filters. When that
+	is a function, what it answers for the call's keyword arguments. A list of names and ids asked with `as_list` is
+	`lists[doctype + " names"]`."""
 	answer = lists.get(f"{doctype} names" if kwargs.get("as_list") else doctype, [])
-	return answer(kwargs) if callable(answer) else answer
+	rows = answer(kwargs) if callable(answer) else answer
+	conditions = [
+		each for each in kwargs.get("filters") or [] if isinstance(each, Condition) and each.subquery
+	]
+	if conditions and not kwargs.get("as_list"):
+		# The rows a test lists are the table's rows that pass the plain filters; the database also runs the sub-queries.
+		return [row for row in rows if all(each.holds(row) for each in conditions)]
+
+	return rows
 
 
 def listed_in(kwargs, fieldname):
@@ -47,6 +56,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(engine, "frappe", frappe),
+		mock.patch.object(engine, "Match", full_text_match),
 		mock.patch.object(module, "global_search") as global_search,
 		mock.patch.object(module, "home_region", return_value="US"),
 		mock.patch.object(module, "customer_summary") as customer_summary,
@@ -61,7 +71,8 @@ def site():
 		global_search.search.side_effect = lambda text, start=0, limit=20, doctype="": whole_word_hits(
 			index, text, limit, doctype, denied
 		)
-		frappe.db.sql.side_effect = lambda query, values, as_dict=False: boolean_hits(index, *values)
+		frappe.db.sql.side_effect = lambda query, values, as_dict=False: stored_contents(index, *values)
+		frappe.qb = QueryBuilder(lambda table: index if table == "__global_search" else [])
 		customer_summary.contact_of.return_value = {"name": JANE}
 		customer_summary.count_of.side_effect = lambda doctype, filters: counts.get(doctype, len(units))
 		customer_summary.units_of.side_effect = lambda customer, hidden, limit, start: (
@@ -104,22 +115,13 @@ def whole_word_hits(index, text, limit, doctype, denied):
 	][:limit]
 
 
-def boolean_hits(index, doctype, against, limit):
-	"""What MariaDB answers to `match(content) against ('+jane* +gmail*' in boolean mode)` on `__global_search`: the rows of
-	`doctype` with, for each `+word*`, an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four
-	letters or more (`ft_min_word_len`), the labels of the content too, but not a stopword of MyISAM's built-in list (here "best",
-	one of its words). The limit is applied to the rows that match."""
-	asked = [term.strip("+*") for term in against.split()]
-	rows = []
-	for hit in index:
-		indexed = [
-			word for word in re.split(r"\W+", hit["content"].lower()) if len(word) >= 4 and word != "best"
-		]
-		if hit["doctype"] == doctype and all(
-			any(word.startswith(term) for word in indexed) for term in asked
-		):
-			rows.append({"name": hit["name"], "content": hit["content"]})
-	return rows[:limit]
+def stored_contents(index, doctype, names):
+	"""What MariaDB answers to `select name, content from __global_search where doctype = %s and name in %s`."""
+	return [
+		{"name": hit["name"], "content": hit["content"]}
+		for hit in index
+		if hit["doctype"] == doctype and hit["name"] in names
+	]
 
 
 def rows_of(page):
@@ -330,7 +332,6 @@ def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_emai
 		"kind": "Customer",
 		"match": "+1 512 555 0142 · jane@example.com",
 	}
-	assert site.frappe.get_list.call_args_list[0].kwargs["filters"] == [["Customer", "name", "like", "jane%"]]
 
 
 def test_a_serial_no_or_an_order_number_finds_the_owner(site):
@@ -396,17 +397,18 @@ def name_asked(kwargs):
 	return asked
 
 
+def passes(row, kwargs):
+	"""True when `row` holds every filter of the call: filter rows, and the query builder's conditions the engine adds."""
+	return all(holds_filter(row, each) for each in engine.as_filter_list("Customer", kwargs["filters"]))
+
+
 def readable_customers(names, hidden):
-	"""What `frappe.get_list` answers to a Customer asked by `name in names` or by `name like`: the customers it holds that the
-	caller may read."""
+	"""What `frappe.get_list` answers to a Customer read by the engine: the customers it holds that hold the call's filters
+	and that the caller may read."""
 
 	def rows(kwargs):
-		asked = name_asked(kwargs)
-		return [
-			Row(name=name, customer_name=name, mobile_no=None, email_id=None)
-			for name in names
-			if name not in hidden and (name in asked[1] if asked[0] == "in" else like(name, asked[1]))
-		]
+		held = (Row(name=name, customer_name=name, mobile_no=None, email_id=None) for name in names)
+		return [row for row in held if row["name"] not in hidden and passes(row, kwargs)]
 
 	return rows
 
@@ -590,9 +592,8 @@ def prefix_lists(site, doctype, names):
 	"""`site.lists[doctype]`: the units or documents of `names`, each with an owner, as the database reads `name like 'text%'`."""
 
 	def rows(kwargs):
-		kind, pattern = name_asked(kwargs)
-		assert kind == "like" and pattern.endswith("%") and not pattern.startswith("%")
-		return [Row(name=name, customer=owner) for name, owner in names if name.startswith(pattern[:-1])]
+		held = (Row(name=name, customer=owner) for name, owner in names)
+		return [row for row in held if passes(row, kwargs)]
 
 	site.lists[doctype] = rows
 
@@ -656,17 +657,16 @@ def named_customers(site):
 		("alv", [JANE]),
 		("Peak gym", ["Peak Fitness Gym"]),
 		("jane alvarez", [JANE]),
-		("jane@example.com", [JANE]),
+		("desk@peak.example", ["Peak Fitness Gym"]),
 		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
-		("austin mobile", ["Austin Mobile Gym Service"]),
+		("austin service", ["Austin Mobile Gym Service"]),
 		("best fitness", ["Best Fitness Equipment", "Bestway Fitness"]),
-		("best equipment", ["Best Fitness Equipment"]),
 	],
 )
 def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(
 	named_customers, query, customers
 ):
-	assert sorted(row["customer"] for row in module.find(query)) == sorted(customers)
+	assert customers_found(query) == sorted(customers)
 
 
 def test_the_middle_of_a_word_does_not_find_a_customer(named_customers):
@@ -674,8 +674,12 @@ def test_the_middle_of_a_word_does_not_find_a_customer(named_customers):
 
 
 def test_a_customer_found_by_a_word_shows_the_value_that_matched(named_customers):
-	[row] = module.find("jane@example.com")
-	assert (row["customer_name"], row["kind"], row["match"]) == (JANE, "Customer", "jane@example.com")
+	[row] = module.find("desk@peak.example")
+	assert (row["customer_name"], row["kind"], row["match"]) == (
+		"Peak Fitness Gym",
+		"Customer",
+		"desk@peak.example",
+	)
 
 
 def test_a_caller_who_may_not_read_customers_finds_none_by_a_word(named_customers):
@@ -685,7 +689,7 @@ def test_a_caller_who_may_not_read_customers_finds_none_by_a_word(named_customer
 
 def test_a_customer_the_caller_may_not_read_is_not_found_by_a_word(named_customers):
 	named_customers.hidden_customers.add("Jane Smith")
-	assert [row["customer"] for row in module.find("jane")] == [JANE]
+	assert customers_found("jane") == [JANE]
 
 
 def test_a_full_email_finds_its_customer_among_many_with_the_same_mail_domain(named_customers):

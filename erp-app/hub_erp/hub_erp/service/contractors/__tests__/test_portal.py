@@ -12,7 +12,7 @@ import pytest
 
 from hub_erp.geolocation.geocoding import points
 from hub_erp.search import engine
-from hub_erp.search.__tests__.fake_site import like
+from hub_erp.search.__tests__.fake_site import Condition, Query, QueryBuilder, full_text_match, like
 from hub_erp.service import field_jobs
 from hub_erp.service.contractors import contractor_user, finish_rules
 from hub_erp.service.contractors import portal as module
@@ -122,11 +122,17 @@ def run_sql(tables, query, values):
 
 
 def matches(row, filters):
-	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]`."""
+	"""Whether `row` passes `filters`: a dict, or filter rows `[doctype, field, operator, value]` and the query builder's
+	conditions the engine adds."""
+	if not isinstance(filters, dict) and not all(
+		each.holds(row) for each in filters if isinstance(each, Condition)
+	):
+		return False
+
 	pairs = (
 		filters.items()
 		if isinstance(filters, dict)
-		else [(field, (operator, value)) for _doctype, field, operator, value in filters]
+		else [(each[1], (each[2], each[3])) for each in filters if not isinstance(each, Condition)]
 	)
 	for field, wanted in pairs:
 		have = row.get(field)
@@ -207,8 +213,12 @@ def site():
 		],
 	)
 
-	def get_all(doctype, filters=None, fields=None, pluck=None, as_list=False, limit_start=0, **kwargs):
+	def get_all(
+		doctype, filters=None, fields=None, pluck=None, as_list=False, limit_start=0, run=True, **kwargs
+	):
 		rows = [row for row in tables[doctype] if matches(row, filters or {})]
+		if not run:
+			return Query(lambda: [row.get((fields or ["name"])[0]) for row in rows])
 		rows = (
 			rows[limit_start : limit_start + kwargs["limit_page_length"]]
 			if "limit_page_length" in kwargs
@@ -252,6 +262,7 @@ def site():
 		mock.patch.object(contractor_user, "frappe", frappe),
 		mock.patch.object(points, "frappe", frappe),
 		mock.patch.object(engine, "frappe", frappe),
+		mock.patch.object(engine, "Match", full_text_match),
 		mock.patch.object(field_jobs, "frappe", frappe),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(field_jobs, "_", side_effect=lambda text: text),
@@ -276,6 +287,7 @@ def site():
 		frappe.get_all.side_effect = get_all
 		frappe.db.get_value.side_effect = get_value
 		frappe.get_doc.side_effect = get_doc
+		frappe.qb = QueryBuilder(lambda table: [] if table == "__global_search" else tables.get(table, []))
 		# Global Search holds nothing here: the search finds by the start of a value.
 		frappe.db.sql.side_effect = lambda query, values, as_dict=False: (
 			[] if "__global_search" in query else run_sql(tables, query, values)
