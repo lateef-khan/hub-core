@@ -58,8 +58,8 @@ no value for any other field.
   the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
 
 - The Item list is `registration.registrable_items`. It finds the text anywhere in an Item's code or name through the Item
-  rule's index (ERPNext's Item Search Index, see [Search](../search.md#items)), from the third character, and finds no Item
-  until the index is built. A disabled Item or a template, which the index leaves out, is found by the start of its code,
+  rule's index (ERPNext's Item Search Index, see [Search](../search.md#items)), from the third character; when the index cannot
+  answer, it reads the Item table for the text. A disabled Item or a template, which the index leaves out, is found by the start of its code,
   and is then dropped, as it is not registrable. A new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
   and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` gives days) or has Has Serial No on. A

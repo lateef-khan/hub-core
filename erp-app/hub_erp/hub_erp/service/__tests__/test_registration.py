@@ -1,5 +1,7 @@
 # License: MIT
 
+import re
+import sqlite3
 from datetime import date
 from types import SimpleNamespace
 from unittest import mock
@@ -9,6 +11,7 @@ import pytest
 from hub_erp.search import engine
 from hub_erp.search.__tests__.fake_site import FakeSite, like
 from hub_erp.service import registration as module
+from hub_erp.service import rule
 
 # Frappe's own lists of the field types that hold no value.
 LAYOUT = ("Section Break", "Column Break", "Tab Break", "HTML", "Button", "Heading")
@@ -126,45 +129,69 @@ def test_the_first_page_reads_no_more_of_a_large_catalog_than_it_shows():
 
 
 ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
+# One column each, and `name` once.
+ITEM_COLUMNS = tuple(dict.fromkeys(("name", "item_name", *rule.REGISTRABLE_FIELDS)))
 
 
-def search_items(txt, *, built=True):
-	"""`registrable_items` on a site whose Item Search Index holds four Items: what it asked the database, or None."""
+def registrable_names(txt, *, built=True):
+	"""The Items `registrable_items` lists for `txt` on a site of four Items that each track serials, its query run as
+	MariaDB would run it: the Items in ERPNext's Item Search Index, or in the table when `built` is False."""
 	site = FakeSite()
-	site.add("Item", "BELT-T85", item_name="Drive belt")
-	site.add("Item", "T85", item_name="T85 Treadmill")
-	site.add("Item", "HEX-50%", item_name="Hex bolt")
-	site.add("Item", "HEX-500", item_name="Hex bolt")
+	site.add("Item", "BELT-T85", item_name="Drive belt", has_serial_no=1)
+	site.add("Item", "T85", item_name="T85 Treadmill", has_serial_no=1)
+	site.add("Item", "HEX-50%", item_name="Hex bolt", has_serial_no=1)
+	site.add("Item", "HEX-500", item_name="Hex bolt", has_serial_no=1)
 	site.item_search_index(ITEM_INDEX, built=built)
+	db = sqlite3.connect(":memory:")
+	db.row_factory = sqlite3.Row
+	# MariaDB's LIKE: `%` and `_` are wildcards, a backslash makes the next character plain, case is ignored.
+	db.create_function("like", 2, lambda pattern, value: like(value, pattern))
+	columns = ", ".join(f"`{column}`" for column in ITEM_COLUMNS)
+	db.execute(f"CREATE TABLE `tabItem` ({columns})")
+	db.execute("CREATE TABLE `tabItem Warranty Term` (parent, parenttype, parentfield, lifetime, days)")
+	db.executemany(
+		f"INSERT INTO `tabItem` ({columns}) VALUES ({', '.join('?' for _ in ITEM_COLUMNS)})",
+		[[item.get(column, 0) for column in ITEM_COLUMNS] for item in site.tables["Item"]],
+	)
+
+	def sql(query, params, as_dict):
+		names = {}
+		for key, value in params.items():
+			if isinstance(value, tuple):
+				names.update({f"{key}{n}": item for n, item in enumerate(value)})
+				query = query.replace(
+					f"%({key})s", "(" + ", ".join(f":{key}{n}" for n in range(len(value))) + ")"
+				)
+		query = re.sub(r"%\((\w+)\)s", r":\1", query)
+		return [Row(row) for row in db.execute(query, {**params, **names})]
+
 	with (
 		site.serving(engine),
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "get_match_cond", return_value=""),
 	):
-		frappe.db.sql.return_value = []
-		found = module.registrable_items("Item", txt, "name", 0, 20)
-
-	assert found == []
-	return frappe.db.sql.call_args
+		frappe.db.sql.side_effect = sql
+		return [name for name, _item_name in module.registrable_items("Item", txt, "name", 0, 20)]
 
 
-def test_the_item_search_reads_the_items_the_item_index_finds_again_with_the_text():
-	query, params = search_items("t85").args
-
-	assert params["found"] == ("BELT-T85", "T85")
-	assert "`tabItem`.name IN %(found)s" in query
-	assert like("T85 Treadmill", params["text"]) and not like("Treadmill", params["text"])
+def test_the_item_list_finds_the_code_or_the_name_anywhere_through_the_item_index():
+	assert registrable_names("t85") == ["BELT-T85", "T85"]
+	assert registrable_names("readm") == ["T85"]
 
 
 def test_a_percent_sign_in_the_item_search_is_matched_as_typed():
-	_query, params = search_items("HEX-50%").args
-
-	assert like("HEX-50%", params["text"]) and not like("HEX-500", params["text"])
+	assert registrable_names("HEX-50%") == ["HEX-50%"]
 
 
-@pytest.mark.parametrize(("typed", "built"), [("T8", True), ("T85", False)])
-def test_an_item_search_the_index_does_not_answer_finds_nothing(typed, built):
-	assert search_items(typed, built=built) is None
+@pytest.mark.parametrize("built", [True, False])
+def test_an_item_search_shorter_than_three_characters_finds_no_item(built):
+	assert registrable_names("T8", built=built) == []
+
+
+def test_the_item_list_finds_the_items_in_the_table_when_the_item_index_cannot_answer():
+	assert registrable_names("t85", built=False) == ["BELT-T85", "T85"]
+	assert registrable_names("readm", built=False) == ["T85"]
+	assert registrable_names("HEX-50%", built=False) == ["HEX-50%"]
 
 
 def test_a_new_serial_of_an_item_that_gives_no_warranty_is_refused():

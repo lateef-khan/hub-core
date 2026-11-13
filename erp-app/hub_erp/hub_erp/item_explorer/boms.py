@@ -15,7 +15,7 @@ from frappe.desk.reportview import get_match_cond
 
 from hub_erp.item_explorer.types.bom_version import BomVersion
 from hub_erp.search import engine
-from hub_erp.shared.like import like_contains, like_prefix
+from hub_erp.shared.like import like_prefix
 
 BOM = "BOM"
 ITEM = "Item"
@@ -40,9 +40,8 @@ LIMIT %(page_len)s OFFSET %(start)s
 
 TEXT_CONDITION = """AND (
 		`tabBOM`.name LIKE %(name_start)s
-		OR (`tabBOM`.item IN %(items)s AND (`tabBOM`.item LIKE %(item_text)s OR `tabBOM`.item_name LIKE %(item_text)s))
+		OR `tabBOM`.item IN ({items})
 	)"""
-NAME_CONDITION = "AND `tabBOM`.name LIKE %(name_start)s"
 DAY_CONDITION = "AND CAST(`tabBOM`.creation AS CHAR) LIKE %(day{index})s"
 # A word that is a month or a day of the Created time.
 DAY_WORD = re.compile(r"^\d{4}-\d{1,2}(?:-\d{1,2})?$")
@@ -99,8 +98,8 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 	`is_active` and `is_default`. The user's BOM permissions (User Permissions and the like) apply.
 
 	The words that are a month or a day (`2026-10`) match the start of Created; the rest is one text, found at the
-	start of the BOM's number, or in its Item through the Item rule's index. While the index cannot answer (the text is
-	shorter than three characters, or the index is not built yet), the text finds a BOM by its number only.
+	start of the BOM's number, or in its Item through the Item rule's index; when the index cannot answer, the Item table is
+	read for the text. A text shorter than three characters finds a BOM by its number only.
 	"""
 	params = {"docstatus": SUBMITTED, "start": int(start), "page_len": int(page_len)}
 	conditions = []
@@ -119,11 +118,9 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 
 	text = " ".join(word for word in words if not DAY_WORD.match(word))
 	if text:
-		params["name_start"] = like_prefix(text)
-		items = engine.index_names(ITEM, text, ["name", "item_name"])
-		if items:
-			params.update(items=tuple(items), item_text=like_contains(text))
-		conditions.append(TEXT_CONDITION if items else NAME_CONDITION)
+		items, values = engine.index_names_query(ITEM, text, ["name", "item_name"]).walk()
+		params.update(values, name_start=like_prefix(text))
+		conditions.append(TEXT_CONDITION.format(items=items))
 
 	query = SEARCH_QUERY.format(conditions="\n\t".join(conditions), match_conditions=get_match_cond(BOM))
 	rows = frappe.db.sql(query, params, as_dict=True)

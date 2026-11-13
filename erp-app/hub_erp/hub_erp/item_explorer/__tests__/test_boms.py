@@ -78,7 +78,10 @@ USER_PERMISSIONS = " and (`tabBOM`.`company` in ('Test Company'))"
 
 
 def search(txt, filters=None):
+	site = FakeSite()
+	site.item_search_index(ITEM_INDEX)
 	with (
+		site.serving(engine),
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "get_match_cond", return_value=USER_PERMISSIONS) as match,
 	):
@@ -125,6 +128,7 @@ def found_boms(txt, *, built=True, filters=None):
 	db.execute(
 		"CREATE TABLE `tabBOM` (name, item, item_name, creation, docstatus, is_default, is_active, company)"
 	)
+	db.execute("CREATE TABLE `tabItem` (name)")
 	db.executemany(
 		"INSERT INTO `tabBOM` VALUES (?, ?, ?, ?, 1, 1, 1, ?)",
 		[
@@ -147,6 +151,7 @@ def found_boms(txt, *, built=True, filters=None):
 	# A template: ERPNext's Item Search Index leaves it out.
 	site.add("Item", "F90", item_name="Sole F90 frame", has_variants=1)
 	site.item_search_index(ITEM_INDEX, built=built)
+	db.executemany("INSERT INTO `tabItem` VALUES (?)", [(row["name"],) for row in site.tables["Item"]])
 
 	def sql(query, params, as_dict):
 		names = {}
@@ -192,9 +197,21 @@ def test_a_percent_sign_in_the_text_is_matched_as_typed():
 	assert found_boms("HEX-50%") == ["BOM-HEX-50%-001"]
 
 
-def test_until_the_item_index_is_built_a_bom_is_found_by_its_number_only():
-	assert found_boms("f63", built=False) == []
+def test_a_bom_is_found_by_its_item_in_the_item_table_when_the_item_index_cannot_answer():
+	assert found_boms("ole f6", built=False) == ["BOM-F63-002", "BOM-F63-001"]
+	assert found_boms("f63", built=False) == ["BOM-F63-002", "BOM-F63-001"]
 	assert found_boms("BOM-F63-001", built=False) == ["BOM-F63-001"]
+
+
+def test_a_text_shorter_than_three_characters_finds_a_bom_by_its_number_only():
+	assert found_boms("f6") == []
+	assert found_boms("BO") == [
+		"BOM-F63-002",
+		"BOM-F63-001",
+		"BOM-F90-001",
+		"BOM-HEX-50%-001",
+		"BOM-HEX-500-001",
+	]
 
 
 def test_the_permission_conditions_run_against_the_bom_table_and_keep_its_rows():

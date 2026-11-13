@@ -63,7 +63,7 @@ its read, such as the contractor portal, may read through `get_all` (`ignore_per
 | Caller | What it is |
 | --- | --- |
 | A Link box | `search/link_query.py` `link_query`, through the router (see [One door](#one-door)) when the box names no `query` of its own. It shows the name, the title field and the search fields, and leaves a disabled document out unless the filters hold `include_disabled`, as Frappe's own search does. A box that names its own `query` keeps it and does not use the rule. |
-| The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each asks the Item rule's index with `engine.index_names` (the index's names, and the templates and disabled Items whose code starts with the text, all of them), then reads the Items with its own filters and rights. They hold the names in their own query, so they do not read the table when the index cannot answer. See [Items](#items). |
+| The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each holds `engine.index_names_query` in its own read, a sub-query of the Item names the rule's index finds (and the templates and disabled Items whose code starts with the text), or, when the index cannot answer, the Items whose code or name holds the text, read from the Item table. The database applies the caller's own filters, rights and page to the whole question, so the Item fallback is the engine's alone. See [Items](#items). |
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
 | The Customer list's search box | `service/customer_360.find`: the Customer rule's number and words, a phone number (`customers_by_phone`), and the numbers of the documents that name a customer. |
 
@@ -153,20 +153,21 @@ hold `include_disabled`, as Frappe's own search does. An end-of-life Item is in 
   page is full. The first two read an index; the third reads rows in code order until the page is full, so it is the
   slowest and is reached only when the first two did not fill the page. Templates and disabled Items are found as any other
   Item, and a Link box leaves the disabled ones out as it does for the index.
-  Until the first build is done, the callers that hold the index's names themselves (Item Explorer's Item and Item Name
-  boxes, Register a serial's Item list, the BOM picker and the shop, see the table below) still find only templates and
-  disabled Items, by their code from its start; they do not read the table. The sales and purchase lines' Item boxes keep
-  the system's old search ("contains", the whole table) until then.
+  The callers that build their own query (Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM
+  picker and the shop, see the table below) hold `engine.index_names_query`: a sub-query of the Item names the index finds,
+  or, when it cannot answer, the names of the Items whose fields hold the text. It reads the table inside their own read,
+  with their own filters, order and page, so the fallback is the engine's alone and no list of names cuts a search short.
+  The sales and purchase lines' Item boxes keep the system's old search ("contains", the whole table) until the index is built.
 - **Three characters at least.** The index cannot answer a shorter text, and the table is not read for one either. Item
   Explorer's boxes filter nothing until the third character; the other searches find nothing.
 - **One server.** The index is a file of the server that answers; Hub Core runs one, so every worker reads the same file.
 
 | Search | What it finds |
 | --- | --- |
-| Item Explorer, the boxes under Item and Item Name (`item_explorer/items.py`) | the Items whose code, or name, holds the text: the index's Items, read again with the text in that column, with the page's own filters and the user's rights (`get_list`) |
+| Item Explorer, the boxes under Item and Item Name (`item_explorer/items.py`) | the Items whose code, or name, holds the text: the index's Items read again with the text in that column, or the Item table's when the index cannot answer, with the page's own filters and the user's rights (`get_list`) |
 | Register a serial, the Item list (`service/registration.py` `registrable_items`) | the registrable Items whose code or name holds the text, with the user's Item permissions |
-| The BOM picker (`item_explorer/boms.py` `search_boms`) | a BOM by the start of its number, or by its Item, whose code or name holds the text. A month or a day (`2026-10`) is the start of Created |
-| The shop's search (`shop/search.py`) | the published parts whose code or name holds the text, listed by Webshop with its own filters, ranking, prices and stock, the part with the code typed first. A part is no longer found by its long description |
+| The BOM picker (`item_explorer/boms.py` `search_boms`) | a BOM by the start of its number, or by its Item, whose code or name holds the text (the sub-query is put in the BOM query's SQL with its values bound). A month or a day (`2026-10`) is the start of Created |
+| The shop's search (`shop/search.py`) | the published parts whose code or name holds the text, listed by Webshop with its own filters, ranking, prices and stock, the part with the code typed first. The sub-query is one more filter of Webshop's `ProductQuery` on the Website Item's `item_code` (`shop/found_parts.py`, put there by `shop/listing.py`). A part is no longer found by its long description |
 
 ## Through a linking record
 

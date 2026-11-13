@@ -17,6 +17,9 @@ The rows of the parts are joined in that order, each document once, and the page
 part is asked for no more rows than the page needs, and a part the page is already full of is not asked at all. Only an
 `index` matches the middle of a value: no other index can serve it.
 
+A caller that builds its own query holds the index part as a sub-query (`index_names_query`) in place of a list of names, so
+the fallback of 6 lives only here.
+
 Every read is the caller's own (`frappe.get_list`: role permissions, User Permissions and `permission_query_conditions`),
 with the caller's filters. A part that needs another table's documents (the words in Global Search, the linked documents,
 a linking record) is a sub-query inside that same read, so the database applies the caller's filters, rights and page to
@@ -243,21 +246,27 @@ def names_found(doctype: str, text: str, rule: SearchRule | None = None, *, igno
 	return read(doctype, filters=[condition], fields=["name"], run=False)
 
 
-def index_parts(table, text: str, rule: SearchRule) -> Iterator[tuple[object, str | None]]:
-	"""The parts of the rule's `index` (the caller has checked the fewest characters): the names the index gives, read again
-	with the text, and the documents it leaves out by the start of their name.
+def index_parts(
+	table, text: str, rule: SearchRule, fields: list[str] | None = None
+) -> Iterator[tuple[object, str | None]]:
+	"""The parts of the rule's `index` (the caller has checked the fewest characters) in `fields` (the rule's `index_fields`
+	when none): the names the index gives, read again with the text, and the documents it leaves out by the start of their
+	name. The name is only asked when `fields` holds it.
 
 	With the index's names: the documents whose name starts with the text (the exact name first), then the rest of them that
-	hold the text anywhere in an index field, in name order. A document the index leaves out (`unindexed`) is among the first.
+	hold the text anywhere in a field, in name order. A document the index leaves out (`unindexed`) is among the first.
 
 	When the index cannot answer (it gives None), the table is read for the page only, as ERPNext's own Item box does: the
-	name from its start (the exact name first), each other index field from its start, then the text anywhere in them, in name
+	name from its start (the exact name first), each other field from its start, then the text anywhere in them, in name
 	order."""
-	fields = list(rule.index_fields)
+	fields = list(fields or rule.index_fields)
+	by_name = "name" in fields
 	names = frappe.get_attr(rule.index)(text, fields)
 	starts = number_condition(table, text)
 	if names is None:
-		yield starts, "name asc"
+		if by_name:
+			yield starts, "name asc"
+
 		for field in (field for field in fields if field != "name"):
 			yield table[field].like(like_prefix(text)), f"{field} asc"
 
@@ -265,9 +274,9 @@ def index_parts(table, text: str, rule: SearchRule) -> Iterator[tuple[object, st
 		return
 
 	indexed = table["name"].isin(list(dict.fromkeys(names))) if names else None
-	left_out = left_out_condition(table, rule)
+	left_out = left_out_condition(table, rule) if by_name else None
 	first = [condition for condition in (indexed, left_out) if condition is not None]
-	if first:
+	if first and by_name:
 		yield starts & reduce(or_, first), "name asc"
 	if indexed is not None:
 		yield indexed & contains_condition(table, fields, text), "name asc"
@@ -286,30 +295,24 @@ def contains_condition(table, fields: list[str], text: str):
 	return reduce(or_, [table[field].like(like_contains(text)) for field in fields])
 
 
-def index_names(doctype: str, text: str, fields=None, *, rule: SearchRule | None = None) -> list[str]:
-	"""The names the rule's `index` gives for `text` in `fields` (the rule's `index_fields` when none): every document
-	whose fields hold the text, and maybe a few more, so a caller reads them again with the text. When the name is asked,
-	the documents the index leaves out (`unindexed`) whose name starts with the text are added. Empty when the text is
-	shorter than the rule's fewest characters. When the index cannot answer, it gives none here: a caller that holds the
-	names in its own query (a list of names, or a raw query) is not served by the plain read `find` falls back to.
-	Every caller reads the names again with its own rights, so they are read here with none."""
+def index_names_query(doctype: str, text: str, fields=None, *, rule: SearchRule | None = None):
+	"""The names of the documents of `doctype` that the rule's `index` finds for `text` in `fields` (the rule's `index_fields`
+	when none), as a query for another query to hold (a sub-query, `run=False`): the index's names read again with the text,
+	the documents the index leaves out (`unindexed`) whose name starts with the text, and, when the index cannot answer, the
+	documents whose fields hold the text read from the table (`index_parts`). It finds nothing when the text is shorter than
+	the rule's fewest characters. The documents are read past rights: the caller's own read, that holds this query, applies
+	its own. A caller that writes its own SQL takes the query's `walk()`, the text and the values it binds."""
 	rule = rule or rule_of(doctype)
 	text = str(text or "").strip()
-	if not rule or not rule.index or len(text) < rule.min_chars:
-		return []
+	table = frappe.qb.DocType(doctype)
+	conditions = []
+	if rule and rule.index and len(text) >= rule.min_chars:
+		conditions = [condition for condition, _order in index_parts(table, text, rule, fields)]
 
-	fields = list(fields or rule.index_fields)
-	found = list(frappe.get_attr(rule.index)(text, fields) or [])
-	if rule.unindexed and "name" in fields:
-		found += frappe.get_all(
-			doctype,
-			filters=[[doctype, "name", "like", like_prefix(text)]],
-			or_filters=[[doctype, field, "=", value] for field, value in rule.unindexed],
-			pluck="name",
-			order_by="name asc",
-		)
+	# No document has a blank name, so a text the index finds nothing for finds nothing.
+	condition = reduce(or_, conditions) if conditions else table["name"].isin([""])
 
-	return list(dict.fromkeys(found))
+	return frappe.get_all(doctype, filters=[condition], fields=["name"], run=False)
 
 
 def words_matching(doctype: str, text: str, *, filters=(), limit: int, **read) -> list[tuple[dict, str]]:

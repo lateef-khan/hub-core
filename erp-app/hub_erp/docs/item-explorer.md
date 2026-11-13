@@ -261,7 +261,7 @@ Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Onl
 no name of a company's field is in this app) filters the grid. The server does it (the call sends `filters.columns`,
 `{column: text}`, a moment after the last key): a row stays when its value has the text in it, whatever the case, and a row
 must pass every box. Item and Item Name find the text through the Item rule's index (ERPNext's Item Search Index, see
-[Search](search.md#items)): they filter nothing until the third character, and list no Item until the index is built. The Item box also finds a template or a disabled Item by the start of its code, which the index leaves out. Item and Item Name filter the plain list of Items too; a BOM Item field has a value only on the lines
+[Search](search.md#items)): they filter nothing until the third character, and read the Item table for the text when the index cannot answer. The Item box also finds a template or a disabled Item by the start of its code, which the index leaves out. Item and Item Name filter the plain list of Items too; a BOM Item field has a value only on the lines
 of a BOM, so with text under it and no BOM chosen the grid says to choose a BOM. With a BOM, the matching lines come with
 the lines above them, as with Item Group. A name in `filters.columns` that is not one of those columns is ignored.
 

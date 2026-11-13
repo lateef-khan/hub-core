@@ -12,7 +12,6 @@ from frappe.query_builder.functions import Count  # pyright: ignore[reportAttrib
 from hub_erp.item_explorer.types.item_info import ItemInfo
 from hub_erp.search import engine
 from hub_erp.search.rules import rule_of
-from hub_erp.shared.like import like_contains
 
 ITEM = "Item"
 ITEM_FIELDS = [
@@ -88,8 +87,8 @@ def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) 
 	Item joins the table, so the query is distinct: an Item with several matching rows in the table is listed once.
 
 	A text is found anywhere in its column through the Item rule's index (ERPNext's Item Search Index, docs/search.md),
-	and the Items it gives are read again with the text. A text shorter than the rule's fewest characters filters
-	nothing yet. While the index is not built, a text lists no Item."""
+	and the Items it gives are read again with the text; when the index cannot answer, the Item table is read for the
+	text. A text shorter than the rule's fewest characters filters nothing yet."""
 	filters = []
 	if item_groups is not None:
 		filters.append([ITEM, "item_group", "in", sorted(item_groups)])
@@ -98,9 +97,7 @@ def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) 
 		if len(text) < rule_of(ITEM).min_chars:
 			continue
 
-		# No Item has a blank name, so a text the index finds nothing for lists nothing.
-		filters.append([ITEM, "name", "in", engine.index_names(ITEM, text, [field]) or [""]])
-		filters.append([ITEM, field, "like", like_contains(text)])
+		filters.append(frappe.qb.DocType(ITEM)["name"].isin(engine.index_names_query(ITEM, text, [field])))
 	filters += item_filters
 	return {"filters": filters, "distinct": True}
 
