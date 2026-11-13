@@ -660,7 +660,8 @@ def named_customers(site):
 		("desk@peak.example", ["Peak Fitness Gym"]),
 		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
 		("austin service", ["Austin Mobile Gym Service"]),
-		("best fitness", ["Best Fitness Equipment", "Bestway Fitness"]),
+		# "best" is a MyISAM stopword, so the query asks only "+fitness*": every customer with a word that starts "fitness".
+		("best fitness", ["Austin Fitness", "Best Fitness Equipment", "Bestway Fitness", "Peak Fitness Gym"]),
 	],
 )
 def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(
