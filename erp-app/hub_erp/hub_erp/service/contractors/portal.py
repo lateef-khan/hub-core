@@ -26,11 +26,11 @@ sets on the visit's form, `offers.record_booking`) and the Task's Contractor is 
 A Completed job is an approved one.
 """
 
+from dataclasses import replace
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, strip_html_tags, today
-
-from dataclasses import replace
 
 from hub_erp.geolocation.geocoding.points import points_of
 from hub_erp.search import engine
