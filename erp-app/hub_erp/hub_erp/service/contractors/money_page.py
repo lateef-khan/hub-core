@@ -9,8 +9,7 @@ Hub Core) and takes the first rule that matches. A Hub Core rule for the same ad
 renderer (the `page_renderer` hook) is asked before Frappe's own renderers, so it can answer for an address its route rules
 already resolved. It is also asked for every address, so it checks the address first and reads the database only for these.
 
-Who is answered is `money_viewer.sees_the_rows`: whoever holds the role of the rows, a Supplier user or a desk user, and a
-contractor user who lacks it. A person who is shown neither row (a Customer, a guest) is not answered here: ERPNext's own list and
+Who is answered is `money_viewer.sees_the_rows`: whoever holds the role of the rows, a Supplier user or a desk user. A person who is shown neither row (a Customer, a guest) is not answered here: ERPNext's own list and
 page serve them as before, a guest with ERPNext's sign-in. The pages show each person the records ERPNext's own page showed them
 (`money.py`).
 """

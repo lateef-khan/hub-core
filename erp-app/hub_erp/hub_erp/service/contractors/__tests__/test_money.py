@@ -2,7 +2,7 @@
 """The Purchase Orders and Purchase Invoices of the people ERPNext's portal shows the two rows to. The rights are the point:
 each call is tried as a person who is shown neither row, as a Supplier user (contractor or not) asking for another
 company's money, as that user with their own, and as a desk user, on a small fake database. ERPNext's own functions
-(`get_parents_for_user`, `has_website_permission`) are the only things faked by name; the real ones run in the release
+(`get_parents_for_user`, `has_website_permission`, `is_website_user`) are the only things faked by name; the real ones run in the release
 prod-copy test."""
 
 from datetime import date
@@ -259,6 +259,8 @@ def site():
 				name="PE-1",
 				docstatus=1,
 				payment_type="Pay",
+				party_type="Supplier",
+				party="Acme Repair",
 				posting_date=date.fromisoformat("2026-10-30"),
 				reference_no="10233",
 				paid_amount=375,
@@ -267,6 +269,8 @@ def site():
 				name="PE-2",
 				docstatus=0,
 				payment_type="Pay",
+				party_type="Supplier",
+				party="Acme Repair",
 				posting_date=date.fromisoformat("2026-11-01"),
 				reference_no="99999",
 				paid_amount=60,
@@ -328,6 +332,10 @@ def site():
 			)
 		if limit_page_length is not None:
 			rows = rows[limit_start : limit_start + limit_page_length]
+		if fields and isinstance(fields[0], dict):
+			# An aggregate field, `{"SUM": field, "as": alias}`: one row, None when no row matched, as SQL's SUM gives.
+			((_function, field), (_as, alias)) = fields[0].items()
+			return [Row({alias: sum(row[field] for row in rows) if rows else None})]
 		if pluck:
 			return [row[pluck] for row in rows]
 		if as_list:
@@ -360,6 +368,10 @@ def site():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(money_viewer, "frappe") as session,
 		mock.patch.object(money_viewer, "_", side_effect=lambda text: text),
+		# ERPNext's own rule: a website user is a user whose type is Website User.
+		mock.patch.object(
+			money_viewer, "is_website_user", side_effect=lambda: who.user_type == "Website User"
+		),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
 		mock.patch.object(module, "today", return_value="2026-11-06"),
@@ -385,7 +397,6 @@ def site():
 		session.throw.side_effect = throw
 		session.session.user = who.user
 		session.get_roles.side_effect = lambda user=None: who.roles
-		session.db.get_value.side_effect = lambda doctype, name, field: who.user_type
 		yield SimpleNamespace(
 			frappe=frappe,
 			tables=tables,
@@ -834,11 +845,24 @@ def test_a_supplier_user_who_is_no_contractor_is_refused_another_suppliers_order
 		module.get_invoice("PINV-2")
 
 
-def test_a_contractor_user_without_the_supplier_role_still_reads_their_contractors_money(site):
-	"""They were answered before the pages were opened to every Supplier user, so they stay answered."""
-	site.who.roles = []
+# A Supplier user whose Supplier is no longer a contractor
 
-	assert names(module.my_orders()["orders"]) == ["PO-1"]
+
+def test_a_supplier_the_office_took_out_of_the_contractors_shows_its_money_but_no_job(site):
+	"""Acme Repair was disabled or moved out of the contractor group: its orders and invoices stay ERPNext's, its jobs are
+	Hub Core's and are no longer shown or found."""
+	site.companies.return_value = []
+
+	assert [(row["name"], row["job"]) for row in module.my_orders()["orders"]] == [("PO-1", None)]
+	assert [(row["name"], row["job"]) for row in module.my_invoices("paid")["invoices"]] == [
+		("PINV-1", None),
+		("PINV-7", None),
+	]
+	assert module.get_order("PO-2")["job"] is None
+	assert module.get_invoice("PINV-1")["job"] is None
+	assert names(module.my_orders(search="dana")["orders"]) == []
+	assert names(module.my_orders(search="T1")["orders"]) == []
+	assert names(module.my_invoices("all", search="ann cole")["invoices"]) == []
 
 
 # A desk user
@@ -900,6 +924,33 @@ def test_a_desk_user_on_no_suppliers_portal_users_is_refused_one_order_and_one_i
 		module.get_order("PO-1")
 	with pytest.raises(Denied, match="This invoice is not yours."):
 		module.get_invoice("PINV-2")
+
+
+def test_a_desk_user_reads_the_payments_of_every_invoice_their_rights_allow(desk_user):
+	"""PE-1 pays 145 on PINV-1, 50 on PINV-6 and 180 on Bolt's PINV-5, and a desk user may read all three."""
+	desk_user.parents[:] = ["Acme Repair"]
+
+	assert module.invoice_totals()["paid_last_30_days"] == 375
+	assert [payment["payment"] for payment in module.get_invoice("PINV-1")["payments"]] == ["PE-1"]
+
+
+def test_a_desk_user_is_not_shown_a_payment_their_rights_hide(desk_user):
+	"""ERPNext's desk refuses them the Payment Entry, so its date, check no. and amount are not shown."""
+	desk_user.parents[:] = ["Acme Repair"]
+	desk_user.hidden.add("PE-1")
+
+	row = next(row for row in module.my_invoices("paid")["invoices"] if row["name"] == "PINV-1")
+
+	assert (row["paid_on"], row["check_no"]) == (None, None)
+	assert module.get_invoice("PINV-1")["payments"] == []
+	assert module.invoice_totals()["paid_last_30_days"] == 0
+
+
+def test_a_user_of_a_custom_user_type_reads_by_their_own_rights_as_erpnexts_own_list_does(desk_user):
+	"""ERPNext reads by Portal Users only for a Website User; any other user type reads by its rights."""
+	desk_user.who.user_type = "Field Office"
+
+	assert sorted(names(module.my_orders()["orders"])) == ["PO-1", "PO-3"]
 
 
 def test_a_desk_user_who_is_on_a_suppliers_portal_users_reads_that_suppliers_order_page(desk_user):

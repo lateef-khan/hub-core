@@ -9,7 +9,7 @@ from unittest import mock
 import pytest
 
 from hub_erp import hooks
-from hub_erp.service.contractors import contractor_user, money_viewer
+from hub_erp.service.contractors import money_viewer
 from hub_erp.service.contractors import money_page as module
 
 PAGES = [
@@ -26,14 +26,11 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(money_viewer, "frappe") as session,
-		mock.patch.object(contractor_user, "contractors_of", return_value=[]) as contractors,
 	):
 		frappe.local = SimpleNamespace(path="purchase-orders")
 		session.session.user = "sam@acme.example"
 		session.get_roles.return_value = ["Supplier"]
-		yield SimpleNamespace(
-			session=session, contractors=contractors, at=lambda path: setattr(frappe.local, "path", path)
-		)
+		yield SimpleNamespace(session=session, at=lambda path: setattr(frappe.local, "path", path))
 
 
 def renderer(endpoint="Purchase Order", status=None):
@@ -58,14 +55,6 @@ def test_it_leaves_every_other_address_to_frappe(site, path):
 
 	assert renderer().can_render() is False
 	site.session.get_roles.assert_not_called()
-	site.contractors.assert_not_called()
-
-
-def test_a_contractor_user_without_the_supplier_role_gets_the_pages_as_before(site):
-	site.session.get_roles.return_value = ["Customer"]
-	site.contractors.return_value = ["Acme Repair"]
-
-	assert renderer().can_render() is True
 
 
 def test_a_person_who_is_shown_neither_row_keeps_erpnexts_own_pages(site):

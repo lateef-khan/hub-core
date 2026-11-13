@@ -5,17 +5,15 @@ ERPNext's two rows carry the role Supplier (its portal menu, `standard_portal_me
 who holds the role. That is a Supplier user, contractor or not, and a desk user who holds the role (an Administrator holds
 every role). A guest is shown neither row and signs in first, as ERPNext's own pages ask.
 
-A contractor user is answered too when they lack the role: the pages answered them before they were opened to the role, so
-the office's work is not undone by a missing role.
-
-A desk user's lists are read by their own rights, as ERPNext's own list reads them (`is_desk_user`); every other person's are
-the documents of the Suppliers whose Portal Users hold them.
+A desk user's lists are read by their own rights, as ERPNext's own list reads them (`is_desk_user`, ERPNext's own
+`is_website_user` turned round); every other person's are the documents of the Suppliers whose Portal Users hold them.
 """
 
 import frappe
+from erpnext.controllers.website_list_for_contact import is_website_user
 from frappe import _
 
-from hub_erp.service.contractors.contractor_user import DESK_USER, GUEST, USER, is_contractor_user
+from hub_erp.service.contractors.contractor_user import GUEST
 
 # The role on ERPNext's Purchase Orders and Purchase Invoices rows.
 SUPPLIER_ROLE = "Supplier"
@@ -26,11 +24,11 @@ def sees_the_rows() -> bool:
 	if user == GUEST:
 		return False
 
-	return SUPPLIER_ROLE in frappe.get_roles(user) or is_contractor_user(user)
+	return SUPPLIER_ROLE in frappe.get_roles(user)
 
 
 def is_desk_user() -> bool:
-	return frappe.db.get_value(USER, frappe.session.user, "user_type") == DESK_USER
+	return not is_website_user()
 
 
 def not_for_you_message() -> str:
