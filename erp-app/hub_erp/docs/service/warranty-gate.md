@@ -12,7 +12,7 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   Covered changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
   closes the claim) is not stopped by coverage that ended later. Unticking is always allowed.
 - **The override.** Support Settings, section "Warranty and Service", has **Warranty Approver Role** (`warranty_approver_role`,
-  Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
+  Link Role; empty: the `warranty_approver` row of the [role choices](../access.md#role-choices), default Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
   role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
   covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
   read-only, set only by the server). It does not make the visit time free (see "The visit time" below). A line another person
@@ -45,7 +45,7 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   same rule as a part line (its component lists it, or the unlisted-parts component covers it, or a whole-unit coverage does). The
   Coverage Override does not change it. To give more time free, a person unticks **Billable** on the Timesheet's time rows (ERPNext's
   own field); the default is set once per new row, so that choice stays. With no Labor Item in Support Settings the time is billable.
-- **Who approves.** The Warranty Approver Role of Support Settings, default Maintenance Manager (ERPNext's role for Warranty Claims and visits; it gives no right on manufacturing). A company that wants another approver role names it in Support Settings, and makes the Role Profile of its own that holds it (see [Rights by screen](rights-by-screen.md)).
+- **Who approves.** The Warranty Approver Role of Support Settings; empty, the `warranty_approver` row, default Maintenance Manager (ERPNext's role for Warranty Claims and visits; it gives no right on manufacturing). A company that wants another approver role names it in Support Settings, or for every site in its app's `warranty_approver` row, and makes the Role Profile of its own that holds it (see [Rights by screen](rights-by-screen.md)).
 - What the override does not do: it does not tick the lines, it does not cover lines added after the approver's save, and it does
   not make the visit time free. The
   approver ticks each line to give free. Payment for the lines that

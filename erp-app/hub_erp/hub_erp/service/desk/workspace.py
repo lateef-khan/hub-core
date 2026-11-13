@@ -2,8 +2,10 @@
 """The Service Desk: the Workspace a service agent lands on, with the Number Cards, quick lists and shortcuts on it.
 
 It is a public Workspace of Quality Management, shown to the roles that work cases and claims, and it is the home
-page of the ERPNext role `Support Team`. `apply.py` makes it once, so a company that moves a card or deletes the
-Workspace is not put back.
+page of the roles that answer cases. Both role lists are rows of the role choices table (`access/choices.py`):
+`service_desk` (default `Support Team` and `Maintenance User`) and `service_desk_home` (default `Support Team`).
+`apply.py` makes the Workspace once, so a company that moves a card or deletes the Workspace is not put back, and a
+later change of the `service_desk` row does not reach a site that has the Workspace already.
 """
 
 import json
@@ -11,6 +13,7 @@ from typing import NamedTuple
 
 import frappe
 
+from hub_erp.access.choices import SERVICE_DESK, SERVICE_DESK_HOME, roles_for
 from hub_erp.service.agent_access.rights import USER as AGENT_USER
 
 MODULE = "Hub ERP"
@@ -21,9 +24,6 @@ WORKSPACE_MODULE = "Quality Management"
 WORKSPACE = "Service Desk"
 # `/desk/<slug of the Workspace>`. Frappe sends a user whose role has a home page here after sign-in.
 HOME_PAGE = "desk/service-desk"
-HOME_ROLE = "Support Team"
-# The roles that see the Workspace. ERPNext's `Support Team` works Issues, `Maintenance User` works Warranty Claims.
-ROLES = ("Support Team", "Maintenance User")
 
 OPEN_CASE = ["Open", "Replied"]
 OPEN_CLAIM = ["Open", "Work In Progress"]
@@ -138,15 +138,19 @@ SHORTCUTS = (
 )
 
 
-def make_workspace_and_cards() -> list[str]:
-	"""Makes the cards and the Workspace that the site lacks, and gives `Support Team` the Workspace as its home
-	page when it has none. Returns what it made."""
+def desk_roles() -> list[str]:
+	"""The roles of the `service_desk` row that the site has."""
+	return [role for role in roles_for(SERVICE_DESK) if frappe.db.exists("Role", role)]
+
+
+def make_workspace_and_cards(roles: list[str]) -> list[str]:
+	"""Makes the cards and the Workspace, shown to `roles`, that the site lacks, and gives each `service_desk_home` role
+	the Workspace as its home page when it has none. Returns what it made."""
 	made = [f"Number Card {card.label}" for card in CARDS if make_card(card)]
 	if not frappe.db.exists("Workspace", WORKSPACE):
-		make_workspace()
+		make_workspace(roles)
 		made.append(f"Workspace {WORKSPACE}")
-	if set_home_page():
-		made.append(f"home page of {HOME_ROLE}")
+	made += [f"home page of {role}" for role in roles_for(SERVICE_DESK_HOME) if set_home_page(role)]
 	return made
 
 
@@ -169,7 +173,7 @@ def make_card(card: Card) -> bool:
 	return True
 
 
-def make_workspace() -> None:
+def make_workspace(roles: list[str]) -> None:
 	frappe.get_doc(
 		{
 			"doctype": "Workspace",
@@ -181,7 +185,7 @@ def make_workspace() -> None:
 			"is_hidden": 0,
 			"icon": "headset",
 			"content": json.dumps(content()),
-			"roles": [{"role": role} for role in ROLES],
+			"roles": [{"role": role} for role in roles],
 			"number_cards": [{"number_card_name": card.label, "label": card.label} for card in CARDS],
 			"quick_lists": list(QUICK_LISTS),
 			"shortcuts": list(SHORTCUTS),
@@ -218,9 +222,9 @@ def header(text: str, size: str) -> dict:
 	return {"id": f"header-{text}", "type": "header", "data": {"text": html, "col": 12}}
 
 
-def set_home_page() -> bool:
-	"""Sets the Workspace as the home page of `Support Team`, unless the role already has one. Returns True when it set it."""
-	if not frappe.db.exists("Role", HOME_ROLE) or frappe.db.get_value("Role", HOME_ROLE, "home_page"):
+def set_home_page(role: str) -> bool:
+	"""Sets the Workspace as the home page of `role`, unless the role already has one. Returns True when it set it."""
+	if not frappe.db.exists("Role", role) or frappe.db.get_value("Role", role, "home_page"):
 		return False
-	frappe.db.set_value("Role", HOME_ROLE, "home_page", HOME_PAGE)
+	frappe.db.set_value("Role", role, "home_page", HOME_PAGE)
 	return True

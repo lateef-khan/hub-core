@@ -1,12 +1,16 @@
 # License: MIT
 """The "Field Service" row of ERPNext's portal menu (the sidebar of `/portal`) shows to the people who use the page, and the
-app drawer's Portal tile shows to the same people, so a person with the tile always finds the row."""
+app drawer's Portal tile shows to the same people, so a person with the tile always finds the row. A technician is a person
+with a role of the table's `field_service` row (docs/access.md); a contractor user has the role Supplier."""
 
+import importlib
 from unittest import mock
 
 import pytest
 
 from hub_erp import hooks
+from hub_erp.access import choices
+from hub_erp.access.types.role_choice import RoleChoice
 from hub_erp.navigation import portal_menu
 from hub_erp.service import field_service
 
@@ -38,17 +42,37 @@ class Context(dict):
 		self[name] = value
 
 
-def _field_service_rows(roles):
-	"""The rows the sidebar of a portal page shows: Frappe builds the menu from the roles, then runs the `update_website_context`
-	hooks on the page's context (frappe/website/page_renderers/base_template_page.py), which is where the page gets its final say."""
+def _signed_in(roles, company_rows=()):
+	"""The signed-in person has these roles, and the company app hands in these role choices."""
+	return mock.patch.multiple(
+		choices,
+		hook_functions=mock.Mock(return_value=[lambda: list(company_rows)]),
+		frappe=mock.Mock(
+			local=mock.Mock(**{choices.REQUEST_KEY: None}), get_roles=mock.Mock(return_value=list(roles))
+		),
+	)
+
+
+def _run_website_hooks(context):
+	"""Frappe builds the menu from the roles, then runs the `update_website_context` hooks on the page's context in their
+	order in hooks.py (frappe/website/page_renderers/base_template_page.py), which is where the page gets its final say.
+	The map tiles' hook writes the page's boot, which this context has not got."""
+	for path in hooks.update_website_context:
+		module, _, name = path.rpartition(".")
+		if module != "hub_erp.maps.tiles":
+			getattr(importlib.import_module(module), name)(context)
+
+
+def _field_service_rows(roles, company_rows=()):
 	context = Context(sidebar_items=_menu_for(roles))
-	portal_menu.update_website_context(context)
+	with _signed_in(roles, company_rows):
+		_run_website_hooks(context)
 
 	return [row for row in context.sidebar_items if row["route"] == FIELD_SERVICE_ROUTE]
 
 
-def _tile_shows_for(roles):
-	with mock.patch.object(field_service, "frappe") as frappe:
+def _tile_shows_for(roles, company_rows=()):
+	with _signed_in(roles, company_rows), mock.patch.object(field_service, "frappe") as frappe:
 		frappe.get_hooks.side_effect = lambda name: HOOKS.get(name, [])
 		frappe.get_roles.return_value = list(roles)
 
@@ -83,6 +107,44 @@ def test_the_portal_menu_has_one_field_service_row_for_those_who_use_the_page(ro
 def test_neither_the_row_nor_the_tile_shows_to_anyone_else(roles):
 	assert _field_service_rows(roles) == []
 	assert _tile_shows_for(roles) is False
+
+
+def test_a_company_apps_field_service_role_gets_the_row_and_the_tile_in_place_of_projects_user():
+	row = RoleChoice("field_service", ("Acme Field Service",))
+
+	assert [r["title"] for r in _field_service_rows(("Acme Field Service",), [row])] == ["Field Service"]
+	assert _tile_shows_for(("Acme Field Service",), [row]) is True
+	assert _field_service_rows(TECHNICIAN_ROLES, [row]) == []
+	assert _tile_shows_for(TECHNICIAN_ROLES, [row]) is False
+
+
+def test_a_technicians_row_comes_after_their_other_rows_and_frappes_cached_menu_is_left_as_it_was():
+	orders = {"title": "Orders", "route": "/orders"}
+	cached = [orders]
+	context = Context(sidebar_items=cached)
+	with _signed_in(TECHNICIAN_ROLES):
+		field_service.add_field_service_row(context)
+
+	assert [row["title"] for row in context.sidebar_items] == ["Orders", "Field Service"]
+	assert cached == [orders]
+
+
+@pytest.mark.parametrize(
+	"context",
+	[
+		pytest.param(Context(), id="a page with no sidebar"),
+		pytest.param(
+			Context(website_sidebar="Help", sidebar_items=[{"title": "FAQ", "route": "/faq"}]),
+			id="a page with a Website Sidebar of its own",
+		),
+	],
+)
+def test_a_page_whose_sidebar_is_not_the_portal_menu_gets_no_row(context):
+	before = dict(context)
+	with _signed_in(TECHNICIAN_ROLES):
+		field_service.add_field_service_row(context)
+
+	assert context == before
 
 
 def test_the_hook_keeps_the_first_row_of_every_repeated_route_and_leaves_the_rest_in_order():

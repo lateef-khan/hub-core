@@ -31,8 +31,9 @@ The agent has no API key. Someone who may use it makes one in the user's form (*
 **Review Workflows.** A record that cannot be submitted has no Submit to refuse, so Warranty Claim and Task get
 a Workflow ("Warranty Claim Review", "Task Review"):
 
-- The agent's new record starts in **Proposed**. Only a person's role moves it on: Maintenance User or Support
-  Team for a claim (to **Open**), Projects User for a Task (to **Scheduled**). The agent has none of them.
+- The agent's new record starts in **Proposed**. Only a person's role moves it on: the roles of the `claim_reviewers` row for a claim (to **Open**;
+  default Maintenance User and Support Team), the roles of the `visit_reviewers` row for a Task (to **Scheduled**; default
+  Projects User). The rows are [role choices](access.md#role-choices). The agent has none of them.
 - A record a person makes starts accepted, Open or Scheduled: only the agent's drafts wait for review. Frappe
   puts every new record in the first state and refuses any other, so the `after_insert` hook
   (`workflows.start_accepted`) moves it right after the insert. A user with the role `Hub Agent` counts as the
@@ -50,7 +51,8 @@ a Workflow ("Warranty Claim Review", "Task Review"):
   reads "Proposed".
 - A record that was there before the Workflow starts in the accepted state, not in Proposed.
 - The Workflows are setup data: made once for a DocType that has none, and not put back after a company
-  changes them. A DocType that already has a Workflow keeps it, and the agent is then only as limited as that
+  changes them. They read the company app's [role choices](access.md#role-choices), which install after hub_erp, so
+  site setup (`site_setup/run.py`) or a migrate makes them, not the install. A later change of a reviewers row does not reach a Workflow made already. A DocType that already has a Workflow keeps it, and the agent is then only as limited as that
   Workflow makes it. Support Team has no right on Warranty Claim in ERPNext, so a company grants it before
   its users can accept claims.
 

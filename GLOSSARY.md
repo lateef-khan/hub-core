@@ -66,6 +66,10 @@ _Avoid_: user, principal, account
 A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions and says which ERP roles give them (ADR 0011).
 _Avoid_: role, scope, claim
 
+**Role choice**:
+The ERP roles one Hub Core screen or action uses, such as the roles that open Field Service. Hub Core gives a default, and the Implementation names its own (ADR 0021).
+_Avoid_: role mapping, role setting
+
 **Linked user**:
 A Desk user or a Linked app's user that is recorded against a Person by its id in that app.
 _Avoid_: matched user, mapped account

@@ -55,7 +55,7 @@ These do not work: an SQL function as a string (`"count(name)"`: Frappe asks for
 
 With **Submit only through the Workflow** ticked on the Sales Order Workflow, ERPNext's **Update Items** on a submitted
 order may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under
-Warranty, unless the user holds Support Settings' Warranty Approver Role (default Maintenance Manager). A free line
+Warranty, unless the user holds Support Settings' Warranty Approver Role (empty: the `warranty_approver` row of the [role choices](access.md#role-choices), default Maintenance Manager). A free line
 cannot be added after submit at all. A submitted order cannot go back to its approval state, so this is the approval
 again ([Service: the warranty gate](service/warranty-gate.md)).
 

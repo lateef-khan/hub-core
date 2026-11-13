@@ -182,10 +182,12 @@ if not _frappe_is_installed():
 
 @pytest.fixture(autouse=True)
 def _a_request_of_its_own():
-	"""Each test is a request of its own, as each call is on a site: the search rules one request gathers
-	(`hub_erp.search.rules`) are not seen by the next."""
+	"""Each test is a request of its own, as each call is on a site: the search rules and the role choices one request
+	gathers (`hub_erp.search.rules`, `hub_erp.access.choices`) are not seen by the next."""
 	import frappe
 
+	from hub_erp.access import choices
 	from hub_erp.search import rules
 
 	setattr(frappe.local, rules.REQUEST_KEY, None)
+	setattr(frappe.local, choices.REQUEST_KEY, None)

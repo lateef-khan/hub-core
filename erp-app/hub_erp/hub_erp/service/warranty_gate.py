@@ -8,8 +8,8 @@ says so with a reason.
   component the line is not covered. Else the save is refused with the reason in words. A line is checked when it is new
   or its Item, Action or Covered changes, and every line when the claim's unit, Issue Date or override changes; so a save
   that changes none of them (a delivery that closes the claim) is not stopped by coverage that ended later.
-- **The override.** The role in Support Settings' Warranty Approver Role (default Maintenance Manager) ticks Coverage
-  Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
+- **The override.** The role in Support Settings' Warranty Approver Role (empty: the `warranty_approver` row of
+  `access/choices.py`, default Maintenance Manager) ticks Coverage Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
   Override Covered, which only the server sets). It does not make the visit time free (`labor_covered`). A line
   that another person ticks or adds later, or whose Qty another person raises, is checked as above, and so is every one
   when another person changes the claim's unit or Issue Date; the approver covers them by saving again. The fields are at

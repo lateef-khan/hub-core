@@ -1,8 +1,10 @@
 # License: MIT
 """Who sees and who changes a Warranty Claim's Coverage Override (its fields are at permlevel 1, `custom_fields.py`).
 
-- The Warranty Approver Role of Support Settings (default Maintenance Manager) reads and writes them.
-- Maintenance User (the people who work claims) and the AI agent's role read them, so they see why a line is free.
+- The Warranty Approver Role of Support Settings (default: the table's `warranty_approver` row, `access/choices.py`) reads
+  and writes them.
+- The roles of the table's `override_readers` row (default Maintenance User, the people who work claims) and the AI
+  agent's role read them, so they see why a line is free.
 
 Each right is setup data, given once per role (the site default `GRANTED`): a company that takes one away in Role
 Permissions Manager keeps it taken away. A new approver role named in Support Settings gets its rights when the settings
@@ -13,12 +15,12 @@ before; the gate itself asks for the role in the setting (`warranty_gate.py`).
 import frappe
 from frappe.permissions import add_permission
 
+from hub_erp.access.choices import OVERRIDE_READERS, roles_for
 from hub_erp.service import settings
 from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.service.custom_fields import OVERRIDE_PERMLEVEL
 
 WARRANTY_CLAIM = "Warranty Claim"
-READERS = ("Maintenance User", AGENT_ROLE)
 READ = ("read",)
 READ_AND_WRITE = ("read", "write")
 # A site default: the rights given so far, one "<role>:<rights>" per line.
@@ -29,7 +31,8 @@ def apply_override_rights() -> list[str]:
 	"""Gives each role its rights on the override fields, once. Returns the roles it changed."""
 	if not frappe.db.exists("DocType", WARRANTY_CLAIM):
 		return []
-	wanted = dict.fromkeys(READERS, READ) | {settings.approver_role(): READ_AND_WRITE}
+	readers = (*roles_for(OVERRIDE_READERS), AGENT_ROLE)
+	wanted = dict.fromkeys(readers, READ) | {settings.approver_role(): READ_AND_WRITE}
 	granted = set(filter(None, (frappe.db.get_default(GRANTED) or "").split("\n")))
 	changed = []
 	for role, rights in wanted.items():
