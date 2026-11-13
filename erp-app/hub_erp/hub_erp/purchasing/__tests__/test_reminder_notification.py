@@ -36,6 +36,8 @@ def site():
 		frappe.get_doc.side_effect = site.get_doc
 		frappe.db.get_default.side_effect = site.defaults.get
 		frappe.db.set_default.side_effect = site.defaults.__setitem__
+		frappe.flags.in_install = False
+		site.flags = frappe.flags
 		yield site
 
 
@@ -78,4 +80,15 @@ def test_a_site_without_the_buyers_role_waits_for_the_next_run(site):
 	assert module.apply_reminder_notification() == []
 	assert site.notifications == {}
 	site.roles.add("Purchase User")
+	assert module.apply_reminder_notification() == ["Draft Purchase Orders Ready"]
+
+
+def test_nothing_is_made_while_hub_erp_installs_and_the_next_run_makes_it(site):
+	site.flags.in_install = "hub_erp"
+
+	assert module.apply_reminder_notification() == []
+	assert site.notifications == {}
+
+	site.flags.in_install = False
+
 	assert module.apply_reminder_notification() == ["Draft Purchase Orders Ready"]

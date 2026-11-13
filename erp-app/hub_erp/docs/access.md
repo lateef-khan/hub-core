@@ -11,7 +11,7 @@ Each default is the role name Hub Core's code used before the table, so a site w
 | Key | Default | Used by | When a row change reaches a site |
 | --- | --- | --- | --- |
 | `service_desk` | Support Team, Maintenance User | The roles that see the Service Desk Workspace (`service/desk/workspace.py`) | Made once: only when the site has no Service Desk Workspace yet |
-| `service_desk_home` | Support Team | Each role gets the Service Desk as its home page, when it has no home page (`service/desk/workspace.py`) | Each migrate, only for a role with no home page |
+| `service_desk_home` | Support Team | Each role gets the Service Desk as its home page, when it has no home page (`service/desk/workspace.py`) | Made once, with the Service Desk Workspace (the site default `hub_erp_service_desk_made`), only for a role with no home page |
 | `claim_reviewers` | Maintenance User, Support Team | The roles that edit and accept a Warranty Claim in the "Warranty Claim Review" Workflow (`service/agent_access/workflows.py`) | Made once: only when Warranty Claim has no Workflow yet |
 | `visit_reviewers` | Projects User | The same, for a Task in the "Task Review" Workflow | Made once: only when Task has no Workflow yet |
 | `override_readers` | Maintenance User | The roles that read a claim's Coverage Override fields (`service/override_rights.py`). The Hub Agent role reads them too; it is Hub Core's own and not in the row | Each migrate, once for each role (the site default `hub_erp_override_rights_granted`). A right once given stays |
@@ -40,21 +40,28 @@ def role_choices():
 - A row whose key Hub Core does not know, a row with no role, and a `warranty_approver` row with two roles stop with a
   `SetupError` that names the key, so a typo does not do nothing in silence.
 - The rows are read once a request.
-- Hub Core makes none of these roles. A row that names a role the site lacks is skipped where a record is made (a
-  Workflow, the Notification), and matches nobody where a person is checked.
+- Hub Core makes none of these roles. A row that names a role the site lacks is skipped where a record is made (the
+  Workspace, a Workflow, the Notification), and matches nobody where a person is checked. A record none of whose roles
+  the site has is not made: a later run makes it, once a role is there.
 
 ## Read at once, or made once
 
 A row read at once (`field_service`, `warranty_approver`, `outage_alerts`) follows a row change at the next request.
 
-A row that feeds a record Hub Core makes once (`service_desk`, `claim_reviewers`, `visit_reviewers`,
-`draft_po_recipients`) is read only when the record is made. The record is then the site's: staff change it in Desk (the
+A row that feeds a record Hub Core makes once (`service_desk`, `service_desk_home`, `claim_reviewers`,
+`visit_reviewers`, `draft_po_recipients`) is read only when the record is made. The record is then the site's: staff change it in Desk (the
 Workspace, the Workflow, the Notification), and no migrate puts it back. So a row change after that does not reach a site
 that has the record. The code is the record of what a new site gets; to bring an existing site in line, run a script of
 your own against that site once. Hub Core ships no migration code for it.
 
-`service_desk_home` and `override_readers` are read on each migrate, but each writes only what is missing (a home page
-for a role with none, a right not given yet). A role taken out of the row keeps what it got.
+A made-once record is not made while hub_erp installs. The company app needs hub_erp (`required_apps`), so it installs
+after hub_erp, and its rows are not there yet. The Notification is made by site setup (`hub_erp.site_setup.run.run`),
+which runs after every app is installed. The Workspace and the Workflows are made by the first `bench migrate` after
+that. The company's `site.sh` runs no migrate: the compose `migrate` service runs it on the next start of the stack
+(`just erpnext up` or `prod-up`), or a release's `prod-update` does.
+
+`override_readers` is read on each migrate, but writes only what is missing (a right not given yet). A role taken out of
+the row keeps what it got.
 
 ## Not in the table
 

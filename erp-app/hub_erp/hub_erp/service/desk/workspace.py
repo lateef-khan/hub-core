@@ -138,12 +138,17 @@ SHORTCUTS = (
 )
 
 
-def make_workspace_and_cards() -> list[str]:
-	"""Makes the cards and the Workspace that the site lacks, and gives each `service_desk_home` role the Workspace as
-	its home page when it has none. Returns what it made."""
+def desk_roles() -> list[str]:
+	"""The roles of the `service_desk` row that the site has."""
+	return [role for role in roles_for(SERVICE_DESK) if frappe.db.exists("Role", role)]
+
+
+def make_workspace_and_cards(roles: list[str]) -> list[str]:
+	"""Makes the cards and the Workspace, shown to `roles`, that the site lacks, and gives each `service_desk_home` role
+	the Workspace as its home page when it has none. Returns what it made."""
 	made = [f"Number Card {card.label}" for card in CARDS if make_card(card)]
 	if not frappe.db.exists("Workspace", WORKSPACE):
-		make_workspace()
+		make_workspace(roles)
 		made.append(f"Workspace {WORKSPACE}")
 	made += [f"home page of {role}" for role in roles_for(SERVICE_DESK_HOME) if set_home_page(role)]
 	return made
@@ -168,7 +173,7 @@ def make_card(card: Card) -> bool:
 	return True
 
 
-def make_workspace() -> None:
+def make_workspace(roles: list[str]) -> None:
 	frappe.get_doc(
 		{
 			"doctype": "Workspace",
@@ -180,7 +185,7 @@ def make_workspace() -> None:
 			"is_hidden": 0,
 			"icon": "headset",
 			"content": json.dumps(content()),
-			"roles": [{"role": role} for role in roles_for(SERVICE_DESK)],
+			"roles": [{"role": role} for role in roles],
 			"number_cards": [{"number_card_name": card.label, "label": card.label} for card in CARDS],
 			"quick_lists": list(QUICK_LISTS),
 			"shortcuts": list(SHORTCUTS),

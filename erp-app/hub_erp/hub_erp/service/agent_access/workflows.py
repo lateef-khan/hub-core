@@ -19,6 +19,8 @@ not override the status either (`override_status`), so a list and a form show th
 The Workflows are setup data, made once for a DocType that has none. A company changes them in the Workflow
 form, and a second run does not put them back. One that already has a Workflow of its own keeps it. The reviewers are
 rows of the role choices table (`access/choices.py`): a later change of a row does not reach a Workflow made already.
+A Workflow is made on a migrate, not while hub_erp installs: the company app that replaces the rows installs after
+hub_erp. A reviewers' role the site lacks gets no row; a Workflow none of whose roles is there waits for a later run.
 """
 
 from dataclasses import dataclass
@@ -68,20 +70,26 @@ def start_accepted(doc, method=None) -> None:
 
 def apply_workflows() -> list[str]:
 	"""Makes each Workflow that its DocType lacks. Returns the DocTypes it made one for."""
+	if frappe.flags.in_install:
+		return []
+
 	made = []
 	for spec in WORKFLOWS:
 		if not frappe.db.exists("DocType", spec.document_type):
 			continue
 		if frappe.db.exists("Workflow", {"document_type": spec.document_type}):
 			continue
-		make_workflow(spec)
+
+		reviewers = [role for role in roles_for(spec.reviewers) if frappe.db.exists("Role", role)]
+		if not reviewers:
+			continue
+
+		make_workflow(spec, reviewers)
 		made.append(spec.document_type)
 	return made
 
 
-def make_workflow(spec: ReviewWorkflow) -> None:
-	reviewers = roles_for(spec.reviewers)
-
+def make_workflow(spec: ReviewWorkflow, reviewers: list[str]) -> None:
 	for state in (PROPOSED, spec.accepted_state):
 		ensure_document("Workflow State", state, {"workflow_state_name": state})
 	ensure_document("Workflow Action Master", ACTION, {"workflow_action_name": ACTION})
