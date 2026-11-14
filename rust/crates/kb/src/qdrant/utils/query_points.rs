@@ -115,6 +115,25 @@ fields: { body: body, lexical: text }
     }
 
     #[test]
+    fn a_facet_with_its_own_path_filters_on_that_path() {
+        let mut config = config();
+        config.filterable = serde_norway::from_str(
+            "[{ key: model, description: The model, path: facets.applies_to }]",
+        )
+        .unwrap();
+
+        let query = query_points(&config, &qdrant(), &request(&[]));
+
+        assert_eq!(
+            query.filter,
+            Some(Filter::must([Condition::matches(
+                "facets.applies_to",
+                "x80-2021".to_owned()
+            )]))
+        );
+    }
+
+    #[test]
     fn with_codes_a_second_leg_needs_every_code_and_rrf_fuses_them() {
         let query = query_points(&config(), &qdrant(), &request(&["ab8", "120z"]));
 

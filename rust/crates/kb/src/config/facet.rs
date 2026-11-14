@@ -10,4 +10,6 @@ pub struct Facet {
     /// What the model reads to decide when to set it.
     pub description: String,
     pub resolve: Option<Resolve>,
+    /// Where this facet lives in the payload. Without it, the config's `facet_path` with `{key}`.
+    pub path: Option<String>,
 }
