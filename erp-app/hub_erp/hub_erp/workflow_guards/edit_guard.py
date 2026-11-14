@@ -8,8 +8,9 @@ only the state, the Update Field of the state they move it to, and the docstatus
 buttons change. A row added, removed or changed, or any other field, is refused. Frappe still checks that the move is
 one of their transitions.
 
-It runs at `before_validate`, before ERPNext works out totals and taxes, so only what the user sent is compared. A new
-record and code that saves with `ignore_permissions` are not checked. `access/agent/edit_guard.py` keeps its
+It runs at `before_validate`, before ERPNext works out totals and taxes, so only what the user sent is compared. A value
+that only moves between an empty string and None (as `fetch_from` does on save) is not a change. A new record and code
+that saves with `ignore_permissions` are not checked. `access/agent/edit_guard.py` keeps its
 own stricter rule for the AI agent on every Workflow.
 """
 
@@ -52,6 +53,22 @@ def refuse_edit_outside_allow_edit(doc, method=None) -> None:
 def _changes_outside(diff, allowed: set[str]) -> bool:
 	if not diff:
 		return False
-	if diff.added or diff.removed or diff.row_changed:
+	if diff.added or diff.removed:
 		return True
-	return any(fieldname not in allowed for fieldname, _old, _new in diff.changed)
+
+	# fetch_from turns a line's '' into None on save; that is not something the person changed.
+	if any(_has_real_change(changes) for _fieldname, _idx, _name, changes in diff.row_changed):
+		return True
+	return any(
+		fieldname not in allowed
+		for fieldname, old, new in diff.changed
+		if not (_is_blank(old) and _is_blank(new))
+	)
+
+
+def _has_real_change(changes) -> bool:
+	return any(not (_is_blank(old) and _is_blank(new)) for _fieldname, old, new in changes)
+
+
+def _is_blank(value) -> bool:
+	return value is None or value == ""
