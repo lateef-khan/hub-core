@@ -50,6 +50,10 @@
 	max-width: 100%;
 }
 
+.hub-ui label {
+	margin-bottom: 0;
+}
+
 .hub-ui a {
 	color: inherit;
 	text-decoration: inherit;

@@ -59,4 +59,12 @@ describe("the pages' stylesheet", () => {
 
 		delete document.documentElement.dataset.theme;
 	});
+
+	// Bootstrap, on the website and in Desk, gives every label a bottom margin of .5rem, which lifts a checkbox's text above the box.
+	it("takes the bottom margin off a label inside a page, and leaves a Desk label alone", () => {
+		const get = mountInto(`<label id="desk"></label><div class="${SCOPE}"><label id="page"></label></div>`);
+
+		expect(propsOf(get("desk"))).toEqual([]);
+		expect(propsOf(get("page"))).toContain("margin-bottom");
+	});
 });
