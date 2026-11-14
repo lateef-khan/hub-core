@@ -31,7 +31,7 @@ pub(super) async fn apply(apply: &Apply<'_>, report: &mut Report) {
     }
     if let Err(error) = tasks(apply).await {
         report.failed(
-            "Open WebUI setting: autocomplete, tags, retrieval query and the task model",
+            "Open WebUI setting: autocomplete, tags, retrieval query, follow-ups and the task model",
             error,
         );
     }
@@ -81,7 +81,7 @@ async fn context_compaction(apply: &Apply<'_>) -> Result<(), open_webui::Error> 
     Ok(())
 }
 
-/// Autocomplete, tags and the retrieval query are off (each costs model calls), and the task model
+/// Autocomplete, tags, the retrieval query and follow-ups are off (each costs model calls), and the task model
 /// is the one the company names, if it names one.
 async fn tasks(apply: &Apply<'_>) -> Result<(), open_webui::Error> {
     let settings = apply.client.admin_settings();
@@ -91,6 +91,7 @@ async fn tasks(apply: &Apply<'_>) -> Result<(), open_webui::Error> {
         &mut config.enable_autocomplete_generation,
         &mut config.enable_tags_generation,
         &mut config.enable_retrieval_query_generation,
+        &mut config.enable_follow_up_generation,
     ] {
         if *enabled {
             *enabled = false;
@@ -109,7 +110,7 @@ async fn tasks(apply: &Apply<'_>) -> Result<(), open_webui::Error> {
     if changed {
         settings.set_tasks_config(&config).await?;
         tracing::info!(
-            "autocomplete, tags and retrieval query generation are off and the task model is set"
+            "autocomplete, tags, retrieval query and follow-up generation are off and the task model is set"
         );
     }
     Ok(())

@@ -98,6 +98,7 @@ async fn the_tasks_config_is_posted_back_whole_with_only_the_changed_fields_diff
     let mut expected = with(&recorded, "ENABLE_AUTOCOMPLETE_GENERATION", json!(false));
     expected["ENABLE_TAGS_GENERATION"] = json!(false);
     expected["ENABLE_RETRIEVAL_QUERY_GENERATION"] = json!(false);
+    expected["ENABLE_FOLLOW_UP_GENERATION"] = json!(false);
     expected["TASK_MODEL_EXTERNAL"] = json!("small");
     accept(&server, "/api/v1/tasks/config/update", expected).await;
     let settings = client(&server);
@@ -106,9 +107,11 @@ async fn the_tasks_config_is_posted_back_whole_with_only_the_changed_fields_diff
     assert!(config.enable_autocomplete_generation);
     assert!(config.enable_tags_generation);
     assert!(config.enable_retrieval_query_generation);
+    assert!(config.enable_follow_up_generation);
     config.enable_autocomplete_generation = false;
     config.enable_tags_generation = false;
     config.enable_retrieval_query_generation = false;
+    config.enable_follow_up_generation = false;
     config.task_model_external = Some("small".into());
     settings
         .admin_settings()
