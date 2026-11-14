@@ -565,7 +565,12 @@ async fn the_open_webui_defaults_are_set_and_the_rest_of_each_setting_stays() {
         world.fake.tasks_config(),
         recorded(
             "tasks_config",
-            json!({"ENABLE_AUTOCOMPLETE_GENERATION": false})
+            json!({
+                "ENABLE_AUTOCOMPLETE_GENERATION": false,
+                "ENABLE_TAGS_GENERATION": false,
+                "ENABLE_RETRIEVAL_QUERY_GENERATION": false,
+                "ENABLE_FOLLOW_UP_GENERATION": false,
+            })
         )
     );
 }
