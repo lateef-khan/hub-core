@@ -614,7 +614,7 @@ company that changed one by hand has it set back at the next run.
 | Splitter, chunk size, overlap, top K | `token`, 2000, 200, 15 | retrieval settings |
 | Embedding and the vector database for files | bypassed: files are stored as text | retrieval settings, `BYPASS_EMBEDDING_AND_RETRIEVAL` |
 | Context compaction | on (Open WebUI summarizes a chat that passes 80000 tokens; an agent can lower this with `compact_token_threshold`) | chat settings |
-| Autocomplete | off | task settings |
+| Autocomplete, tags generation, retrieval query generation | off, off, off (each costs model calls) | task settings, `ENABLE_AUTOCOMPLETE_GENERATION`, `ENABLE_TAGS_GENERATION`, `ENABLE_RETRIEVAL_QUERY_GENERATION` |
 | Task model | the `task_model` of `agents.yaml`, when it names one | task settings |
 
 Setup never sets these, because they belong to the company: the embedding engine and model

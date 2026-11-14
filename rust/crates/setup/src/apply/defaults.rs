@@ -30,7 +30,10 @@ pub(super) async fn apply(apply: &Apply<'_>, report: &mut Report) {
         report.failed("Open WebUI setting: context compaction", error);
     }
     if let Err(error) = tasks(apply).await {
-        report.failed("Open WebUI setting: autocomplete and the task model", error);
+        report.failed(
+            "Open WebUI setting: autocomplete, tags, retrieval query and the task model",
+            error,
+        );
     }
 }
 
@@ -78,15 +81,23 @@ async fn context_compaction(apply: &Apply<'_>) -> Result<(), open_webui::Error> 
     Ok(())
 }
 
-/// Autocomplete is off, and the task model is the one the company names, if it names one.
+/// Autocomplete, tags and the retrieval query are off (each costs model calls), and the task model
+/// is the one the company names, if it names one.
 async fn tasks(apply: &Apply<'_>) -> Result<(), open_webui::Error> {
     let settings = apply.client.admin_settings();
     let mut config = settings.tasks_config().await?;
     let mut changed = false;
-    if config.enable_autocomplete_generation {
-        config.enable_autocomplete_generation = false;
-        changed = true;
+    for enabled in [
+        &mut config.enable_autocomplete_generation,
+        &mut config.enable_tags_generation,
+        &mut config.enable_retrieval_query_generation,
+    ] {
+        if *enabled {
+            *enabled = false;
+            changed = true;
+        }
     }
+
     if let Some(model) = &apply.file.task_model {
         for slot in [&mut config.task_model, &mut config.task_model_external] {
             if slot.as_deref() != Some(model.as_str()) {
@@ -97,7 +108,9 @@ async fn tasks(apply: &Apply<'_>) -> Result<(), open_webui::Error> {
     }
     if changed {
         settings.set_tasks_config(&config).await?;
-        tracing::info!("autocomplete is off and the task model is set");
+        tracing::info!(
+            "autocomplete, tags and retrieval query generation are off and the task model is set"
+        );
     }
     Ok(())
 }
