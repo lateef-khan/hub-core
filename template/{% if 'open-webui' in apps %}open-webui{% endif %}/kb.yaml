@@ -13,6 +13,9 @@ store:
   url: http://qdrant:6334          # Qdrant's gRPC address (port 6334), not the REST one
   collection: cards
   vector: dense
+  # Optional keyword (BM25) search beside the dense one. Turn it on only when every card carries
+  # the sparse vector; rust/README.md says how it works.
+  # sparse: { vector: bm25, model: qdrant/bm25 }
 # Who makes the vector of a question. `kind` names the provider; `openai` is the only one built.
 provider:
   kind: openai

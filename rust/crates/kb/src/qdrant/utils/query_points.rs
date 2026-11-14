@@ -1,5 +1,6 @@
 use qdrant_client::qdrant::{
-    Condition, Filter, Fusion, PrefetchQueryBuilder, Query, QueryPoints, QueryPointsBuilder,
+    Condition, Document, Filter, Fusion, PrefetchQueryBuilder, Query, QueryPoints,
+    QueryPointsBuilder, RrfBuilder,
 };
 
 use crate::config::{Config, QdrantConfig};
@@ -10,6 +11,10 @@ use crate::search::SearchRequest;
 /// One leg is a nearest-vector search above the score floor, inside the facet filters. When the
 /// question holds identifier codes, a second leg adds the rule that the card's lexical text holds
 /// every code, and Qdrant fuses the two legs with reciprocal rank fusion.
+///
+/// When the store has a sparse vector, a keyword leg joins as well, so a question that quotes a
+/// part number finds the card that holds it. All the legs are then fused with a rank constant of
+/// 60. Without a sparse vector the search is the one above, unchanged.
 pub(crate) fn query_points(
     config: &Config,
     qdrant: &QdrantConfig,
@@ -22,6 +27,7 @@ pub(crate) fn query_points(
         .collect();
     let lexical = config.fields.lexical.as_deref();
     let codes = lexical.filter(|_| !request.codes.is_empty());
+    let depth = (config.limit * 2).max(20);
 
     let leg = |must: Vec<Condition>, limit: u64| {
         let mut leg = PrefetchQueryBuilder::default()
@@ -38,6 +44,28 @@ pub(crate) fn query_points(
     let search = QueryPointsBuilder::new(qdrant.collection.clone())
         .limit(config.limit)
         .with_payload(true);
+    if let Some(sparse) = &qdrant.sparse {
+        // BM25 scores are not cosines, so the keyword leg has no score floor.
+        let mut keyword = PrefetchQueryBuilder::default()
+            .query(Query::new_nearest(Document::new(
+                request.text.clone(),
+                sparse.model.clone(),
+            )))
+            .using(sparse.vector.clone())
+            .limit(depth);
+        if !facets.is_empty() {
+            keyword = keyword.filter(Filter::must(facets.clone()));
+        }
+
+        let mut search = search
+            .add_prefetch(leg(facets.clone(), depth))
+            .add_prefetch(keyword);
+        if let Some(lexical) = codes {
+            search = search.add_prefetch(leg(with_codes(lexical, request, &facets), depth));
+        }
+        return search.query(Query::new_rrf(RrfBuilder::with_k(60))).build();
+    }
+
     let Some(lexical) = codes else {
         let mut search = search
             .query(Query::new_nearest(request.vector.clone()))
@@ -49,26 +77,31 @@ pub(crate) fn query_points(
         return search.build();
     };
 
-    // A code that must be in the text is a must, not a should: with a should, a card that holds
-    // one code of two would be lifted in.
-    let mut with_codes = facets.clone();
-    with_codes.extend(
+    search
+        .add_prefetch(leg(facets.clone(), depth))
+        .add_prefetch(leg(with_codes(lexical, request, &facets), depth))
+        .query(Query::new_fusion(Fusion::Rrf))
+        .build()
+}
+
+/// The facet filters plus one text match per code.
+///
+/// A code that must be in the text is a must, not a should: with a should, a card that holds one
+/// code of two would be lifted in.
+fn with_codes(lexical: &str, request: &SearchRequest, facets: &[Condition]) -> Vec<Condition> {
+    let mut must = facets.to_vec();
+    must.extend(
         request
             .codes
             .iter()
             .map(|code| Condition::matches_text(lexical, code.clone())),
     );
-    let depth = (config.limit * 2).max(20);
-    search
-        .add_prefetch(leg(facets, depth))
-        .add_prefetch(leg(with_codes, depth))
-        .query(Query::new_fusion(Fusion::Rrf))
-        .build()
+    must
 }
 
 #[cfg(test)]
 mod tests {
-    use qdrant_client::qdrant::{Condition, Filter, Fusion, Query};
+    use qdrant_client::qdrant::{Condition, Document, Filter, Fusion, Query, RrfBuilder};
 
     use super::query_points;
     use crate::config::{Config, QdrantConfig, StoreConfig};
@@ -92,6 +125,7 @@ fields: { body: body, lexical: text }
 
     fn request(codes: &[&str]) -> SearchRequest {
         SearchRequest {
+            text: "What is part PS040081?".to_owned(),
             vector: vec![0.25, 0.75],
             codes: codes.iter().map(|code| (*code).to_owned()).collect(),
             filters: vec![FacetFilter::new("model", "x80-2021")],
@@ -158,5 +192,70 @@ fields: { body: body, lexical: text }
                 .iter()
                 .all(|leg| leg.score_threshold == Some(0.35))
         );
+    }
+
+    fn hybrid_qdrant() -> QdrantConfig {
+        let mut qdrant = qdrant();
+        qdrant.sparse =
+            Some(serde_norway::from_str("{ vector: bm25, model: qdrant/bm25 }").unwrap());
+        qdrant
+    }
+
+    fn keyword_query() -> Option<Query> {
+        Some(Query::new_nearest(Document::new(
+            "What is part PS040081?",
+            "qdrant/bm25",
+        )))
+    }
+
+    #[test]
+    fn with_sparse_and_codes_three_legs_are_fused_with_rrf_k_60() {
+        let query = query_points(&config(), &hybrid_qdrant(), &request(&["ab8"]));
+
+        assert_eq!(query.query, Some(Query::new_rrf(RrfBuilder::with_k(60))));
+        assert_eq!(query.limit, Some(5));
+        assert_eq!(query.prefetch.len(), 3);
+        assert_eq!(query.prefetch[0].using.as_deref(), Some("dense"));
+        assert_eq!(query.prefetch[1].using.as_deref(), Some("bm25"));
+        assert_eq!(query.prefetch[1].query, keyword_query());
+        assert_eq!(
+            query.prefetch[2].filter,
+            Some(Filter::must([
+                model_filter(),
+                Condition::matches_text("text", "ab8".to_owned()),
+            ]))
+        );
+        assert!(query.prefetch.iter().all(|leg| leg.limit == Some(20)));
+    }
+
+    #[test]
+    fn with_sparse_and_no_codes_two_legs_are_fused_with_rrf_k_60() {
+        let query = query_points(&config(), &hybrid_qdrant(), &request(&[]));
+
+        assert_eq!(query.query, Some(Query::new_rrf(RrfBuilder::with_k(60))));
+        assert_eq!(query.prefetch.len(), 2);
+        assert_eq!(query.prefetch[0].using.as_deref(), Some("dense"));
+        assert_eq!(query.prefetch[1].using.as_deref(), Some("bm25"));
+    }
+
+    #[test]
+    fn the_keyword_leg_has_the_facet_filter_and_no_score_floor() {
+        let query = query_points(&config(), &hybrid_qdrant(), &request(&[]));
+
+        let keyword = &query.prefetch[1];
+        assert_eq!(keyword.filter, Some(Filter::must([model_filter()])));
+        assert_eq!(keyword.score_threshold, None);
+        assert_eq!(query.prefetch[0].score_threshold, Some(0.35));
+    }
+
+    #[test]
+    fn the_depth_of_each_leg_follows_the_limit() {
+        let mut config = config();
+        config.limit = 15;
+
+        let query = query_points(&config, &hybrid_qdrant(), &request(&[]));
+
+        assert_eq!(query.prefetch.len(), 2);
+        assert!(query.prefetch.iter().all(|leg| leg.limit == Some(30)));
     }
 }
