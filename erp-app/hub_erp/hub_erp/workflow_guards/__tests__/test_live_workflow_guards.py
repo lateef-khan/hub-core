@@ -49,6 +49,8 @@ WORKFLOW = "WG Sales Order Approval"
 APPROVER_ROLE = "Maintenance Manager"  # Support Settings' Warranty Approver Role when it is blank
 REP = "wg-rep@example.com"
 APPROVER = "wg-approver@example.com"
+CLERK = "wg-clerk@example.com"  # may take Draft's Ask approval, but is not a Draft editor
+CLERK_ROLE = "Sales Manager"
 FREE_LINE_FIELDS = (
 	"item_code",
 	"qty",
@@ -115,6 +117,7 @@ def make_workflow():
 			"transitions": [
 				transition("Draft", "Submit", "Submitted", "Sales User", f"not {HAS_FREE_LINE}"),
 				transition("Draft", "Ask approval", "Pending Approval", "Sales User", HAS_FREE_LINE),
+				transition("Draft", "Ask approval", "Pending Approval", CLERK_ROLE, HAS_FREE_LINE),
 				transition("Pending Approval", "Approve", "Approved", APPROVER_ROLE, allow_self_approval=0),
 				transition("Pending Approval", "Refuse", "Draft", APPROVER_ROLE, allow_self_approval=0),
 				transition("Approved", "Submit", "Submitted", "Sales User"),
@@ -237,6 +240,9 @@ class TestWorkflowGuardsLive(IntegrationTestCase):
 		price(PART, 60)
 		make_user(REP, "Sales User")
 		make_user(APPROVER, "Sales User", APPROVER_ROLE)
+		make_user(
+			CLERK, CLERK_ROLE, "Stock User", "Accounts User"
+		)  # these read the Items and Accounts a save looks up
 		make_workflow()
 
 	@classmethod
@@ -342,6 +348,33 @@ class TestWorkflowGuardsLive(IntegrationTestCase):
 		with as_user(REP), self.assertRaisesRegex(frappe.PermissionError, "you may not change it now"):
 			doc = frappe.get_doc("Sales Order", name)
 			doc.po_no = "PO-1"
+			doc.save()
+
+	def test_a_user_who_only_takes_the_transition_may_ask_approval_when_a_line_image_goes_from_empty_to_none(
+		self,
+	):
+		name = warranty_order()
+		line = frappe.get_doc("Sales Order", name).items[0]
+		self.assertFalse(frappe.db.get_value("Item", line.item_code, "image"))  # fetch_from will give None
+		frappe.db.set_value("Sales Order Item", line.name, "image", "")
+
+		with as_user(CLERK):
+			self.assertEqual(act(name, "Ask approval"), ("Pending Approval", 0))
+
+	def test_a_user_who_only_takes_the_transition_may_not_change_a_line_or_a_header_field_in_the_same_save(
+		self,
+	):
+		name = warranty_order()
+
+		with as_user(CLERK), self.assertRaisesRegex(frappe.PermissionError, "you may not change it now"):
+			doc = frappe.get_doc("Sales Order", name)
+			doc.items[0].qty = 5
+			doc.workflow_state = "Pending Approval"
+			doc.save()
+		with as_user(CLERK), self.assertRaisesRegex(frappe.PermissionError, "you may not change it now"):
+			doc = frappe.get_doc("Sales Order", name)
+			doc.po_no = "PO-3"
+			doc.workflow_state = "Pending Approval"
 			doc.save()
 
 	def test_the_approver_may_change_the_order_while_it_waits_and_the_rep_may_take_the_submit_after(self):
