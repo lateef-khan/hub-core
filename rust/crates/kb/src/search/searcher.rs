@@ -43,11 +43,11 @@ impl<S: Store> Searcher<S> {
         let codes = required_terms(query);
 
         let mut applied = filters.clone();
-        let mut hits = self.search(&vector, &codes, &applied).await?;
+        let mut hits = self.search(query, &vector, &codes, &applied).await?;
         // A filter that matches nothing must not hide a card the question needs.
         if hits.is_empty() && !applied.is_empty() {
             applied.clear();
-            hits = self.search(&vector, &codes, &applied).await?;
+            hits = self.search(query, &vector, &codes, &applied).await?;
         }
         tracing::info!(
             query,
@@ -72,12 +72,14 @@ impl<S: Store> Searcher<S> {
 
     async fn search(
         &self,
+        text: &str,
         vector: &[f32],
         codes: &[String],
         filters: &[FacetFilter],
     ) -> Result<Vec<Hit>, StoreError> {
         self.store
             .search(&SearchRequest {
+                text: text.to_owned(),
                 vector: vector.to_vec(),
                 codes: codes.to_vec(),
                 filters: filters.to_vec(),

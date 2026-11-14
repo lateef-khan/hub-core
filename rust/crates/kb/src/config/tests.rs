@@ -77,3 +77,39 @@ fields: { body: body }
 
     assert!(error.contains("qdrant"), "{error}");
 }
+
+#[test]
+fn a_store_without_a_sparse_key_has_no_keyword_search() {
+    let config: Config = serde_norway::from_str(MINIMAL).unwrap();
+
+    let StoreConfig::Qdrant(qdrant) = config.store;
+
+    assert!(qdrant.sparse.is_none());
+}
+
+#[test]
+fn a_sparse_key_names_the_vector_and_the_model() {
+    let text = MINIMAL.replace(
+        "vector: dense }",
+        "vector: dense, sparse: { vector: bm25, model: qdrant/bm25 } }",
+    );
+
+    let config: Config = serde_norway::from_str(&text).unwrap();
+
+    let StoreConfig::Qdrant(qdrant) = config.store;
+    let sparse = qdrant.sparse.unwrap();
+    assert_eq!(sparse.vector, "bm25");
+    assert_eq!(sparse.model, "qdrant/bm25");
+}
+
+#[test]
+fn a_misspelled_key_inside_sparse_is_refused() {
+    let text = MINIMAL.replace(
+        "vector: dense }",
+        "vector: dense, sparse: { vector: bm25, modle: qdrant/bm25 } }",
+    );
+
+    let error = serde_norway::from_str::<Config>(&text).unwrap_err();
+
+    assert!(error.to_string().contains("modle"), "{error}");
+}

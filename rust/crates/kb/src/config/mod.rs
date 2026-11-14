@@ -8,6 +8,7 @@ mod open_ai_embedding_config;
 mod provider_config;
 mod qdrant_config;
 mod resolve;
+mod sparse_config;
 mod store_config;
 mod via;
 
@@ -23,6 +24,7 @@ pub use open_ai_embedding_config::OpenAiEmbeddingConfig;
 pub use provider_config::ProviderConfig;
 pub use qdrant_config::QdrantConfig;
 pub use resolve::Resolve;
+pub use sparse_config::SparseConfig;
 pub use store_config::StoreConfig;
 pub use via::Via;
 

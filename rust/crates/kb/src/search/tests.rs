@@ -144,6 +144,22 @@ async fn codes_in_the_question_go_to_the_store() {
 }
 
 #[tokio::test]
+async fn the_question_goes_to_the_store_as_it_was_asked() {
+    let store = FakeStore {
+        searches: vec![Ok(vec![])],
+        ..FakeStore::default()
+    };
+    let searcher = searcher(store);
+
+    searcher.answer("What is part PS040081?", vec![]).await;
+
+    assert_eq!(
+        searcher.store.asked.lock().unwrap()[0].text,
+        "What is part PS040081?"
+    );
+}
+
+#[tokio::test]
 async fn only_filters_the_config_lists_and_that_have_a_value_are_applied() {
     let store = FakeStore {
         searches: vec![Ok(vec![card_hit("c1", "Hold Start.", json!({}))])],
