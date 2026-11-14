@@ -44,7 +44,8 @@ pub struct Config {
     /// How many cards one search returns, before the linked cards.
     #[serde(default = "default_limit")]
     pub limit: u64,
-    /// Where a facet lives in the payload; `{key}` stands for the facet's key.
+    /// Where a facet lives in the payload; `{key}` stands for the facet's key. A facet's own `path`
+    /// is used instead.
     #[serde(default = "default_facet_path")]
     pub facet_path: String,
     #[serde(default)]
@@ -81,7 +82,16 @@ impl Config {
 
     /// The payload path of the facet `key`.
     pub fn facet_path_of(&self, key: &str) -> String {
-        self.facet_path.replace("{key}", key)
+        let own_path = self
+            .filterable
+            .iter()
+            .find(|facet| facet.key == key)
+            .and_then(|facet| facet.path.as_deref());
+
+        match own_path {
+            Some(path) => path.to_owned(),
+            None => self.facet_path.replace("{key}", key),
+        }
     }
 
     pub fn is_filterable(&self, key: &str) -> bool {

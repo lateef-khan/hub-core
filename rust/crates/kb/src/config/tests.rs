@@ -16,6 +16,21 @@ fn a_file_with_only_the_required_parts_gets_the_search_rules_as_defaults() {
 }
 
 #[test]
+fn a_facet_with_its_own_path_uses_it_and_the_other_facets_keep_the_shared_path() {
+    let text = format!(
+        "{MINIMAL}
+filterable:
+  - {{ key: model, description: The model, path: card.applies_to }}
+  - {{ key: brand, description: The brand }}
+"
+    );
+    let config: Config = serde_norway::from_str(&text).unwrap();
+
+    assert_eq!(config.facet_path_of("model"), "card.applies_to");
+    assert_eq!(config.facet_path_of("brand"), "facets.brand");
+}
+
+#[test]
 fn a_misspelled_key_is_refused() {
     let text = format!("{MINIMAL}\nscore_flor: 0.5\n");
 
