@@ -138,7 +138,7 @@ Hub Core finds these through the API. It does not create them.
   Person holds through a ready Desk link to both, so staff linked before there were two inboxes join
   the Chat inbox too. Administrators and staff no Person holds are left alone: add them by hand.
 - No label and no custom attribute are needed. A team whose name is a phone department's key (for
-  example `sales`) is set on a conversation the AI transfers to that department; turn off the team's
+  example `sales`) is set on a conversation the AI transfers to that department's extension; turn off the team's
   auto-assignment too.
 
 ## How the Hub reaches Chatwoot

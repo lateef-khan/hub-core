@@ -88,8 +88,7 @@ impl Call {
         Err(error)
     }
 
-    /// Puts the caller through to a person after every ask failed, when a transfer line is set
-    /// and the office is not known to be closed. The note for staff says why and what the caller
+    /// Puts the caller through to a person after every ask failed, when a transfer line is set. The note for staff says why and what the caller
     /// said. Gives what the voice is told, or None when nobody is put through.
     pub(super) async fn hand_to_a_person(
         &self,
@@ -100,13 +99,6 @@ impl Call {
             return None;
         }
         let line = self.failure_transfer.get()?;
-        if self.office.is_open().await == Some(false) {
-            tracing::info!(
-                call = self.key,
-                "no transfer after the failure: the office is closed"
-            );
-            return None;
-        }
 
         let summary = format!(
             "The AI could not answer ({error}). The caller's words: {}",

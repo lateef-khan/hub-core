@@ -8,13 +8,14 @@ settings.
 
 | Crate | What it is |
 |---|---|
-| `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the five features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
+| `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the six features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
 | `hub-host` (`crates/host`) | What `serve` is built on: starts each feature, restarts a job that fails, keeps the board `/health` reads, and stops on SIGTERM and SIGINT |
 | `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
 | `webchat` | Feature: answers the visitors of a Chatwoot website chat with an Open WebUI model, and hands them to staff |
+| `clock` | Feature: the clock tool. `POST /clock/open_now` takes a weekly schedule and says, from the real clock, whether it is open now and when it opens next |
 | `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards. `kb.yaml` names the store (Qdrant) and the embeddings provider (OpenAI), the only ones built |
 | `phone` | Feature: answers a phone call through a voice provider (OpenAI's GPT-Live, the only one built), asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Feature: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
@@ -22,7 +23,7 @@ settings.
 | `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, skills, the Hub terminal's connection) and sets the Open WebUI defaults |
 
 A feature is a library crate with one public type (`WebchatFeature`, `PhoneFeature`, `KbFeature`,
-`CallsFeature`, `DeskFeature`). Its `start` reads the feature's settings and gives the host what it
+`CallsFeature`, `DeskFeature`, `ClockFeature`). Its `start` reads the feature's settings and gives the host what it
 makes: routes, background jobs, and the kinds of Open WebUI chat it leaves behind.
 
 ## The one program
@@ -33,7 +34,7 @@ has endpoints and hosted services.
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
 | 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame) |
-| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `/kb/mcp`, `GET /health` |
+| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `POST /clock/open_now`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
 reach a route with no password: the public port does not have one.
@@ -107,7 +108,7 @@ as not set.
 |---|---|
 | `OPENWEBUI_WEBCHAT_MODEL` | The Open WebUI model that answers visitors (required) |
 | `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in |
-| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
+| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours the `business_hours` tool reads; without it that tool says the office is always open. Nothing else reads the hours: the clock tool is the way to tell if a team is open |
 | `OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
@@ -173,32 +174,42 @@ any other server, or uses Open WebUI's own Knowledge.
 | `OPENWEBUI_PHONE_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
 | `OPENWEBUI_PHONE_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
 | `OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
-| `OPENWEBUI_PHONE_FALLBACK_MODELS` | Optional. The provider models, as a comma list, whose hidden copies of the phone agent are asked in this order when the agent fails (after one more try of the agent itself when it failed within 10 s; none after a timeout or a later failure), within 30 s in all. Name the same models as the agent's `fallback_models` in `agents.yaml`, which is what makes the copies. When every ask fails, the caller is put through to a person on the transfer line, or told sorry while the office is closed. Blank: no copies are asked. The log and `/health` say which are set |
+| `OPENWEBUI_PHONE_FALLBACK_MODELS` | Optional. The provider models, as a comma list, whose hidden copies of the phone agent are asked in this order when the agent fails (after one more try of the agent itself when it failed within 10 s; none after a timeout or a later failure), within 30 s in all. Name the same models as the agent's `fallback_models` in `agents.yaml`, which is what makes the copies. When every ask fails, the caller is put through to a person on the failure line (`transfer.failure_extension`, else the department `operator` of `departments`), or told sorry when neither is set. Blank: no copies are asked. The log and `/health` say which are set |
 | `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token: finds and makes the caller's contact and conversation and lists the teams (required) |
 | `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: writes the call's lines and notes, sets the team and opens the conversation, so Chatwoot shows the bot as the sender (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
-`voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and where:
+`voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and which extensions the model may put a call through to:
 
 ```yaml
 chatwoot:
   phone_inbox: 1   # where the calls are written
-  hours_inbox: 2   # whose working hours are the office hours
+  hours_inbox: 2   # optional; whose working hours the business_hours tool reads
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
-departments:       # the model picks one by name; operator is where the others go
+  extension_pattern: "[0-9]{3,5}"  # optional; the extensions the model may use (this is the default)
+  failure_extension: "1107"        # optional; where a call goes when the model cannot answer
+departments:       # optional; name: extension. Names the department in the note for staff
   sales: "1101"
   operator: "1107"
 call_chat_idle_minutes: 60   # optional
 ```
 
-In mode `goto` the feature checks at start that every department's extension exists at GoTo,
+`transfer_to_staff(extension, summary)` takes the internal extension the model read in its documents. The
+program puts the call through only when `transfer.extension_pattern` matches all of the extension (three
+to five digits when not set), so a phone number outside the office is refused whatever the model says,
+and the model is told so. The note for staff names the department of `departments` that lists the
+extension, else "extension <number>"; the team of that name is set on the conversation. With
+`test_target` set every transfer still goes there, and the pattern still applies to what the model gave.
+The program does not check the office hours: the model asks the clock tool first and decides.
+
+In mode `goto` the feature checks at start that every listed department's extension exists at GoTo,
 and does not start, naming the department, when one does not: GoTo answers a transfer to a missing
 extension with success, and the caller is lost. It is tried again, as any start that fails, while
-the other features run. Nobody is put through while the office is closed. The phone also needs
+the other features run. The phone also needs
 `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`.
 
 In mode `sip-refer` OpenAI refers the call to `sip:<extension>@<host>`: Asterisk answers 400 to a
@@ -239,8 +250,7 @@ wants it in the call adds it in its Filter. The note is still written to Chatwoo
 How a call ends when nobody speaks, and how the voice is helped when it does not hand a question over:
 
 - A transfer the phone side does not take, or (GoTo API mode only) that leaves the call up for 20
-  seconds, is told to the caller as "I couldn't reach the team just now", and only while the office is
-  closed also "please call back during office hours". In sip-refer mode the phone side taking the transfer
+  seconds, is told to the caller as "I couldn't reach the team just now". In sip-refer mode the phone side taking the transfer
   ends the hub's part: the session is hung up at once and nothing is spoken. In both modes, the end note of
   a call whose transfer went through says the call was handed to the phone system and the hub cannot see
   if anyone answered.
@@ -252,11 +262,6 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
   goodbye and is hung up. A call whose voice said goodbye and then went quiet for 6 seconds is hung up
   too, and its end note says "the AI ended the call": the voice often says goodbye without handing it
   to the model, so no `end_call` comes.
-- When the model asks for staff while the office is closed, nobody is put through, but the private
-  handoff note is still written, with the line "This call was not put through: the office was closed."
-  The team and the conversation's status stay as they are. The model is told when the office opens: for an
-  opening later the same day, the time with its time zone (and "in about N minutes" when it is under an
-  hour away) and not the weekday and date.
 - The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only
   when it starts with the plain capital label `PLAN:` (not `Plan:`, not inside markdown); a `Plan:` line
   anywhere else is spoken. The program cuts that one line off before the voice reads the reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of
@@ -298,6 +303,41 @@ this program already holds the token.
 
 The door only reads Chatwoot, and the route has no password, like every route on the private port.
 The door is on while the phone feature is on.
+
+## clock tool
+
+`clock` has no settings and is always on. `POST /clock/open_now` on the private port answers whether a
+team is open now, from the real clock, so no model works out a day or a time itself. Hub Core's Python
+tool `clock.py` (`open_now`) posts to it; an agent lists it under `python_tools`. The schedule comes from
+the agent's own documents, and the program knows no company's hours.
+
+```json
+{
+  "time_zone": "America/Chicago",
+  "week": { "mon": "09:00-17:00", "tue": "09:00-17:00", "wed": "09:00-17:00", "thu": "09:00-17:00", "fri": "09:00-17:00" },
+  "closed": [{ "date": "2026-11-26", "name": "Thanksgiving" }, "2026-12-25"],
+  "special": [{ "date": "2026-12-31", "hours": "09:00-12:00", "name": "New Year's Eve" }]
+}
+```
+
+- `time_zone` is an IANA name; daylight time follows by itself (`chrono-tz`).
+- `week` has the keys `mon` to `sun`, each `HH:MM-HH:MM` in 24 hours. A weekday that is not there is closed.
+- `closed` days are closed all day. An entry is `{ date, name }` or the bare date; `name` is optional.
+- `special` days have their own hours in place of the weekday's; `name` is optional.
+- `now` (an RFC 3339 time) is optional and is for tests; without it the answer is for the real time.
+
+The answer is 200 and the same shape `business_hours` gives:
+
+```json
+{ "open": false, "time_zone": "America/Chicago", "now": "Thursday 10:00",
+  "today": "closed (Thanksgiving)", "next_opening": "Monday 2026-11-30 09:00" }
+```
+
+`today` is the hours, or `closed`, each with the holiday's or special day's name in brackets when it has
+one. `next_opening` skips the holidays and is none when the schedule is never open. `opens_in_minutes`
+is there only when it opens later today. An input that cannot be used (an unknown time zone, hours that
+close before they open, an unknown weekday key, a date in `closed` and in `special`) is a 422 with
+`{ "error": "..." }` that says what to fix.
 
 ## calls settings
 
@@ -448,8 +488,8 @@ agents:
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
     python_tools: [<id>]
     filters: [<id>]                 # company Python filters that run for this agent only (see below)
-    skills: [<name>]                # loaded on demand: skills/<name>/SKILL.md
-    pinned: [<name>]                # always in the prompt: skills/<name>/SKILL.md
+    skills: [<name>]                # loaded on demand: a skill or doc whose id is <name>
+    pinned: [<name>]                # always in the prompt: a skill or doc whose id is <name>
     compact_token_threshold: 60000  # optional: summarize a chat longer than this many tokens
     terminal: true                  # optional: the Hub terminal (see below); default false
 ```
@@ -550,12 +590,26 @@ an agent without the key is never changed.
 
 ### Skills and pinned parts
 
-Skills are kept in Open WebUI, in one scheme. A company keeps them as `open-webui/skills/<name>/SKILL.md`
-beside `agents.yaml`, with any supporting files in the same folder; Hub Core ships its own the same
-way, in `hub/open-webui/skills/` (the image's `/opt/hub/open-webui/skills/`). `<name>` uses lower-case
-letters, digits, `-` and `_`, and is the skill's id in Open WebUI. A name in both places is an error.
-`SKILL.md` starts with a head between two `---` lines that holds `name:` (the folder name when it has
-none) and `description:`, then the instructions:
+Skills are kept in Open WebUI, in one scheme. A company keeps them under `open-webui/skills/` beside
+`agents.yaml`; Hub Core ships its own the same way, in `hub/open-webui/skills/` (the image's
+`/opt/hub/open-webui/skills/`). The names are lower-case letters, digits, `-` and `_`. The skill's id in
+Open WebUI comes from where it is, with the folder names joined by `-`:
+
+| What is in the folder | Id |
+|---|---|
+| `skills/vat-rules/SKILL.md` (a skill folder: its supporting files go with it) | `vat-rules` |
+| `skills/company/hours.md` (a doc in a tree folder) | `company-hours` |
+| `skills/service/index.md` (a folder's own doc is its `index.md`) | `service` |
+| `skills/tax/vat/SKILL.md` (a skill folder inside a tree folder) | `tax-vat` |
+
+A folder with a `SKILL.md` is a skill folder: everything under it belongs to that skill, and a doc
+inside it is not read as another. Any other folder is a tree folder: setup reads its `.md` files and
+goes into its folders, and ignores other files. A `.md` file whose id is not a valid name (such as
+`README.md`) is for people and is ignored. Two docs with the same id, wherever they are (a doc and a skill
+folder, or Hub Core's and the company's), are an error that names both paths. Each doc starts with a head
+between two `---` lines that holds `name:` (the id when it has none) and `description:`, then the
+instructions; other keys are left to the model. Setup uploads a doc to Open WebUI as that skill's
+`SKILL.md`.
 
 ```markdown
 ---
@@ -583,8 +637,8 @@ How setup applies them, every run (safe to run again; it writes only what differ
 - Setup labels each skill it makes `hub-setup`. A skill with that label that no agent lists any more is
   deleted. A skill without it (a person made it in Open WebUI) is never changed or deleted, and a listed
   name that is already taken by such a skill is a failed item that says so.
-- A listed skill with no folder, a skill with no description and a pinned part with no folder are failed
-  items; the rest goes on. A pinned part with no folder leaves the agent's model as it was.
+- A listed skill with no skill folder or doc, a skill with no description and a pinned part with none are failed
+  items; the rest goes on. A pinned part with none leaves the agent's model as it was.
 - Open WebUI also offers the skills tool's `create_skill` and `update_skill_files` to the people who
   may write skills (administrators); a skill setup made is put back as the files say at the next run.
 

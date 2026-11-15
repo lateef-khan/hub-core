@@ -6,7 +6,6 @@ mod end_reason;
 mod endings;
 mod leg;
 mod leg_error;
-mod office;
 mod plan;
 mod recovery;
 mod refer;
@@ -37,7 +36,6 @@ pub use end_reason::EndReason;
 pub use endings::{ALREADY_ENDING, CALL_ENDS, CONNECTING};
 pub use leg::Leg;
 pub use leg_error::LegError;
-pub use office::Office;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 pub use warm_up::{CALLER_NUMBER_KEY, WARM_UP_TEXT};
@@ -68,8 +66,6 @@ pub struct Call {
     pub(crate) out: Outbox,
     desk: Sender<DeskMessage>,
     pub(crate) leg: Arc<dyn Leg>,
-    /// Asked when a transfer fails, to tell the caller the truth about the hours.
-    office: Arc<dyn Office>,
     state: Mutex<State>,
     /// Where the call is put through when the model cannot answer. Unset: the caller is only told
     /// sorry.
@@ -99,7 +95,6 @@ impl Call {
         out: Outbox,
         desk: Sender<DeskMessage>,
         leg: Arc<dyn Leg>,
-        office: Arc<dyn Office>,
     ) -> Arc<Self> {
         let now = Instant::now();
         let span = tracing::info_span!(
@@ -116,7 +111,6 @@ impl Call {
             out,
             desk,
             leg,
-            office,
             state: Mutex::new(State::new(now)),
             failure_transfer: OnceLock::new(),
             acks: Notify::new(),

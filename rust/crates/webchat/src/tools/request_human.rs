@@ -51,14 +51,7 @@ impl<A: Assistant> App<A> {
         )
         .await;
 
-        let office = self
-            .office_hours()
-            .await
-            .inspect_err(
-                |error| tracing::warn!(conversation, %error, "could not read the office hours"),
-            )
-            .ok();
-        Ok(promise(conversation, office.as_ref()))
+        Ok(promise(conversation))
     }
 
     async fn save_contact_fields(

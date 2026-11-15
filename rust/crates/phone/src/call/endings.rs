@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::refer::Refer;
-use super::utils::failed_transfer::failed_transfer_line;
 use super::{Call, EndReason};
 use crate::desk::DeskMessage;
 use crate::live::AppendKind;
@@ -13,6 +12,8 @@ use crate::phone_file::TransferLine;
 pub(super) const TRANSFER_WAIT: Duration = Duration::from_secs(20);
 
 pub const CONNECTING: &str = "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now.";
+/// What the voice says when the phone side did not put the caller through.
+pub const FAILED_TRANSFER: &str = "Sorry, I couldn't reach the team just now. Goodbye.";
 pub const CALL_ENDS: &str = "The call ends after this answer.";
 pub const ALREADY_ENDING: &str = "The call is already ending. Answer with one short goodbye.";
 
@@ -43,18 +44,6 @@ impl Call {
             })
             .await;
         CONNECTING
-    }
-
-    /// The model asked for staff while the office was closed. The call is not put through; staff
-    /// still get the handoff note, saying so.
-    pub async fn note_not_put_through(&self, line: &TransferLine, summary: &str) {
-        let _ = self
-            .desk
-            .send(DeskMessage::NotPutThrough {
-                department: line.department.clone(),
-                summary: summary.to_owned(),
-            })
-            .await;
     }
 
     /// The model ended the call. It hangs up once the voice has read the answer.
@@ -136,10 +125,9 @@ impl Call {
         }
 
         self.state().ending = Some(EndReason::TransferFailed);
-        // The caller is told the truth about the hours: a call that failed during office hours is
-        // not sent away to call in office hours.
-        let line = failed_transfer_line(self.office.is_open().await);
-        let last = self.out.append(AppendKind::Commentary, None, line);
+        let last = self
+            .out
+            .append(AppendKind::Commentary, None, FAILED_TRANSFER);
         self.quiet_after(&last).await;
         self.hang_up(EndReason::TransferFailed);
     }

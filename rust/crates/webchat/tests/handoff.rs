@@ -45,24 +45,10 @@ fn request_human_args() -> serde_json::Value {
     })
 }
 
+// A Saturday: the code does not check the hours, the model does.
 #[tokio::test]
-async fn handoff_closed_office_text() {
-    // 2026-10-24 is a Saturday, and the office is closed on Saturdays.
+async fn the_handoff_promises_a_reply_whatever_the_day() {
     let world = world(SATURDAY).await;
-
-    let result = world
-        .tool("chat-24", "request_human", request_human_args())
-        .await;
-
-    assert_eq!(
-        result,
-        "The office is closed now. A person from our team will reply here in this chat when it opens, Monday 2026-10-26 09:00. Your code is 24."
-    );
-}
-
-#[tokio::test]
-async fn handoff_open_office_text() {
-    let world = world(MONDAY_MORNING).await;
 
     let result = world
         .tool("chat-24", "request_human", request_human_args())
@@ -150,12 +136,6 @@ async fn the_handoff_sets_team_fields_status_and_note_in_order_as_the_right_iden
                     "private": true
                 })
             ),
-            (
-                "GET".into(),
-                format!("inboxes/{HOURS_INBOX}"),
-                STAFF_TOKEN.into(),
-                serde_json::Value::Null
-            ),
         ]
     );
 }
@@ -181,15 +161,6 @@ async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
             fixture("bot_handoff_opened"),
         )
         .await;
-    world
-        .mount(
-            "GET",
-            &format!("inboxes/{HOURS_INBOX}"),
-            200,
-            fixture("inbox_hours"),
-        )
-        .await;
-
     let result = world
         .tool(
             "chat-24",
@@ -214,7 +185,6 @@ async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
             "conversations/24/assignments",
             "conversations/24/toggle_status",
             "conversations/24/messages",
-            &format!("inboxes/{HOURS_INBOX}"),
         ]
     );
 }
@@ -236,36 +206,6 @@ async fn a_conversation_that_cannot_be_opened_tells_the_model_the_tool_failed() 
         .await;
 
     assert_eq!(result, "The tool failed.");
-}
-
-#[tokio::test]
-async fn hours_the_inbox_cannot_give_leave_the_promise_without_them() {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    let world = World::start(fake, SATURDAY).await;
-    world
-        .mount(
-            "POST",
-            "conversations/24/toggle_status",
-            200,
-            fixture("bot_handoff_opened"),
-        )
-        .await;
-    world
-        .mount("GET", &format!("inboxes/{HOURS_INBOX}"), 404, "{}")
-        .await;
-
-    let result = world
-        .tool(
-            "chat-24",
-            "request_human",
-            json!({ "summary": "Needs a person" }),
-        )
-        .await;
-
-    assert_eq!(
-        result,
-        "A person from our team will reply here in this chat. Your code is 24."
-    );
 }
 
 #[tokio::test]

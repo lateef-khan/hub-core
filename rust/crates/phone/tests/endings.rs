@@ -9,11 +9,7 @@ use phone::phone_file::TransferLine;
 use serde_json::Value;
 use support::{FakeAssistant, Harness, Reply, appends};
 
-// Said while the office is open, or when its hours cannot be read.
 const TRANSFER_FAILED: &str = "Sorry, I couldn't reach the team just now. Goodbye.";
-// Said only while the office is closed.
-const TRANSFER_FAILED_CLOSED: &str =
-    "Sorry, I couldn't reach the team just now. Please call back during office hours. Goodbye.";
 
 fn sales() -> TransferLine {
     TransferLine {
@@ -301,9 +297,9 @@ async fn hang_up_mid_delegation_deletes_chat_and_writes_one_end_note() {
     );
 }
 
-async fn failed_transfer_line_when(office: Option<bool>) -> Vec<String> {
+#[tokio::test(start_paused = true)]
+async fn a_failed_transfer_tells_the_caller_sorry_and_says_goodbye() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
-    call.office.set(office);
     *call.leg.transfer_refused.lock().unwrap() = Some("the phone side said no".into());
     call.call.request_transfer(&sales(), "x").await;
     let id = answer_id(&mut call, "Connecting you now.").await;
@@ -311,34 +307,11 @@ async fn failed_transfer_line_when(office: Option<bool>) -> Vec<String> {
 
     tokio::time::sleep(Duration::from_secs(5)).await;
 
-    appends(&call.sent())
+    let lines: Vec<String> = appends(&call.sent())
         .into_iter()
         .map(|(_, _, content)| content)
-        .collect()
-}
-
-// The office was open when the model asked for the transfer, so a failure then is not a reason to
-// call back in office hours.
-#[tokio::test(start_paused = true)]
-async fn a_failed_transfer_during_office_hours_does_not_tell_the_caller_to_call_in_office_hours() {
-    assert_eq!(
-        failed_transfer_line_when(Some(true)).await,
-        [TRANSFER_FAILED]
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_failed_transfer_while_the_office_is_closed_asks_the_caller_to_call_back_in_office_hours()
-{
-    assert_eq!(
-        failed_transfer_line_when(Some(false)).await,
-        [TRANSFER_FAILED_CLOSED]
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_failed_transfer_with_unreadable_hours_says_nothing_about_office_hours() {
-    assert_eq!(failed_transfer_line_when(None).await, [TRANSFER_FAILED]);
+        .collect();
+    assert_eq!(lines, [TRANSFER_FAILED]);
 }
 
 /// A call whose refer is sent and not answered for 10 seconds. `refused` makes the phone side

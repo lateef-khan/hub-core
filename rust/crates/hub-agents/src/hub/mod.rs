@@ -51,6 +51,7 @@ impl Hub {
                 .with_state(host.health()),
         };
         features::kb(&mut wiring, ctx);
+        features::clock(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
         features::webchat(&mut wiring, ctx, &open_webui);

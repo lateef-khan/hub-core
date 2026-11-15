@@ -1,6 +1,7 @@
 //! Where each feature is put in the routes and started.
 
 use calls::CallsFeature;
+use clock::ClockFeature;
 use desk::DeskFeature;
 use hub_host::{HostContext, StartError};
 use hub_settings::SettingsError;
@@ -29,6 +30,16 @@ pub(super) fn kb(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     wiring.host.start("kb", None, Some(slot), move || {
         let ctx = ctx.clone();
         async move { KbFeature::start(&ctx).await }
+    });
+}
+
+/// The clock tool: `POST /clock/open_now` on the private port. It has no settings.
+pub(super) fn clock(wiring: &mut Wiring<'_>, ctx: &HostContext) {
+    let slot = wiring.private_under("clock", "/clock");
+    let ctx = ctx.clone();
+    wiring.host.start("clock", None, Some(slot), move || {
+        let ctx = ctx.clone();
+        async move { ClockFeature::start(&ctx).await }
     });
 }
 

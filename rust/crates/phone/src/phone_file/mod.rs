@@ -1,10 +1,12 @@
-//! The company's `voice/phone.yaml`: which Chatwoot inboxes the calls use, who puts a call
-//! through to staff and to which extension, and how long a leftover call chat lives.
+//! The company's `voice/phone.yaml`: which Chatwoot inboxes the calls use, how a call is put
+//! through to staff and to which extensions, and how long a leftover call chat lives.
 
 mod chatwoot_inboxes;
+mod extension_pattern;
 mod phone_file_error;
 mod transfer_line;
 mod transfer_mode;
+mod transfer_refusal;
 mod transfer_settings;
 
 use std::collections::BTreeMap;
@@ -13,12 +15,15 @@ use std::path::Path;
 use serde::Deserialize;
 
 pub use chatwoot_inboxes::ChatwootInboxes;
+pub use extension_pattern::ExtensionPattern;
 pub use phone_file_error::PhoneFileError;
 pub use transfer_line::TransferLine;
 pub use transfer_mode::TransferMode;
+pub use transfer_refusal::TransferRefusal;
 pub use transfer_settings::TransferSettings;
 
-/// The department a call goes to when the model names none, or one that is not listed.
+/// The listed department a call goes to when the model cannot answer, unless the phone file
+/// names a `failure_extension`.
 const FALLBACK_DEPARTMENT: &str = "operator";
 
 #[derive(Debug, Clone, Deserialize)]
@@ -26,7 +31,9 @@ const FALLBACK_DEPARTMENT: &str = "operator";
 pub struct PhoneFile {
     pub chatwoot: ChatwootInboxes,
     pub transfer: TransferSettings,
-    /// Each department's extension. The model picks a department by name.
+    /// Optional names for extensions, `name: extension`. They name the department in the note for
+    /// staff, and each is checked against the phone system at start. The model reads where to
+    /// transfer in its own documents and gives the extension.
     #[serde(default)]
     pub departments: BTreeMap<String, String>,
     /// A call chat idle for longer than this is a leftover of a crash; no call lasts that long.
@@ -51,36 +58,45 @@ impl PhoneFile {
         })
     }
 
-    /// The department a call goes to: the one the model named when it is listed (in any
-    /// letter case), else the operator. Spelled as the file spells it.
-    pub fn department_for(&self, asked: Option<&str>) -> String {
-        asked
-            .and_then(|asked| {
-                self.departments
-                    .keys()
-                    .find(|listed| listed.eq_ignore_ascii_case(asked.trim()))
-            })
-            .map_or_else(|| FALLBACK_DEPARTMENT.to_owned(), Clone::clone)
+    /// Where a call is put through to, for the extension the model gave. Only an extension the
+    /// phone file's `extension_pattern` allows goes through; a number outside the office never
+    /// does, whatever the model says.
+    pub fn transfer_line(&self, asked: &str) -> Result<TransferLine, TransferRefusal> {
+        let asked = asked.trim();
+        if !self.transfer.extension_pattern.allows(asked) {
+            return Err(TransferRefusal::NotAllowed);
+        }
+        self.line_to(asked).ok_or(TransferRefusal::NoLine)
     }
 
-    /// Where a call for `asked` is put through to. None when nothing dialable is set up, so
-    /// the caller is asked to call again instead of being sent to a line that cannot ring.
-    pub fn transfer_line(&self, asked: Option<&str>) -> Option<TransferLine> {
-        let department = self.department_for(asked);
-        let extension = match self.transfer.test_target.as_deref().map(str::trim) {
+    /// Where a call goes when the model cannot answer. None when nothing dialable is set up, so
+    /// the caller is not sent to a line that cannot ring.
+    pub fn failure_line(&self) -> Option<TransferLine> {
+        let extension = match self.transfer.failure_extension.as_deref() {
+            Some(extension) => extension,
+            None => self.departments.get(FALLBACK_DEPARTMENT)?,
+        };
+        self.line_to(extension.trim())
+    }
+
+    /// The line for `extension`, named by the department that lists it, else by the extension.
+    /// A test target replaces what is dialed.
+    fn line_to(&self, extension: &str) -> Option<TransferLine> {
+        let department = self
+            .departments
+            .iter()
+            .find(|(_, listed)| listed.trim() == extension)
+            .map_or_else(
+                || format!("extension {extension}"),
+                |(name, _)| name.clone(),
+            );
+        let dialed = match self.transfer.test_target.as_deref().map(str::trim) {
             Some(target) if !target.is_empty() => goto::dial_string(target)?,
-            _ => {
-                let listed = self
-                    .departments
-                    .get(&department)
-                    .or_else(|| self.departments.get(FALLBACK_DEPARTMENT))?;
-                let listed = listed.trim();
-                is_dialable(listed).then(|| listed.to_owned())?
-            }
+            _ => is_dialable(extension).then(|| extension.to_owned())?,
         };
         Some(TransferLine {
             department,
-            extension,
+            extension: dialed,
         })
     }
 

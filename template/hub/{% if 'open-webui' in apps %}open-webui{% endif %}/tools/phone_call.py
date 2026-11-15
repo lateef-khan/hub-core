@@ -39,13 +39,13 @@ class Tools:
         """
         return await self._post("business_hours", __chat_id__, {})
 
-    async def transfer_to_staff(self, department: str, summary: str, __chat_id__: str = "") -> str:
+    async def transfer_to_staff(self, extension: str, summary: str, __chat_id__: str = "") -> str:
         """
-        Put the caller through to a person on the team, on this phone call. Call it when the caller asks for a person, or when two tries have not helped. The department is the name of one of the departments in your instructions. The call is put through right after your answer. It answers one sentence: say it.
-        :param department: The department that fits.
+        Put the caller through to a person on the team, on this phone call. Call it when the caller asks for a person, or when two tries have not helped. Check the clock first and put the caller through only when the team is open. The extension is the internal extension of the department, exactly as your documents write it; an outside phone number is refused. The call is put through right after your answer. It answers one sentence: say it.
+        :param extension: The internal extension to put the caller through to, such as 1101.
         :param summary: A summary of the call for the person who picks up.
         """
-        return await self._post("transfer_to_staff", __chat_id__, {"department": department, "summary": summary})
+        return await self._post("transfer_to_staff", __chat_id__, {"extension": extension, "summary": summary})
 
     async def end_call(self, __chat_id__: str = "") -> str:
         """

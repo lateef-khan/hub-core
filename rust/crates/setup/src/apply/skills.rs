@@ -29,7 +29,7 @@ pub(super) async fn apply(
         let Some(skill) = apply.skill_files.get(id) else {
             report.failed(
                 item,
-                "has no folder with a SKILL.md, in Hub Core's skills or the company's",
+                "has no skill folder or doc with this id, in Hub Core's skills or the company's",
             );
             continue;
         };

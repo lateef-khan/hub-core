@@ -204,50 +204,6 @@ async fn an_ask_that_cannot_get_better_goes_to_a_person_at_once() {
     assert!(call.call.is_ending());
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_closed_office_gets_the_sorry_line_and_no_transfer() {
-    let assistant = FakeAssistant::default().script(vec![rate_limited(), rate_limited()]);
-    let call = Harness::start(assistant);
-    call.call.set_failure_transfer(operator());
-    call.office.set(Some(false));
-    call.caller_says("My console is blank.");
-    call.delegates("item_1");
-    call.settle().await;
-
-    tokio::time::sleep(Duration::from_secs(10)).await;
-    let mut call = call;
-
-    assert_eq!(voice_lines(&mut call), [ONE_MOMENT, COULD_NOT_ANSWER]);
-    assert!(!call.call.is_ending());
-    assert!(call.leg.transfers().is_empty());
-}
-
-// The call can start ending while the office hours are checked: nobody is put through then.
-#[tokio::test(start_paused = true)]
-async fn a_call_that_starts_ending_during_the_office_check_gets_the_sorry_line_and_no_transfer() {
-    let assistant = FakeAssistant::default().script(vec![api_error(401)]);
-    let call = Harness::start(assistant);
-    call.call.set_failure_transfer(operator());
-    call.office.answer_after(Duration::from_secs(5));
-    call.caller_says("My console is blank.");
-    call.delegates("item_1");
-    call.settle().await;
-
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    call.call.request_end();
-    tokio::time::sleep(Duration::from_secs(10)).await;
-    let mut call = call;
-
-    assert_eq!(voice_lines(&mut call), [COULD_NOT_ANSWER]);
-    assert!(call.leg.transfers().is_empty());
-    assert!(
-        !call
-            .desk_messages()
-            .iter()
-            .any(|message| matches!(message, DeskMessage::Transfer { .. }))
-    );
-}
-
 // The model may have run `end_call` or the transfer before it failed: a retry would answer a
 // call that is already ending.
 #[tokio::test(start_paused = true)]
