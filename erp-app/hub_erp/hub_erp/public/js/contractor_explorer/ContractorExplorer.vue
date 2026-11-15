@@ -379,8 +379,9 @@ watch(
 
 const totalWidth = computed(() => table.getTotalSize());
 
-// The map above the grid: the Near place (a typed address or postal code, else the visit) and the office of each contractor
-// loaded so far. A click on an office marks its row and scrolls to it; in the dialog it picks that contractor too.
+// The map (beside the list or above it, see SIDE_MIN_WIDTH): the Near place (a typed address or postal code, else the
+// visit) and the office of each contractor loaded so far. A click on an office marks its row and scrolls to it; in the
+// dialog it picks that contractor too.
 const NEAR = "near";
 const unit = computed(() => pages.value[0]?.distance_unit || "km");
 const focused = ref(null);
