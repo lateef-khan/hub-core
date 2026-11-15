@@ -17,7 +17,7 @@
 	const PAY =
 		"/api/method/erpnext.accounts.doctype.payment_request.payment_request.make_payment_request";
 
-	const user = () => (frappe.session && frappe.session.user) || "Guest";
+	const user = () => frappe.session?.user || "Guest";
 	const isGuest = () => user() === "Guest";
 	const isShopper = () => user().toLowerCase().endsWith(SUFFIX);
 	const cart = () => frappe.provide("webshop.webshop.shopping_cart");
@@ -26,7 +26,7 @@
 		// A refusal (guest checkout off, too many requests) is "not started": the page does what Webshop does.
 		return frappe
 			.call({ type: "POST", method: API + "shopper.start", error: () => {} })
-			.then((r) => Boolean(r && r.message && r.message.started))
+			.then((r) => Boolean(r?.message?.started))
 			.catch(() => false);
 	}
 
@@ -67,7 +67,7 @@
 	document.addEventListener(
 		"click",
 		(event) => {
-			const button = event.target.closest && event.target.closest(".btn-add-to-cart-list");
+			const button = event.target.closest?.(".btn-add-to-cart-list");
 			if (!button || !isGuest()) return;
 			event.preventDefault();
 			event.stopPropagation();
@@ -85,7 +85,7 @@
 		const $group = $('<div class="form-group mb-2"></div>');
 		$("<label class='small mb-1'></label>").text(label).appendTo($group);
 		$("<input class='form-control' />")
-			.attr({ name, type: type || "text", ...(extra || {}) })
+			.attr({ name, type: type || "text", ...extra })
 			.appendTo($group);
 		return $group;
 	}
@@ -268,7 +268,7 @@
 	// ---- /orders/<name> ---------------------------------------------------------------------------------
 
 	function setupOrder() {
-		const match = window.location.pathname.match(/^\/orders\/([^/]+)$/);
+		const match = /^\/orders\/([^/]+)$/.exec(window.location.pathname);
 		if (!isShopper() || !match) return;
 		frappe
 			.call({

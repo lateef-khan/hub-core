@@ -17,7 +17,7 @@ hub_erp.service.chat_url = function (url) {
 hub_erp.service.fill_customer_from_unit = function (frm) {
 	if (!frm.doc.serial_no || frm.doc.customer) return;
 	return frappe.db.get_value("Serial No", frm.doc.serial_no, "customer").then((r) => {
-		const customer = r && r.message && r.message.customer;
+		const customer = r?.message?.customer;
 		if (customer && !frm.doc.customer) frm.set_value("customer", customer);
 	});
 };

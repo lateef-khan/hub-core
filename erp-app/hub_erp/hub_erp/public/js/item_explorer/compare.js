@@ -20,12 +20,12 @@ export const FIELD_OF_COLUMN = { bom: "bom_no" };
 
 // Whether the filters ask for a compare: a BOM, and another one to compare it with. `compare_with` alone is a plain list.
 export function isComparing(filters) {
-	return !!(filters && filters.bom && filters.compare_with);
+	return !!(filters?.bom && filters.compare_with);
 }
 
 // A chip for each kind of change, from the counts the server sends for all pages of a compare (`changes`).
 export function changeChips(changes) {
-	return CHANGES.map(({ kind, sign, colour }) => ({ kind, sign, colour, count: (changes && changes[kind]) || 0 }));
+	return CHANGES.map(({ kind, sign, colour }) => ({ kind, sign, colour, count: changes?.[kind] || 0 }));
 }
 
 // The loaded entries of the kind the user picked with a chip. No kind: all of them. The grid asks for more pages
@@ -54,5 +54,5 @@ export function isStruck(row, columnId) {
 // The BOM Item fields that changed on a line, as the names of the fields (the server names a column by its
 // field, except the sub-BOM, `bom`).
 export function changedFields(row) {
-	return Object.keys((row && row.previous) || {}).map((name) => FIELD_OF_COLUMN[name] || name);
+	return Object.keys(row?.previous || {}).map((name) => FIELD_OF_COLUMN[name] || name);
 }

@@ -6,7 +6,7 @@ import { sortArgs } from "../explorer_grid/sorting.js";
 
 export const ROOT = "contractor-explorer";
 
-const NUMBER_TYPES = ["Float", "Int", "Currency", "Percent"];
+const NUMBER_TYPES = new Set(["Float", "Int", "Currency", "Percent"]);
 
 // `{id, header, size, numeric, sortable, filterable, fieldtype, options}` for each column of `get_columns`.
 export function toColumns(serverColumns) {
@@ -14,7 +14,7 @@ export function toColumns(serverColumns) {
 		id: column.fieldname,
 		header: column.label,
 		size: column.width || 120,
-		numeric: NUMBER_TYPES.includes(column.fieldtype),
+		numeric: NUMBER_TYPES.has(column.fieldtype),
 		sortable: !!column.sortable,
 		filterable: !!column.filterable,
 		fieldtype: column.fieldtype,

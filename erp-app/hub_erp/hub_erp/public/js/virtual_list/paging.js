@@ -6,7 +6,7 @@ export const LOOKAHEAD_ROWS = 20;
 
 // TanStack Query's `getNextPageParam`: the `start` the server named for the next page, undefined on the last.
 export function nextPageParam(lastPage) {
-	return lastPage && lastPage.next_start != null ? lastPage.next_start : undefined;
+	return lastPage?.next_start != null ? lastPage.next_start : undefined;
 }
 
 // Ask for the next page when the drawn rows reach the last `lookahead` rows of what is loaded (a list of tall rows asks for a

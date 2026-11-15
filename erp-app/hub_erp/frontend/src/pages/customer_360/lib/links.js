@@ -5,7 +5,10 @@
 export function telLink(phone) {
 	const text = String(phone || "").trim();
 	const digits = text.replace(/\D/g, "");
-	return digits ? `tel:${text.startsWith("+") ? "+" : ""}${digits}` : null;
+	if (!digits) return null;
+
+	const plus = text.startsWith("+") ? "+" : "";
+	return `tel:${plus}${digits}`;
 }
 
 export function mailLink(email) {

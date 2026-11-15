@@ -32,7 +32,17 @@ function make_page() {
 			return field;
 		}),
 		set_secondary_action: vi.fn(),
-		add_inner_button: vi.fn(),
+		// Desk's page head: what it shows, by "group/label", and the button it gives back (a jQuery object).
+		inner_toolbar: jQuery("<div></div>"),
+		inner_buttons: new Map(),
+		add_inner_button: vi.fn(function (label, _action, group) {
+			const button = jQuery("<button></button>");
+			this.inner_buttons.set(`${group || ""}/${label}`, button);
+			return button;
+		}),
+		remove_inner_button: vi.fn(function (label, group) {
+			this.inner_buttons.delete(`${group || ""}/${label}`);
+		}),
 		add_menu_item: vi.fn(),
 	};
 }
@@ -62,13 +72,14 @@ function translator(rows) {
 }
 
 // `bundle`: what `frappe.require` of the Item Explorer bundle gives back; a test holds it to keep the bundle loading.
-function load({ rows = [], route_options = null, bundle = Promise.resolve() } = {}) {
+// `explorer`: what the bundle's `hub_erp.item_explorer` answers in place of the defaults.
+function load({ rows = [], route_options = null, bundle = Promise.resolve(), explorer = {} } = {}) {
 	const page = make_page();
 	const mount = vi.fn(() => ({ store: { filters: {} }, refresh: vi.fn() }));
 	const sandbox = {
 		__: translator(rows),
 		$: jQuery,
-		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField, drawingControl: () => null } },
+		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField, drawingControl: () => null, ...explorer } },
 	};
 	sandbox.frappe = {
 		pages: { "item-explorer": {} },
@@ -173,5 +184,43 @@ describe("the filter row of the Item Explorer page", () => {
 		bundle_loaded();
 		await settle();
 		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([]);
+	});
+});
+
+describe("the Drawing control in the page head", () => {
+	// What the page head shows of the control: "Drawing", or the buttons of its group.
+	const buttons = (page) => [...page.inner_buttons.keys()].filter((key) => key === "/Drawing" || key.startsWith("Drawing/"));
+	const button = (page, key) => page.inner_buttons.get(key);
+	// A link with a BOM: the page lists its drawings and draws the control.
+	const open = async (explorer) => {
+		const loaded = load({ route_options: { bom: "BOM-TM-100-001" }, explorer });
+		await settle();
+		await settle();
+		return loaded;
+	};
+
+	it("is one Drawing button for a BOM with one view, pressed while it is open, with the hint for a user who never opened one", async () => {
+		const { page } = await open({ drawingControl: () => ({ kind: "button", active: true }), showDrawingHint: () => true });
+
+		expect(buttons(page)).toEqual(["/Drawing"]);
+		expect(button(page, "/Drawing").hasClass("btn-primary")).toBe(true);
+		expect(button(page, "/Drawing").attr("aria-pressed")).toBe("true");
+		expect(page.inner_toolbar.find(".item-explorer-drawing-hint").text()).toBe("This BOM has a drawing");
+	});
+
+	it("is a Drawing group of the views for several, the open one marked, with Hide drawing, and no hint once a drawing was seen", async () => {
+		const items = [
+			{ title: "Front", view: "EV-1", active: true },
+			{ title: "Back", view: "EV-2", active: false },
+		];
+		const { page } = await open({ drawingControl: () => ({ kind: "group", items, hide: true }), showDrawingHint: () => false });
+
+		expect(buttons(page)).toEqual(["Drawing/Front", "Drawing/Back", "Drawing/Hide drawing"]);
+		const [front, back] = [button(page, "Drawing/Front"), button(page, "Drawing/Back")];
+		expect(front.hasClass("active")).toBe(true);
+		expect(front.attr("aria-current")).toBe("true");
+		expect(back.hasClass("active")).toBe(false);
+		expect(back.attr("aria-current")).toBeUndefined();
+		expect(page.inner_toolbar.find(".item-explorer-drawing-hint").length).toBe(0);
 	});
 });

@@ -16,8 +16,8 @@
 	frappe.ui.Dropdown = class extends OriginalDropdown {
 		constructor(opts = {}) {
 			if ($(opts.trigger).is(".desktop-avatar") && Array.isArray(opts.options)) {
-				const hidden = FRAPPE_AVATAR_ROWS.flatMap((label) => [label, __(label)]);
-				opts = { ...opts, options: opts.options.filter((row) => !hidden.includes(row.label)) };
+				const hidden = new Set(FRAPPE_AVATAR_ROWS.flatMap((label) => [label, __(label)]));
+				opts = { ...opts, options: opts.options.filter((row) => !hidden.has(row.label)) };
 			}
 			super(opts);
 		}

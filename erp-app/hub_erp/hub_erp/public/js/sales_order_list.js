@@ -22,7 +22,7 @@
 
 	settings.add_fields = [...(settings.add_fields || []), "ship_stage", "ship_priority"];
 	settings.formatters = {
-		...(settings.formatters || {}),
+		...settings.formatters,
 		ship_stage(value) {
 			if (!value) return "";
 			const color = COLORS[value] || "gray";

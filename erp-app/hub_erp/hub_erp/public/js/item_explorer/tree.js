@@ -42,7 +42,7 @@ export function flatten(topRows, children, open) {
 	// The open top rows whose own rows wait for the rows of the page that sit below them.
 	const waiting = [];
 	for (const row of topRows) {
-		while (waiting.length && (row.indent || 0) <= (waiting[waiting.length - 1].indent || 0)) underneath(waiting.pop());
+		while (waiting.length && (row.indent || 0) <= (waiting.at(-1).indent || 0)) underneath(waiting.pop());
 		entries.push({ key: row.key, row, depth: row.indent || 0, parent: null });
 		if (open[row.key]) waiting.push(row);
 	}

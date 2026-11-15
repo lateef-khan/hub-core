@@ -9,7 +9,7 @@ import * as grid from "../explorer_grid/picks.js";
 // alternative takes the quantity of the line it replaces. A part with no BOM line starts at 1.
 export function firstQty(row, parent) {
 	for (const source of [row, parent]) {
-		const qty = Number(source && source.stock_qty);
+		const qty = Number(source?.stock_qty);
 		if (qty > 0) return qty;
 	}
 	return 1;

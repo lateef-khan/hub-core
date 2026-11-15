@@ -252,16 +252,21 @@ export function createEditor({ spots, callouts, onChange, save }) {
 		const number = calloutKey(spot.callout_number);
 		const lines = linesFor(known, number);
 		const first = lines[0];
-		fields.name.textContent = first ? first.item_name || first.item_code : number ? t("Not on the BOM") : t("No number yet");
+		fields.name.textContent = first ? first.item_name || first.item_code : noLineName(number);
 		fields.note.className = `ev-note${first ? "" : " ev-warn"}`;
-		fields.note.textContent = first
-			? t("BOM: {0}", lines.map((line) => line.item_code).join(", "))
-			: number
-				? Object.keys(known).length
-					? t("No line of the BOM has the number {0}.", number)
-					: t("The BOM has no callout numbers to match. Check Exploded View Settings.")
-				: t("Type the callout number. A callout with no number cannot be saved.");
+		fields.note.textContent = first ? t("BOM: {0}", lines.map((line) => line.item_code).join(", ")) : noLineNote(number);
 		fields.source.textContent = spot.source ? t("Came from: {0}", spot.source) : "";
+	}
+
+	// What the panel says of a callout no BOM line has.
+	function noLineName(number) {
+		return number ? t("Not on the BOM") : t("No number yet");
+	}
+
+	function noLineNote(number) {
+		if (!number) return t("Type the callout number. A callout with no number cannot be saved.");
+		if (Object.keys(known).length) return t("No line of the BOM has the number {0}.", number);
+		return t("The BOM has no callout numbers to match. Check Exploded View Settings.");
 	}
 
 	// ---- the tool row ----
@@ -283,6 +288,25 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			save: tool(t("Save"), () => save?.(), { class: "btn btn-primary btn-sm", title: t("Save the record (Ctrl+S)") }),
 		};
 		api.toolbar.prepend(buttons.add, buttons.undo, buttons.redo, buttons.save);
+	}
+
+	// ---- the keys ----
+	// Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo; any other Ctrl key is the page's.
+	function undoKey(lower, shift) {
+		if (lower !== "z" && lower !== "y") return false;
+		if (lower === "y" || shift) store.redo();
+		else store.undo();
+		return true;
+	}
+
+	// The keys on the selected callout: Delete, and the arrows (ten times as far with Shift).
+	function editKey(key, shift) {
+		const step = shift ? NUDGE * 10 : NUDGE;
+		const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+		if (key === "Delete" || key === "Backspace") remove();
+		else if (moves[key]) nudge(...api.paperMove(...moves[key]));
+		else return false;
+		return true;
 	}
 
 	// ---- the viewer calls these ----
@@ -389,13 +413,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 
 		keydown(event) {
 			const key = event.key;
-			if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-				const lower = key.toLowerCase();
-				if (lower !== "z" && lower !== "y") return false;
-				if (lower === "y" || event.shiftKey) store.redo();
-				else store.undo();
-				return true;
-			}
+			if ((event.ctrlKey || event.metaKey) && !event.altKey) return undoKey(key.toLowerCase(), event.shiftKey);
 			if (key === "Escape" && mode === "add") {
 				setMode("select");
 				return true;
@@ -405,12 +423,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 				return true;
 			}
 			if (!selectedSpot()) return false;
-			const step = event.shiftKey ? NUDGE * 10 : NUDGE;
-			const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-			if (key === "Delete" || key === "Backspace") remove();
-			else if (moves[key]) nudge(...api.paperMove(...moves[key]));
-			else return false;
-			return true;
+			return editKey(key, event.shiftKey);
 		},
 
 		/** Takes new callouts and BOM lines, for after the form has saved: nothing is told to `onChange`, the history is

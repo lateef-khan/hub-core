@@ -6,7 +6,7 @@
 /** The number as the server compares it (`rule.callout_key`): text with no spaces around it. A tilde is a dash, as the
  * import reads it (`11~3` is `11-3`). */
 export function calloutKey(value) {
-	return value === null || value === undefined ? "" : String(value).trim().replace(/~/g, "-");
+	return value === null || value === undefined ? "" : String(value).trim().replaceAll("~", "-");
 }
 
 /** The number as a spot and a BOM line are matched with (`rule.match_key`): `calloutKey` with no leading zero in each

@@ -224,7 +224,8 @@ const showCompany = computed(() => (host.boot?.companies?.length ?? 0) > 1);
 const statusTheme = computed(() => {
 	if (job.value.status === "Cancelled") return "red";
 	if (job.value.awaiting_review) return "blue";
-	return job.value.status === "Completed" ? (job.value.completion_status === "Partially Completed" ? "amber" : "green") : "gray";
+	if (job.value.status !== "Completed") return "gray";
+	return job.value.completion_status === "Partially Completed" ? "amber" : "green";
 });
 const problem = computed(() => finishProblem(job.value, form));
 

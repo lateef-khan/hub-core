@@ -6,7 +6,7 @@ export function normalise(text) {
 	return String(text ?? "")
 		.trim()
 		.toLowerCase()
-		.replace(/~/g, "-");
+		.replaceAll("~", "-");
 }
 
 /** One entry per callout number: the number, the first BOM line's code and name, and how many places it is drawn. */

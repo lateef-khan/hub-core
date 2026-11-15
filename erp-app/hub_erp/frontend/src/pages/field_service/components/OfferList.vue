@@ -129,9 +129,9 @@ async function answer(args, done) {
 		await host.request(`${OFFER_API}.answer_offer`, args, { silent: true });
 		asking.value = null;
 		await done();
-	} catch (failure) {
+	} catch (error) {
 		asking.value = null;
-		refused.value = serverReason(failure) || __("The answer was not accepted. The offer may have closed, or the connection failed. The list is read again.");
+		refused.value = serverReason(error) || __("The answer was not accepted. The offer may have closed, or the connection failed. The list is read again.");
 		await reload();
 	} finally {
 		busy.value = false;

@@ -29,14 +29,14 @@ function picked_rows(frm) {
 }
 
 function show_made(made) {
-	if (made && made.length === 1) {
+	if (made?.length === 1) {
 		frappe.set_route("Form", made[0].doctype, made[0].name);
 	}
 }
 
 function run(frm, method, args) {
 	return frappe.xcall(ACTIONS + method, { name: frm.doc.name, rows: picked_rows(frm), ...args }).then((made) => {
-		if (made && made.length) {
+		if (made?.length) {
 			show_made(made);
 		} else {
 			frm.reload_doc();

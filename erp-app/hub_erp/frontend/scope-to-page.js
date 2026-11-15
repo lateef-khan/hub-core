@@ -14,7 +14,7 @@ export default function scopeToPage() {
 	return {
 		postcssPlugin: "hub-erp-scope-to-page",
 		Rule(rule) {
-			if (rule.parent?.type === "atrule" && /keyframes$/.test(rule.parent.name)) return;
+			if (rule.parent?.type === "atrule" && rule.parent.name.endsWith("keyframes")) return;
 			if (rule.nodes.every((node) => node.type === "decl" && node.prop.startsWith("--"))) return;
 
 			rule.selectors = rule.selectors.map(scope);

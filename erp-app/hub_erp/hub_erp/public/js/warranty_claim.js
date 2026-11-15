@@ -34,7 +34,7 @@ function pick_items(frm) {
 }
 
 function show_billing(frm) {
-	const wrapper = frm.fields_dict.billing_summary && frm.fields_dict.billing_summary.$wrapper;
+	const wrapper = frm.fields_dict.billing_summary?.$wrapper;
 	if (wrapper) wrapper.empty();
 	if (frm.is_new() || frm.doc.status === "Cancelled") return;
 	const name = frm.doc.name;

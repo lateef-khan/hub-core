@@ -458,7 +458,7 @@ const selection = computed(() => selectionOf(props.store.picks, entries.value));
 // The quantity is typed in the tray and not in the grid: the grid draws only the rows on screen. An empty box is not a
 // quantity, so it stays invalid until the user types one.
 function changeQty(itemCode, text) {
-	setQty(props.store.picks, itemCode, text === "" ? NaN : Number(text));
+	setQty(props.store.picks, itemCode, text === "" ? Number.NaN : Number(text));
 }
 // The picker's quote (picker.js) says, under a picked item, whether it is covered and what the customer pays.
 const quoted = (itemCode) => props.store.quote && props.store.quote.lines[itemCode];
@@ -606,7 +606,7 @@ async function toggle(row) {
 		if (started !== generation) return;
 		// The server's "Loading..." rows stand for rows the old grid fetched later: this grid asks when a row opens.
 		children[row.key] = found.filter((child) => child.kind !== "placeholder");
-	} catch (error) {
+	} catch {
 		if (started !== generation) return;
 		delete children[row.key];
 		open[row.key] = false;
@@ -683,8 +683,10 @@ const emptyText = computed(() => {
 	return __("No items match.");
 });
 
-const sortMark = (state) => (state === "asc" ? "↑" : state === "desc" ? "↓" : "");
-const ariaSort = (state) => (state === "asc" ? "ascending" : state === "desc" ? "descending" : undefined);
+const SORT_MARKS = { asc: "↑", desc: "↓" };
+const ARIA_SORTS = { asc: "ascending", desc: "descending" };
+const sortMark = (state) => SORT_MARKS[state] ?? "";
+const ariaSort = (state) => ARIA_SORTS[state];
 const ariaExpanded = (entry) => (entry && entry.row && canOpen(entry.row) ? !!open[entry.key] : undefined);
 const indent = (depth) => depth * INDENT_PX + 22;
 const docLink = (doctype, name) => `/app/${frappe.router.slug(doctype)}/${encodeURIComponent(name)}`;

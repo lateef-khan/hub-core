@@ -99,7 +99,10 @@ let topRow = 0;
 let unmounted = false;
 
 const pageLength = props.first.pageLength;
-const cols = computed(() => (props.view === "list" ? 1 : phone.value ? 2 : 3));
+const cols = computed(() => {
+	if (props.view === "list") return 1;
+	return phone.value ? 2 : 3;
+});
 const estimate = computed(() => rowSize.value || props.rowHeight || (props.view === "list" ? LIST_ROW_ESTIMATE : GRID_ROW_ESTIMATE));
 const hasMore = computed(() => !exhausted.value && (total.value != null ? nextStart.value < total.value : lastPageFull.value));
 const countText = computed(() => (total.value == null ? "" : props.labels.count(total.value)));
@@ -152,7 +155,7 @@ async function more() {
 		lastPageFull.value = page.items.length >= pageLength;
 		if (page.total != null) total.value = page.total;
 		if (!page.items.length) exhausted.value = true;
-	} catch (error) {
+	} catch {
 		if (!unmounted) failed.value = true;
 	} finally {
 		busy.value = false;

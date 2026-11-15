@@ -10,6 +10,12 @@ import { calloutFromHash, cartQuantity, hashFor, lineState } from "./shop_panel.
 import { mountViewer } from "./viewer.js";
 
 const OFFERS = "hub_erp.exploded_view.shop.part_offers";
+// The stock pill's colour; any other stock (backorder) is blue.
+const STOCK_COLOURS = { in: "green", out: "red" };
+
+function row(label, value) {
+	return h("div", { class: "ev-row" }, h("span", {}, label), h("span", {}, value));
+}
 
 /**
  * Mounts the page in `host`. `view` is `shop.shop_view`'s answer. `env`:
@@ -37,10 +43,6 @@ export function mountShopPage(host, view, env) {
 
 	const here = () => `${location.pathname}${location.search}${location.hash}`;
 	const ask = () => h("a", { class: "btn btn-default btn-sm pd-ask", href: "/contact" }, t("Ask us about this part"));
-
-	function row(label, value) {
-		return h("div", { class: "ev-row" }, h("span", {}, label), h("span", {}, value));
-	}
 
 	function lineView(line) {
 		const live = h("span", { class: "indicator-pill gray ev-live" }, h("span", { class: "ev-spinner", "aria-hidden": "true" }), t("Loading"));
@@ -72,7 +74,7 @@ export function mountShopPage(host, view, env) {
 				live.className = "indicator-pill gray ev-live";
 				live.textContent = t("Not sold online");
 			} else if (state.stock) {
-				live.className = `indicator-pill ${state.stock.kind === "in" ? "green" : state.stock.kind === "out" ? "red" : "blue"} ev-live`;
+				live.className = `indicator-pill ${STOCK_COLOURS[state.stock.kind] || "blue"} ev-live`;
 				live.textContent = stockText[state.stock.kind];
 			} else {
 				live.remove();
@@ -84,6 +86,11 @@ export function mountShopPage(host, view, env) {
 			inCart.hidden = !cartQty;
 			inCart.textContent = cartQty ? t("In your cart: {0}", quantityText(cartQty, env.locale)) : "";
 			actions.replaceChildren(...actionNodes(state, settings, info));
+		}
+
+		// The line asks its offer again, so the block shows the new quantity in the cart.
+		function showAgain() {
+			offers([line.item_code]).then((answer) => show(answer[line.item_code]), () => {});
 		}
 
 		function actionNodes(state, settings, info) {
@@ -100,7 +107,7 @@ export function mountShopPage(host, view, env) {
 					button.disabled = false;
 					if (result?.exc) return;
 					note.replaceChildren(t("Added to your cart"), " · ", h("a", { href: "/cart" }, t("View cart")));
-					offers([line.item_code]).then((answer) => show(answer[line.item_code]), () => {});
+					showAgain();
 				};
 				Promise.resolve(env.updateCart({ item_code: line.item_code, qty: cartQuantity(info?.offer?.in_cart, quantity.value), callback: done })).catch(() => {
 					button.disabled = false;

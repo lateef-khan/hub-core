@@ -40,9 +40,15 @@ export function sourceRect(region, width, height, imageWidth, imageHeight) {
  * the page turned by `turn`, whose top-left is the turned page's point (`x0`, `y0`), at `scale` pixels per point. */
 export function turnedCanvasTransform(turn, paper, x0, y0, scale) {
 	const { width, height } = paper;
-	const [a, b, c, d, e, f] =
-		turn === 90 ? [0, 1, -1, 0, height, 0] : turn === 180 ? [-1, 0, 0, -1, width, height] : turn === 270 ? [0, -1, 1, 0, 0, width] : [1, 0, 0, 1, 0, 0];
+	const [a, b, c, d, e, f] = turnedAxes(turn, width, height);
 	return [a * scale, b * scale, c * scale, d * scale, (e - x0) * scale, (f - y0) * scale];
+}
+
+function turnedAxes(turn, width, height) {
+	if (turn === 90) return [0, 1, -1, 0, height, 0];
+	if (turn === 180) return [-1, 0, 0, -1, width, height];
+	if (turn === 270) return [0, -1, 1, 0, 0, width];
+	return [1, 0, 0, 1, 0, 0];
 }
 
 /** The pdf.js viewport scale that draws a PDF page `pdfWidth` points wide at `pxPerPt` pixels per point of the record's
