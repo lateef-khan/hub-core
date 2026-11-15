@@ -240,8 +240,6 @@ function measure() {
 
 onMounted(() => {
 	measure();
-	if (typeof ResizeObserver === "undefined") return;
-
 	sizeWatcher = new ResizeObserver(measure);
 	sizeWatcher.observe(root.value);
 });

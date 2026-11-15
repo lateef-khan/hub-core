@@ -53,10 +53,8 @@ onMounted(async () => {
 
 	// A page that moves the map (beside a list, then above it) changes its box without a window resize, which Leaflet
 	// does not notice.
-	if (typeof ResizeObserver !== "undefined") {
-		sizeWatcher = new ResizeObserver(() => map?.invalidateSize());
-		sizeWatcher.observe(host.value);
-	}
+	sizeWatcher = new ResizeObserver(() => map?.invalidateSize());
+	sizeWatcher.observe(host.value);
 });
 
 watch(
