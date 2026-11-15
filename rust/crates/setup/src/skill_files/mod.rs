@@ -95,20 +95,34 @@ fn walk(dir: &Path, prefix: &str, docs: &mut Vec<(PathBuf, Skill)>) -> Result<()
             } else {
                 walk(&entry.path(), &id, docs)?;
             }
-        } else if kind.is_file()
-            && let Some(stem) = name.strip_suffix(".md")
-        {
-            let id = if name == INDEX_FILE {
-                prefix.to_owned()
-            } else {
-                join(prefix, stem)
-            };
-            // A file whose id no agent could list, such as a `README.md`, is for people. An
-            // `index.md` at the root has no id, for the root has no name.
-            if is_skill_name(&id) {
-                docs.push((entry.path(), utils::read_doc(&id, &entry.path())?));
-            }
+        } else if kind.is_file() {
+            push_doc_file(&entry.path(), name, prefix, docs)?;
         }
+    }
+    Ok(())
+}
+
+/// The doc in the file `path`, named `name`, in the tree folder whose id is `prefix`.
+fn push_doc_file(
+    path: &Path,
+    name: &str,
+    prefix: &str,
+    docs: &mut Vec<(PathBuf, Skill)>,
+) -> Result<(), SkillFilesError> {
+    let Some(stem) = name.strip_suffix(".md") else {
+        return Ok(());
+    };
+
+    let id = if name == INDEX_FILE {
+        prefix.to_owned()
+    } else {
+        join(prefix, stem)
+    };
+
+    // A file whose id no agent could list, such as a `README.md`, is for people. An
+    // `index.md` at the root has no id, for the root has no name.
+    if is_skill_name(&id) {
+        docs.push((path.to_owned(), utils::read_doc(&id, path)?));
     }
     Ok(())
 }
