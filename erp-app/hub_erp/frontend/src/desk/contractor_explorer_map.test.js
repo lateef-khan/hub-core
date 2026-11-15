@@ -20,6 +20,29 @@ const COLUMNS = [
 const SIZE = { clientWidth: 800, clientHeight: 600 };
 const jsdomSize = Object.fromEntries(Object.keys(SIZE).map((key) => [key, Object.getOwnPropertyDescriptor(Element.prototype, key)]));
 
+// jsdom has no layout, so a test sets the width every element reports and tells the grid it changed.
+const resizeWatchers = new Set();
+globalThis.ResizeObserver = class {
+	constructor(callback) {
+		this.callback = callback;
+	}
+	observe() {
+		resizeWatchers.add(this);
+	}
+	unobserve() {
+		resizeWatchers.delete(this);
+	}
+	disconnect() {
+		resizeWatchers.delete(this);
+	}
+};
+
+async function resizeTo(width) {
+	SIZE.clientWidth = width;
+	resizeWatchers.forEach((watcher) => watcher.callback([]));
+	await flushPromises();
+}
+
 function page(extra) {
 	return { rows: [SOUTH, WEST, UNPLACED], total: 3, next_start: null, max_page_length: 500, hours: 1, group: "Contractors", distance_unit: "km", ...extra };
 }
@@ -39,8 +62,8 @@ const rowOf = (host, name) => [...host.querySelectorAll(".pe-tr")].find((row) =>
 const status = (host) => host.querySelector(".pe-status").textContent.trim();
 
 beforeAll(async () => {
-	for (const [key, value] of Object.entries(SIZE)) {
-		Object.defineProperty(Element.prototype, key, { get: () => value, configurable: true });
+	for (const key of Object.keys(SIZE)) {
+		Object.defineProperty(Element.prototype, key, { get: () => SIZE[key], configurable: true });
 	}
 
 	window.L = L;
@@ -74,6 +97,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	SIZE.clientWidth = 800;
+	resizeWatchers.clear();
 	document.body.innerHTML = "";
 	localStorage.clear();
 });
@@ -150,7 +175,6 @@ async function click(button) {
 	await flushPromises();
 }
 
-// The Desk page puts the map beside the list. The Book visit dialog is too narrow for that, so it keeps the map above.
 it("hides the map from the toolbar, and brings it back", async () => {
 	const { host } = await mountExplorer(page({ origin: COSI }));
 
@@ -219,10 +243,56 @@ it("drops a column's filter text and sort when the Columns menu hides it, so a h
 	expect(names()).toEqual(["Lab Contractor South", "Lab Contractor West", "No Office Contractor"]);
 });
 
-it("keeps the map above the grid, with no toolbar, in the Book visit dialog", async () => {
+it("keeps the dialog's own columns and has no toolbar in the Book visit dialog, at any width", async () => {
 	const { host } = await mountExplorer(page({ origin: COSI }), { pickable: true });
 
 	expect(host.querySelector(".hub-map")).not.toBeNull();
 	expect(buttonOf(host, "Hide map")).toBeUndefined();
 	expect(buttonOf(host, "Columns")).toBeUndefined();
+
+	await resizeTo(1200);
+	expect(buttonOf(host, "Hide map")).toBeUndefined();
+	expect(buttonOf(host, "Columns")).toBeUndefined();
+});
+
+const mapBesideList = (host) => host.querySelector(".ce").classList.contains("ce-side");
+
+it("puts the map above the list when the Desk page is narrow, and beside it when it is wide", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }));
+	expect(mapBesideList(host)).toBe(false);
+
+	await resizeTo(1200);
+	expect(mapBesideList(host)).toBe(true);
+
+	await resizeTo(800);
+	expect(mapBesideList(host)).toBe(false);
+});
+
+it("puts the map beside the list when the Book visit dialog is wide, and above it when it is narrow", async () => {
+	SIZE.clientWidth = 1200;
+	const { host } = await mountExplorer(page({ origin: COSI }), { pickable: true });
+	expect(mapBesideList(host)).toBe(true);
+
+	await resizeTo(800);
+	expect(mapBesideList(host)).toBe(false);
+});
+
+it("keeps the Hide map button, the Columns menu and the hover link between a row and its pin in both layouts of the Desk page", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }));
+
+	for (const width of [800, 1200]) {
+		await resizeTo(width);
+		expect(buttonOf(host, "Columns")).toBeDefined();
+
+		await click(buttonOf(host, "Hide map"));
+		expect(host.querySelector(".hub-map")).toBeNull();
+		await click(buttonOf(host, "Show map"));
+		expect(host.querySelector(".hub-map")).not.toBeNull();
+
+		rowOf(host, "Lab Contractor West").dispatchEvent(new MouseEvent("mouseenter"));
+		await flushPromises();
+		expect(pinOf(host, "Lab Contractor West · 16.4 km").classList).toContain("extra-marker-circle-red");
+		rowOf(host, "Lab Contractor West").dispatchEvent(new MouseEvent("mouseleave"));
+		await flushPromises();
+	}
 });
