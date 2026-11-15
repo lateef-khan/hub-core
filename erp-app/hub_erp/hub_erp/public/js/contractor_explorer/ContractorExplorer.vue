@@ -1,5 +1,10 @@
 <template>
-	<div class="pe ce" :class="{ 'ce-split': split, 'ce-no-map': !showMap }" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
+	<div
+		ref="root"
+		class="pe ce"
+		:class="{ 'ce-side': side, 'ce-desk': desk, 'ce-pickable': pickable, 'ce-no-map': !showMap }"
+		:style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }"
+	>
 		<div class="pe-main">
 			<MapPanel
 				v-if="showMap"
@@ -11,7 +16,7 @@
 				@hover="(id) => (hovered = id)"
 			/>
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
-			<div v-if="split" class="ce-tools">
+			<div v-if="desk" class="ce-tools">
 				<div ref="columnsMenu" class="ce-columns">
 					<button type="button" class="btn btn-xs btn-default" :aria-expanded="columnsOpen" @click="columnsOpen = !columnsOpen">
 						{{ __("Columns") }} ▾
@@ -220,8 +225,29 @@ const CONTRACTOR = {
 	single,
 };
 
-// The Desk page puts the map beside the list. The Book visit dialog is too narrow for that, so it keeps the map above the grid.
-const split = !props.pickable;
+// The map goes by the room the grid has, not by which screen it is on: beside the list when the grid is at least SIDE_MIN_WIDTH
+// wide, above it when it is narrower (the Desk page on a small window, the Book visit dialog on a phone). Beside the map the
+// list keeps about 630px, enough for the Contractor column and a few others without the sideways scroll taking over.
+const SIDE_MIN_WIDTH = 1000;
+const root = ref(null);
+const width = ref(0);
+const side = computed(() => width.value >= SIDE_MIN_WIDTH);
+let sizeWatcher = null;
+
+function measure() {
+	width.value = root.value?.clientWidth ?? 0;
+}
+
+onMounted(() => {
+	measure();
+	sizeWatcher = new ResizeObserver(measure);
+	sizeWatcher.observe(root.value);
+});
+onBeforeUnmount(() => sizeWatcher?.disconnect());
+
+// The Desk page, not the dialog, has the toolbar (Hide map and Columns) and remembers the office's choices; the dialog
+// always shows the map and its own columns.
+const desk = !props.pickable;
 const FIRST_COLUMN = "supplier_name";
 const prefs = reactive(loadPrefs());
 const columnsOpen = ref(false);
@@ -253,7 +279,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeColumns));
 
 const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature, columnResizingFeature });
 // The columns the office has not hidden. The page's own choice only: the dialog always shows its columns.
-const shownColumns = computed(() => (split ? props.columns.filter((column) => !prefs.hiddenColumns.includes(column.id)) : props.columns));
+const shownColumns = computed(() => (desk ? props.columns.filter((column) => !prefs.hiddenColumns.includes(column.id)) : props.columns));
 const columnDefs = computed(() => [
 	...(props.pickable
 		? [
@@ -353,15 +379,16 @@ watch(
 
 const totalWidth = computed(() => table.getTotalSize());
 
-// The map above the grid: the Near place (a typed address or postal code, else the visit) and the office of each contractor
-// loaded so far. A click on an office marks its row and scrolls to it; in the dialog it picks that contractor too.
+// The map (beside the list or above it, see SIDE_MIN_WIDTH): the Near place (a typed address or postal code, else the
+// visit) and the office of each contractor loaded so far. A click on an office marks its row and scrolls to it; in the
+// dialog it picks that contractor too.
 const NEAR = "near";
 const unit = computed(() => pages.value[0]?.distance_unit || "km");
 const focused = ref(null);
 // The contractor under the mouse, on its row or its pin: both are lit. A row off screen is not drawn, so a pin lights its
 // row only when the row is on screen; the list does not scroll to it, as it would jump while the mouse crosses the map.
 const hovered = ref(null);
-const showMap = computed(() => mapPoints.value.length > 0 && !(split && prefs.mapHidden));
+const showMap = computed(() => mapPoints.value.length > 0 && !(desk && prefs.mapHidden));
 const mapPoints = computed(() => {
 	const first = pages.value[0];
 	const points = [];
@@ -476,9 +503,9 @@ defineExpose({ query });
 	border: 1px solid var(--border-color);
 	border-radius: var(--border-radius);
 }
-/* The Desk page: the status line across the top, the toolbar and the list on the left, the map on the right as tall as the list.
-   Below 1100px the map goes back above the list, as in the dialog. */
-.ce-split .pe-main {
+/* Room to spare (the page or the dialog, see SIDE_MIN_WIDTH): the status line across the top, the toolbar and the list on the
+   left, the map on the right as tall as the list. With less room the map stays above the list. */
+.ce-side .pe-main {
 	display: grid;
 	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
 	grid-template-rows: auto auto 1fr;
@@ -488,14 +515,14 @@ defineExpose({ query });
 		"list map";
 	column-gap: var(--margin-md);
 }
-.ce-split.ce-no-map .pe-main {
+.ce-side.ce-no-map .pe-main {
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-areas:
 		"status"
 		"tools"
 		"list";
 }
-.ce-split .pe-status {
+.ce-side .pe-status {
 	grid-area: status;
 }
 .ce-tools {
@@ -505,14 +532,16 @@ defineExpose({ query });
 	align-items: center;
 	gap: var(--margin-sm);
 }
-.ce-split .ce-map {
+.ce-side .ce-map {
 	grid-area: map;
 	height: auto;
 	min-height: 320px;
 	margin-bottom: 0;
 }
-.ce-split .pe-scroll {
+.ce-side .pe-scroll {
 	grid-area: list;
+}
+.ce-desk.ce-side .pe-scroll {
 	height: calc(100vh - 160px - var(--pe-tray-space, 0px));
 }
 .ce-columns {
@@ -541,36 +570,31 @@ defineExpose({ query });
 	font-weight: normal;
 	white-space: nowrap;
 }
-/* The Contractor column stays in view while the other columns scroll sideways beside the map. */
-.ce-split .pe-tr {
+/* The Contractor column stays in view while the other columns scroll sideways beside the map. In the dialog the round
+   button is the first column, so the Contractor column sticks after it. */
+.ce-side .pe-tr {
 	--ce-row-bg: var(--fg-color);
 }
-.ce-split .pe-tr:hover,
-.ce-split .pe-tr.ce-hover {
+.ce-side .pe-tr:hover,
+.ce-side .pe-tr.ce-hover {
 	--ce-row-bg: var(--subtle-fg, #f3f3f3);
 }
-.ce-split .pe-th:first-child,
-.ce-split .pe-td:first-child {
+.ce-side .pe-th:first-child,
+.ce-side .pe-td:first-child {
 	position: sticky;
 	left: 0;
 	z-index: 1;
 	background: var(--ce-row-bg, var(--subtle-fg));
 }
-.ce-split .pe-tr.ce-focus .pe-td:first-child {
-	box-shadow: inset 3px 0 0 var(--orange-500, #f59e0b);
+.ce-side.ce-pickable .pe-th:nth-child(2),
+.ce-side.ce-pickable .pe-td:nth-child(2) {
+	position: sticky;
+	left: 36px;
+	z-index: 1;
+	background: var(--ce-row-bg, var(--subtle-fg));
 }
-@media (max-width: 1100px) {
-	.ce-split .pe-main {
-		display: flex;
-		flex-direction: column;
-	}
-	.ce-split .ce-map {
-		height: 280px;
-		min-height: 0;
-	}
-	.ce-split .pe-scroll {
-		height: calc(100vh - 125px - var(--pe-tray-space, 0px));
-	}
+.ce-side .pe-tr.ce-focus .pe-td:first-child {
+	box-shadow: inset 3px 0 0 var(--orange-500, #f59e0b);
 }
 /* In a dialog the grid is as tall as the dialog allows, not the page. */
 .ce-dialog .pe-scroll {

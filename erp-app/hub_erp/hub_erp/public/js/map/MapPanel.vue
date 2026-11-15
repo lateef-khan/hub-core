@@ -33,6 +33,7 @@ let heat = null;
 let byId = new Map();
 let lit = null;
 let gone = false;
+let sizeWatcher = null;
 
 onMounted(async () => {
 	const L = await loadLeaflet();
@@ -49,6 +50,11 @@ onMounted(async () => {
 	}
 
 	draw(L);
+
+	// A page that moves the map (beside a list, then above it) changes its box without a window resize, which Leaflet
+	// does not notice.
+	sizeWatcher = new ResizeObserver(() => map?.invalidateSize());
+	sizeWatcher.observe(host.value);
 });
 
 watch(
@@ -63,6 +69,7 @@ watch(
 
 onBeforeUnmount(() => {
 	gone = true;
+	sizeWatcher?.disconnect();
 	map?.remove();
 	map = null;
 });

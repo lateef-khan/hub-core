@@ -59,8 +59,8 @@ one of that customer's preferred contractors holds for the visit's area, else th
 "Offer in Turn" Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Distance, Visit Fee, Per Hour and Estimate, and rows loaded as the user
-scrolls. On the page the map sits beside the list (see [Maps](../maps.md#near-and-distance-in-the-contractor-explorer)); the
-Contractor column stays in view while the others scroll sideways, and a **Columns** menu hides the columns the office does not
+scrolls. On the page, and in the dialog, the map sits beside the list when the grid is wide enough, else above it (see [Maps](../maps.md#near-and-distance-in-the-contractor-explorer)); beside the map the
+Contractor column stays in view while the others scroll sideways. On the page a **Columns** menu hides the columns the office does not
 use (the choice stays in the browser; hiding a column also clears its filter and its sort). The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
 the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
 first, by their priority ("#1"), then those who serve the area, then those with every must-have skill, then those with

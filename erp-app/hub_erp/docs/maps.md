@@ -260,10 +260,11 @@ office point has no distance. Distance does not rank the contractors and does no
 contractor serves stays its postal code prefixes and territories.
 
 A map shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance, and a Heat box.
-On the Desk page it sits to the right of the list, as tall as the list, and the mouse on a row lights its pin as the mouse on
-a pin lights its row. A **Hide map** button above the list gives the list the whole width, and **Show map** brings the map
-back; the choice stays in the browser. Below 1100 px the map goes back above the list. In the Book visit dialog the map
-stays above the grid, with no buttons.
+Where the map goes depends on the room the grid has, on the Desk page and in the Book visit dialog alike. From 1000 px wide
+it sits to the right of the list, as tall as the list, and the mouse on a row lights its pin as the mouse on a pin lights
+its row. Narrower, it sits above the list. The grid watches its own width, so the map moves when the window or the dialog is
+resized. On the Desk page a **Hide map** button above the list gives the list the whole width, and **Show map** brings the
+map back; the choice stays in the browser. The Book visit dialog has no buttons: its map is always shown.
 A click on an office scrolls to its row and marks it; in the Book visit dialog it also picks that contractor.
 
 ## Navigate
