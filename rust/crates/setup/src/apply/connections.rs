@@ -61,39 +61,19 @@ pub(super) async fn apply(
             );
             continue;
         };
+
         for (server_id, tools) in &agent.tools {
-            let server = &apply.file.servers[server_id];
             let id = connection_id(server_id, agent_name);
-            let mut connection = ToolServerConnection::mcp(
-                &id,
-                format!("{server_id} {agent_name}"),
-                format!("{server_id} tools of the {agent_name} agent"),
-                &server.url,
-            );
-            let mut headers_ready = true;
-            for (header, secret_name) in &server.headers {
-                match apply.secrets.get(secret_name) {
-                    Some(secret) => {
-                        connection.headers.insert(header.clone(), secret.clone());
-                    }
-                    None => {
-                        report.failed(&id, format!("{secret_name} is not set"));
-                        headers_ready = false;
-                    }
-                }
-            }
-            if !headers_ready {
+            let Some(mut connection) =
+                new_connection(apply, &existing, &id, server_id, agent_name, report)
+            else {
                 left_as_saved.insert(id);
                 continue;
-            }
+            };
+
             connection.config.function_name_filter_list = tools.clone();
             for group_id in &group_ids {
                 connection.grant_read(group_id.as_str());
-            }
-            if let Some(old) = existing.iter().find(|old| old.info.id == id) {
-                connection.extra = old.extra.clone();
-                connection.info.extra = old.info.extra.clone();
-                connection.config.extra = old.config.extra.clone();
             }
             wanted.push(connection);
         }
@@ -113,4 +93,45 @@ pub(super) async fn apply(
         Ok(()) => tracing::info!("tool server connections are saved"),
         Err(error) => report.failed("tool server connections", error),
     }
+}
+
+/// The connection of one agent to one server with the server's headers and what Open WebUI saved
+/// on it, or `None` when a secret a header needs is not set. Every missing secret is reported, not
+/// only the first.
+fn new_connection(
+    apply: &Apply<'_>,
+    existing: &[ToolServerConnection],
+    id: &str,
+    server_id: &str,
+    agent_name: &str,
+    report: &mut Report,
+) -> Option<ToolServerConnection> {
+    let server = &apply.file.servers[server_id];
+    let mut connection = ToolServerConnection::mcp(
+        id,
+        format!("{server_id} {agent_name}"),
+        format!("{server_id} tools of the {agent_name} agent"),
+        &server.url,
+    );
+    let mut headers_ready = true;
+
+    for (header, secret_name) in &server.headers {
+        match apply.secrets.get(secret_name) {
+            Some(secret) => {
+                connection.headers.insert(header.clone(), secret.clone());
+            }
+            None => {
+                report.failed(id, format!("{secret_name} is not set"));
+                headers_ready = false;
+            }
+        }
+    }
+
+    if let Some(old) = existing.iter().find(|old| old.info.id == id) {
+        connection.extra = old.extra.clone();
+        connection.info.extra = old.info.extra.clone();
+        connection.config.extra = old.config.extra.clone();
+    }
+
+    headers_ready.then_some(connection)
 }

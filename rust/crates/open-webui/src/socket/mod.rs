@@ -184,23 +184,29 @@ async fn run(stream: &mut Stream, routes: &Routes, ping_window: Duration) {
             Ok(Some(Ok(frame))) => frame,
             _ => return,
         };
-        match frame {
-            Message::Text(text) => match packet::parse(text.as_str()) {
-                Packet::Ping => {
-                    if stream.send(Message::text(packet::PONG)).await.is_err() {
-                        return;
-                    }
-                }
-                Packet::Events(event) => {
-                    if let Some(chat_id) = event.chat_id.clone() {
-                        routes.deliver(&chat_id, &event);
-                    }
-                }
-                Packet::Close | Packet::Disconnected | Packet::Refused(_) => return,
-                _ => {}
-            },
-            Message::Close(_) => return,
-            _ => {}
+
+        let keep_reading = match frame {
+            Message::Text(text) => on_packet(stream, routes, packet::parse(text.as_str())).await,
+            Message::Close(_) => false,
+            _ => true,
+        };
+        if !keep_reading {
+            return;
         }
+    }
+}
+
+/// Answers a ping and hands an `events` message to its chat. `false` once the socket is done.
+async fn on_packet(stream: &mut Stream, routes: &Routes, received: Packet) -> bool {
+    match received {
+        Packet::Ping => stream.send(Message::text(packet::PONG)).await.is_ok(),
+        Packet::Events(event) => {
+            if let Some(chat_id) = event.chat_id.clone() {
+                routes.deliver(&chat_id, &event);
+            }
+            true
+        }
+        Packet::Close | Packet::Disconnected | Packet::Refused(_) => false,
+        _ => true,
     }
 }
