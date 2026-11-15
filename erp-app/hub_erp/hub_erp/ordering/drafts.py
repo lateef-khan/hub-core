@@ -58,6 +58,25 @@ def make_draft_orders(
 		for supplier, name in _open_drafts(company, sorted(set(supplier_of.values()))).items()
 	}
 	inside = _warehouses_inside(stock_warehouse) if open_drafts else set()
+	held, requested = _sort_lines(lines, open_drafts, inside, stock_warehouse.name)
+
+	request = _material_request(company, requested) if requested else None
+	rows_by_supplier: dict[str, list] = {}
+	for row in request.items if request else []:
+		rows_by_supplier.setdefault(supplier_of[row.item_code], []).append(row)
+
+	orders = _new_drafts(
+		request.name if request else "", {s: r for s, r in rows_by_supplier.items() if s not in open_drafts}
+	)
+	orders += _fill_open_drafts(open_drafts, held, request, rows_by_supplier, inside)
+	for name in orders:
+		frappe.db.set_value(PURCHASE_ORDER, name, "supplier_group", group, update_modified=False)
+	return [request.name] if request else [], orders, len(held) + len(requested)
+
+
+def _sort_lines(lines, open_drafts, inside, stock_warehouse_name) -> tuple[list, list]:
+	"""The lines that grow a row the supplier's open draft holds inside the stock warehouse, and the lines to request.
+	A line whose part the open draft holds only outside the stock warehouse is in neither, and is logged."""
 	held, requested = [], []
 	for line in lines:
 		draft = open_drafts.get(line.part.supplier)
@@ -66,22 +85,24 @@ def make_draft_orders(
 		elif _row_of(draft, line.part.item_code, inside):
 			held.append(line)
 		else:
-			_log_row_outside(draft, line.part.item_code, stock_warehouse.name)
-	request = _material_request(company, requested) if requested else None
-	rows_by_supplier: dict[str, list] = {}
-	for row in request.items if request else []:
-		rows_by_supplier.setdefault(supplier_of[row.item_code], []).append(row)
-	orders = _new_drafts(
-		request.name if request else "", {s: r for s, r in rows_by_supplier.items() if s not in open_drafts}
-	)
+			_log_row_outside(draft, line.part.item_code, stock_warehouse_name)
+	return held, requested
+
+
+def _fill_open_drafts(open_drafts, held, request, rows_by_supplier, inside) -> list[str]:
+	"""Grow the open drafts' rows by the held lines and add the request's rows of their suppliers, and save each draft
+	that got lines. Returns the names of those drafts."""
+	names = []
 	for supplier, draft in open_drafts.items():
 		added = [line for line in held if line.part.supplier == supplier]
 		if not added and supplier not in rows_by_supplier:
 			continue
+
 		for line in added:
 			_add_to_row(draft, line, inside)
+		filled = draft
 		if supplier in rows_by_supplier:
-			draft = make_purchase_order(
+			filled = make_purchase_order(
 				request.name,
 				target_doc=draft,
 				args={
@@ -89,11 +110,9 @@ def make_draft_orders(
 					"filtered_children": [row.name for row in rows_by_supplier[supplier]],
 				},
 			)
-		draft.save()
-		orders.append(draft.name)
-	for name in orders:
-		frappe.db.set_value(PURCHASE_ORDER, name, "supplier_group", group, update_modified=False)
-	return [request.name] if request else [], orders, len(held) + len(requested)
+		filled.save()
+		names.append(filled.name)
+	return names
 
 
 def _material_request(company: str, lines: list[OrderLine]):

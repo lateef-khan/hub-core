@@ -164,3 +164,11 @@ def test_digits_written_one_to_a_string_and_drawn_twice_are_one_callout():
 	)
 	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
 	assert sorted(c.text for c in found) == ["16", "99"]
+
+
+def test_a_line_too_short_to_be_a_leader_is_not_one():
+	"""A thin tick 2.5 points long starts beside the fourth box and ends past its margin: too short for a leader."""
+	page = pdf_page.read_page(pdfs.make_pdf(pdfs.CALLOUTS + "\n0.24 w\n32.5 13 m 35 13 l S"))
+	found = callouts.find_outline_callouts(page)
+	callouts.attach_leaders(page, found)
+	assert found[3].anchors == []

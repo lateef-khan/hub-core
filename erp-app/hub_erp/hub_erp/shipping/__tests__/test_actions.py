@@ -312,7 +312,8 @@ def test_with_whole_orders_only_a_ready_order_is_not_reserved_again(site, back_o
 
 
 @pytest.mark.parametrize(
-	("action", "right"), [(module.make_pick_sheets, "read"), (module.reserve_stock, "write")]
+	("action", "right"),
+	[(module.make_pick_sheets, "read"), (module.reserve_stock, "write"), (module.hand_over, "read")],
 )
 def test_an_order_the_user_may_not_open_is_skipped_without_its_stage(site, back_orders, action, right):
 	frappe, _state = site

@@ -20,12 +20,12 @@ DESK_BOOT_CACHE = "bootinfo"
 def map_tiles() -> dict:
 	doc = frappe.get_cached_doc(SETTINGS)
 	hidden = hidden_credits(doc)
-	credits = [registry.attribution_of(name)[0] for name in service_names() if name not in hidden]
+	service_credits = [registry.attribution_of(name)[0] for name in service_names() if name not in hidden]
 
 	return {
 		"url": (doc.get("tile_url") or "").strip(),
 		"attribution": (doc.get("tile_attribution") or "").strip(),
-		"geocoder_attribution": " · ".join(dict.fromkeys(credit for credit in credits if credit)),
+		"geocoder_attribution": " · ".join(dict.fromkeys(credit for credit in service_credits if credit)),
 	}
 
 

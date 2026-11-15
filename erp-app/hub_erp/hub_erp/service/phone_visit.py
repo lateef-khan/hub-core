@@ -214,7 +214,10 @@ def group_of(start, on_day=None) -> str:
 	if not start:
 		return "unscheduled"
 	day, now = getdate(start), getdate(on_day or today())
-	return "today" if day == now else "earlier" if day < now else "later"
+	if day == now:
+		return "today"
+
+	return "earlier" if day < now else "later"
 
 
 def describe_visits(rows: list) -> list[dict]:
@@ -413,7 +416,10 @@ def tel_number(phone: str | None) -> str | None:
 	if not phone:
 		return None
 	number = re.sub(r"[^\d]", "", phone)
-	return ("+" if phone.strip().startswith("+") else "") + number if number else None
+	if not number:
+		return None
+
+	return "+" + number if phone.strip().startswith("+") else number
 
 
 def maps_url(address: str | None) -> str | None:

@@ -203,33 +203,38 @@ def hand_over(orders, point: str | None = None) -> dict:
 	part_shipments = part_shipments_allowed()
 	result = {"handed_over": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):
-		works = locked_works(name, "read", part_shipments)
-		if works is None:
-			result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
-			continue
-
-		waiting = [
-			work for work in ([point] if point is not None else works) if works.get(work) == READY_FOR_PICKUP
-		]
-		if not waiting:
-			result["skipped"].append(skipped(name, stage_of(works, point)))
-			continue
-
-		for work in waiting:
-			frappe.db.savepoint(SAVEPOINT)
-			try:
-				notes = notes_to_hand_over(name, work)
-				for note in notes:
-					frappe.get_doc(DELIVERY_NOTE, note).submit()
-			except frappe.ValidationError as error:
-				frappe.db.rollback(save_point=SAVEPOINT)
-				result["failed"].append(failed(name, error))
-				continue
-
-			stage = refresh_works(name, part_shipments).get(work, NOT_IN_QUEUE)
-			result["handed_over"].append({"order": name, "stage": stage, "delivery_notes": notes})
+		_hand_over_order(name, point, part_shipments, result)
 
 	return result
+
+
+def _hand_over_order(name: str, point: str | None, part_shipments: bool, result: dict) -> None:
+	"""Hands over the order's works in Ready for pickup (of `point`, or each of its points), and adds each to `result`."""
+	works = locked_works(name, "read", part_shipments)
+	if works is None:
+		result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
+		return
+
+	waiting = [
+		work for work in ([point] if point is not None else works) if works.get(work) == READY_FOR_PICKUP
+	]
+	if not waiting:
+		result["skipped"].append(skipped(name, stage_of(works, point)))
+		return
+
+	for work in waiting:
+		frappe.db.savepoint(SAVEPOINT)
+		try:
+			notes = notes_to_hand_over(name, work)
+			for note in notes:
+				frappe.get_doc(DELIVERY_NOTE, note).submit()
+		except frappe.ValidationError as error:
+			frappe.db.rollback(save_point=SAVEPOINT)
+			result["failed"].append(failed(name, error))
+			continue
+
+		stage = refresh_works(name, part_shipments).get(work, NOT_IN_QUEUE)
+		result["handed_over"].append({"order": name, "stage": stage, "delivery_notes": notes})
 
 
 def notes_to_hand_over(name: str, point: str) -> list[str]:

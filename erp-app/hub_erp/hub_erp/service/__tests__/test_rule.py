@@ -195,6 +195,11 @@ def test_a_use_row_with_no_days_takes_the_component_out_of_that_use():
 	assert rule.terms_of({}, rows, "Residential") == [Term(component="Frame", days=3650)]
 
 
+def test_a_term_row_with_no_component_gives_no_term():
+	rows = [term(None, 365, "Commercial"), term("", 730), term("Frame", 3650)]
+	assert rule.terms_of({}, rows, "Commercial") == [Term(component="Frame", days=3650)]
+
+
 def test_an_item_with_no_terms_gives_its_warranty_period_to_the_whole_unit():
 	assert rule.terms_of({"warranty_period": "365"}, [], None) == [Term(component=None, days=365)]
 	assert rule.terms_of({"warranty_period": "0"}, [], None) == []

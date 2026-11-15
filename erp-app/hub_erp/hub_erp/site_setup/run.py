@@ -39,6 +39,7 @@ from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
+from hub_erp.s3.types.s3_settings import S3Settings
 from hub_erp.service.apply import seed_service
 from hub_erp.service.desk.apply import apply_service_desk
 from hub_erp.shared.company_hooks import hook_functions
@@ -105,20 +106,9 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	ai_reader_pair = ensure_ai_reader_user(known_ai_reader_pair)
 	_say(f"AI reader user {AI_READER_USER}: {'made a new key' if ai_reader_pair else 'kept its key'}.")
-	if roles_modules:
-		unmapped = unmapped_modules(site_modules(), roles_modules)
-		if unmapped:
-			_say(f"Module access: no rule for {_names(unmapped)}; only System Manager sees them.")
-		_say(f"Module access: set the blocked modules of {_names(apply_module_access())}.")
-	else:
-		_say(f"Module access: no {MAP_KEY} in the company app; every user's modules are left as they are.")
-	if not with_s3:
-		_say(f"S3: {S3_APP} is not installed; files stay on the site.")
-	elif s3_settings:
-		saved = apply_s3_settings(s3_settings)
-		_say(
-			f"S3: attachments and daily backups go to bucket {s3_settings.bucket_name}; {'saved' if saved else 'already set'}."
-		)
+	_set_module_access(roles_modules)
+	_set_s3(with_s3, s3_settings)
+
 	for step in company_steps:
 		line = step(environ)
 		if line:
@@ -127,6 +117,30 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	# The new pairs must be on disk before the setup script writes them to secrets/<env>.env.
 	frappe.db.commit()
 	return NewPairs(pair, ai_reader_pair)
+
+
+def _set_module_access(roles_modules: dict[str, list[str]]) -> None:
+	if not roles_modules:
+		_say(f"Module access: no {MAP_KEY} in the company app; every user's modules are left as they are.")
+		return
+
+	unmapped = unmapped_modules(site_modules(), roles_modules)
+	if unmapped:
+		_say(f"Module access: no rule for {_names(unmapped)}; only System Manager sees them.")
+
+	_say(f"Module access: set the blocked modules of {_names(apply_module_access())}.")
+
+
+def _set_s3(with_s3: bool, s3_settings: S3Settings | None) -> None:
+	if not with_s3:
+		_say(f"S3: {S3_APP} is not installed; files stay on the site.")
+		return
+
+	if s3_settings:
+		saved = apply_s3_settings(s3_settings)
+		_say(
+			f"S3: attachments and daily backups go to bucket {s3_settings.bucket_name}; {'saved' if saved else 'already set'}."
+		)
 
 
 def _say(line: str) -> None:

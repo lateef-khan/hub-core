@@ -73,10 +73,17 @@ def test_a_port_that_is_not_a_port_number_is_refused(port):
 		email.load_smtp_settings({**PROD, "SMTP_PORT": port})
 
 
-@pytest.mark.parametrize("sender", ["erp", "erp@", "Acme <erp@example.com>"])
+@pytest.mark.parametrize(
+	"sender", ["erp", "erp@", "Acme <erp@example.com>", "erp@example", "erp@example.", "erp@.com"]
+)
 def test_a_sender_that_is_not_an_email_address_is_refused(sender):
 	with pytest.raises(SetupError, match="ERPNEXT_SMTP_SENDER"):
 		email.load_smtp_settings({**PROD, "SMTP_SENDER": sender})
+
+
+@pytest.mark.parametrize("sender", ["erp@mail.example.com", "erp@.mail.example"])
+def test_a_sender_whose_domain_has_a_dot_inside_it_is_taken(sender):
+	assert email.load_smtp_settings({**PROD, "SMTP_SENDER": sender}).sender == sender
 
 
 def test_the_account_sends_as_the_sender_and_logs_in_as_the_smtp_user():

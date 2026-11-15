@@ -58,14 +58,7 @@ def typed_by_a_person() -> bool:
 
 def clean_phone_numbers(doc, method: str | None = None) -> None:
 	"""The `before_validate` hook of every DocType."""
-	before = doc.get_doc_before_save()
-	targets = [(doc, phone_fieldnames(doc), before)]
-	for table in doc.meta.get_table_fields():
-		saved_rows = {row.name: row for row in (before.get(table.fieldname) or [])} if before else {}
-		targets += [
-			(row, phone_fieldnames(row), saved_rows.get(row.name)) for row in doc.get(table.fieldname) or []
-		]
-	targets = [target for target in targets if target[1]]
+	targets = _phone_targets(doc)
 	if not targets:
 		return
 
@@ -73,16 +66,7 @@ def clean_phone_numbers(doc, method: str | None = None) -> None:
 	person = typed_by_a_person()
 	refused = []
 	for record, fieldnames, saved in targets:
-		for fieldname in fieldnames:
-			typed = record.get(fieldname)
-			if not typed:
-				continue
-
-			stored = normalize(typed, region)
-			if stored:
-				record.set(fieldname, stored)
-			elif person and (saved is None or saved.get(fieldname) != typed):
-				refused.append(typed)
+		refused += _store_numbers(record, fieldnames, saved, region, person)
 
 	if refused:
 		frappe.throw(
@@ -92,3 +76,33 @@ def clean_phone_numbers(doc, method: str | None = None) -> None:
 			title=_("Not a valid phone number"),
 			exc=frappe.InvalidPhoneNumberError,
 		)
+
+
+def _phone_targets(doc) -> list[tuple]:
+	"""Each record of the save that has a phone field, the document and its child rows: `(record, fieldnames, saved)`,
+	where `saved` is the record's saved copy (None for a new one)."""
+	before = doc.get_doc_before_save()
+	targets = [(doc, phone_fieldnames(doc), before)]
+	for table in doc.meta.get_table_fields():
+		saved_rows = {row.name: row for row in (before.get(table.fieldname) or [])} if before else {}
+		targets += [
+			(row, phone_fieldnames(row), saved_rows.get(row.name)) for row in doc.get(table.fieldname) or []
+		]
+	return [target for target in targets if target[1]]
+
+
+def _store_numbers(record, fieldnames, saved, region, person) -> list[str]:
+	"""Write each phone field of `record` in the stored form. Returns the numbers that are not valid and are refused:
+	those a person typed or changed."""
+	refused = []
+	for fieldname in fieldnames:
+		typed = record.get(fieldname)
+		if not typed:
+			continue
+
+		stored = normalize(typed, region)
+		if stored:
+			record.set(fieldname, stored)
+		elif person and (saved is None or saved.get(fieldname) != typed):
+			refused.append(typed)
+	return refused

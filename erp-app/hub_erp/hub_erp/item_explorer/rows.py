@@ -181,9 +181,13 @@ def _compare_page(scope: Scope, start: int, length: int) -> Page:
 def _change_of(in_chosen_bom: bool, name: str, found: Comparison) -> str | None:
 	"""What the compare says about one BOM Item row: ADDED, CHANGED or REMOVED. None for a line that is the same in
 	both BOMs, and for a row of the older BOM that was not removed (the chosen BOM has its line)."""
-	if in_chosen_bom:
-		return ADDED if name in found.added else CHANGED if name in found.changed else None
-	return REMOVED if name in found.removed else None
+	if not in_chosen_bom:
+		return REMOVED if name in found.removed else None
+
+	if name in found.added:
+		return ADDED
+
+	return CHANGED if name in found.changed else None
 
 
 def check_sort(sort_by: str | None, sort_order: str) -> tuple[str | None, bool]:

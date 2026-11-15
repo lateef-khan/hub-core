@@ -107,22 +107,16 @@ def run(
 	page = pdf_page.read_page(source)
 	if not page.paths and not page.image_count:
 		raise pdf_page.PdfError("Not supported: the page is empty. It has no drawn lines and no picture.")
+
 	known = {callout_key(number) for number in known}
 	letters = co.suffixes(known)
-	tesseract = ocr.available()
-	read_shape = read_shape or (_tesseract_reader if tesseract else None)
-	read_words = read_words or (partial(ocr.read_words, letters=letters) if tesseract else None)
-	read_line = read_line or (ocr.read if tesseract else None)
+	read_shape, read_words, read_line = _readers(read_shape, read_words, read_line, letters)
 	if not page.paths and not read_words:
 		raise pdf_page.PdfError(
 			"Not supported here: image-only PDF. The page is a picture, and OCR (tesseract) is not installed to read it."
 		)
-	turns = orientation.TURNS if chosen_turn is None else (chosen_turn,)
-	words = _page_words(source, page.width, read_words, known, turns) if read_words else {}
-	if chosen_turn is None:
-		turn = orientation.choose({turn: _named(callouts, known) for turn, callouts in words.items()})
-	else:
-		turn = chosen_turn
+
+	turn, words = _turn_and_words(source, page.width, read_words, known, chosen_turn)
 	work = pdf_page.read_page(source, turn=turn) if turn else page
 	found = co.on_page(work, co.find_text_callouts(work, letters))
 	outlines = [
@@ -130,11 +124,9 @@ def run(
 		for callout in co.on_page(work, co.find_outline_callouts(work))
 		if not _overlaps_any(callout, found)
 	]
+
 	png, *size = raster.motion_png(source, page.width, page.height)
-	drawing = svg.build(page) if page.paths else svg.picture(page, png)
-	too_big = bool(page.paths) and len(drawing) > max_svg_bytes
-	if too_big:
-		drawing = svg.picture(page, png)
+	drawing, too_big = _svg(page, png, max_svg_bytes)
 	result = Result(
 		width=page.width,
 		height=page.height,
@@ -149,50 +141,111 @@ def run(
 		svg_is_picture=too_big,
 		turn=turn,
 	)
+
 	if read_words:
-		more, thin = _more_words(source, page.width, read_words, known, turn)
-		words = _vote(words[turn] + more, known)
-		if read_line:
-			words = _widen(words, thin, known, read_line)
-		words = co.on_page(work, words)
-		agree = not outlines or _agree(outlines, found, words, known)
-		if not agree:
-			under = [outline for outline in outlines if _under_a_number(outline, words, known)]
-			result.not_callouts, outlines = len(outlines) - len(under), under
+		words = _picture_words(source, page.width, read_words, read_line, known, turn, words[turn], work)
+		agree, outlines = _outlines_under_numbers(result, outlines, found, words, known)
 	if outlines and read_shape:
 		result.ocr_ran = True
 		result.skipped = _read_outlines(outlines, known, read_shape)
 		outlines = [callout for callout in outlines if callout.text != _DROP]
 	if read_words:
-		outlines = _join_by_words(outlines, words, known)
-		if not agree:
-			alike = [outline for outline in outlines if _read_alike(outline, words)]
-			result.not_callouts, outlines = result.not_callouts + len(outlines) - len(alike), alike
-		_second_opinion(outlines, words, known)
+		outlines = _settle_by_words(result, outlines, words, known, agree)
+
 	callouts = found + outlines
-	pictured = (
-		[
-			word
-			for word in words
-			if not any(_same_place(word.box, c.box) or _within(word.box, c.box) for c in callouts)
-		]
-		if read_words
-		else []
-	)
+	pictured = _pictured(words, callouts) if read_words else []
 	if pictured and (not page.paths or _more_named(pictured, callouts, known)):
 		result.ocr_ran = True
 		callouts += pictured
+
 	result.callouts = sorted(callouts, key=lambda callout: (round(callout.box[1] / 6), callout.box[0]))
+	_place_on_page(result, work, page)
+	return result
+
+
+def _readers(read_shape, read_words, read_line, letters) -> tuple:
+	"""The readers given, with tesseract's in place of one not given when tesseract is in the image."""
+	tesseract = ocr.available()
+	return (
+		read_shape or (_tesseract_reader if tesseract else None),
+		read_words or (partial(ocr.read_words, letters=letters) if tesseract else None),
+		read_line or (ocr.read if tesseract else None),
+	)
+
+
+def _turn_and_words(source, width, read_words, known, chosen_turn) -> tuple:
+	"""The turn to read the page at, and the page picture's words at each turn that was tried. A turn a person chose is
+	the only one tried; otherwise OCR's reads at each turn vote for the way up."""
+	turns = orientation.TURNS if chosen_turn is None else (chosen_turn,)
+	words = _page_words(source, width, read_words, known, turns) if read_words else {}
+	if chosen_turn is not None:
+		return chosen_turn, words
+
+	return orientation.choose({turn: _named(callouts, known) for turn, callouts in words.items()}), words
+
+
+def _svg(page, png, max_svg_bytes) -> tuple:
+	"""The page's SVG, and whether it is the page's picture because its lines would make an SVG too big."""
+	drawing = svg.build(page) if page.paths else svg.picture(page, png)
+	if page.paths and len(drawing) > max_svg_bytes:
+		return svg.picture(page, png), True
+	return drawing, False
+
+
+def _picture_words(source, width, read_words, read_line, known, turn, first, work) -> list:
+	"""The callouts the page picture has, from the `first` reads at `turn` and the reads made again, each read again
+	with the ink beside it where `read_line` is given."""
+	more, thin = _more_words(source, width, read_words, known, turn)
+	words = _vote(first + more, known)
+	if read_line:
+		words = _widen(words, thin, known, read_line)
+	return co.on_page(work, words)
+
+
+def _outlines_under_numbers(result, outlines, found, words, known) -> tuple:
+	"""Whether the outlines agree with the numbers the page picture has, and the outlines to keep: all of them when they
+	agree, or else only those under a number (the rest are counted in `result.not_callouts`)."""
+	if not outlines or _agree(outlines, found, words, known):
+		return True, outlines
+
+	under = [outline for outline in outlines if _under_a_number(outline, words, known)]
+	result.not_callouts = len(outlines) - len(under)
+	return False, under
+
+
+def _settle_by_words(result, outlines, words, known, agree) -> list:
+	"""The outlines joined by the page picture's words, less those read unlike the picture where the two did not agree,
+	each with the picture's second opinion."""
+	outlines = _join_by_words(outlines, words, known)
+	if not agree:
+		alike = [outline for outline in outlines if _read_alike(outline, words)]
+		result.not_callouts, outlines = result.not_callouts + len(outlines) - len(alike), alike
+	_second_opinion(outlines, words, known)
+	return outlines
+
+
+def _pictured(words, callouts) -> list:
+	"""The page picture's callouts that are not in the place of one already found."""
+	return [
+		word
+		for word in words
+		if not any(_same_place(word.box, c.box) or _within(word.box, c.box) for c in callouts)
+	]
+
+
+def _place_on_page(result, work, page) -> None:
+	"""Attach the leader lines, drop the loose digits, and put the callouts back on the page as it is (`work` is the
+	page turned to `result.turn`), less those off it."""
 	result.leader_width = co.attach_leaders(work, result.callouts)
 	if result.leader_width is not None:
 		result.callouts = [callout for callout in result.callouts if not _loose_digit(callout)]
+
 	for callout in result.callouts:
 		callout.paths = []
-		if turn:
-			_turn_back(callout, turn, page.width, page.height)
+		if result.turn:
+			_turn_back(callout, result.turn, page.width, page.height)
 	result.callouts = co.on_page(page, result.callouts)
 	co.clip_to_page(page, result.callouts)
-	return result
 
 
 def _loose_digit(callout) -> bool:
@@ -253,11 +306,17 @@ def _vote(reads, known) -> list:
 	chosen = []
 	for place in places:
 		place = _cut_short(place, known)
-		votes = Counter(callout.text for callout in place)
-		best = max(place, key=lambda callout: (votes[callout.text], callout.confidence))
-		if len(best.text) > 1 or votes[best.text] > 1 or best.confidence >= co.MIN_CONFIDENCE:
+		best, votes = _most_voted(place)
+		if len(best.text) > 1 or votes > 1 or best.confidence >= co.MIN_CONFIDENCE:
 			chosen.append(best)
 	return _distinct(chosen, known)
+
+
+def _most_voted(place) -> tuple:
+	"""The read of a place whose number most reads agree on, the surest of those; and how many reads have it."""
+	votes = Counter(callout.text for callout in place)
+	best = max(place, key=lambda callout: (votes[callout.text], callout.confidence))
+	return best, votes[best.text]
 
 
 def _distinct(words, known) -> list:
@@ -622,7 +681,26 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 	"""The import report: what was found, and what a person must look at. One line each."""
 	known = {callout_key(number) for number in known}
 	callouts = result.callouts
+	lines = _page_lines(result)
+
 	by_source = Counter(callout.source for callout in callouts)
+	sources = ", ".join(f"{count} from {source.lower()}" for source, count in sorted(by_source.items()))
+	lines.append(f"Callouts found: {len(callouts)}" + (f" ({sources})." if sources else "."))
+	if not callouts:
+		lines.append("No callout was found. Place the boxes by hand.")
+	lines.append(_ocr_line(result, callouts))
+	if callouts:
+		anchored = sum(1 for callout in callouts if callout.anchors)
+		width = f" (stroke width {result.leader_width:g})" if result.leader_width else ""
+		lines.append(f"Leader lines: found for {anchored} of {len(callouts)} callouts{width}.")
+	lines += _match_lines(callouts, known, field_name)
+
+	lines += _svg_lines(result)
+	return [line for line in lines if line]
+
+
+def _page_lines(result) -> list[str]:
+	"""The report's lines on the page: its size, and how it was read."""
 	lines = [f"Page: {result.width:.2f} by {result.height:.2f} points. Drawing paths: {result.path_count}."]
 	if result.page_count > 1:
 		lines.append(f"The PDF has {result.page_count} pages. Only page 1 was read.")
@@ -636,28 +714,30 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 			f"{result.not_callouts} small black shapes (or groups of them) were not taken as callouts: the numbers OCR "
 			"read on the page picture are not where they are, or are not what they read as."
 		)
-	if result.turn:
-		if result.turn == 180:
-			lines.append(
-				"The drawing is drawn upside down on the page: it was read turned half a turn. "
-				"The hotspots are on the page as it is, and the viewer shows the page turned upright."
-			)
-		else:
-			way = "clockwise" if result.turn == 90 else "anticlockwise"
-			lines.append(
-				f"The drawing is drawn sideways on the page: it was read turned a quarter {way}. "
-				"The hotspots are on the page as it is, and the viewer shows the page turned upright."
-			)
-	sources = ", ".join(f"{count} from {source.lower()}" for source, count in sorted(by_source.items()))
-	lines.append(f"Callouts found: {len(callouts)}" + (f" ({sources})." if sources else "."))
-	if not callouts:
-		lines.append("No callout was found. Place the boxes by hand.")
-	lines.append(_ocr_line(result, callouts))
-	if callouts:
-		anchored = sum(1 for callout in callouts if callout.anchors)
-		width = f" (stroke width {result.leader_width:g})" if result.leader_width else ""
-		lines.append(f"Leader lines: found for {anchored} of {len(callouts)} callouts{width}.")
-	lines += _match_lines(callouts, known, field_name)
+	lines.append(_turn_line(result.turn))
+	return lines
+
+
+def _turn_line(turn) -> str:
+	"""The report's line on the turn the drawing was read at, or "" when it was read as it is."""
+	if not turn:
+		return ""
+	if turn == 180:
+		return (
+			"The drawing is drawn upside down on the page: it was read turned half a turn. "
+			"The hotspots are on the page as it is, and the viewer shows the page turned upright."
+		)
+
+	way = "clockwise" if turn == 90 else "anticlockwise"
+	return (
+		f"The drawing is drawn sideways on the page: it was read turned a quarter {way}. "
+		"The hotspots are on the page as it is, and the viewer shows the page turned upright."
+	)
+
+
+def _svg_lines(result) -> list[str]:
+	"""The report's lines on what the SVG holds."""
+	lines = []
 	if result.svg_is_picture:
 		lines.append(
 			f"The drawing's {result.path_count} lines are too many for an SVG file (a scan traced to tiny squares, for "
@@ -670,7 +750,7 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 			f"{result.annotations} annotations (a stamp, for example)."
 			+ (" The SVG holds only the page's drawn lines and shapes." if result.path_count else "")
 		)
-	return [line for line in lines if line]
+	return lines
 
 
 def _ocr_line(result, callouts) -> str:

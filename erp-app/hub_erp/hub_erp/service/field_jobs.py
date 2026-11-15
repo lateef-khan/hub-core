@@ -71,7 +71,7 @@ def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
 		},
 	)
 
-	return {name: contractor for name, contractor in rows}
+	return dict(rows)
 
 
 def job_owner(task: str, companies: list[str]) -> tuple[str, bool]:

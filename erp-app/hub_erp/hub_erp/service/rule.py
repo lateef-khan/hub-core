@@ -101,14 +101,34 @@ def terms_of(
 	terms, seen = [], set()
 	for row in rows:
 		component = row.get("component")
-		mine = row.get("use") == use if row.get("use") else component not in own
-		if not component or not mine or component in seen:
+		if not _is_for(row, use, own) or component in seen:
 			continue
+
 		seen.add(component)
-		days, lifetime = _days(row.get("days")), bool(row.get("lifetime"))
-		if lifetime or days:
-			terms.append(Term(component=component, days=None if lifetime else days, lifetime=lifetime))
+		term = _term_of(component, row)
+		if term:
+			terms.append(term)
+
 	return terms
+
+
+def _is_for(row: Mapping[str, Any], use: str | None, own: set) -> bool:
+	"""Whether a term row counts for `use`: a row of `use`, or a row with no use for a component `use` has no row of
+	its own. A row with no component counts for none."""
+	component = row.get("component")
+	if not component:
+		return False
+
+	return row.get("use") == use if row.get("use") else component not in own
+
+
+def _term_of(component: str, row: Mapping[str, Any]) -> Term | None:
+	"""The term a row gives its component. None for a row with no days and no lifetime: it takes the component out."""
+	days, lifetime = _days(row.get("days")), bool(row.get("lifetime"))
+	if not (lifetime or days):
+		return None
+
+	return Term(component=component, days=None if lifetime else days, lifetime=lifetime)
 
 
 def ends_of(start: date, terms: Iterable[Term]) -> list[ComponentEnd]:

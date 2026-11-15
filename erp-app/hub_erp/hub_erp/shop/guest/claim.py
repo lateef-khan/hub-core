@@ -21,11 +21,10 @@ def claim_guest_orders(login_manager=None) -> None:
 	if user in ("Guest", "Administrator") or is_shopper(user):
 		return
 	try:
-		linked = [
-			link_user(customer, user)
-			for customer in frappe.get_all("Customer", filters={GUEST_EMAIL: user.lower()}, pluck="name")
-		]
-		if any(linked):
+		customers = frappe.get_all("Customer", filters={GUEST_EMAIL: user.lower()}, pluck="name")
+		# A count, not any(): every customer is linked, not only those up to the first new link.
+		new_links = sum(link_user(customer, user) for customer in customers)
+		if new_links:
 			# The email link signs in on a GET, which Frappe does not commit by itself (it commits the session).
 			frappe.db.commit()
 	except Exception:  # noqa: BLE001 - a sign-in must never fail here; the failure goes to the Error Log
