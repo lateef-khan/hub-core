@@ -70,6 +70,8 @@ const FINISHED_GOODS = {
 	LR: ["Treadmill Recumbent Spirit 7.0R", ["Spirit", "Treadmills"], []],
 };
 const LEVELS = { two: ["brand", "item_group"], one: ["item_group"] };
+// A script's own "</script>", escaped so it does not end the page's <script> tag early.
+const SCRIPT_END = String.raw`<\/script>`;
 // The finished goods with a drawing in the shop: code -> drawing title. E25 and XT have none.
 const DRAWINGS = { F63: "F63-YT101", F80: "F80-YT201" };
 const NAMED = { 0: "Belt", 3: "Belt, long" };
@@ -209,7 +211,7 @@ function pageHtml(kind, cardHeight) {
 	const grid = `.row { display: flex; flex-wrap: wrap; } .col-12 { flex: 0 0 100%; } .order-1 { order: 1; } .order-2 { order: 2; } @media (min-width: 768px) { .col-md-3 { flex: 0 0 25%; max-width: 25%; } .col-md-9 { flex: 0 0 75%; max-width: 75%; } } .item-card { flex: 0 0 33%; min-height: ${cardHeight}px; }`;
 	const css = grid + "@media (max-width: 767.98px) { .d-md-block, #product-filters { display: none; } #product-filters.show { display: block; } } .d-md-none { display: none; } @media (max-width: 767.98px) { .d-md-none { display: block; } }";
 	return `<!doctype html><html><head><style>${read(app, "hub_erp/public/css/shop_finished_good_filter.css")}${read(app, "hub_erp/public/css/shop_grid.css")}${css}</style></head><body>${body}${scripts
-		.map((code) => `<script>${code.replaceAll("</script>", String.raw`<\/script>`)}</script>`)
+		.map((code) => `<script>${code.replaceAll("</script>", SCRIPT_END)}</script>`)
 		.join("")}</body></html>`;
 }
 
