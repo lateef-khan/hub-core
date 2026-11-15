@@ -427,8 +427,6 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 | `kb.yaml` `qdrant: { url, collection, vector }` | `store: { kind: qdrant, url, collection, vector }` |
 | `kb.yaml` `embeddings: { model, dimensions }` | `provider: { kind: openai, model, dimensions }` |
 | the skill `excel-and-charts` in the terminal image | a skill of Open WebUI, shipped in `hub/open-webui/skills/`; the agent lists it |
-| `voice/phone.yaml` `chatwoot: { phone_inbox, hours_inbox }` | `chatwoot: { phone_inbox }`: delete the `hours_inbox` line. The phone file refuses a key it does not know, and phone stays off |
-| `OPENWEBUI_WEBCHAT_HOURS_INBOX` in `secrets/<env>.env` | nothing: delete this setting. The model reads the hours from the docs with the clock tool |
 | the old ERPNext URL key in `secrets/<env>.env` | `ERPNEXT_HUB_URL`: the Hub's public origin, `https://chat.<domain>`. `just erpnext front-door-setup` reads only the new key, so rename it before you run that recipe again |
 
 ## desk settings
