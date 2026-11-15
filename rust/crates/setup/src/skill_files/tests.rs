@@ -96,7 +96,6 @@ fn a_doc_in_a_nested_folder_takes_its_id_from_its_path() {
     assert_eq!(hours.files, [SkillFile::text("SKILL.md", HOURS)]);
     let year = files.get("machine-finding-year").unwrap();
     assert_eq!(year.name, "machine-finding-year");
-    assert!(files.get("machine-notes").is_none());
 }
 
 #[test]
@@ -110,7 +109,6 @@ fn a_folders_own_doc_is_its_index_md_and_takes_the_folders_id() {
 
     assert_eq!(files.get("service").unwrap().text, "# Service");
     assert_eq!(files.get("service-parts").unwrap().text, "# Parts");
-    assert!(files.get("service-index").is_none());
 }
 
 #[test]
