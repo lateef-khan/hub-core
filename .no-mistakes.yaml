@@ -1,0 +1,11 @@
+# no-mistakes settings for Hub Core.
+#
+# The no-mistakes daemon reads `commands` only from the default branch, so a change here applies to
+# runs that start after it is merged.
+
+commands:
+  # The lint step: Ruff, cargo fmt and clippy, and ShellCheck for the files the branch changed, then
+  # the SonarQube new-code check. A failure goes to the lint step's fix loop. Without this line an agent
+  # picks the linters. The test step is not set here, so its agent still picks and runs the tests.
+  # The SonarQube check runs only on the laptop that runs SonarQube; GitHub's runners skip it.
+  lint: scripts/pipeline-lint.sh
