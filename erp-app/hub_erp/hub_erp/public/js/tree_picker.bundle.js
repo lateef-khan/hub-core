@@ -1,0 +1,7 @@
+// License: MIT
+// The tree picker (tree_picker/, docs/tree-picker.md) on every Desk page (`app_include_js`): it must wrap Frappe's
+// make_control before the first form is drawn. Vue is Frappe's own copy, found by the bundle build (see package.json).
+import { install } from "./tree_picker/control.js";
+import { makePanel } from "./tree_picker/panel.js";
+
+install(frappe, makePanel);
