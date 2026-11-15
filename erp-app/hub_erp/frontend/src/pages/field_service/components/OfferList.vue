@@ -46,7 +46,13 @@ ran out in the meantime) says so and reads the list again. -->
 						<option value="">{{ __("Why not? (optional)") }}</option>
 						<option v-for="item in reasons" :key="item.value" :value="item.value">{{ item.label }}</option>
 					</select>
-					<Textarea v-model="note" :rows="2" :placeholder="__('A note for the office (optional)')" data-note />
+					<Textarea
+						v-model="note"
+						:rows="2"
+						:placeholder="__('A note for the office (optional)')"
+						:aria-label="__('A note for the office (optional)')"
+						data-note
+					/>
 					<div class="grid grid-cols-2 gap-2">
 						<Button theme="red" variant="solid" :label="__('Decline the job')" :loading="busy" :disabled="busy" data-confirm-decline @click="decline(offer)" />
 						<Button :label="__('Cancel')" :disabled="busy" @click="asking = null" />

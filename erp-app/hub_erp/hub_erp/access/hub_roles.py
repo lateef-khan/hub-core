@@ -22,6 +22,8 @@ The AI tools' read user, `Hub AI Reader` (`ai_reader/ai_reader_user.py`). Its ro
 endpoint needs it) and no DocType permission rows: none is added and none removed.
 """
 
+from types import MappingProxyType
+
 import frappe
 
 from hub_erp.access.rights import keep_only, set_rights
@@ -36,9 +38,10 @@ HUB_API_USER = "hub-api@erp.invalid"
 AI_READER_ROLE = "Hub AI Reader"
 AI_READER_USER = "hub-ai@erp.invalid"
 
-DRAFT = {"read": 1, "write": 1, "create": 1}
-READ = {"read": 1}
-READ_AND_CREATE = {"read": 1, "create": 1}
+# Read-only: many DocTypes share one of these, so a change made through one DocType would reach them all.
+DRAFT = MappingProxyType({"read": 1, "write": 1, "create": 1})
+READ = MappingProxyType({"read": 1})
+READ_AND_CREATE = MappingProxyType({"read": 1, "create": 1})
 
 # Records the agent drafts, and its Comments on them. A Timesheet is not here: it is a technician's own time.
 AGENT_DRAFTS = (

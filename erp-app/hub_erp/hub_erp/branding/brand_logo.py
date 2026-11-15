@@ -16,7 +16,7 @@ def ensure_logo_file(file_name: str, content: bytes) -> str:
 	"""
 	file_url = frappe.db.get_value(
 		"File",
-		{"is_private": 0, "content_hash": hashlib.md5(content).hexdigest()},
+		{"is_private": 0, "content_hash": hashlib.md5(content, usedforsecurity=False).hexdigest()},
 		"file_url",
 		order_by="creation",
 	)
