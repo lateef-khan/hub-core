@@ -45,7 +45,9 @@
       "message_type": 0,
       "content_type": "text",
       "status": "sent",
-      "content_attributes": {},
+      "content_attributes": {
+        "hub_core_note": "transfer"
+      },
       "created_at": 1791170735,
       "private": false,
       "source_id": null,

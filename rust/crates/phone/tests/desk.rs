@@ -156,6 +156,16 @@ fn note(content: &str) -> Value {
     json!({ "content": content, "message_type": "outgoing", "private": true })
 }
 
+// The note of a transfer carries the hidden pair it is found by later.
+fn transfer_note(content: &str) -> Value {
+    json!({
+        "content": content,
+        "message_type": "outgoing",
+        "private": true,
+        "content_attributes": { "hub_core_note": "transfer" },
+    })
+}
+
 #[tokio::test]
 async fn a_known_callers_open_conversation_gets_the_whole_call_in_order() {
     let desk = Desk::start().await;
@@ -392,7 +402,7 @@ async fn a_transfer_leaves_the_note_then_the_team_then_opens_the_conversation() 
             (
                 "POST",
                 "conversations/1/messages",
-                &note("Handoff — phone\n\nThe console is dead.\n")
+                &transfer_note("Handoff — phone\n\nThe console is dead.\n")
             ),
             ("GET", "teams", &Value::Null),
             (
@@ -449,7 +459,7 @@ async fn a_team_chatwoot_does_not_have_leaves_the_conversation_without_a_team() 
             (
                 "POST",
                 "conversations/1/messages",
-                &note("Handoff — phone\n\nx")
+                &transfer_note("Handoff — phone\n\nx")
             ),
             ("GET", "teams", &Value::Null),
             (

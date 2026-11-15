@@ -203,10 +203,11 @@ to five digits when not set), so a phone number outside the office is refused wh
 and the model is told so. The model writes the whole note, from a template in its documents, and the
 program posts it as the private note of the call's conversation just as it is: no wording is added.
 When `team` is given and Chatwoot has a team of that name (the case does not matter), the program sets it on
-the conversation; with no team or no such team the conversation has none, and the call goes on. Staff
-find the newest private note that starts with `Handoff` again through `POST /phone/handoff-note`, so
-the template starts with that word. When the model cannot answer, no model writes the note, and the
-program writes a short `Handoff — phone` note of its own that says why and what the caller said. With
+the conversation; with no team or no such team the conversation has none, and the call goes on. The note
+carries the hidden pair `hub_core_note: transfer`, which `POST /phone/handoff-note` finds it by, so the
+template needs no fixed first word. When the model cannot answer, no model writes the note, and the
+program writes a short `Handoff — phone` note of its own that says why and what the caller said, with
+the same hidden pair. With
 `test_target` set every transfer still goes there, and the pattern still applies to what the model gave.
 The program does not check the office hours: the model asks the clock tool first and decides.
 
@@ -299,9 +300,12 @@ token: Open WebUI lets any of its administrators run Python and read what the co
 this program already holds the token.
 
 - `200` with `{ "note": "<text>" }`: the newest private note on the caller's conversation in the phone
-  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that starts with `Handoff`. The text is as
-  Chatwoot holds it, heading included; the Filter decides what to keep and what to tell the model.
-  Only the newest page of messages is read.
+  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that carries the hidden pair
+  `hub_core_note: transfer`. The program puts that pair on every private note a transfer leaves
+  (Chatwoot's `content_attributes`, which staff do not see), so the note is found by the pair and
+  not by words the model wrote. The text is as Chatwoot holds it; the Filter decides what to keep and
+  what to tell the model. Only the newest page of messages is read. Notes left before this pair
+  existed are not found.
 - `200` with `{ "note": null }`: the caller is not a contact, the contact has no conversation in the
   phone inbox, or the conversation has no handoff note.
 - `502` when Chatwoot answers with an error, `504` when it takes more than 3 seconds. The Filter treats

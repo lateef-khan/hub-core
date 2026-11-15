@@ -4,6 +4,8 @@
 
 mod phone_contact;
 
+use std::collections::BTreeMap;
+
 use chatwoot::models::{
     Contact, Conversation, ConversationStatus, MessageType, NewContact, NewConversation,
     NewMessage, Team,
@@ -197,6 +199,7 @@ impl PhoneDesk {
                     message_type: MessageType::Outgoing,
                     private: true,
                     source_id: source_id.map(str::to_owned),
+                    content_attributes: BTreeMap::new(),
                 },
             )
             .await?;

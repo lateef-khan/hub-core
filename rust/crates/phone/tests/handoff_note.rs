@@ -67,8 +67,9 @@ async fn post_note(router: Router, number: &str) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
 }
 
+// A newer private note that starts the same way but has no hidden pair is not a transfer note.
 #[tokio::test]
-async fn a_caller_with_a_handoff_note_gets_its_text_as_chatwoot_holds_it() {
+async fn a_caller_with_a_transfer_note_gets_its_text_as_chatwoot_holds_it() {
     let (_server, router) = route_with_caller("handoff_note_messages").await;
 
     let (status, body) = post_note(router, "+12015550100").await;
@@ -94,7 +95,7 @@ async fn a_caller_staff_do_not_know_gets_no_note() {
 }
 
 #[tokio::test]
-async fn a_caller_whose_conversation_has_no_handoff_note_gets_no_note() {
+async fn a_caller_whose_conversation_has_no_transfer_note_gets_no_note() {
     let (_server, router) = route_with_caller("phone_conversation_messages").await;
 
     let (status, body) = post_note(router, "+12015550100").await;
@@ -105,7 +106,7 @@ async fn a_caller_whose_conversation_has_no_handoff_note_gets_no_note() {
 
 // Words a visitor typed are no staff note, even when they start like one.
 #[tokio::test]
-async fn a_public_message_that_looks_like_a_handoff_note_is_no_note() {
+async fn a_public_message_with_the_hidden_pair_is_no_note() {
     let (_server, router) = route_with_caller("handoff_note_messages_public").await;
 
     let (status, body) = post_note(router, "+12015550100").await;

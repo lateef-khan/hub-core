@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use chatwoot::ChatwootClient;
 use chatwoot::models::{ConversationStatus, MessageType, NewMessage};
 use tokio::sync::mpsc::Receiver;
 
-use super::DeskMessage;
 use super::phone_conversation::find_or_make;
+use super::{DeskMessage, TRANSFER_NOTE_KEY, TRANSFER_NOTE_VALUE};
 use crate::ledger::Speaker;
 
 /// Writes the call into Chatwoot until the end note, which is last. A step Chatwoot refuses is
@@ -46,6 +48,29 @@ pub async fn write(
                         message_type,
                         private,
                         source_id: None,
+                        content_attributes: BTreeMap::new(),
+                    },
+                )
+                .await
+                .map(drop)
+        }
+    };
+    // The note of a transfer is posted as the model wrote it; the hidden pair is how it is found.
+    let post_transfer_note = |content: String| {
+        let bot = &bot;
+        async move {
+            bot.messages()
+                .create(
+                    conversation,
+                    &NewMessage {
+                        content,
+                        message_type: MessageType::Outgoing,
+                        private: true,
+                        source_id: None,
+                        content_attributes: BTreeMap::from([(
+                            TRANSFER_NOTE_KEY.to_owned(),
+                            TRANSFER_NOTE_VALUE.to_owned(),
+                        )]),
                     },
                 )
                 .await
@@ -75,10 +100,7 @@ pub async fn write(
             // then the team, then open.
             DeskMessage::Transfer { note, team } => {
                 if !note.trim().is_empty() {
-                    skip(
-                        "handoff note",
-                        post(note, MessageType::Outgoing, true).await,
-                    );
+                    skip("handoff note", post_transfer_note(note).await);
                 }
                 if let Some(team) = team.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
                     skip(
