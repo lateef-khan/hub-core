@@ -74,7 +74,7 @@ class RMA(Document):
 		"""The unit: a serial names its Item and counts as one; a product with serial numbers needs one."""
 		item = row.item_code
 		if row.serial_no:
-			item = row.item_code = frappe.db.get_value("Serial No", row.serial_no, "item_code")
+			row.item_code = frappe.db.get_value("Serial No", row.serial_no, "item_code")
 			row.qty = 1
 			if row.serial_no in serials:
 				frappe.throw(_("Row {0}: {1} is on this RMA twice.").format(row.idx, row.serial_no))

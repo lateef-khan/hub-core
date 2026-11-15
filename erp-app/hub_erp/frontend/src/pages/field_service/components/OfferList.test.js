@@ -163,14 +163,15 @@ describe("Accept", () => {
 });
 
 describe("Decline", () => {
-	it("offers the five reasons and a note, and sends nothing yet", async () => {
+	it("offers the five reasons and a named note box, and sends nothing yet", async () => {
 		const { host, wrapper } = await opened();
 
 		await button(wrapper, "Decline").trigger("click");
 
 		const options = wrapper.get("[data-reason]").findAll("option").map((option) => option.text());
 		expect(options).toEqual(["Why not? (optional)", "Too far", "Too busy", "No skill", "Price", "Other"]);
-		expect(wrapper.find("[data-note]").exists()).toBe(true);
+		// A screen reader reads a placeholder as no name, so the note box carries its own.
+		expect(wrapper.get("[data-note] textarea, textarea[data-note]").attributes("aria-label")).toBe("A note for the office (optional)");
 		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything(), expect.anything());
 	});
 
