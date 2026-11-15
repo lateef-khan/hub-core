@@ -54,8 +54,10 @@ SETUP_NOTE = "do the one-time set-up at the top of scripts/sonar-new-code.py"
 KP_RUN = Path.home() / ".local/bin/kp-run"
 KP_ENTRY = "Secret/SonarQube token:Password"
 SCANNER_IMAGE = "sonarsource/sonar-scanner-cli"
-SCANNER_CACHE = Path.home() / ".cache/sonar-new-code/scanner"
-LOCK_FILE = Path.home() / ".cache/sonar-new-code/lock"
+CACHE_DIR = Path.home() / ".cache/sonar-new-code"
+SCANNER_CACHE = CACHE_DIR / "scanner"
+WORK_DIR = CACHE_DIR / "work"
+LOCK_FILE = CACHE_DIR / "lock"
 
 # The same scope as the hub-core dashboard scan (sonar-project.properties of that scan).
 SOURCE_DIRS = ("erp-app", "rust")
@@ -324,7 +326,9 @@ def check(base, token):
 	started = time.monotonic()
 	print(f"sonar-new-code: scanning {len(lines)} changed file(s) into project {PROJECT} ...")
 
-	with lock(), tempfile.TemporaryDirectory(prefix="sonar-new-code.") as tmp:
+	WORK_DIR.mkdir(parents=True, exist_ok=True)
+
+	with lock(), tempfile.TemporaryDirectory(prefix="scan.", dir=WORK_DIR) as tmp:
 		src = Path(tmp)
 		copy_sources(lines, src)
 		task_id = scan(src)
