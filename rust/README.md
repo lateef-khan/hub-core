@@ -463,7 +463,7 @@ the next run; no other address is touched.
 | `OPENWEBUI_SETUP_URL` | Open WebUI's address (required) |
 | `OPENWEBUI_SETUP_TOKEN` | An administrator's API key (required) |
 | `OPENWEBUI_SETUP_AGENTS` | Path of the company's `agents.yaml` (required); prompt files are named relative to its folder |
-| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools, `filters/*.py` are filters that apply to every model, and `skills/<name>/SKILL.md` are skills |
+| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools, `filters/*.py` are filters that apply to every model, and `skills/` holds skills and docs (see "Skills and pinned parts") |
 | `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
 | `OPENWEBUI_SETUP_COMPANY_FILTERS` | The company's own Python filters, `*.py`; blank means none. A filter runs only for the agents that name it under `filters:` |
 | `OPENWEBUI_SETUP_LOGO` | The brand logo, a PNG, JPEG, GIF or WebP file; it becomes the picture of every agent model and is updated when the file changes. An SVG, or any other type, stops the program (Open WebUI refuses SVG pictures and turns an invalid one into no picture). Blank leaves Open WebUI's default picture |
