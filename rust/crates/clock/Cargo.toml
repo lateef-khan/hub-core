@@ -1,0 +1,23 @@
+[package]
+name = "clock"
+description = "Feature: a clock tool that answers, from a weekly schedule, whether a team is open now and when it opens next"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+chrono = { workspace = true, features = ["clock", "serde"] }
+chrono-tz.workspace = true
+hub-host.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tower = { workspace = true, features = ["util"] }
+
+[lints]
+workspace = true

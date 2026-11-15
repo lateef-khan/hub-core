@@ -6,6 +6,7 @@ use serde::Deserialize;
 pub struct ChatwootInboxes {
     /// Where the calls are written.
     pub phone_inbox: u64,
-    /// The inbox whose working hours are the office hours.
-    pub hours_inbox: u64,
+    /// The inbox whose working hours the `business_hours` tool reads. Without it the tool tells
+    /// the model to use the clock tool.
+    pub hours_inbox: Option<u64>,
 }

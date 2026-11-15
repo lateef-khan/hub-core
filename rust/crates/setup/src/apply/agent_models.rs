@@ -136,7 +136,7 @@ fn prompt_and_groups(
             None => {
                 report.failed(
                     item,
-                    format!("the pinned part {name} has no folder with a SKILL.md"),
+                    format!("the pinned part {name} has no skill folder or doc with that id"),
                 );
                 return None;
             }

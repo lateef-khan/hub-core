@@ -4,7 +4,6 @@ use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use super::App;
-use super::app_office::AppOffice;
 use crate::assistant::Assistant;
 use crate::call::{Call, Leg, caller_number};
 use crate::desk;
@@ -65,16 +64,9 @@ impl<A: Assistant> App<A> {
             key.clone(),
             to_write,
         ));
-        let call = Call::new(
-            key.clone(),
-            connection.outbox,
-            desk_queue,
-            leg,
-            Arc::new(AppOffice(self.clone())),
-        );
-        // When the model cannot answer, the caller goes where a transfer without a department
-        // goes.
-        if let Some(line) = self.options.phone.transfer_line(None) {
+        let call = Call::new(key.clone(), connection.outbox, desk_queue, leg);
+        // When the model cannot answer, the caller goes to the phone file's failure line.
+        if let Some(line) = self.options.phone.failure_line() {
             call.set_failure_transfer(line);
         }
         self.calls.lock().await.insert(key.clone(), call.clone());

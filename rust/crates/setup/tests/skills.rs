@@ -85,6 +85,25 @@ async fn a_listed_skill_is_made_in_open_webui_and_read_by_the_groups_of_every_ag
 }
 
 #[tokio::test]
+async fn a_doc_in_a_nested_folder_is_made_in_open_webui_under_its_path_id() {
+    let agents = agents_with_skills().replace("skills: [vat-rules]", "skills: [company-vat]");
+    let mut world = World::with_agents(&agents).await;
+    world.write_company_doc("company/vat.md", VAT);
+    world.write_company_skill("tone", TONE);
+    world.write_hub_skill("facts", FACTS);
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let skill = world.fake.skill("company-vat").unwrap();
+    assert_eq!(skill["name"], "VAT rules");
+    assert_eq!(
+        skill["files"],
+        json!([{"path": "SKILL.md", "content": VAT}])
+    );
+}
+
+#[tokio::test]
 async fn a_second_run_changes_nothing() {
     let world = world().await;
     world.run().await;

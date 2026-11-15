@@ -134,6 +134,40 @@ fn the_private_port_serves_the_kb_route_and_the_public_port_does_not() {
     });
 }
 
+// With no setting at all the clock tool answers on the private port, and the public port does not
+// have it.
+#[test]
+fn the_clock_tool_needs_no_settings_and_is_on_the_private_port_only() {
+    let request = || {
+        Request::post("/clock/open_now")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({
+                    "time_zone": "America/Chicago",
+                    "week": { "mon": "09:00-17:00" },
+                    "closed": [],
+                    "now": "2026-11-30T16:00:00Z",
+                })
+                .to_string(),
+            ))
+            .unwrap()
+    };
+    with_env(&[], || async {
+        let (hub, _ctx) = start_hub();
+
+        let (status, answer) = once_started(&hub.private(), request).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(answer["open"], true);
+        assert_eq!(answer["now"], "Monday 10:00");
+
+        let (status, _) = support::send(&hub.public(), request()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        let (_, health) = get(&hub.private(), "/health").await;
+        assert_eq!(health["features"]["clock"], json!({ "state": "running" }));
+    });
+}
+
 #[test]
 fn a_feature_with_missing_settings_is_off_and_the_others_answer() {
     let (_folder, config) = kb_file();

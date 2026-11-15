@@ -7,9 +7,9 @@ pub enum Tool {
     Plan {
         text: Option<String>,
     },
-    /// Put the caller through to a department.
+    /// Put the caller through to an extension.
     TransferToStaff {
-        department: Option<String>,
+        extension: Option<String>,
         summary: Option<String>,
     },
     EndCall,

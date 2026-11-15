@@ -16,6 +16,7 @@ use axum::{Json, Router};
 use crate::app::App;
 use crate::assistant::Assistant;
 use crate::call::{Call, TITLE_PREFIX};
+use crate::phone_file::{TransferMode, TransferRefusal};
 
 pub use tool::Tool;
 pub use tool_answer::ToolAnswer;
@@ -24,6 +25,9 @@ use utils::opening_words::opening_words;
 pub(crate) use utils::plan_text::PLAN_LIMIT;
 use utils::plan_text::plan_text;
 
+const NOT_AN_EXTENSION: &str = "That is not an extension you may put a caller through to. Give the extension exactly as your documents write it. Do not give an outside number.";
+const NO_OFFICE_HOURS: &str =
+    "Office hours are not set here. Use the clock tool to find out whether a team is open.";
 const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to try again later.";
 pub use tool_request::ToolRequest;
 
@@ -54,18 +58,17 @@ impl<A: Assistant> App<A> {
                 Ok("The plan is sent to the voice.".to_owned())
             }
             Tool::BusinessHours => {
-                let mut hours = self.office_hours().await?;
+                let Some(mut hours) = self.office_hours().await? else {
+                    return Ok(NO_OFFICE_HOURS.to_owned());
+                };
 
                 if hours.opens_in_minutes.is_some() {
                     hours.next_opening = Some(opening_words(&hours));
                 }
                 Ok(serde_json::to_string(&hours)?)
             }
-            Tool::TransferToStaff {
-                department,
-                summary,
-            } => {
-                self.transfer_to_staff(&call, department.as_deref(), summary.as_deref())
+            Tool::TransferToStaff { extension, summary } => {
+                self.transfer_to_staff(&call, extension.as_deref(), summary.as_deref())
                     .await
             }
             Tool::EndCall => Ok(call.request_end().to_owned()),
@@ -89,33 +92,46 @@ impl<A: Assistant> App<A> {
 }
 
 impl<A: Assistant> App<A> {
-    /// Puts the call through to a department, unless nobody is there to answer.
+    /// Puts the call through to the extension the model gave, when the phone file allows it and,
+    /// in mode `goto`, GoTo has it. The model does not know whether anyone is there: it checked
+    /// the clock before it asked.
     async fn transfer_to_staff(
         &self,
         call: &Call,
-        department: Option<&str>,
+        extension: Option<&str>,
         summary: Option<&str>,
     ) -> Result<String, ToolError> {
-        let Some(line) = self.options.phone.transfer_line(department) else {
-            return Ok(CALL_AGAIN.to_owned());
+        let asked = extension.unwrap_or_default().trim();
+
+        let line = match self.options.phone.transfer_line(asked) {
+            Ok(line) => line,
+            Err(TransferRefusal::NotAllowed) => {
+                tracing::warn!(
+                    call = call.key,
+                    "transfer refused: not an allowed extension"
+                );
+                return Ok(NOT_AN_EXTENSION.to_owned());
+            }
+            Err(TransferRefusal::NoLine) => return Ok(CALL_AGAIN.to_owned()),
         };
-        // Nobody answers a transferred call while the office is closed, and a call that rings
-        // out is a failed transfer.
-        let hours = self.office_hours().await?;
-        if !hours.open {
-            tracing::info!(
+
+        if let (TransferMode::Goto, Some(system)) =
+            (self.options.phone.transfer.mode, &self.phone_system)
+            && !system
+                .has_extension(asked)
+                .await
+                .map_err(ToolError::PhoneSystem)?
+        {
+            tracing::warn!(
                 call = call.key,
-                department = line.department,
-                "transfer refused: the office is closed"
+                extension = asked,
+                "transfer refused: the phone system has no such extension"
             );
-            // Staff find the case when the office opens. The caller is still promised no call back.
-            call.note_not_put_through(&line, summary.unwrap_or_default())
-                .await;
             return Ok(format!(
-                "The office is closed now; it opens {}. Tell the caller, and ask them to call again then.",
-                opening_words(&hours)
+                "The phone system has no extension {asked}. Check the extension in your documents and give it exactly as they write it. Do not guess one."
             ));
         }
+
         Ok(call
             .request_transfer(&line, summary.unwrap_or_default())
             .await

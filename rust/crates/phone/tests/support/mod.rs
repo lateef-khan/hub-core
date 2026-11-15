@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use open_webui::Error;
 use open_webui::models::{Answer, ChatRef, ToolStarted};
 use phone::assistant::Assistant;
-use phone::call::{Call, Leg, LegError, Office};
+use phone::call::{Call, Leg, LegError};
 use phone::desk::DeskMessage;
 use phone::live::{Connection, LiveEvent, Outbox};
 use phone::phone_system::PhoneSystem;
@@ -337,43 +337,6 @@ impl Leg for FakeLeg {
     }
 }
 
-/// The office hours, as a test sets them: open unless a test says otherwise. The check takes
-/// `delay` (none unless a test says otherwise).
-#[derive(Clone)]
-pub struct FakeOffice {
-    open: Arc<Mutex<Option<bool>>>,
-    delay: Arc<Mutex<Duration>>,
-}
-
-impl Default for FakeOffice {
-    fn default() -> Self {
-        Self {
-            open: Arc::new(Mutex::new(Some(true))),
-            delay: Arc::default(),
-        }
-    }
-}
-
-impl FakeOffice {
-    pub fn set(&self, open: Option<bool>) {
-        *self.open.lock().unwrap() = open;
-    }
-
-    pub fn answer_after(&self, delay: Duration) {
-        *self.delay.lock().unwrap() = delay;
-    }
-}
-
-#[async_trait]
-impl Office for FakeOffice {
-    async fn is_open(&self) -> Option<bool> {
-        let delay = *self.delay.lock().unwrap();
-        tokio::time::sleep(delay).await;
-
-        *self.open.lock().unwrap()
-    }
-}
-
 /// The live API, as far as the program uses it. Every call is recorded; `attach` hands out the
 /// connection a test made with [`line`].
 #[derive(Default)]
@@ -475,7 +438,6 @@ pub struct Harness {
     pub call: Arc<Call>,
     pub assistant: FakeAssistant,
     pub leg: FakeLeg,
-    pub office: FakeOffice,
     pub events: Sender<LiveEvent>,
     pub frames: Receiver<String>,
     pub desk: Receiver<DeskMessage>,
@@ -491,13 +453,11 @@ impl Harness {
         } = line();
         let (desk_queue, desk) = mpsc::channel(QUEUE);
         let leg = FakeLeg::default();
-        let office = FakeOffice::default();
         let call = Call::new(
             "k1".into(),
             connection.outbox,
             desk_queue,
             Arc::new(leg.clone()),
-            Arc::new(office.clone()),
         );
         let served = {
             let (call, assistant, events) =
@@ -508,7 +468,6 @@ impl Harness {
             call,
             assistant,
             leg,
-            office,
             events,
             frames,
             desk,

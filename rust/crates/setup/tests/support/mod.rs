@@ -161,6 +161,14 @@ impl World {
         self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
     }
 
+    /// Puts a Markdown doc at `path` in the company's skills folder (`company/hours.md`), and
+    /// reads the skill files again.
+    pub fn write_company_doc(&mut self, path: &str, text: &str) {
+        let root = self._dir.path();
+        write(&root.join("skills").join(path), text);
+        self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
+    }
+
     /// Puts a Python filter in the company's filters folder, and reads the Python files again.
     pub fn write_company_filter(&mut self, id: &str, code: &str) {
         let root = self._dir.path();

@@ -1,7 +1,8 @@
 # Skills
 
-One folder for each skill or pinned part: `skills/<name>/SKILL.md`, and any supporting files
-beside it. `<name>` uses lower-case letters, digits, `-` and `_`. `agents.yaml` lists the names an
+A skill or pinned part is a skill folder (`skills/<name>/SKILL.md`, with any supporting files beside
+it) or a doc in a tree of folders (`skills/company/hours.md` has the id `company-hours`). Names use
+lower-case letters, digits, `-` and `_`. `agents.yaml` lists the ids an
 agent loads on demand (`skills:`) or always has in its prompt (`pinned:`); `just open-webui setup`
 makes the listed skills in Open WebUI and removes the ones it made that no agent lists any more.
 

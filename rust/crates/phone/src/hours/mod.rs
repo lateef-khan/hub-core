@@ -10,10 +10,13 @@ use crate::app::App;
 const LIFETIME: Duration = Duration::from_secs(300);
 
 impl<A> App<A> {
-    /// Whether the office is open now, by the working hours of the hours inbox.
-    pub(crate) async fn office_hours(&self) -> Result<OfficeHours, chatwoot::Error> {
+    /// Whether the office is open now, by the working hours of the hours inbox. None when no hours
+    /// inbox is set.
+    pub(crate) async fn office_hours(&self) -> Result<Option<OfficeHours>, chatwoot::Error> {
         let now = (self.clock)();
-        let inbox_id = self.options.phone.chatwoot.hours_inbox;
+        let Some(inbox_id) = self.options.phone.chatwoot.hours_inbox else {
+            return Ok(None);
+        };
         let mut read = self.hours.lock().await;
         if read.as_ref().is_none_or(|(at, _)| at.elapsed() > LIFETIME) {
             *read = Some((Instant::now(), self.chatwoot.inboxes().get(inbox_id).await?));
@@ -21,6 +24,6 @@ impl<A> App<A> {
         let (_, inbox) = read.as_ref().expect("the inbox was just read");
         let hours = office_hours(inbox, now);
         drop(read);
-        Ok(hours)
+        Ok(Some(hours))
     }
 }
