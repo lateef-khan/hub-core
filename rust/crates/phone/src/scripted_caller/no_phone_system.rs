@@ -17,4 +17,9 @@ impl PhoneSystem for NoPhoneSystem {
     async fn extension_numbers(&self) -> Result<BTreeSet<String>, String> {
         Err("a test call has no phone system".into())
     }
+
+    /// No extension is dialed, so every one the phone file allows will do.
+    async fn has_extension(&self, _extension: &str) -> Result<bool, String> {
+        Ok(true)
+    }
 }

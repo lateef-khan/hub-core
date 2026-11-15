@@ -234,6 +234,20 @@ async fn business_hours_answers_the_office_hours_and_reads_the_inbox_once_in_fiv
     assert_eq!(reads, 1);
 }
 
+// With no hours inbox the tool does not guess the hours; it sends the model to the clock tool.
+#[tokio::test]
+async fn business_hours_without_an_hours_inbox_sends_the_model_to_the_clock() {
+    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
+    let world = World::start_with_hours(fake, SATURDAY, None).await;
+
+    let answer = world.tool("chat-24", "business_hours", json!({})).await;
+
+    assert_eq!(
+        answer,
+        "Office hours are not set here. Use the clock tool to find out whether a team is open."
+    );
+}
+
 #[tokio::test]
 async fn list_teams_and_list_contact_fields_give_what_the_model_picks_by() {
     let world = world(SATURDAY).await;

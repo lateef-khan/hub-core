@@ -17,4 +17,10 @@ pub trait PhoneSystem: Send + Sync + 'static {
 
     /// Every extension the phone system has.
     async fn extension_numbers(&self) -> Result<BTreeSet<String>, String>;
+
+    /// Whether the phone system has `extension`. A transfer to one it does not have looks like a
+    /// success, and the caller is lost.
+    async fn has_extension(&self, extension: &str) -> Result<bool, String> {
+        Ok(self.extension_numbers().await?.contains(extension))
+    }
 }

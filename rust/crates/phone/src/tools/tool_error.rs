@@ -12,6 +12,8 @@ pub enum ToolError {
         limit = super::utils::plan_text::PLAN_LIMIT
     )]
     PlanTooLong(usize),
+    #[error("could not read the extensions of the phone system: {0}")]
+    PhoneSystem(String),
     #[error(transparent)]
     OpenWebUi(#[from] open_webui::Error),
     #[error(transparent)]

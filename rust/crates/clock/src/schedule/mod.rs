@@ -18,8 +18,8 @@ pub struct Schedule {
     pub time_zone: Tz,
     #[serde(default)]
     pub week: Week,
-    /// Holidays: closed all day, whatever the weekday says.
-    #[serde(default)]
+    /// Holidays: closed all day, whatever the weekday says. Required, so a caller that forgot the
+    /// holidays gets an error, not an open answer on one; an empty list says there are none.
     pub closed: Vec<ClosedDate>,
     /// Days with their own hours, whatever the weekday says.
     #[serde(default)]

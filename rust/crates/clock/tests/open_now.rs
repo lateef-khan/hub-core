@@ -51,6 +51,7 @@ async fn without_a_time_the_answer_is_for_the_real_clock() {
     let (status, answer) = post(&json!({
         "time_zone": "Asia/Tokyo",
         "week": { "mon": "09:00-17:00" },
+        "closed": [],
     }))
     .await;
 
@@ -61,18 +62,25 @@ async fn without_a_time_the_answer_is_for_the_real_clock() {
 #[tokio::test]
 async fn a_mistake_in_the_schedule_is_a_422_that_says_what_to_fix() {
     let cases = [
-        (json!({ "time_zone": "Mars/Olympus" }), "Mars/Olympus"),
-        (json!({}), "time_zone"),
         (
-            json!({ "time_zone": "America/Chicago", "week": { "monday": "09:00-17:00" } }),
+            json!({ "time_zone": "Mars/Olympus", "closed": [] }),
+            "Mars/Olympus",
+        ),
+        (json!({ "closed": [] }), "time_zone"),
+        (
+            json!({ "time_zone": "America/Chicago", "week": { "mon": "09:00-17:00" } }),
+            "closed",
+        ),
+        (
+            json!({ "time_zone": "America/Chicago", "week": { "monday": "09:00-17:00" }, "closed": [] }),
             "monday",
         ),
         (
-            json!({ "time_zone": "America/Chicago", "week": { "mon": "17:00-09:00" } }),
+            json!({ "time_zone": "America/Chicago", "week": { "mon": "17:00-09:00" }, "closed": [] }),
             "closes before it opens",
         ),
         (
-            json!({ "time_zone": "America/Chicago", "week": { "mon": "all day" } }),
+            json!({ "time_zone": "America/Chicago", "week": { "mon": "all day" }, "closed": [] }),
             "all day",
         ),
         (

@@ -12,6 +12,7 @@ use phone::app::{App, AppOptions};
 use phone::call::{ALREADY_ENDING, CALL_ENDS, CONNECTING, Call};
 use phone::desk::DeskMessage;
 use phone::phone_file::PhoneFile;
+use phone::phone_system::PhoneSystem;
 use phone::sip::OpenAiVoice;
 use phone::tools;
 use serde_json::{Value, json};
@@ -38,6 +39,15 @@ impl World {
 
     /// The same, with the company's `voice/phone.yaml` as `phone`.
     async fn start_with(now: &str, phone: PhoneFile) -> Self {
+        Self::start_on(now, phone, None).await
+    }
+
+    /// The same, with `phone_system` as the phone system of mode `goto`.
+    async fn start_on(
+        now: &str,
+        phone: PhoneFile,
+        phone_system: Option<Arc<dyn PhoneSystem>>,
+    ) -> Self {
         let chatwoot = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/api/v1/accounts/2/inboxes/3"))
@@ -50,7 +60,7 @@ impl World {
         let app = App::new(
             FakeAssistant::default().with_chat("call:k1", "chat-k1"),
             Arc::new(OpenAiVoice::new(SecretString::from("sk"))),
-            None,
+            phone_system,
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 2,
@@ -197,6 +207,21 @@ async fn business_hours_give_an_opening_later_today_by_time_and_minutes() {
             "next_opening": "in about 16 minutes, today at 09:00 (America/Chicago time zone)",
             "opens_in_minutes": 16,
         })
+    );
+}
+
+// With no hours inbox the tool does not guess the hours; it sends the model to the clock tool.
+#[tokio::test]
+async fn business_hours_without_an_hours_inbox_sends_the_model_to_the_clock() {
+    let phone =
+        PhoneFile::parse("chatwoot: { phone_inbox: 1 }\ntransfer: { mode: sip-refer }\n").unwrap();
+    let world = World::start_with("2026-10-24T15:00:00Z", phone).await;
+
+    let answer = world.tool("chat-k1", "business_hours", json!({})).await;
+
+    assert_eq!(
+        answer,
+        "Office hours are not set here. Use the clock tool to find out whether a team is open."
     );
 }
 
@@ -367,6 +392,46 @@ async fn the_phone_file_sets_which_extensions_the_model_may_use() {
             .unwrap()
             .starts_with("That is not an extension")
     );
+    assert_eq!(allowed, CONNECTING);
+}
+
+// GoTo answers a transfer to an extension it does not have with success, and the caller is lost,
+// so in mode `goto` the extension is checked against GoTo first.
+#[tokio::test]
+async fn in_goto_mode_an_extension_goto_does_not_have_is_refused() {
+    let mut world = World::start_on(
+        "2026-10-26T15:00:00Z",
+        support::departments("goto"),
+        Some(Arc::new(support::FakePhone::with_extensions(&["1101"]))),
+    )
+    .await;
+
+    let refused = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "extension": "1199", "summary": "x" }),
+        )
+        .await;
+
+    assert!(
+        refused
+            .as_str()
+            .unwrap()
+            .starts_with("The phone system has no extension 1199."),
+        "{refused}"
+    );
+    assert!(world.desk.try_recv().is_err());
+    assert!(!world.call.is_ending());
+
+    let allowed = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "extension": "1101", "summary": "x" }),
+        )
+        .await;
+
     assert_eq!(allowed, CONNECTING);
 }
 

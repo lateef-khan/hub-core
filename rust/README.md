@@ -108,7 +108,7 @@ as not set.
 |---|---|
 | `OPENWEBUI_WEBCHAT_MODEL` | The Open WebUI model that answers visitors (required) |
 | `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in |
-| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours the `business_hours` tool reads; without it that tool says the office is always open. Nothing else reads the hours: the clock tool is the way to tell if a team is open |
+| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours the `business_hours` tool reads; without it that tool tells the model to use the clock tool. Nothing else reads the hours: the clock tool is the way to tell if a team is open |
 | `OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
@@ -206,9 +206,11 @@ extension, else "extension <number>"; the team of that name is set on the conver
 `test_target` set every transfer still goes there, and the pattern still applies to what the model gave.
 The program does not check the office hours: the model asks the clock tool first and decides.
 
-In mode `goto` the feature checks at start that every listed department's extension exists at GoTo,
-and does not start, naming the department, when one does not: GoTo answers a transfer to a missing
-extension with success, and the caller is lost. It is tried again, as any start that fails, while
+In mode `goto` the feature checks at start that every listed department's extension, and
+`failure_extension`, exists at GoTo, and does not start, naming it, when one does not: GoTo answers a
+transfer to a missing extension with success, and the caller is lost. For the same reason each
+extension the model gives is checked against GoTo's extension list (read again after a minute) before
+the transfer, and the model is told when GoTo has no such extension. It is tried again, as any start that fails, while
 the other features run. The phone also needs
 `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`.
 
@@ -323,6 +325,7 @@ the agent's own documents, and the program knows no company's hours.
 - `time_zone` is an IANA name; daylight time follows by itself (`chrono-tz`).
 - `week` has the keys `mon` to `sun`, each `HH:MM-HH:MM` in 24 hours. A weekday that is not there is closed.
 - `closed` days are closed all day. An entry is `{ date, name }` or the bare date; `name` is optional.
+  `closed` is required, so forgotten holidays are an error; `[]` says there are none.
 - `special` days have their own hours in place of the weekday's; `name` is optional.
 - `now` (an RFC 3339 time) is optional and is for tests; without it the answer is for the real time.
 
@@ -336,7 +339,7 @@ The answer is 200 and the same shape `business_hours` gives:
 `today` is the hours, or `closed`, each with the holiday's or special day's name in brackets when it has
 one. `next_opening` skips the holidays and is none when the schedule is never open. `opens_in_minutes`
 is there only when it opens later today. An input that cannot be used (an unknown time zone, hours that
-close before they open, an unknown weekday key, a date in `closed` and in `special`) is a 422 with
+close before they open, an unknown weekday key, no `closed`, a date in `closed` and in `special`) is a 422 with
 `{ "error": "..." }` that says what to fix.
 
 ## calls settings

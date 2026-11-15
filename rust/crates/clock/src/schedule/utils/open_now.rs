@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn a_schedule_that_is_never_open_has_no_next_opening() {
         let schedule: Schedule =
-            serde_json::from_str(r#"{ "time_zone": "America/Chicago" }"#).unwrap();
+            serde_json::from_str(r#"{ "time_zone": "America/Chicago", "closed": [] }"#).unwrap();
 
         let answer = schedule
             .open_now("2026-11-30T16:00:00Z".parse().unwrap())

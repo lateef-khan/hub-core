@@ -30,6 +30,15 @@ impl World {
     /// A program whose clock reads `now`. The Chatwoot mock answers the typing dots, the
     /// posting of a message and a pending conversation; a test mounts the rest.
     pub async fn start(fake: FakeAssistant, now: &str) -> Self {
+        Self::start_with_hours(fake, now, Some(HOURS_INBOX)).await
+    }
+
+    /// The same, with `hours_inbox` as the inbox whose working hours are the office hours.
+    pub async fn start_with_hours(
+        fake: FakeAssistant,
+        now: &str,
+        hours_inbox: Option<u64>,
+    ) -> Self {
         let chatwoot = MockServer::start().await;
         // Below the default priority, so a test's own conversation answer wins.
         Mock::given(method("GET"))
@@ -68,7 +77,7 @@ impl World {
             client(BOT_TOKEN),
             AppOptions {
                 website_inbox: WEBSITE_INBOX,
-                hours_inbox: Some(HOURS_INBOX),
+                hours_inbox,
             },
             Arc::new(move || now),
             tokio_util::task::TaskTracker::new(),

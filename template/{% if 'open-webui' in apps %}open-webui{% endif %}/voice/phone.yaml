@@ -2,7 +2,7 @@
 chatwoot:
   phone_inbox: 1    # the Chatwoot inbox that holds the calls (Desk__PhoneInboxId)
   # hours_inbox: 2  # optional: the inbox whose working hours the business_hours tool reads. Leave it out
-  #                 # when the agents ask the clock tool instead; business_hours then says always open
+  #                 # when the agents ask the clock tool instead; business_hours then says to use the clock
 transfer:
   mode: goto        # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""   # while set, every transfer goes to this extension

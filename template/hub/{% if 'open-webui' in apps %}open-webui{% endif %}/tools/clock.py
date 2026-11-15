@@ -18,12 +18,12 @@ class Tools:
     def __init__(self):
         self.valves = self.Valves()
 
-    async def open_now(self, time_zone: str, week: dict, closed: list = [], special: list = []) -> dict | str:
+    async def open_now(self, time_zone: str, week: dict, closed: list, special: list = []) -> dict | str:
         """
         Whether an office or team is open right now, from its schedule. Call it with the schedule you read in your documents; never work out the time or the day yourself. It answers whether it is open now, the day and time now in that time zone, today's hours (or closed, with the holiday's name), when it opens next, and how many minutes that is when it is later today. If it answers an error, fix the schedule it names and call it again.
         :param time_zone: The IANA time zone name, such as America/Chicago. It follows daylight time by itself.
         :param week: The hours of each weekday that is open, by the keys mon, tue, wed, thu, fri, sat, sun, as "09:00-17:00" in 24 hours. Leave out a weekday that is closed.
-        :param closed: Days closed all day, such as holidays: each is a date "2026-11-26" or {"date": "2026-11-26", "name": "Thanksgiving"}.
+        :param closed: Days closed all day, such as holidays: each is a date "2026-11-26" or {"date": "2026-11-26", "name": "Thanksgiving"}. Always give it: copy every holiday your documents list, or [] when they list none.
         :param special: Days with their own hours: each is {"date": "2026-12-31", "hours": "09:00-12:00", "name": "New Year's Eve"}; the name is optional.
         """
         if not self.valves.url:

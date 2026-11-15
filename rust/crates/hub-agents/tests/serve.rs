@@ -145,6 +145,7 @@ fn the_clock_tool_needs_no_settings_and_is_on_the_private_port_only() {
                 json!({
                     "time_zone": "America/Chicago",
                     "week": { "mon": "09:00-17:00" },
+                    "closed": [],
                     "now": "2026-11-30T16:00:00Z",
                 })
                 .to_string(),
