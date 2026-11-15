@@ -10,14 +10,17 @@ the added or changed hunks of `git diff --unified=0 <merge-base of the base and 
 of a new untracked file. Uncommitted edits count, so a fix round sees its own fix.
 
 It scans into its own project, `hub-core-check`, so the main `hub-core` dashboard keeps the full scan.
-That project must use the same quality profiles as `hub-core` (the "Hub Core" ones); the script warns
-when it does not. One-time set-up, with the admin user token:
+That project must exist and use the "Hub Core" Python and HTML quality profiles, the same as `hub-core`.
+When it does not exist, or uses other profiles (the default "Sonar way"), the check skips before the scan,
+so the scanner never creates the project and the rules Hub Core turned off never block a branch.
+One-time set-up, with the admin user token:
     curl -u "$TOKEN:" -X POST localhost:9000/api/projects/create -d project=hub-core-check -d name=...
     curl -u "$TOKEN:" -X POST localhost:9000/api/qualityprofiles/add_project \
         -d project=hub-core-check -d language=py -d 'qualityProfile=Hub Core'   # and language=web
 
 The check only works on the laptop that runs SonarQube. It skips with a warning, and exits 0, when it
-cannot do its job: no SonarQube answer, no token, no Docker, a failed scan, or a GitHub Actions runner.
+cannot do its job: no SonarQube answer, no token, no Docker, no set-up check project, a failed scan, or a
+GitHub Actions runner.
 A skip never blocks the work.
 
 The token comes from SONAR_TOKEN. When it is not set, or the server rejects it, and ~/.local/bin/kp-run
@@ -38,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from base64 import b64encode
@@ -45,7 +49,8 @@ from pathlib import Path
 
 HOST = os.environ.get("SONAR_HOST_URL", "http://localhost:9000")
 PROJECT = "hub-core-check"
-MAIN_PROJECT = "hub-core"
+HUB_CORE_PROFILES = {"py": "Hub Core", "web": "Hub Core"}
+SETUP_NOTE = "do the one-time set-up at the top of scripts/sonar-new-code.py"
 KP_RUN = Path.home() / ".local/bin/kp-run"
 KP_ENTRY = "Secret/SonarQube token:Password"
 SCANNER_IMAGE = "sonarsource/sonar-scanner-cli"
@@ -171,23 +176,23 @@ def token_is_valid(token):
 		return False
 
 
-def warn_if_profiles_differ(token):
-	def profiles(project):
-		found = api("qualityprofiles/search", token, {"project": project})["profiles"]
-		return {p["language"]: p["name"] for p in found}
-
+def require_hub_core_profiles(token):
+	"""Skip unless the check project exists and uses the Hub Core profiles; this call never creates it."""
 	try:
-		main, check = profiles(MAIN_PROJECT), profiles(PROJECT)
-	except OSError, ValueError, KeyError:
-		return
+		found = api("qualityprofiles/search", token, {"project": PROJECT})["profiles"]
+	except urllib.error.HTTPError as error:
+		if error.code == 404:
+			raise Skip(f"project {PROJECT} does not exist; {SETUP_NOTE}") from None
+		raise
 
-	for language, name in sorted(main.items()):
-		if check.get(language) != name:
-			print(
-				f"sonar-new-code: warning: {PROJECT} uses profile {check.get(language)!r} for {language}, "
-				f"{MAIN_PROJECT} uses {name!r}; see the set-up note at the top of this script.",
-				file=sys.stderr,
-			)
+	used = {p["language"]: p["name"] for p in found}
+	wrong = [
+		f"{language} uses {used.get(language)!r}"
+		for language, name in sorted(HUB_CORE_PROFILES.items())
+		if used.get(language) != name
+	]
+	if wrong:
+		raise Skip(f"project {PROJECT} does not use the Hub Core profiles ({', '.join(wrong)}); {SETUP_NOTE}")
 
 
 def copy_sources(files, dest):
@@ -314,6 +319,8 @@ def check(base, token):
 		print("sonar-new-code: no changed files in erp-app/ or rust/; nothing to scan.")
 		return 0
 
+	require_hub_core_profiles(token)
+
 	started = time.monotonic()
 	print(f"sonar-new-code: scanning {len(lines)} changed file(s) into project {PROJECT} ...")
 
@@ -324,7 +331,6 @@ def check(base, token):
 		wait_for_task(task_id, token)
 		issues = open_issues(token)
 
-	warn_if_profiles_differ(token)
 	found = blocking(issues, lines)
 	took = round(time.monotonic() - started)
 	print(
