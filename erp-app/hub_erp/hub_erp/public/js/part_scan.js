@@ -166,20 +166,16 @@
 
 				if (most_left + TOLERANCE >= this.stock_qty_per_scan) return super.update_table(data);
 
-				this.refuse(
-					!data.item_code
-						? __("Scan a part, not a bin.")
-						: !rows.length
-							? __("{0} is not on this {1}.", [data.item_code, __(plug.doctype)])
-							: most_left <= TOLERANCE
-								? __("All {0} are scanned already.", [data.item_code])
-								: __("One scan of {0} counts {1}, and only {2} are left to scan.", [
-										data.item_code,
-										this.stock_qty_per_scan,
-										most_left,
-									])
-				);
+				this.refuse(this.no_room_message(data.item_code, rows, most_left));
 				return Promise.reject();
+			}
+
+			// Why a scan that the lines of its part have no room for is refused.
+			no_room_message(item_code, rows, most_left) {
+				if (!item_code) return __("Scan a part, not a bin.");
+				if (!rows.length) return __("{0} is not on this {1}.", [item_code, __(plug.doctype)]);
+				if (most_left <= TOLERANCE) return __("All {0} are scanned already.", [item_code]);
+				return __("One scan of {0} counts {1}, and only {2} are left to scan.", [item_code, this.stock_qty_per_scan, most_left]);
 			}
 
 			// The first line of the part that has room for one more scan.

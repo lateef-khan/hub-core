@@ -39,7 +39,7 @@ $(document).on("startup", function () {
 				.fan_out_sign_out(urls)
 				.then(() => frappe.call({ method: "logout" }))
 				.then((r) => {
-					if (!r || !r.exc) this.redirect_to_login();
+					if (!r?.exc) this.redirect_to_login();
 				});
 		});
 	};

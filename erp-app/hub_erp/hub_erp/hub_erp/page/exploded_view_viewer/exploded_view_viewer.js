@@ -32,7 +32,7 @@ frappe.pages["exploded-view-viewer"].on_page_load = function (wrapper) {
 frappe.pages["exploded-view-viewer"].on_page_show = function (wrapper) {
 	const state = wrapper.exploded_view;
 	const [, name] = frappe.get_route();
-	const callout = (frappe.route_options || {}).callout;
+	const callout = frappe.route_options?.callout;
 	frappe.route_options = null;
 	if (!name) return;
 	if (name === state.name && state.viewer) {

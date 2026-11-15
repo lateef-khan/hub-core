@@ -20,7 +20,7 @@ frappe.pages["contractor-explorer"].on_page_load = function (wrapper) {
 	};
 	state.changed = changed;
 
-	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
+	page.set_secondary_action(__("Refresh"), () => state.grid?.refresh(), "refresh");
 
 	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row.
 	const host = $('<div class="contractor-explorer hub-page"></div>').appendTo(page.main).get(0);

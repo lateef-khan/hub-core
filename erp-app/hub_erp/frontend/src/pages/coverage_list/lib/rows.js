@@ -7,11 +7,21 @@
 export function coverageRows(rows, t, formatDate, formatNumber) {
 	return rows.map((row) => ({
 		component: row.component,
-		until: row.lifetime ? t("Lifetime") : row.covered_until ? formatDate(row.covered_until) : "",
-		daysLeft: row.days_left != null ? formatNumber(row.days_left) : row.lifetime ? "" : "–",
+		until: untilOf(row, t, formatDate),
+		daysLeft: daysLeftOf(row, formatNumber),
 		ended: !row.covered,
 		badge: badgeOf(row, t),
 	}));
+}
+
+function untilOf(row, t, formatDate) {
+	if (row.lifetime) return t("Lifetime");
+	return row.covered_until ? formatDate(row.covered_until) : "";
+}
+
+function daysLeftOf(row, formatNumber) {
+	if (row.days_left != null) return formatNumber(row.days_left);
+	return row.lifetime ? "" : "–";
 }
 
 function badgeOf(row, t) {

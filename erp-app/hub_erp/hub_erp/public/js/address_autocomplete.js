@@ -137,7 +137,7 @@
 		}
 
 		const layout = control.layout;
-		if (layout && layout.fields_dict) {
+		if (layout?.fields_dict) {
 			return {
 				has: (fieldname) => Boolean(layout.fields_dict[fieldname]),
 				set: (fieldname, value) => layout.set_value(fieldname, value),
@@ -154,7 +154,7 @@
 	}
 
 	function patchDataControl() {
-		const ControlData = frappe.ui && frappe.ui.form && frappe.ui.form.ControlData;
+		const ControlData = frappe.ui?.form?.ControlData;
 		if (!ControlData || ControlData.prototype.make_input.hubAddress) return;
 
 		const make_input = ControlData.prototype.make_input;

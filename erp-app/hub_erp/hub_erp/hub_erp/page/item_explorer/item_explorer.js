@@ -124,7 +124,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		state.filterGroup.update_filter_button();
 	});
 
-	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
+	page.set_secondary_action(__("Refresh"), () => state.grid?.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
 
@@ -237,25 +237,9 @@ function render_drawing_control(state) {
 		const control = explorer.drawingControl(state.drawings, state.openView);
 		if (!control) return;
 		const label = __("Drawing");
-		const toggle = (view) => (state.openView === view ? close_drawing(state) : open_drawing(state, view));
-		if (control.kind === "button") {
-			const button = state.page.add_inner_button(label, () => toggle(state.drawings[0].view));
-			if (button && button.toggleClass) button.toggleClass("btn-primary", control.active).attr("aria-pressed", control.active);
-			state.drawingControl.push(() => state.page.remove_inner_button(label));
-		} else {
-			for (const item of control.items) {
-				const entry = state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
-				// The drawing in the pane is marked in the menu.
-				if (entry && entry.toggleClass) entry.toggleClass("active", item.active).attr("aria-current", item.active ? "true" : null);
-				state.drawingControl.push(() => state.page.remove_inner_button(item.title, label));
-			}
-			if (control.hide) {
-				const hide = __("Hide drawing");
-				state.page.add_inner_button(hide, () => close_drawing(state), label);
-				state.drawingControl.push(() => state.page.remove_inner_button(hide, label));
-			}
-			state.drawingControl.push(() => state.page.remove_inner_button(label));
-		}
+		if (control.kind === "button") add_drawing_button(state, control, label);
+		else add_drawing_group(state, control, label);
+
 		if (explorer.showDrawingHint({ hasDrawing: true, open: state.openView, seen: state.drawingSeen })) {
 			const hint = $(`<span class="indicator-pill blue item-explorer-drawing-hint"></span>`)
 				.text(__("This BOM has a drawing"))
@@ -263,6 +247,31 @@ function render_drawing_control(state) {
 			state.drawingControl.push(() => hint.remove());
 		}
 	});
+}
+
+// One view: the button opens it, and closes it again.
+function add_drawing_button(state, control, label) {
+	const toggle = (view) => (state.openView === view ? close_drawing(state) : open_drawing(state, view));
+	const button = state.page.add_inner_button(label, () => toggle(state.drawings[0].view));
+	if (button?.toggleClass) button.toggleClass("btn-primary", control.active).attr("aria-pressed", control.active);
+	state.drawingControl.push(() => state.page.remove_inner_button(label));
+}
+
+// Several views: a group with a button for each, the one in the pane marked, and Hide drawing while one is open.
+function add_drawing_group(state, control, label) {
+	for (const item of control.items) {
+		const entry = state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
+		if (entry?.toggleClass) entry.toggleClass("active", item.active).attr("aria-current", item.active ? "true" : null);
+		state.drawingControl.push(() => state.page.remove_inner_button(item.title, label));
+	}
+
+	if (control.hide) {
+		const hide = __("Hide drawing");
+		state.page.add_inner_button(hide, () => close_drawing(state), label);
+		state.drawingControl.push(() => state.page.remove_inner_button(hide, label));
+	}
+
+	state.drawingControl.push(() => state.page.remove_inner_button(label));
 }
 
 function close_drawing(state) {
@@ -314,7 +323,7 @@ function remember_bom_item(state) {
 		state.bomItem = "";
 		return Promise.resolve();
 	}
-	return frappe.db.get_value("BOM", bom, "item").then((r) => (state.bomItem = (r.message || {}).item || ""));
+	return frappe.db.get_value("BOM", bom, "item").then((r) => (state.bomItem = r.message?.item || ""));
 }
 
 // A BOM to compare with belongs to the BOM it was chosen beside, so a new BOM brings its own previous version.

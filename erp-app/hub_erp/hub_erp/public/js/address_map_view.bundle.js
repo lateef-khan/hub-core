@@ -20,7 +20,7 @@ hub_erp.maps.address_map_view = function (doctype) {
 
 	settings.get_coords_method = "hub_erp.maps.map_view.get_points";
 	settings.refresh = (listview) => {
-		own_refresh && own_refresh(listview);
+		own_refresh?.(listview);
 		if (listview.view_name !== "Map") {
 			return;
 		}

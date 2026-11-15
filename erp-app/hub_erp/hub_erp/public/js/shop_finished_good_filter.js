@@ -25,7 +25,7 @@
 		try {
 			const finished_goods = JSON.parse(params().field_filters || "{}").finished_good || [];
 			return Array.isArray(finished_goods) ? finished_goods.map(String) : [];
-		} catch (error) {
+		} catch {
 			return [];
 		}
 	};
@@ -41,6 +41,8 @@
 	let grid = null; // the scrolling list of parts, while the page shows one
 	let first_draw = true; // the page has not drawn its list yet: a visit back to its address may put the list back
 	const picked = new Map(); // finished good code -> name
+	// A finished good's name in `names_in_address()`'s answer, or its code when the answer has none.
+	const label_of = (names, code) => names.find((one) => one.value === code)?.label || code;
 
 	// The tree's top level, asked once; Webshop's first draw of the list waits for it.
 	let setup = null;
@@ -48,7 +50,7 @@
 	const ask = () =>
 		(setup ??= server("get_finished_good_nodes", {}).then(
 			(answer) => {
-				enabled = Boolean(answer && answer.enabled);
+				enabled = Boolean(answer?.enabled);
 				if (enabled) change_webshop();
 				return answer;
 			},
@@ -80,7 +82,7 @@
 	// it asks again only when the pick has changed.
 	let cards = null;
 	function place_drawings(product_view) {
-		const drawing_cards = window.hub_erp && hub_erp.shop && hub_erp.shop.drawing_cards;
+		const drawing_cards = window.hub_erp?.shop?.drawing_cards;
 		if (!drawing_cards || !enabled) return;
 		cards ??= drawing_cards.create({
 			fetch: (codes) => server("shop_drawings", { finished_goods: JSON.stringify(codes) }, DRAWINGS),
@@ -153,21 +155,21 @@
 		const call = frappe.call;
 		frappe.call = function (opts) {
 			// A part added to the cart or the wish list stays so in the list when its row is drawn again.
-			if (opts && opts.callback && (opts.method === CART || String(opts.method).startsWith(WISHLIST))) {
+			if (opts?.callback && (opts.method === CART || String(opts.method).startsWith(WISHLIST))) {
 				const original = opts.callback;
 				opts.callback = (result) => {
-					if (grid && !(result && result.exc)) {
-						const code = opts.args && opts.args.item_code;
+					if (grid && !result?.exc) {
+						const code = opts.args?.item_code;
 						if (opts.method === CART) grid.patchItem(code, { in_cart: cint(opts.args.qty) > 0 ? 1 : 0 });
 						else grid.patchItem(code, { wished: opts.method.endsWith("add_to_wishlist") ? 1 : 0 });
 					}
 					original(result);
 				};
 			}
-			if (opts && opts.method === LISTING && opts.callback) {
+			if (opts?.method === LISTING && opts.callback) {
 				const original = opts.callback;
 				opts.callback = (result) => {
-					if (view && result && result.message) {
+					if (view && result?.message) {
 						view.total_count = result.message.total_count;
 						view.products = result.message.items || [];
 						view.product_count = result.message.items_count;
@@ -214,8 +216,7 @@
 			const section = this.products_section;
 			names_in_address().then((found) => {
 				if (section.find(".shop-no-parts").length) return;
-				const name = (code) => picked.get(code) || (found.find((one) => one.value === code) || {}).label || code;
-				section.append(no_parts_html(codes.map(name), term));
+				section.append(no_parts_html(codes.map((code) => picked.get(code) || label_of(found, code)), term));
 				section.find(".shop-no-parts-machine").on("click", () => clear_search_and_picks(false));
 				section.find(".shop-no-parts-all").on("click", () => clear_search_and_picks(true));
 			});
@@ -223,7 +224,7 @@
 	}
 
 	// --- The scrolling list --------------------------------------------------------------------------------------------------
-	const scrolling_list = () => window.hub_erp && hub_erp.shop && hub_erp.shop.grid;
+	const scrolling_list = () => window.hub_erp?.shop?.grid;
 
 	function switch_view(name) {
 		$("#products-grid-area").removeClass("hidden");
@@ -265,7 +266,7 @@
 				frappe
 					.call({ method: LISTING, args: { query_args: { ...product_view.get_query_filters(), start, from_filters: false } } })
 					.then((r) => {
-						const message = r && r.message;
+						const message = r?.message;
 						if (!message || message.exc) throw new Error("The listing call failed");
 						return { items: message.items || [], total: message.total_count ?? null };
 					}),
@@ -284,18 +285,18 @@
 			onStart: (start) => history.replaceState(history.state, "", address_with(start)),
 			storageKey: () => `hub_erp_shop_grid:${location.pathname}${location.search}`,
 			storage: window.sessionStorage,
-			restore: first_draw && !product_view.from_filters && ["back_forward", "reload"].includes(navigation && navigation.type),
+			restore: first_draw && !product_view.from_filters && ["back_forward", "reload"].includes(navigation?.type),
 		});
+	}
+
+	function fit_heading(names, quoted, term) {
+		return term ? __("No parts fit {0} and match {1}", [names, quoted]) : __("No parts fit {0}", [names]);
 	}
 
 	function no_parts_html(machines, term) {
 		const names = machines.map(escape).join(", ");
 		const quoted = escape(`\u201c${term}\u201d`);
-		const heading = machines.length
-			? term
-				? __("No parts fit {0} and match {1}", [names, quoted])
-				: __("No parts fit {0}", [names])
-			: __("No parts match {0}", [quoted]);
+		const heading = machines.length ? fit_heading(names, quoted, term) : __("No parts match {0}", [quoted]);
 		const remove = machines.length === 1 ? __("Remove this machine") : __("Remove these machines");
 		return `<div class="shop-no-parts frappe-card mt-4" role="status"><h3>${heading}</h3>
 			${machines.length ? `<button type="button" class="btn btn-primary btn-sm shop-no-parts-machine">${remove}</button>` : ""}
@@ -365,7 +366,13 @@
 		const room = holder.scrollWidth - holder.clientWidth;
 		const before = holder.scrollLeft > 1;
 		const after = holder.scrollLeft < room - 1;
-		holder.dataset.fade = before && after ? "both" : before ? "start" : after ? "end" : "none";
+		holder.dataset.fade = fade_of(before, after);
+	}
+
+	function fade_of(before, after) {
+		if (before && after) return "both";
+		if (before) return "start";
+		return after ? "end" : "none";
 	}
 
 	function show_chips(box, newest) {
@@ -377,7 +384,7 @@
 			);
 		});
 		const slot = holder[0];
-		const chip = newest == null ? null : holder.find(".fgf-chip").filter((i, element) => element.dataset.code === newest)[0];
+		const chip = newest == null ? null : holder.find(".fgf-chip").get().find((element) => element.dataset.code === newest);
 		slot.scrollLeft = chip ? chip.offsetLeft + chip.offsetWidth - slot.clientWidth : 0;
 		show_fade(slot);
 	}
@@ -395,7 +402,7 @@
 	async function build() {
 		if (!$("#product-filters").length) return;
 		const answer = await ask();
-		if (!answer || !answer.enabled) return;
+		if (!answer?.enabled) return;
 		const box = $(`
 			<div class="mb-4 filter-block pb-5 finished-good-filter">
 				<div class="filter-label mb-3">${escape(answer.label)}</div>
@@ -423,7 +430,7 @@
 		const codes = picked_in_address();
 		if (codes.length) {
 			const names = await names_in_address();
-			codes.forEach((code) => picked.set(code, (names.find((n) => n.value === code) || {}).label || code));
+			codes.forEach((code) => picked.set(code, label_of(names, code)));
 			show_chips(box);
 		}
 
@@ -474,7 +481,7 @@
 		const code = $(".item-main .product-code > span").last().text().trim() || $(".item-main [data-item-code]").first().data("item-code");
 		if (!code) return;
 		const answer = await server("get_finished_goods_for_part", { item_code: code });
-		if (!answer || !answer.total) return;
+		if (!answer?.total) return;
 		const links = answer.nodes
 			.map((node) => {
 				const query = encodeURIComponent(JSON.stringify({ finished_good: [node.value] }));
@@ -489,7 +496,7 @@
 		// The finished goods whose drawing in the shop shows the part get a link to it, flown to the part's callout.
 		const drawings = await server("shop_drawings_for_part", { item_code: code }, DRAWINGS).catch(() => null);
 		$(".fgf-fits li[data-finished-good]").each(function () {
-			const found = drawings && drawings[$(this).attr("data-finished-good")];
+			const found = drawings?.[$(this).attr("data-finished-good")];
 			if (!found) return;
 			$(this).append(
 				` <a class="fgf-drawing" href="${escape(found.url)}">${escape(__("See it on the drawing ({0})", [found.callouts[0]]))}</a>`

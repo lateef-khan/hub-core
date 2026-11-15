@@ -17,17 +17,23 @@ export function lineState(line, offer, settings = {}, guest = false) {
 	if (!offer || !settings.enabled) return { kind: "sold", price: "", mrp: "", stock: null, action: "ask" };
 	const priceHidden = Boolean(settings.show_price && guest && settings.hide_price_for_guest);
 	const price = settings.show_price && !priceHidden ? offer.price || "" : "";
-	let stock = null;
-	if (settings.show_stock_availability) {
-		if (offer.on_backorder) stock = { kind: "backorder", quantity: null };
-		else if (offer.in_stock === 0 || offer.in_stock === false) stock = { kind: "out", quantity: null };
-		else if (offer.in_stock) stock = { kind: "in", quantity: offer.show_stock_qty && offer.stock_qty ? offer.stock_qty : null };
-	}
-	let action = "ask";
-	if (price && (settings.allow_items_not_in_stock || offer.in_stock)) action = "add";
-	else if (priceHidden) action = "sign-in";
-	else if (price && stock?.kind === "out") action = "out";
+	const stock = settings.show_stock_availability ? stockOf(offer) : null;
+	const action = actionOf(offer, settings, { price, priceHidden, stock });
 	return { kind: "sold", price, mrp: price ? offer.mrp || "" : "", stock, action };
+}
+
+function stockOf(offer) {
+	if (offer.on_backorder) return { kind: "backorder", quantity: null };
+	if (offer.in_stock === 0 || offer.in_stock === false) return { kind: "out", quantity: null };
+	if (offer.in_stock) return { kind: "in", quantity: offer.show_stock_qty && offer.stock_qty ? offer.stock_qty : null };
+	return null;
+}
+
+function actionOf(offer, settings, { price, priceHidden, stock }) {
+	if (price && (settings.allow_items_not_in_stock || offer.in_stock)) return "add";
+	if (priceHidden) return "sign-in";
+	if (price && stock?.kind === "out") return "out";
+	return "ask";
 }
 
 /** The quantity to ask Webshop's `update_cart` for: it sets the part's quantity in the cart, so add what is there. */

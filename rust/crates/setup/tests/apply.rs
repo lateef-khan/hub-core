@@ -322,6 +322,67 @@ async fn a_group_that_fails_leaves_the_saved_connections_and_base_model_grants_a
 }
 
 #[tokio::test]
+async fn a_server_secret_that_is_not_set_leaves_that_servers_saved_connections_as_they_are() {
+    let mut world = World::new().await;
+    world.run().await;
+    let by_id = |c: &Value| c["info"]["id"].as_str().unwrap().to_owned();
+    let mut before = world.fake.connections();
+    before.sort_by_key(by_id);
+    world.forget_secret("CF_ACCESS_CLIENT_SECRET");
+
+    let report = world.run().await;
+
+    let mut failures = report.failures;
+    failures.sort();
+    assert_eq!(
+        failures,
+        [
+            "dab-guest: CF_ACCESS_CLIENT_SECRET is not set",
+            "dab-phone: CF_ACCESS_CLIENT_SECRET is not set",
+            "dab-staff: CF_ACCESS_CLIENT_SECRET is not set",
+        ]
+    );
+    let mut after = world.fake.connections();
+    after.sort_by_key(by_id);
+    assert_eq!(after, before);
+}
+
+#[tokio::test]
+async fn an_agent_that_names_a_python_tool_with_no_file_is_a_failed_item_and_the_rest_is_applied() {
+    let world = World::with_agents(&support::AGENTS.replace(
+        "python_tools: [phone_call]",
+        "python_tools: [phone_call, fax]",
+    ))
+    .await;
+
+    let report = world.run().await;
+
+    assert_eq!(
+        report.failures,
+        ["model phone: the Python tool fax has no file"]
+    );
+    assert!(world.fake.model("phone").is_none());
+    assert!(world.fake.model("staff").is_some());
+}
+
+#[tokio::test]
+async fn an_agent_whose_prompt_file_cannot_be_read_is_a_failed_item_and_the_rest_is_applied() {
+    let world =
+        World::with_agents(&support::AGENTS.replace("prompts/phone.md", "prompts/gone.md")).await;
+
+    let report = world.run().await;
+
+    assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+    assert!(
+        report.failures[0].starts_with("model phone: ") && report.failures[0].contains("gone.md"),
+        "{:?}",
+        report.failures
+    );
+    assert!(world.fake.model("phone").is_none());
+    assert!(world.fake.model("staff").is_some());
+}
+
+#[tokio::test]
 async fn a_connection_made_by_hand_whose_id_starts_with_a_server_is_kept() {
     let world = World::new().await;
     world.run().await;

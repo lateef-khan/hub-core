@@ -75,7 +75,8 @@ const totalRows = computed(() => [
 	{ label: __("Paid, last 30 days"), amount: totals.value.paid_last_30_days },
 ]);
 
-const statusTheme = (invoice) => (invoice.status === "Paid" ? "green" : invoice.status === "Overdue" ? "red" : "gray");
+const STATUS_THEMES = { Paid: "green", Overdue: "red" };
+const statusTheme = (invoice) => STATUS_THEMES[invoice.status] || "gray";
 
 // The totals are a help, not the list: when they do not load, the list still shows.
 async function readTotals() {

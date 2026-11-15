@@ -153,7 +153,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 			frappe.model.user_settings.save(SETTINGS, "picker_view", view);
 		}
 		const wanted = view === VIEW_DRAWING;
-		const name = dialog.get_value("drawing") || (views[0] && views[0].view) || "";
+		const name = dialog.get_value("drawing") || views[0]?.view || "";
 		if (wanted) openPane(name);
 		else closePane();
 	};

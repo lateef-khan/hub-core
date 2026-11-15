@@ -21,7 +21,7 @@ hub_erp.shop.grid = {
 			setView(view) {
 				state.view = view;
 			},
-			patchItem: (code, changes) => grid.value && grid.value.patchItem(code, changes),
+			patchItem: (code, changes) => grid.value?.patchItem(code, changes),
 			destroy: () => app.unmount(),
 		};
 	},

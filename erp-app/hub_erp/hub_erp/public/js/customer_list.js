@@ -36,7 +36,7 @@
 			} catch {
 				return;
 			}
-			if (!message || message.event !== APP_CONTEXT) return;
+			if (message?.event !== APP_CONTEXT) return;
 
 			const { conversation, contact } = message.data || {};
 			// The contact of the conversation is the one Chatwoot always sends; the one of its contact store can be empty.
@@ -51,7 +51,7 @@
 
 	function add_search_box(listview) {
 		const area = listview.filter_area;
-		if (!area || !area.standard_filters_wrapper) return;
+		if (!area?.standard_filters_wrapper) return;
 
 		// The customers the box found, or null while it asks nothing. A search that found none is [""]: no Customer has that name.
 		let customers = null;

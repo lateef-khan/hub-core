@@ -49,7 +49,7 @@ frappe.ui.form.on("Exploded View", {
 	// A number typed in the editor and not yet left (Ctrl+S in the field) goes to its row before the record is checked.
 	validate(frm) {
 		const live = frm.ev_editor;
-		if (live && live.host.contains(document.activeElement)) document.activeElement.blur();
+		if (live?.host.contains(document.activeElement)) document.activeElement.blur();
 	},
 	on_hide(frm) {
 		unmount_editor(frm);
@@ -167,7 +167,7 @@ function show_editor(frm, view) {
 	const live = frm.ev_editor;
 	const rows = frm.doc.hotspots || [];
 	const { spotsFromRows } = hub_erp.exploded_view.rows;
-	if (live && live.host.isConnected && live.name === frm.doc.name && live.drawing === frm.doc.drawing && live.size === `${frm.doc.page_width}x${frm.doc.page_height}` && live.turn === form_turn(frm)) {
+	if (live?.host.isConnected && live.name === frm.doc.name && live.drawing === frm.doc.drawing && live.size === `${frm.doc.page_width}x${frm.doc.page_height}` && live.turn === form_turn(frm)) {
 		return sync_editor(frm, view.callouts);
 	}
 	unmount_editor(frm);

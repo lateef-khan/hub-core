@@ -33,5 +33,5 @@ export function navigateLink(platform, job) {
 
 // encodeURIComponent leaves brackets as they are, and a bracket in a label would end the label of a `geo:` link.
 function encode(text) {
-	return encodeURIComponent(text).replace(/\(/g, "%28").replace(/\)/g, "%29");
+	return encodeURIComponent(text).replaceAll("(", "%28").replaceAll(")", "%29");
 }

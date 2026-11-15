@@ -32,8 +32,11 @@ COPY --chown=frappe:root apps/ apps/
 RUN set -e; \
     for a in $APPS; do \
         ./env/bin/pip install --no-cache-dir -e "apps/$a"; \
-        if [ -f "apps/$a/package-lock.json" ]; then (cd "apps/$a" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund); \
-        elif [ -f "apps/$a/package.json" ]; then (cd "apps/$a" && npm install --omit=dev --ignore-scripts --no-audit --no-fund); fi; \
+        if [ -f "apps/$a/package-lock.json" ]; then \
+            (cd "apps/$a" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund); \
+        elif [ -f "apps/$a/package.json" ]; then \
+            (cd "apps/$a" && npm install --omit=dev --ignore-scripts --no-audit --no-fund); \
+        fi; \
     done; \
     ls -1 apps > sites/apps.txt; \
     ln -s /home/frappe/frappe-bench/assets sites/assets; \

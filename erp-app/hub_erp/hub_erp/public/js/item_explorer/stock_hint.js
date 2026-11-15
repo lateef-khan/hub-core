@@ -33,14 +33,13 @@ export function pickHint(pick, picks) {
 	const available = Math.max(pick.available, 0);
 	const open = (pick.alternatives || []).filter((alternative) => !picks.has(alternative.item_code));
 	const best = bestAlternative(open, pick.stock_uom);
-	const kind = !best
-		? "short"
-		: best.stock_uom !== pick.stock_uom
-			? "uom"
-			: best.available >= pick.qty
-				? "swap"
-				: "partial";
-	return { kind, alternative: best, available, backorder: pick.qty - available };
+	return { kind: hintKind(best, pick), alternative: best, available, backorder: pick.qty - available };
+}
+
+function hintKind(best, pick) {
+	if (!best) return "short";
+	if (best.stock_uom !== pick.stock_uom) return "uom";
+	return best.available >= pick.qty ? "swap" : "partial";
 }
 
 // The hint's line, and the backorder it leaves (blank when a swap avoids it).

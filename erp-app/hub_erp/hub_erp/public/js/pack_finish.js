@@ -44,10 +44,10 @@
 		const args = (more) => ({ ...plug.server_args, ...more });
 
 		// The form object is the same for every Delivery Note, so what it remembers is kept for one note by name.
-		const pack = (frm) =>
-			frm._hub_erp_pack?.name === frm.doc.name
-				? frm._hub_erp_pack
-				: (frm._hub_erp_pack = { name: frm.doc.name, no_tracking: false, finishing: false });
+		const pack = (frm) => {
+			if (frm._hub_erp_pack?.name !== frm.doc.name) frm._hub_erp_pack = { name: frm.doc.name, no_tracking: false, finishing: false };
+			return frm._hub_erp_pack;
+		};
 
 		const waits_for_hand_over = (frm) => Boolean(plug.waits_for_hand_over?.(frm.doc));
 

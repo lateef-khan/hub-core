@@ -10,7 +10,7 @@ use super::fallback_copies;
 use super::terminal::{CONNECTION_ID, Outcome};
 use super::utils::{api_type_of, system_prompt};
 use super::{Apply, Report};
-use crate::agents_file::Effort;
+use crate::agents_file::{Agent, Effort};
 
 /// One model for each agent: its prompt, its base model and reasoning effort, the groups that may
 /// use it, and the tools it has. The effort is written in the form that the API of the base model's
@@ -36,59 +36,10 @@ pub(super) async fn apply(
     };
     for (agent_name, agent) in &apply.file.agents {
         let item = format!("model {}", agent.model);
-        let prompt = match apply.file.prompt(agent) {
-            Ok(prompt) => prompt,
-            Err(error) => {
-                report.failed(item, error);
-                continue;
-            }
-        };
-        let mut parts = Vec::new();
-        for name in &agent.pinned {
-            match apply.skill_files.get(name) {
-                Some(part) => parts.push(part.text.as_str()),
-                None => {
-                    report.failed(
-                        &item,
-                        format!("the pinned part {name} has no folder with a SKILL.md"),
-                    );
-                    break;
-                }
-            }
-        }
-        if parts.len() < agent.pinned.len() {
-            continue;
-        }
-        let prompt = system_prompt(&prompt, &parts);
-        let Some(read_group_ids) = agent
-            .groups
-            .iter()
-            .map(|role| groups.get(role).cloned())
-            .collect::<Option<Vec<_>>>()
+        let Some((prompt, read_group_ids)) = prompt_and_groups(apply, agent, groups, &item, report)
         else {
-            report.failed(item, "one of its groups could not be made");
             continue;
         };
-        if let Some(missing) = agent
-            .python_tools
-            .iter()
-            .find(|id| apply.python.tool(id).is_none())
-        {
-            report.failed(item, format!("the Python tool {missing} has no file"));
-            continue;
-        }
-
-        if let Some(missing) = agent
-            .filters
-            .iter()
-            .find(|id| apply.python.company_filter(id).is_none())
-        {
-            report.failed(
-                item,
-                format!("the filter {missing} has no file in the company's filters folder"),
-            );
-            continue;
-        }
 
         let mut tool_ids: Vec<String> = agent
             .tools
@@ -158,6 +109,73 @@ pub(super) async fn apply(
 
         fallback_copies::apply(apply, agent, &spec, &connections, agent_made, report).await;
     }
+}
+
+/// The agent's prompt with its pinned parts, and the ids of its groups. `None` once the report
+/// says why its model cannot be built: its prompt, a pinned part, a group, a Python tool or a
+/// filter is missing.
+fn prompt_and_groups(
+    apply: &Apply<'_>,
+    agent: &Agent,
+    groups: &BTreeMap<String, String>,
+    item: &str,
+    report: &mut Report,
+) -> Option<(String, Vec<String>)> {
+    let prompt = match apply.file.prompt(agent) {
+        Ok(prompt) => prompt,
+        Err(error) => {
+            report.failed(item, error);
+            return None;
+        }
+    };
+
+    let mut parts = Vec::new();
+    for name in &agent.pinned {
+        match apply.skill_files.get(name) {
+            Some(part) => parts.push(part.text.as_str()),
+            None => {
+                report.failed(
+                    item,
+                    format!("the pinned part {name} has no folder with a SKILL.md"),
+                );
+                return None;
+            }
+        }
+    }
+    let prompt = system_prompt(&prompt, &parts);
+
+    let Some(read_group_ids) = agent
+        .groups
+        .iter()
+        .map(|role| groups.get(role).cloned())
+        .collect::<Option<Vec<_>>>()
+    else {
+        report.failed(item, "one of its groups could not be made");
+        return None;
+    };
+
+    if let Some(missing) = agent
+        .python_tools
+        .iter()
+        .find(|id| apply.python.tool(id).is_none())
+    {
+        report.failed(item, format!("the Python tool {missing} has no file"));
+        return None;
+    }
+
+    if let Some(missing) = agent
+        .filters
+        .iter()
+        .find(|id| apply.python.company_filter(id).is_none())
+    {
+        report.failed(
+            item,
+            format!("the filter {missing} has no file in the company's filters folder"),
+        );
+        return None;
+    }
+
+    Some((prompt, read_group_ids))
 }
 
 /// The effort in the form the API of `base_model`'s connection takes. When the connection cannot

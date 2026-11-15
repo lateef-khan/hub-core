@@ -15,7 +15,7 @@ const API = "hub_erp.service.contractors.api";
 // Rows are kept for this long after the grid stops showing them, so going back to filters seen before costs no call.
 const KEEP_MS = 30 * 60 * 1000;
 // The columns the dialog shows: what the person who books needs to choose. The page shows them all.
-const DIALOG_COLUMNS = ["supplier_name", "preferred", "serves_area", "distance", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"];
+const DIALOG_COLUMNS = new Set(["supplier_name", "preferred", "serves_area", "distance", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"]);
 // The labor pricings of a Supplier (`service/contractors/pricing.py`).
 const LABOR_PRICINGS = ["Per hour", "Flat per visit", "Visit fee + per hour"];
 
@@ -121,7 +121,7 @@ function mount(host, options) {
 function pick({ title, filters, onPick, onNone }) {
 	let grid = null;
 	// The filters that are not controls of the dialog, such as the visit, go with every call.
-	const fixed = { task: (filters || {}).task || "" };
+	const fixed = { task: filters?.task || "" };
 	const read = () => ({ ...readFilters((name) => dialog.get_value(name)), ...fixed });
 	const changed = () => {
 		if (grid) grid.store.filters = read();
@@ -147,7 +147,7 @@ function pick({ title, filters, onPick, onNone }) {
 		],
 		primary_action_label: __("Book visit"),
 		primary_action: () => {
-			const row = grid && grid.picked();
+			const row = grid?.picked();
 			if (!row) {
 				frappe.msgprint(__("Pick a contractor first, or use No contractor can take it."));
 				return;
@@ -158,13 +158,13 @@ function pick({ title, filters, onPick, onNone }) {
 		secondary_action: () => onNone(dialog),
 	});
 	dialog.$wrapper.addClass("ce-dialog");
-	dialog.onhide = () => grid && grid.destroy();
+	dialog.onhide = () => grid?.destroy();
 	dialog.set_values(filters || {}).then(() => {
 		dialog.show();
 		frappe.xcall(`${API}.get_columns`).then((columns) => {
 			const host = $("<div></div>").appendTo(dialog.fields_dict.grid.$wrapper).get(0);
 			grid = mount(host, {
-				columns: columns.filter((column) => DIALOG_COLUMNS.includes(column.fieldname)),
+				columns: columns.filter((column) => DIALOG_COLUMNS.has(column.fieldname)),
 				filters: read(),
 				pickable: true,
 			});

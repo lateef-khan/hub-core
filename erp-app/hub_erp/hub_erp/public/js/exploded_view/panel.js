@@ -13,7 +13,7 @@ export function stockStatus(info) {
 /** The price as text in its currency, or "" when the part has none. A currency code the browser does not know is
  * written after the number. */
 export function priceText(info, locale) {
-	if (!info || info.price === null || info.price === undefined) return "";
+	if (info?.price == null) return "";
 	try {
 		return new Intl.NumberFormat(locale, { style: "currency", currency: info.currency }).format(info.price);
 	} catch {

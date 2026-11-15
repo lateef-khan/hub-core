@@ -19,6 +19,8 @@ const SHARP_MARGIN = 0.15;
 const DRAG_PX = 5;
 // The box of a hotspot is drawn this many points larger, so a small callout is easier to hit.
 const HIT_PAD = 2.2;
+// The stock pill's colour; any other stock (out, or all promised) is red.
+const PILL_COLOURS = { in: "green", unknown: "gray" };
 
 /**
  * Mounts the viewer in `host`. `options`:
@@ -180,7 +182,7 @@ export function mountViewer(host, options) {
 				const { canvas } = done;
 				Object.assign(canvas.style, { left: `${done.x}px`, top: `${done.y}px`, width: `${done.width}px`, height: `${done.height}px` });
 				canvas.className = "ev-sharp";
-				world.insertBefore(canvas, overlay);
+				overlay.before(canvas);
 				mine.canvas = canvas;
 			},
 			() => {} // cancelled: the camera moved on
@@ -383,7 +385,7 @@ export function mountViewer(host, options) {
 				out: t("Out of stock"),
 				unknown: t("Stock not available"),
 			}[status.kind];
-			entry.live.className = `indicator-pill ${status.kind === "in" ? "green" : status.kind === "unknown" ? "gray" : "red"} ev-live`;
+			entry.live.className = `indicator-pill ${PILL_COLOURS[status.kind] || "red"} ev-live`;
 			entry.live.textContent = text;
 			entry.price.textContent = priceText(info, locale) || (info?.price_hidden ? t("Not shown to you") : t("No price"));
 		};
@@ -431,7 +433,7 @@ export function mountViewer(host, options) {
 							"div",
 							{ class: "ev-result", role: "option", "data-hit": i, "aria-selected": String(i === 0) },
 							h("b", {}, entry.callout),
-							h("span", {}, entry.name || t("Not on the BOM"), h("br"), h("em", {}, `${entry.code ? `${entry.code} · ` : ""}${t("drawn {0}×", entry.places)}`))
+							h("span", {}, entry.name || t("Not on the BOM"), h("br"), h("em", {}, (entry.code ? `${entry.code} · ` : "") + t("drawn {0}×", entry.places)))
 						)
 					)
 				: [h("div", { class: "ev-result ev-none" }, t("No callout matches “{0}”.", input.value))])
@@ -495,7 +497,7 @@ export function mountViewer(host, options) {
 		if (editor && pointers.size === 1) {
 			const at = event.target.closest?.(".ev-hit");
 			const [sx, sy] = local(event);
-			if (editor.pointerdown(event, { point: paperPoint(sx, sy), hotspot: at ? hotspots[Number(at.getAttribute("data-index"))] : null })) {
+			if (editor.pointerdown(event, { point: paperPoint(sx, sy), hotspot: at ? hotspots[Number(at.dataset.index)] : null })) {
 				grab = event.pointerId;
 				return;
 			}
@@ -547,7 +549,7 @@ export function mountViewer(host, options) {
 		if (!moved && event.type === "pointerup") {
 			const node = document.elementFromPoint(event.clientX, event.clientY);
 			const at = node?.closest?.(".ev-hit");
-			if (at) select(hotspots[Number(at.getAttribute("data-index"))]);
+			if (at) select(hotspots[Number(at.dataset.index)]);
 		}
 	};
 	listen(stage, "pointerup", release);
@@ -571,7 +573,7 @@ export function mountViewer(host, options) {
 		editor?.hover(paperPoint(point[0], point[1]));
 		const rect = event.target.closest?.(".ev-hit");
 		if (!rect) return tip.classList.remove("show");
-		const hotspot = hotspots[Number(rect.getAttribute("data-index"))];
+		const hotspot = hotspots[Number(rect.dataset.index)];
 		const line = hotspot.lines[0];
 		tip.textContent = `${hotspot.callout} · ${line ? line.item_name || line.item_code : t("Not on the BOM")}`;
 		tip.style.left = `${point[0]}px`;

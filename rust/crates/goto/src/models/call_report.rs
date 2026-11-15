@@ -5,8 +5,8 @@ use serde::Deserialize;
 use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 use super::{
-    CallDirection, CallParticipant, CallState, IvrSystem, IvrSystemType, OutsideParty,
-    ParticipantType, ReportStaff,
+    CallDirection, CallParticipant, CallState, IvrSystem, IvrSystemType, LineParticipant,
+    OutsideParty, ParticipantType, PhoneNumberParticipant, ReportStaff,
 };
 use crate::Error;
 use crate::utils::json;
@@ -73,11 +73,6 @@ impl CallReport {
         let ended = required_time(report.call_ended, "callEnded", &id)?;
         let outbound = report.direction == Some(CallDirection::Outbound);
         let firsts = first_times(&report.call_states, &id)?;
-        let first_at = |participant: &str, status: &str| {
-            firsts
-                .get(&(participant.to_owned(), status.to_owned()))
-                .copied()
-        };
 
         let mut outside: Option<OutsideParty> = None;
         let mut company_line = None;
@@ -87,51 +82,16 @@ impl CallReport {
             let participant_id = participant.id.as_deref().unwrap_or_default();
             match &participant.kind {
                 ParticipantType::PhoneNumber(phone) if outside.is_none() => {
-                    // Inbound the caller is outside; outbound the callee is. A hidden caller's
-                    // number is "Anonymous".
-                    let side = if outbound {
-                        &phone.callee
-                    } else {
-                        &phone.caller
-                    };
-                    let number = side
-                        .as_ref()
-                        .and_then(|party| party.number.as_deref())
-                        .filter(|number| number.starts_with('+'));
-                    match number {
-                        Some(number) => {
-                            outside = Some(OutsideParty {
-                                number: number.to_owned(),
-                                caller_id_name: if outbound {
-                                    None
-                                } else {
-                                    side.as_ref().and_then(|party| party.name.clone())
-                                },
-                                first_connected: first_at(participant_id, "CONNECTED"),
-                            });
-                            company_line.clone_from(&phone.number);
-                        }
-                        None => {
-                            if company_line.is_none() {
-                                company_line.clone_from(&phone.number);
-                            }
-                        }
+                    let connected = first_at(&firsts, participant_id, "CONNECTED");
+                    outside = outside_party(phone, outbound, connected);
+
+                    // A hidden caller still tells which company line the call used.
+                    if outside.is_some() || company_line.is_none() {
+                        company_line.clone_from(&phone.number);
                     }
                 }
                 ParticipantType::Line(line) | ParticipantType::Agent(line) => {
-                    let Some(extension) = line.extension_number.as_deref() else {
-                        continue;
-                    };
-                    let person = ReportStaff {
-                        name: line.name.as_deref().unwrap_or(extension).to_owned(),
-                        extension: extension.to_owned(),
-                        first_ringing: first_at(participant_id, "RINGING"),
-                        first_connected: first_at(participant_id, "CONNECTED"),
-                    };
-                    match staff.iter_mut().find(|seen| seen.extension == extension) {
-                        Some(seen) => seen.merge(&person),
-                        None => staff.push(person),
-                    }
+                    add_staff(&mut staff, line, &firsts, participant_id);
                 }
                 _ => {}
             }
@@ -164,6 +124,60 @@ impl CallReport {
             }),
         })
     }
+}
+
+/// Inbound the caller is outside; outbound the callee is. A hidden caller's number is
+/// "Anonymous", so it is not one.
+fn outside_party(
+    phone: &PhoneNumberParticipant,
+    outbound: bool,
+    first_connected: Option<DateTime<Utc>>,
+) -> Option<OutsideParty> {
+    let side = if outbound {
+        &phone.callee
+    } else {
+        &phone.caller
+    };
+    let side = side.as_ref()?;
+    let number = side
+        .number
+        .as_deref()
+        .filter(|number| number.starts_with('+'))?;
+
+    Some(OutsideParty {
+        number: number.to_owned(),
+        caller_id_name: if outbound { None } else { side.name.clone() },
+        first_connected,
+    })
+}
+
+/// One person per extension: a phone seen again keeps the earliest of each time.
+fn add_staff(
+    staff: &mut Vec<ReportStaff>,
+    line: &LineParticipant,
+    firsts: &FirstTimes,
+    participant_id: &str,
+) {
+    let Some(extension) = line.extension_number.as_deref() else {
+        return;
+    };
+    let person = ReportStaff {
+        name: line.name.as_deref().unwrap_or(extension).to_owned(),
+        extension: extension.to_owned(),
+        first_ringing: first_at(firsts, participant_id, "RINGING"),
+        first_connected: first_at(firsts, participant_id, "CONNECTED"),
+    };
+
+    match staff.iter_mut().find(|seen| seen.extension == extension) {
+        Some(seen) => seen.merge(&person),
+        None => staff.push(person),
+    }
+}
+
+fn first_at(firsts: &FirstTimes, participant: &str, status: &str) -> Option<DateTime<Utc>> {
+    firsts
+        .get(&(participant.to_owned(), status.to_owned()))
+        .copied()
 }
 
 fn required_time(

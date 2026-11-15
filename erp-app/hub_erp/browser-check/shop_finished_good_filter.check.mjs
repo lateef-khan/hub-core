@@ -70,9 +70,12 @@ const FINISHED_GOODS = {
 	LR: ["Treadmill Recumbent Spirit 7.0R", ["Spirit", "Treadmills"], []],
 };
 const LEVELS = { two: ["brand", "item_group"], one: ["item_group"] };
+// A script's own "</script>", escaped so it does not end the page's <script> tag early.
+const SCRIPT_END = String.raw`<\/script>`;
 // The finished goods with a drawing in the shop: code -> drawing title. E25 and XT have none.
 const DRAWINGS = { F63: "F63-YT101", F80: "F80-YT201" };
-const NAMES = Object.fromEntries(PARTS.map((code, n) => [code, n === 0 ? "Belt" : n === 3 ? "Belt, long" : `Part ${n + 1}`]));
+const NAMED = { 0: "Belt", 3: "Belt, long" };
+const NAMES = Object.fromEntries(PARTS.map((code, n) => [code, NAMED[n] ?? `Part ${n + 1}`]));
 // A big list, for the scrolling checks: `size` parts with no machine picked.
 const manyParts = (size) => Array.from({ length: size }, (_, n) => `M-${String(n + 1).padStart(3, "0")}`);
 
@@ -208,7 +211,7 @@ function pageHtml(kind, cardHeight) {
 	const grid = `.row { display: flex; flex-wrap: wrap; } .col-12 { flex: 0 0 100%; } .order-1 { order: 1; } .order-2 { order: 2; } @media (min-width: 768px) { .col-md-3 { flex: 0 0 25%; max-width: 25%; } .col-md-9 { flex: 0 0 75%; max-width: 75%; } } .item-card { flex: 0 0 33%; min-height: ${cardHeight}px; }`;
 	const css = grid + "@media (max-width: 767.98px) { .d-md-block, #product-filters { display: none; } #product-filters.show { display: block; } } .d-md-none { display: none; } @media (max-width: 767.98px) { .d-md-none { display: block; } }";
 	return `<!doctype html><html><head><style>${read(app, "hub_erp/public/css/shop_finished_good_filter.css")}${read(app, "hub_erp/public/css/shop_grid.css")}${css}</style></head><body>${body}${scripts
-		.map((code) => `<script>${code.replaceAll("</script>", "<\\/script>")}</script>`)
+		.map((code) => `<script>${code.replaceAll("</script>", SCRIPT_END)}</script>`)
 		.join("")}</body></html>`;
 }
 
@@ -257,7 +260,8 @@ async function check(name, run) {
 		console.log(`ok   ${name}`);
 	} catch (error) {
 		failed += 1;
-		console.log(`FAIL ${name}\n     ${error.message.split("\n").join("\n     ")}${pageErrors.length ? `\n     page errors: ${pageErrors.join("; ")}` : ""}`);
+		const onPage = pageErrors.length ? `\n     page errors: ${pageErrors.join("; ")}` : "";
+		console.log(`FAIL ${name}\n     ${error.message.replaceAll("\n", "\n     ")}${onPage}`);
 	}
 }
 
@@ -367,7 +371,7 @@ await check("a machine row shows the whole name: a long one wraps and is not cut
 	assert.equal(await label.innerText(), "Treadmill Recumbent Spirit 7.0R Blk");
 	const shape = await label.evaluate((element) => {
 		const style = getComputedStyle(element);
-		return { cut: style.textOverflow === "ellipsis" || element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight, lines: element.getBoundingClientRect().height / (parseFloat(style.fontSize) * 1.2) };
+		return { cut: style.textOverflow === "ellipsis" || element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight, lines: element.getBoundingClientRect().height / (Number.parseFloat(style.fontSize) * 1.2) };
 	});
 	assert.equal(shape.cut, false);
 	assert.ok(shape.lines > 1.5, `the name takes ${shape.lines} lines: the column is narrow enough that it must wrap`);
@@ -624,7 +628,7 @@ const scrollToEnd = async (page, times = 1) => {
 const firstOnScreen = (page) =>
 	page.evaluate(() => {
 		const card = [...document.querySelectorAll("#products-grid-area .item-card")].find((one) => one.getBoundingClientRect().top >= 0);
-		return card && card.querySelector("a").getAttribute("href");
+		return card?.querySelector("a").getAttribute("href");
 	});
 // How far below the top of the screen that card is.
 const topOf = (page, href) => page.evaluate((link) => document.querySelector(`#products-grid-area a[href="${link}"]`).closest(".item-card").getBoundingClientRect().top, href);

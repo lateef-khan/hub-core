@@ -11,7 +11,7 @@
 		if (doc.workflow_state === "Proposed" && doc.status === "Open") {
 			return [__("Proposed"), "orange", "workflow_state,=,Proposed|status,=,Open"];
 		}
-		const erpnext = erpnext_indicator && erpnext_indicator(doc);
+		const erpnext = erpnext_indicator?.(doc);
 		if (erpnext) return erpnext;
 		return [__(doc.status), colors[doc.status] || frappe.utils.guess_colour(doc.status), "status,=," + doc.status];
 	};

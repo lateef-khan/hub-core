@@ -29,7 +29,11 @@ hub_erp.search.newest = function () {
 hub_erp.search.box = function ({ input, text, ask, show, min_chars = 1, wait = hub_erp.search.WAIT_MS }) {
 	const calls = hub_erp.search.newest();
 	const listen = (event, handler) => (input.on ? input.on(event, handler) : input.addEventListener(event, handler));
-	const typed = () => String((text ? text() : input.val ? input.val() : input.value) || "").trim();
+	const read = () => {
+		if (text) return text();
+		return input.val ? input.val() : input.value;
+	};
+	const typed = () => String(read() || "").trim();
 	let timer = null;
 
 	const run = () => {

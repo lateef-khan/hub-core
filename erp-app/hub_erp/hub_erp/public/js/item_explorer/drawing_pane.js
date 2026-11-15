@@ -26,7 +26,7 @@ export function mountDrawingPane(host, { grid, view, mountViewer, onClose, trans
 	close.className = "btn btn-xs btn-default";
 	close.textContent = "\u00d7";
 	close.title = close.ariaLabel = translate("Close the drawing");
-	close.addEventListener("click", () => onClose && onClose());
+	close.addEventListener("click", () => onClose?.());
 	header.append(title, full, close);
 	const note = document.createElement("div");
 	note.className = "ie-drawing-note text-muted";

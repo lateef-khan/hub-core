@@ -17,7 +17,8 @@
 
 	/** "none", "single" or "carousel", for this many cards. */
 	function layout(count) {
-		return count >= 2 ? "carousel" : count === 1 ? "single" : "none";
+		if (count >= 2) return "carousel";
+		return count === 1 ? "single" : "none";
 	}
 
 	/** Whether to play the hint: the row has just become a carousel, it has not played in this visit, and motion is fine. */
@@ -58,8 +59,9 @@
 
 		function cardHtml(card, index, count) {
 			const turn = Number(card.turn) || 0;
+			const sideways = turn % 180 ? " dc-sideways" : "";
 			const picture = card.image
-				? `<span class="dc-picture${turn % 180 ? " dc-sideways" : ""}"><img src="${escape(card.image)}" alt="" loading="lazy" style="--dc-turn: ${turn}deg"></span>`
+				? `<span class="dc-picture${sideways}"><img src="${escape(card.image)}" alt="" loading="lazy" style="--dc-turn: ${turn}deg"></span>`
 				: `<span class="dc-picture dc-blank" aria-hidden="true"></span>`;
 			const label = count > 1 ? ` aria-label="${escape(t("{0} of {1}: parts diagram of {2}", [index + 1, count, card.finished_good_name]))}"` : "";
 			return `<a class="dc-card" href="${escape(card.url)}"${label}>
@@ -140,7 +142,7 @@
 		// Half a card to the left, a stop, and back. Snapping is off while it plays, and a touch or a click stops it.
 		function hint(track) {
 			const card = track.firstElementChild;
-			if (!node.isConnected || !card || !card.offsetWidth) return;
+			if (!node.isConnected || !card?.offsetWidth) return;
 			options.storage?.setItem(SEEN, "1");
 			const from = track.scrollLeft;
 			const distance = card.offsetWidth * NUDGE.share;

@@ -40,7 +40,7 @@ export function pageKey(filters, sorting, pageSize) {
 
 // Whether a `pageKey` is a compare's.
 export function isCompareKey(key) {
-	return !!(key && key[2] && key[2].compare_with);
+	return !!key?.[2]?.compare_with;
 }
 
 // The part of the filters `get_children` reads: Item Group and the text under the column headings choose the top

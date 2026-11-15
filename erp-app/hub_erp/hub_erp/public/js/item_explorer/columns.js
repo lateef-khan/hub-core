@@ -7,7 +7,7 @@ import { CHANGE_COLUMN } from "./compare.js";
 // other). UOM is left out on purpose: the column shows a BOM line's own UOM, the server sorts the Item's stock UOM.
 export const SORT_COLUMNS = ["item_code", "item_name", "item_group", "brand"];
 
-const NUMBER_TYPES = ["Float", "Int", "Currency", "Percent"];
+const NUMBER_TYPES = new Set(["Float", "Int", "Currency", "Percent"]);
 
 // The Item column also holds the tree's indent, the arrow and the BOM and Alt marks.
 const ITEM_COLUMN_WIDTH = 320;
@@ -19,7 +19,7 @@ export function toColumns(serverColumns) {
 		id: column.fieldname,
 		header: column.label,
 		size: column.fieldname === "item_code" ? ITEM_COLUMN_WIDTH : column.width || 120,
-		numeric: NUMBER_TYPES.includes(column.fieldtype),
+		numeric: NUMBER_TYPES.has(column.fieldtype),
 		sortable: SORT_COLUMNS.includes(column.fieldname),
 		filterable: !!column.filterable,
 		fieldtype: column.fieldtype,

@@ -184,6 +184,11 @@ impl World {
             .insert(name.to_owned(), SecretString::from(password));
     }
 
+    /// The environment no longer holds `name`, as when the company forgets to set it.
+    pub fn forget_secret(&mut self, name: &str) {
+        self.secrets.remove(name);
+    }
+
     /// Makes the Hub terminal reachable at the compose service's address with this key.
     pub fn set_terminal_key(&mut self, key: &str) {
         self.terminal = Some(Terminal {
