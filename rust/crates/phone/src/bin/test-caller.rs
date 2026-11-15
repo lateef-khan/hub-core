@@ -123,7 +123,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             tracker: TaskTracker::new(),
         },
         settings.webhook_secret.expose_secret(),
-        Arc::new(chrono::Utc::now),
     )?;
 
     // The model's transfer and end tools reach the calls here.

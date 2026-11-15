@@ -396,8 +396,6 @@ dependencies = [
 name = "chatwoot"
 version = "0.0.0"
 dependencies = [
- "chrono",
- "chrono-tz",
  "reqwest",
  "reqwest-middleware",
  "reqwest-retry",
@@ -3923,7 +3921,6 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "chatwoot",
- "chrono",
  "figment",
  "hub-host",
  "hub-settings",

@@ -1,4 +1,3 @@
-use chatwoot::models::OfficeHours;
 use serde::Serialize;
 
 use super::field_row::FieldRow;
@@ -11,5 +10,4 @@ pub enum ToolResult {
     Text(String),
     Teams(Vec<TeamRow>),
     Fields(Vec<FieldRow>),
-    Hours(OfficeHours),
 }

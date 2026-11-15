@@ -32,6 +32,16 @@ pub struct SkillFiles {
 }
 
 impl SkillFiles {
+    /// The company's doc folder beside `agents.yaml`: `docs/` when it is there, else `skills/`.
+    pub fn company_dir(agents_dir: &Path) -> PathBuf {
+        let docs = agents_dir.join("docs");
+        if docs.is_dir() {
+            docs
+        } else {
+            agents_dir.join("skills")
+        }
+    }
+
     /// Every doc under `hub_dir/skills` and `company_dir`, by id. A folder that is not there holds
     /// none. Two docs with one id are an error, wherever each is.
     pub fn load(hub_dir: &Path, company_dir: &Path) -> Result<Self, SkillFilesError> {

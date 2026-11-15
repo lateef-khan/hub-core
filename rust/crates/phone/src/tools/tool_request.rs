@@ -36,7 +36,10 @@ struct Args {
     extension: Option<String>,
     #[serde(default)]
     #[serde_as(as = "DefaultOnError")]
-    summary: Option<String>,
+    note: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    team: Option<String>,
 }
 
 impl From<Posted> for ToolRequest {
@@ -44,12 +47,16 @@ impl From<Posted> for ToolRequest {
         let Args {
             text,
             extension,
-            summary,
+            note,
+            team,
         } = posted.args.unwrap_or_default();
         let tool = match posted.name.as_str() {
-            "business_hours" => Tool::BusinessHours,
             "plan" => Tool::Plan { text },
-            "transfer_to_staff" => Tool::TransferToStaff { extension, summary },
+            "transfer_to_staff" => Tool::TransferToStaff {
+                extension,
+                note,
+                team,
+            },
             "end_call" => Tool::EndCall,
             _ => Tool::Unknown(posted.name),
         };

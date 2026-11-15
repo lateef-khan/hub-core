@@ -1,8 +1,6 @@
 # The phone program's settings that belong to the company.
 chatwoot:
   phone_inbox: 1    # the Chatwoot inbox that holds the calls (Desk__PhoneInboxId)
-  # hours_inbox: 2  # optional: the inbox whose working hours the business_hours tool reads. Leave it out
-  #                 # when the agents ask the clock tool instead; business_hours then says to use the clock
 transfer:
   mode: goto        # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""   # while set, every transfer goes to this extension
@@ -10,6 +8,6 @@ transfer:
   # extension that matches all of this pattern goes through; an outside number never does.
   extension_pattern: "[0-9]{3,5}"
   failure_extension: "1000"   # where a call goes when the model cannot answer
-# departments:      # optional: name: extension. The name is used in the note for staff and the team of
-#   operator: "1000"          # the call, and every extension is checked against the phone system at start
+# departments:      # optional: name: extension. Every extension is checked against the phone system at
+#   operator: "1000"          # start, and operator is where a call goes when the model cannot answer
 call_chat_idle_minutes: 60

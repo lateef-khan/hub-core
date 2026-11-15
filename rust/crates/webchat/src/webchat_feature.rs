@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
@@ -45,9 +44,7 @@ impl WebchatFeature {
             client(&chatwoot.bot_token),
             AppOptions {
                 website_inbox: settings.website_inbox,
-                hours_inbox: settings.hours_inbox,
             },
-            Arc::new(chrono::Utc::now),
             ctx.tracker.clone(),
         );
         Ok(Mount {

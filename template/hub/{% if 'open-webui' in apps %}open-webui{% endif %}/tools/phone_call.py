@@ -33,19 +33,14 @@ class Tools:
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as error:
             return f"The phone program could not run {name} ({type(error).__name__})."
 
-    async def business_hours(self, __chat_id__: str = "") -> str:
-        """
-        Whether the office is open now, today's hours, and when it next opens, in the office's own time zone.
-        """
-        return await self._post("business_hours", __chat_id__, {})
-
-    async def transfer_to_staff(self, extension: str, summary: str, __chat_id__: str = "") -> str:
+    async def transfer_to_staff(self, extension: str, note: str, team: str = "", __chat_id__: str = "") -> str:
         """
         Put the caller through to a person on the team, on this phone call. Call it when the caller asks for a person, or when two tries have not helped. Check the clock first and put the caller through only when the team is open. The extension is the internal extension of the department, exactly as your documents write it; an outside phone number is refused. The call is put through right after your answer. It answers one sentence: say it.
         :param extension: The internal extension to put the caller through to, such as 1101.
-        :param summary: A summary of the call for the person who picks up.
+        :param note: The whole private note for the person who picks up, written as your documents say to write it. It is posted as you write it; nothing is added.
+        :param team: Optional. The name of the team, as your documents write it, to give the conversation to. Leave it out when your documents name no team.
         """
-        return await self._post("transfer_to_staff", __chat_id__, {"extension": extension, "summary": summary})
+        return await self._post("transfer_to_staff", __chat_id__, {"extension": extension, "note": note, "team": team})
 
     async def end_call(self, __chat_id__: str = "") -> str:
         """

@@ -21,13 +21,10 @@ use crate::phone_file::{TransferMode, TransferRefusal};
 pub use tool::Tool;
 pub use tool_answer::ToolAnswer;
 pub use tool_error::ToolError;
-use utils::opening_words::opening_words;
 pub(crate) use utils::plan_text::PLAN_LIMIT;
 use utils::plan_text::plan_text;
 
 const NOT_AN_EXTENSION: &str = "That is not an extension you may put a caller through to. Give the extension exactly as your documents write it. Do not give an outside number.";
-const NO_OFFICE_HOURS: &str =
-    "Office hours are not set here. Use the clock tool to find out whether a team is open.";
 const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to try again later.";
 pub use tool_request::ToolRequest;
 
@@ -57,19 +54,18 @@ impl<A: Assistant> App<A> {
                 call.plan(plan_text(text.as_deref())?);
                 Ok("The plan is sent to the voice.".to_owned())
             }
-            Tool::BusinessHours => {
-                let Some(mut hours) = self.office_hours().await? else {
-                    return Ok(NO_OFFICE_HOURS.to_owned());
-                };
-
-                if hours.opens_in_minutes.is_some() {
-                    hours.next_opening = Some(opening_words(&hours));
-                }
-                Ok(serde_json::to_string(&hours)?)
-            }
-            Tool::TransferToStaff { extension, summary } => {
-                self.transfer_to_staff(&call, extension.as_deref(), summary.as_deref())
-                    .await
+            Tool::TransferToStaff {
+                extension,
+                note,
+                team,
+            } => {
+                self.transfer_to_staff(
+                    &call,
+                    extension.as_deref(),
+                    note.as_deref(),
+                    team.as_deref(),
+                )
+                .await
             }
             Tool::EndCall => Ok(call.request_end().to_owned()),
             Tool::Unknown(other) => Ok(format!("Unknown tool {other}.")),
@@ -99,7 +95,8 @@ impl<A: Assistant> App<A> {
         &self,
         call: &Call,
         extension: Option<&str>,
-        summary: Option<&str>,
+        note: Option<&str>,
+        team: Option<&str>,
     ) -> Result<String, ToolError> {
         let asked = extension.unwrap_or_default().trim();
 
@@ -133,7 +130,7 @@ impl<A: Assistant> App<A> {
         }
 
         Ok(call
-            .request_transfer(&line, summary.unwrap_or_default())
+            .request_transfer(&line, note.unwrap_or_default(), team)
             .await
             .to_owned())
     }

@@ -88,8 +88,8 @@ impl Call {
         Err(error)
     }
 
-    /// Puts the caller through to a person after every ask failed, when a transfer line is set. The note for staff says why and what the caller
-    /// said. Gives what the voice is told, or None when nobody is put through.
+    /// Puts the caller through to a person after every ask failed, when a transfer line is set. No
+    /// model wrote the note this time, so this writes it: it says why and what the caller said. Gives what the voice is told, or None when nobody is put through.
     pub(super) async fn hand_to_a_person(
         &self,
         error: &Error,
@@ -100,11 +100,11 @@ impl Call {
         }
         let line = self.failure_transfer.get()?;
 
-        let summary = format!(
-            "The AI could not answer ({error}). The caller's words: {}",
+        let note = format!(
+            "Handoff — phone\n\nThe AI could not answer ({error}). The caller's words: {}",
             words.trim()
         );
-        if self.request_transfer(line, &summary).await == ALREADY_ENDING {
+        if self.request_transfer(line, &note, None).await == ALREADY_ENDING {
             return None;
         }
 

@@ -73,19 +73,19 @@ pub async fn write(
             }
             // The note first, while the conversation is still the AI's and nobody is told;
             // then the team, then open.
-            DeskMessage::Transfer {
-                department,
-                summary,
-            } => {
-                let note = handoff_note(&department, &summary);
-                skip(
-                    "handoff note",
-                    post(note, MessageType::Outgoing, true).await,
-                );
-                skip(
-                    "team",
-                    assign_team(&chatwoot, &bot, conversation, &department).await,
-                );
+            DeskMessage::Transfer { note, team } => {
+                if !note.trim().is_empty() {
+                    skip(
+                        "handoff note",
+                        post(note, MessageType::Outgoing, true).await,
+                    );
+                }
+                if let Some(team) = team.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+                    skip(
+                        "team",
+                        assign_team(&chatwoot, &bot, conversation, team).await,
+                    );
+                }
                 skip(
                     "open",
                     bot.conversations()
@@ -100,10 +100,6 @@ pub async fn write(
             }
         }
     }
-}
-
-fn handoff_note(department: &str, summary: &str) -> String {
-    format!("Handoff — phone, to {department}\n\n{}", summary.trim())
 }
 
 /// Sets the team whose name is `name`, when there is one. `chatwoot` reads the teams and `bot`

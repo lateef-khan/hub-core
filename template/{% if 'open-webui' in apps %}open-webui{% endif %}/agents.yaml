@@ -10,9 +10,10 @@
 
 # Skills and pinned parts. Both are skill folders `skills/<name>/SKILL.md` (with any supporting
 # files) or docs in folders under `skills/` (`skills/company/hours.md` is `company-hours`) next to
-# this file; Hub Core ships a few of its own (excel-and-charts). A doc starts with a
-# head between two `---` lines that has `name:` and `description:` (the model reads the description
-# to decide whether to load the skill), then the instructions.
+# this file; a folder `docs/` there is read instead of `skills/` when it exists. Hub Core ships a
+# few of its own (excel-and-charts). A doc starts with a head between two `---` lines that has
+# `name:` and `description:` (the model reads the description to decide whether to load the skill),
+# then the instructions.
 #   skills: [..]  loaded on demand. Setup makes each one in Open WebUI and lets the groups of the
 #                 agents that list it read it. With Open WebUI's skills tool on, a person's chat
 #                 lists every skill the person may read and loads one when the task calls for it.

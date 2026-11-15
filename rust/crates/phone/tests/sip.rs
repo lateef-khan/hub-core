@@ -98,7 +98,6 @@ impl World {
                 tracker: tracker.clone(),
             },
             SECRET,
-            Arc::new(Utc::now),
         )
         .unwrap();
         Self {
@@ -518,7 +517,6 @@ async fn goto_mode_needs_a_phone_system() {
             tracker: tokio_util::task::TaskTracker::new(),
         },
         SECRET,
-        Arc::new(Utc::now),
     );
 
     assert!(matches!(result, Err(phone::app::AppError::NoPhoneSystem)));

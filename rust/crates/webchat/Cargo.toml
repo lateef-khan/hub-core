@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 axum.workspace = true
 chatwoot.workspace = true
-chrono = { workspace = true, features = ["clock"] }
 hub-host.workspace = true
 hub-settings.workspace = true
 open-webui.workspace = true

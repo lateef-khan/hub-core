@@ -15,8 +15,7 @@ use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer};
 
 use super::{
-    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, WEBSITE_INBOX, at, fixture,
-    json_reply,
+    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, STAFF_TOKEN, WEBSITE_INBOX, fixture, json_reply,
 };
 
 pub struct World {
@@ -27,18 +26,9 @@ pub struct World {
 }
 
 impl World {
-    /// A program whose clock reads `now`. The Chatwoot mock answers the typing dots, the
-    /// posting of a message and a pending conversation; a test mounts the rest.
-    pub async fn start(fake: FakeAssistant, now: &str) -> Self {
-        Self::start_with_hours(fake, now, Some(HOURS_INBOX)).await
-    }
-
-    /// The same, with `hours_inbox` as the inbox whose working hours are the office hours.
-    pub async fn start_with_hours(
-        fake: FakeAssistant,
-        now: &str,
-        hours_inbox: Option<u64>,
-    ) -> Self {
+    /// The Chatwoot mock answers the typing dots, the posting of a message and a pending
+    /// conversation; a test mounts the rest.
+    pub async fn start(fake: FakeAssistant) -> Self {
         let chatwoot = MockServer::start().await;
         // Below the default priority, so a test's own conversation answer wins.
         Mock::given(method("GET"))
@@ -70,16 +60,13 @@ impl World {
                 None,
             )
         };
-        let now = at(now);
         let app = App::new(
             fake.clone(),
             client(STAFF_TOKEN),
             client(BOT_TOKEN),
             AppOptions {
                 website_inbox: WEBSITE_INBOX,
-                hours_inbox,
             },
-            Arc::new(move || now),
             tokio_util::task::TaskTracker::new(),
         );
         let router = webhook::router(app.clone());

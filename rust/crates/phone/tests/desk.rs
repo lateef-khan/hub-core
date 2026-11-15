@@ -368,8 +368,8 @@ async fn a_transfer_leaves_the_note_then_the_team_then_opens_the_conversation() 
 
     desk.write(vec![
         DeskMessage::Transfer {
-            department: "Probe Repairs".into(),
-            summary: "  The console is dead.  ".into(),
+            note: "Handoff — phone\n\nThe console is dead.\n".into(),
+            team: Some("Probe Repairs".into()),
         },
         DeskMessage::Ended("end".into()),
     ])
@@ -392,7 +392,7 @@ async fn a_transfer_leaves_the_note_then_the_team_then_opens_the_conversation() 
             (
                 "POST",
                 "conversations/1/messages",
-                &note("Handoff — phone, to Probe Repairs\n\nThe console is dead.")
+                &note("Handoff — phone\n\nThe console is dead.\n")
             ),
             ("GET", "teams", &Value::Null),
             (
@@ -400,6 +400,58 @@ async fn a_transfer_leaves_the_note_then_the_team_then_opens_the_conversation() 
                 "conversations/1/assignments",
                 &json!({ "team_id": 2 })
             ),
+            (
+                "POST",
+                "conversations/1/toggle_status",
+                &json!({ "status": "open" })
+            ),
+            ("POST", "conversations/1/messages", &note("end")),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_team_chatwoot_does_not_have_leaves_the_conversation_without_a_team() {
+    let desk = Desk::start().await;
+    desk.known_caller().await;
+    desk.mount("GET", "teams", 200, fixture("teams")).await;
+    desk.mount(
+        "POST",
+        "conversations/1/toggle_status",
+        200,
+        fixture("bot_handoff_opened"),
+    )
+    .await;
+
+    desk.write(vec![
+        DeskMessage::Transfer {
+            note: "Handoff — phone\n\nx".into(),
+            team: Some("No Such Team".into()),
+        },
+        DeskMessage::Ended("end".into()),
+    ])
+    .await;
+
+    let calls = desk.calls().await;
+    let after_start: Vec<(&str, &str, &Value)> = calls
+        .iter()
+        .skip_while(|(_, path, body)| {
+            !(path == "conversations/1/messages"
+                && body["content"]
+                    .as_str()
+                    .is_some_and(|c| c.starts_with("Handoff")))
+        })
+        .map(|(verb, path, body)| (verb.as_str(), path.as_str(), body))
+        .collect();
+    assert_eq!(
+        after_start,
+        [
+            (
+                "POST",
+                "conversations/1/messages",
+                &note("Handoff — phone\n\nx")
+            ),
+            ("GET", "teams", &Value::Null),
             (
                 "POST",
                 "conversations/1/toggle_status",
@@ -445,8 +497,8 @@ async fn the_bot_writes_and_the_staff_token_only_finds_the_contact_and_the_teams
         line(Speaker::Caller, "My console is dead."),
         line(Speaker::Agent, "I am sorry to hear that."),
         DeskMessage::Transfer {
-            department: "Probe Repairs".into(),
-            summary: "The console is dead.".into(),
+            note: "Handoff — phone\n\nThe console is dead.".into(),
+            team: Some("Probe Repairs".into()),
         },
         DeskMessage::Ended("end".into()),
     ])

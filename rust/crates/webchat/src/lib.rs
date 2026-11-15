@@ -5,7 +5,6 @@
 pub mod app;
 pub mod assistant;
 mod conversation;
-mod hours;
 pub mod settings;
 mod tools;
 mod webchat_feature;

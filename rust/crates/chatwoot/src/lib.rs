@@ -41,7 +41,7 @@ pub use contacts::Contacts;
 pub use conversations::Conversations;
 pub use custom_attribute_definitions::CustomAttributeDefinitions;
 pub use error::Error;
-pub use inboxes::{Inboxes, office_hours};
+pub use inboxes::Inboxes;
 pub use messages::Messages;
 pub use notification_settings::NotificationSettings;
 pub use platform::Platform;

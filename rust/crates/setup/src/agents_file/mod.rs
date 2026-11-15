@@ -164,7 +164,7 @@ impl AgentsFile {
         skills
     }
 
-    /// The folder of the file; the company's skills are in `skills/` beside it.
+    /// The folder of the file; the company's docs are in `docs/` (else `skills/`) beside it.
     pub fn dir(&self) -> &Path {
         &self.dir
     }

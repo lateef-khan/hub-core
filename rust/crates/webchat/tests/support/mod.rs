@@ -11,14 +11,12 @@ pub use fake_assistant::FakeAssistant;
 pub use reply::Reply;
 pub use world::World;
 
-use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use wiremock::ResponseTemplate;
 
 pub const ACCOUNT: u64 = 7;
 pub const STAFF_TOKEN: &str = "admin-token";
 pub const BOT_TOKEN: &str = "bot-token";
-pub const HOURS_INBOX: u64 = 3;
 pub const WEBSITE_INBOX: u64 = 5;
 
 pub fn fixture(name: &str) -> String {
@@ -27,10 +25,6 @@ pub fn fixture(name: &str) -> String {
 
 pub fn json_reply(status: u16, body: impl Into<String>) -> ResponseTemplate {
     ResponseTemplate::new(status).set_body_raw(body.into(), "application/json")
-}
-
-pub fn at(time: &str) -> DateTime<Utc> {
-    time.parse().unwrap()
 }
 
 /// A Chatwoot `message_created` webhook for a conversation in the Web chat inbox.

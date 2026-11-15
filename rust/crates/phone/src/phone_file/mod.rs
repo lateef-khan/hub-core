@@ -31,9 +31,10 @@ const FALLBACK_DEPARTMENT: &str = "operator";
 pub struct PhoneFile {
     pub chatwoot: ChatwootInboxes,
     pub transfer: TransferSettings,
-    /// Optional names for extensions, `name: extension`. They name the department in the note for
-    /// staff, and each is checked against the phone system at start. The model reads where to
-    /// transfer in its own documents and gives the extension.
+    /// Optional names for extensions, `name: extension`. Each is checked against the phone system
+    /// at start, and `operator` is where a call goes when the model cannot answer and there is
+    /// no `failure_extension`. The model reads where to transfer in its own documents and gives
+    /// the extension.
     #[serde(default)]
     pub departments: BTreeMap<String, String>,
     /// A call chat idle for longer than this is a leftover of a crash; no call lasts that long.
@@ -79,25 +80,13 @@ impl PhoneFile {
         self.line_to(extension.trim())
     }
 
-    /// The line for `extension`, named by the department that lists it, else by the extension.
-    /// A test target replaces what is dialed.
+    /// The line for `extension`. A test target replaces what is dialed.
     fn line_to(&self, extension: &str) -> Option<TransferLine> {
-        let department = self
-            .departments
-            .iter()
-            .find(|(_, listed)| listed.trim() == extension)
-            .map_or_else(
-                || format!("extension {extension}"),
-                |(name, _)| name.clone(),
-            );
         let dialed = match self.transfer.test_target.as_deref().map(str::trim) {
             Some(target) if !target.is_empty() => goto::dial_string(target)?,
             _ => is_dialable(extension).then(|| extension.to_owned())?,
         };
-        Some(TransferLine {
-            department,
-            extension: dialed,
-        })
+        Some(TransferLine { extension: dialed })
     }
 
     pub fn parse(text: &str) -> Result<Self, String> {
