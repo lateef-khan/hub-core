@@ -12,11 +12,13 @@ FIELDS = (
 	"apply_billing_custom_fields",
 	"apply_dealer_fields",
 	"apply_contractor_fields",
+	"apply_issue_type_tree",
 )
 SEEDS = {
 	"apply_defaults": ["warranty_starts_on"],
 	"seed_types": ["Refund"],
 	"seed_resolution_types": ["Guidance given"],
+	"seed_issue_type_root": ["All Issue Types"],
 	"seed_dealer_group": ["dealer_group"],
 	"seed_contractor_setup": ["contractor_group"],
 	"apply_offer_notifications": ["New contractor offer", "Contractor job accepted"],
@@ -58,6 +60,7 @@ def test_the_seeds_are_written_and_no_field_is_made(site):
 		"warranty_starts_on",
 		"Refund",
 		"Guidance given",
+		"All Issue Types",
 		"dealer_group",
 		"contractor_group",
 		"New contractor offer",

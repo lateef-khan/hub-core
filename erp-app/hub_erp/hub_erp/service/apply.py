@@ -4,7 +4,7 @@
 `apply_service_fields` makes the custom fields. It needs no record of ERPNext's setup wizard, so `after_install` and
 `after_migrate` run it (`hooks.py`). The indexes the service's searches read are made by `search/indexes.py`.
 
-`seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the dealer
+`seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the root Issue Type, the dealer
 group, the contractor setup and the rights on a claim's Coverage Override. Some of it hangs under what the wizard
 makes (the root Customer Group, the root Supplier Group, the Item Group "Services"), and the rights need roles that
 are made with the site's setup. `after_install` runs before the wizard on a new site. So site setup runs it once, right after the wizard and before the company app's steps (`site_setup/run.py`). `after_migrate` runs it too, so
@@ -27,6 +27,7 @@ from hub_erp.service.contractors.seeds import seed_contractor_setup
 from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.dealers.custom_fields import apply_dealer_fields
 from hub_erp.service.dealers.seeds import seed_dealer_group
+from hub_erp.service.issue_type_tree import apply_issue_type_tree, seed_issue_type_root
 from hub_erp.service.offer_rules.rule_type import apply_offer_rule_fields
 from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
@@ -42,6 +43,8 @@ def apply_service_fields() -> None:
 		return
 
 	apply_custom_fields()
+	# After the tree fields it needs, which `apply_custom_fields` makes.
+	apply_issue_type_tree()
 	apply_rma_custom_fields()
 	apply_billing_custom_fields()
 	apply_dealer_fields()
@@ -52,7 +55,7 @@ def apply_service_fields() -> None:
 
 def seed_service() -> list[str]:
 	"""Site setup runs this after the wizard, and the `after_migrate` hook runs it again. Returns the defaults, the RMA
-	Types, the Resolution Types, the dealer group, the contractor settings, the offer and review
+	Types, the Resolution Types, the root Issue Type, the dealer group, the contractor settings, the offer and review
 	Notifications, the dispatcher Assignment Rule, the Task row of Map Settings and the roles given rights on a claim's Coverage Override it
 	wrote; a second run returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
@@ -62,6 +65,7 @@ def seed_service() -> list[str]:
 		apply_defaults()
 		+ seed_types()
 		+ seed_resolution_types()
+		+ seed_issue_type_root()
 		+ seed_dealer_group()
 		+ seed_contractor_setup()
 		+ apply_offer_notifications()
