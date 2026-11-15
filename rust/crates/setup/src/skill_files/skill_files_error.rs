@@ -13,6 +13,10 @@ pub enum SkillFilesError {
         path: PathBuf,
         source: serde_norway::Error,
     },
-    #[error("two skills are called {id}: Hub Core's and the company's")]
-    Twice { id: String },
+    #[error("two docs are called {id}: {first} and {second}")]
+    Twice {
+        id: String,
+        first: PathBuf,
+        second: PathBuf,
+    },
 }

@@ -201,7 +201,7 @@ impl AgentsFile {
 }
 
 /// Open WebUI takes a skill's id in lower case, with digits, `-` and `_`.
-fn is_skill_name(name: &str) -> bool {
+pub(crate) fn is_skill_name(name: &str) -> bool {
     !name.is_empty()
         && name
             .chars()

@@ -5,7 +5,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use open_webui::models::SkillFile;
 
-use super::{Head, split};
+use super::read_doc::parse;
 use crate::skill_files::{Skill, SkillFilesError};
 
 /// The skill in the folder `dir`, named `id`; none when the folder has no `SKILL.md`.
@@ -16,24 +16,10 @@ pub(crate) fn read_skill(id: &str, dir: &Path) -> Result<Option<Skill>, SkillFil
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(source) => return Err(SkillFilesError::Read { path: root, source }),
     };
-    let (head, body) = split(&text);
-    let head: Head = match head {
-        Some(yaml) => serde_norway::from_str(yaml).map_err(|source| SkillFilesError::Head {
-            path: root.clone(),
-            source,
-        })?,
-        None => Head::default(),
-    };
-    let mut files = Vec::new();
-    collect(dir, "", &mut files)?;
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(Some(Skill {
-        id: id.to_owned(),
-        name: head.name.unwrap_or_else(|| id.to_owned()),
-        description: head.description.unwrap_or_default(),
-        files,
-        text: body.trim().to_owned(),
-    }))
+    let mut skill = parse(id, &root, &text)?;
+    collect(dir, "", &mut skill.files)?;
+    skill.files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(Some(skill))
 }
 
 /// Every regular file under `dir`, by its path from the skill's folder with `/` between names.

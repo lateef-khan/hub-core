@@ -10,6 +10,8 @@ fn write(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+const HOURS: &str = "---\nname: Office hours\ndescription: When the office is open\n---\n\n# Hours\nMonday to Friday.\n";
+
 const VAT: &str =
     "---\nname: VAT rules\ndescription: How VAT is worked out\n---\n\n# VAT\nUse 20 percent.\n";
 
@@ -74,7 +76,87 @@ fn a_skill_in_both_folders_is_refused() {
 
     let error = SkillFiles::load(&hub, &company).unwrap_err();
 
-    assert!(matches!(error, SkillFilesError::Twice { id } if id == "vat-rules"));
+    assert!(matches!(error, SkillFilesError::Twice { id, .. } if id == "vat-rules"));
+}
+
+#[test]
+fn a_doc_in_a_nested_folder_takes_its_id_from_its_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let company = dir.path().join("skills");
+    write(&company.join("company/hours.md"), HOURS);
+    write(&company.join("machine/finding/year.md"), "# Year\n");
+    write(&company.join("machine/notes.txt"), "not a doc\n");
+
+    let files = SkillFiles::load(&dir.path().join("hub"), &company).unwrap();
+
+    let hours = files.get("company-hours").unwrap();
+    assert_eq!(hours.name, "Office hours");
+    assert_eq!(hours.description, "When the office is open");
+    assert_eq!(hours.text, "# Hours\nMonday to Friday.");
+    assert_eq!(hours.files, [SkillFile::text("SKILL.md", HOURS)]);
+    let year = files.get("machine-finding-year").unwrap();
+    assert_eq!(year.name, "machine-finding-year");
+    assert!(files.get("machine-notes").is_none());
+}
+
+#[test]
+fn a_folders_own_doc_is_its_index_md_and_takes_the_folders_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let company = dir.path().join("skills");
+    write(&company.join("service/index.md"), "# Service\n");
+    write(&company.join("service/parts.md"), "# Parts\n");
+
+    let files = SkillFiles::load(&dir.path().join("hub"), &company).unwrap();
+
+    assert_eq!(files.get("service").unwrap().text, "# Service");
+    assert_eq!(files.get("service-parts").unwrap().text, "# Parts");
+    assert!(files.get("service-index").is_none());
+}
+
+#[test]
+fn two_docs_with_the_same_id_are_refused_and_the_error_names_both_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let company = dir.path().join("skills");
+    write(&company.join("company/hours.md"), "a");
+    write(&company.join("company-hours/SKILL.md"), "b");
+
+    let error = SkillFiles::load(&dir.path().join("hub"), &company).unwrap_err();
+
+    assert!(matches!(&error, SkillFilesError::Twice { id, .. } if id == "company-hours"));
+    let message = error.to_string();
+    assert!(message.contains("company/hours.md"), "{message}");
+    assert!(message.contains("company-hours/SKILL.md"), "{message}");
+}
+
+#[test]
+fn a_readme_for_people_is_not_read_as_a_doc_even_with_a_head_that_is_not_yaml() {
+    let dir = tempfile::tempdir().unwrap();
+    let company = dir.path().join("skills");
+    write(&company.join("README.md"), "---\nnot: [yaml\n---\ntext\n");
+    write(&company.join("company/hours.md"), HOURS);
+
+    let files = SkillFiles::load(&dir.path().join("hub"), &company).unwrap();
+
+    assert_eq!(files.get("company-hours").unwrap().name, "Office hours");
+}
+
+#[test]
+fn a_skill_folder_nested_in_a_tree_folder_keeps_its_supporting_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let company = dir.path().join("skills");
+    write(&company.join("tax/vat/SKILL.md"), VAT);
+    write(&company.join("tax/vat/scripts/calc.py"), "print(1)\n");
+
+    let files = SkillFiles::load(&dir.path().join("hub"), &company).unwrap();
+
+    let vat = files.get("tax-vat").unwrap();
+    assert_eq!(
+        vat.files,
+        [
+            SkillFile::text("SKILL.md", VAT),
+            SkillFile::text("scripts/calc.py", "print(1)\n"),
+        ]
+    );
 }
 
 #[test]
