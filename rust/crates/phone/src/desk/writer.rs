@@ -99,9 +99,7 @@ pub async fn write(
             // The note first, while the conversation is still the AI's and nobody is told;
             // then the team, then open.
             DeskMessage::Transfer { note, team } => {
-                if !note.trim().is_empty() {
-                    skip("handoff note", post_transfer_note(note).await);
-                }
+                skip("handoff note", post_transfer_note(note).await);
                 if let Some(team) = team.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
                     skip(
                         "team",

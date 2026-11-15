@@ -202,6 +202,8 @@ program puts the call through only when `transfer.extension_pattern` matches all
 to five digits when not set), so a phone number outside the office is refused whatever the model says,
 and the model is told so. The model writes the whole note, from a template in its documents, and the
 program posts it as the private note of the call's conversation just as it is: no wording is added.
+A blank note is refused like a wrong extension: nobody is put through, nothing is posted, and the model is
+told to write the note and ask again.
 When `team` is given and Chatwoot has a team of that name (the case does not matter), the program sets it on
 the conversation; with no team or no such team the conversation has none, and the call goes on. The note
 carries the hidden pair `hub_core_note: transfer`, which `POST /phone/handoff-note` finds it by, so the
@@ -425,6 +427,8 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 | `kb.yaml` `qdrant: { url, collection, vector }` | `store: { kind: qdrant, url, collection, vector }` |
 | `kb.yaml` `embeddings: { model, dimensions }` | `provider: { kind: openai, model, dimensions }` |
 | the skill `excel-and-charts` in the terminal image | a skill of Open WebUI, shipped in `hub/open-webui/skills/`; the agent lists it |
+| `voice/phone.yaml` `chatwoot: { phone_inbox, hours_inbox }` | `chatwoot: { phone_inbox }`: delete the `hours_inbox` line. The phone file refuses a key it does not know, and phone stays off |
+| `OPENWEBUI_WEBCHAT_HOURS_INBOX` in `secrets/<env>.env` | nothing: delete this setting. The model reads the hours from the docs with the clock tool |
 | the old ERPNext URL key in `secrets/<env>.env` | `ERPNEXT_HUB_URL`: the Hub's public origin, `https://chat.<domain>`. `just erpnext front-door-setup` reads only the new key, so rename it before you run that recipe again |
 
 ## desk settings

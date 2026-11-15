@@ -286,6 +286,30 @@ async fn a_number_outside_the_office_is_refused_and_nobody_is_put_through() {
 }
 
 #[tokio::test]
+async fn a_transfer_with_no_note_is_refused_and_nobody_is_put_through() {
+    let mut world = World::start().await;
+
+    for note in [json!(""), json!("  \n\t"), json!(null)] {
+        let answer = world
+            .tool(
+                "chat-k1",
+                "transfer_to_staff",
+                json!({ "extension": "1101", "note": note }),
+            )
+            .await;
+
+        assert_eq!(
+            answer,
+            "Nobody is put through: the private note is missing. Write the private note for staff as your documents' template says, then call transfer_to_staff again with it.",
+            "{note}"
+        );
+    }
+
+    assert!(world.desk.try_recv().is_err());
+    assert!(!world.call.is_ending());
+}
+
+#[tokio::test]
 async fn the_phone_file_sets_which_extensions_the_model_may_use() {
     let phone =
         support::phone_file("transfer: { mode: sip-refer, extension_pattern: '2[0-9]{3}' }\n");

@@ -25,6 +25,7 @@ pub(crate) use utils::plan_text::PLAN_LIMIT;
 use utils::plan_text::plan_text;
 
 const NOT_AN_EXTENSION: &str = "That is not an extension you may put a caller through to. Give the extension exactly as your documents write it. Do not give an outside number.";
+const NO_NOTE: &str = "Nobody is put through: the private note is missing. Write the private note for staff as your documents' template says, then call transfer_to_staff again with it.";
 const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to try again later.";
 pub use tool_request::ToolRequest;
 
@@ -112,6 +113,12 @@ impl<A: Assistant> App<A> {
             Err(TransferRefusal::NoLine) => return Ok(CALL_AGAIN.to_owned()),
         };
 
+        let note = note.unwrap_or_default();
+        if note.trim().is_empty() {
+            tracing::warn!(call = call.key, "transfer refused: the note is missing");
+            return Ok(NO_NOTE.to_owned());
+        }
+
         if let (TransferMode::Goto, Some(system)) =
             (self.options.phone.transfer.mode, &self.phone_system)
             && !system
@@ -129,9 +136,6 @@ impl<A: Assistant> App<A> {
             ));
         }
 
-        Ok(call
-            .request_transfer(&line, note.unwrap_or_default(), team)
-            .await
-            .to_owned())
+        Ok(call.request_transfer(&line, note, team).await.to_owned())
     }
 }
