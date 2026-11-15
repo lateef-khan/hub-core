@@ -301,37 +301,45 @@ def _join_lone_digits(runs) -> list:
 	)
 	parent = {index: index for index in lone}
 	dropped = set()
-
-	def find(index):
-		while parent[index] != index:
-			parent[index] = parent[parent[index]]
-			index = parent[index]
-		return index
-
 	for position, index in enumerate(lone):
-		if index in dropped:
-			continue
-		char = runs[index][0]
-		height = char[4 - way] - char[2 - way]
-		for other in lone[position + 1 :]:
-			if runs[other][0][1 + way] - char[3 + way] > TEXT_GAP * 2 * height:
-				break
-			if other in dropped:
-				continue
-			if _twin(char, runs[other][0]):
-				dropped.add(other)
-			elif _beside(char, runs[other][0], way) is not None:
-				parent[find(other)] = find(index)
+		if index not in dropped:
+			_link_lone_digit(runs, index, lone[position + 1 :], way, parent, dropped)
+
 	groups = defaultdict(list)
 	for index in lone:
 		if index not in dropped:
-			groups[find(index)].append(index)
-	joined = {index: None for index in dropped}
+			groups[_root(parent, index)].append(index)
+
+	joined = dict.fromkeys(dropped)
 	for members in groups.values():
 		members.sort()
 		joined[members[0]] = [runs[member][0] for member in members]
-		joined.update({member: None for member in members[1:]})
+		joined.update(dict.fromkeys(members[1:]))
 	return [joined.get(index, run) for index, run in enumerate(runs) if joined.get(index, run) is not None]
+
+
+def _link_lone_digit(runs, index, later, way, parent, dropped) -> None:
+	"""Link the lone digit `index` with the `later` ones beside it (in `parent`), and drop (into `dropped`) each one
+	that is the same digit drawn again in its place."""
+	char = runs[index][0]
+	height = char[4 - way] - char[2 - way]
+	for other in later:
+		if runs[other][0][1 + way] - char[3 + way] > TEXT_GAP * 2 * height:
+			break
+		if other in dropped:
+			continue
+		if _twin(char, runs[other][0]):
+			dropped.add(other)
+		elif _beside(char, runs[other][0], way) is not None:
+			parent[_root(parent, other)] = _root(parent, index)
+
+
+def _root(parent, index):
+	"""The first digit of the group `index` is in, shortening the path to it on the way."""
+	while parent[index] != index:
+		parent[index] = parent[parent[index]]
+		index = parent[index]
+	return index
 
 
 def _once(callouts) -> list[Callout]:
@@ -392,6 +400,23 @@ def attach_leaders(page, callouts) -> float | None:
 	width starts at the callouts often enough."""
 	if not callouts:
 		return None
+
+	touches, totals = _leader_touches(page, callouts)
+	width = _leader_width(touches, totals, len(callouts))
+	if width is None:
+		return None
+
+	# Leaders as thick as the part lines: only a short line from a callout is a leader.
+	same_width = width == totals.most_common(1)[0][0]
+	for index, found in touches[width].items():
+		ends = [end for end, length in found if not same_width or length <= LEADER_MAX_LENGTH_SAME_WIDTH]
+		callouts[index].anchors = _distinct(ends)
+	return width
+
+
+def _leader_touches(page, callouts):
+	"""For each stroke width, the far end and length of each of its lines that starts at a callout's box, by callout;
+	and how many lines of each width the page has."""
 	grid = _grid([_near(callout.box) for callout in callouts])
 	touches = defaultdict(lambda: defaultdict(list))
 	totals = Counter()
@@ -402,23 +427,18 @@ def attach_leaders(page, callouts) -> float | None:
 		for start, end in _lines(path):
 			totals[width] += 1
 			length = math.dist(start, end)
-			if length < LEADER_MIN_LENGTH:
-				continue
-			for index in _boxes_at(grid, callouts, start):
-				if not _inside(_near(callouts[index].box), end):
-					touches[width][index].append((end, length))
-			for index in _boxes_at(grid, callouts, end):
-				if not _inside(_near(callouts[index].box), start):
-					touches[width][index].append((start, length))
-	width = _leader_width(touches, totals, len(callouts))
-	if width is None:
-		return None
-	# Leaders as thick as the part lines: only a short line from a callout is a leader.
-	same_width = width == totals.most_common(1)[0][0]
-	for index, found in touches[width].items():
-		ends = [end for end, length in found if not same_width or length <= LEADER_MAX_LENGTH_SAME_WIDTH]
-		callouts[index].anchors = _distinct(ends)
-	return width
+			if length >= LEADER_MIN_LENGTH:
+				for index, far in _leader_ends(grid, callouts, start, end):
+					touches[width][index].append((far, length))
+	return touches, totals
+
+
+def _leader_ends(grid, callouts, start, end):
+	"""Each callout the line from `start` to `end` starts at, with the line's far end from it."""
+	for near, far in ((start, end), (end, start)):
+		for index in _boxes_at(grid, callouts, near):
+			if not _inside(_near(callouts[index].box), far):
+				yield index, far
 
 
 def _leader_width(touches, totals, callout_count):

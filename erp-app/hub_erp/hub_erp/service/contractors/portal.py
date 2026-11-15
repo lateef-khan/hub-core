@@ -164,31 +164,48 @@ def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 	items = field_jobs.names_of(ITEM, "item_name", {row.item_code for row in rows})
 	places = points_of(row.service_address for row in shown)
 
-	cards = []
-	for row in rows:
-		lost = row.name in gone
-		hidden = lost or is_finished(row.status, row.review_date)
-		cards.append(
-			{
-				"name": row.name,
-				"subject": row.subject,
-				"status": visits.CANCELLED if lost else status_of(row.status, row.review_date),
-				"exp_start_date": row.exp_start_date,
-				"exp_end_date": row.exp_end_date,
-				"company": gone.get(row.name) or row.contractor,
-				"serial_no": None if lost else row.serial_no,
-				"item_code": row.item_code,
-				"item_name": items.get(row.item_code) or row.item_code,
-				"completion_status": None if lost else row.completion_status,
-				"completed_on": None if lost else row.completed_on,
-				"customer_name": None if hidden else customers.get(row.customer) or row.customer,
-				"address": None if hidden or not row.service_address else address_line(row.service_address),
-				**phone_visit.point_fields(None if hidden else places.get(row.service_address)),
-				"label": (None if hidden else customers.get(row.customer)) or row.subject,
-			}
-		)
+	return [card_of(row, gone, customers, items, places) for row in rows]
 
-	return cards
+
+def card_of(row, gone: dict[str, str], customers: dict, items: dict, places: dict) -> dict:
+	"""One list row as the contractor reads it."""
+	lost = row.name in gone
+	hidden = lost or is_finished(row.status, row.review_date)
+
+	return {
+		"name": row.name,
+		"subject": row.subject,
+		"status": visits.CANCELLED if lost else status_of(row.status, row.review_date),
+		"exp_start_date": row.exp_start_date,
+		"exp_end_date": row.exp_end_date,
+		"company": gone.get(row.name) or row.contractor,
+		"serial_no": None if lost else row.serial_no,
+		"item_code": row.item_code,
+		"item_name": items.get(row.item_code) or row.item_code,
+		"completion_status": None if lost else row.completion_status,
+		"completed_on": None if lost else row.completed_on,
+		**customer_fields(row, hidden, customers, places),
+	}
+
+
+def customer_fields(row, hidden: bool, customers: dict, places: dict) -> dict:
+	"""Who and where a list row's job is for. A hidden job shows neither, and its label is its subject."""
+	if hidden:
+		return {
+			"customer_name": None,
+			"address": None,
+			**phone_visit.point_fields(None),
+			"label": row.subject,
+		}
+
+	customer = customers.get(row.customer)
+
+	return {
+		"customer_name": customer or row.customer,
+		"address": address_line(row.service_address) if row.service_address else None,
+		**phone_visit.point_fields(places.get(row.service_address)),
+		"label": customer or row.subject,
+	}
 
 
 def is_finished(status: str, review_date) -> bool:
@@ -211,10 +228,9 @@ def get_visit(task: str) -> dict:
 def visit_of(doc, company: str, lost: bool) -> dict:
 	waiting = visits.waiting(doc.status, doc.get("review_date"))
 	done = lost or doc.status in field_jobs.DONE or waiting
-	hidden = done
 	claim = None if lost else claim_of(doc)
-	customer = {} if hidden or not doc.customer else field_jobs.customer_of(doc.customer)
-	address_name = None if hidden else field_jobs.address_of(doc)
+	customer = {} if done or not doc.customer else field_jobs.customer_of(doc.customer)
+	address_name = None if done else field_jobs.address_of(doc)
 	address = address_line(address_name) if address_name else None
 	point = points_of([address_name]).get(address_name) if address_name else None
 	item_name = frappe.db.get_value(ITEM, doc.item_code, "item_name") if doc.item_code else None
@@ -233,28 +249,51 @@ def visit_of(doc, company: str, lost: bool) -> dict:
 		"maps_url": phone_visit.maps_url(address),
 		**phone_visit.point_fields(point),
 		"label": customer.get("customer_name") or doc.subject,
-		"serial_no": None if lost else doc.serial_no,
 		"item_code": doc.item_code,
 		"item_name": item_name or doc.item_code,
-		"problem": "" if lost else problem_of(doc, claim),
-		"parts": [] if lost else parts_of(doc, claim),
-		"completion_status": None if lost else doc.completion_status,
+		**work_of(doc, claim, lost),
 		"completion_statuses": list(phone_visit.COMPLETION_STATUSES),
-		"work_done": None if lost else doc.work_done,
-		"hours": None if lost else doc.get("contractor_hours"),
-		"other_parts_used": None if lost else doc.get("other_parts_used"),
-		"signed_by": None if lost else doc.signed_by,
-		"signed": not lost and bool(doc.customer_signature),
-		"customer_not_present": 0 if lost else cint(doc.get("customer_not_present")),
-		"not_present_reason": None if lost else doc.get("not_present_reason"),
-		"photos": [] if lost else photos_of(doc.name),
 		"max_photos": finish_rules.MAX_PHOTOS,
 		"show_hours": show_hours(),
 		"awaiting_review": waiting,
 		"review_note": None if done else doc.get("review_note"),
-		"details_hidden": hidden,
+		"details_hidden": done,
 		"is_done": done,
 		"can_finish": not done,
+	}
+
+
+def work_of(doc, claim, lost: bool) -> dict:
+	"""The unit and the work on it. A job taken away from the contractor shows none of it."""
+	if lost:
+		return {
+			"serial_no": None,
+			"problem": "",
+			"parts": [],
+			"completion_status": None,
+			"work_done": None,
+			"hours": None,
+			"other_parts_used": None,
+			"signed_by": None,
+			"signed": False,
+			"customer_not_present": 0,
+			"not_present_reason": None,
+			"photos": [],
+		}
+
+	return {
+		"serial_no": doc.serial_no,
+		"problem": problem_of(doc, claim),
+		"parts": parts_of(doc, claim),
+		"completion_status": doc.completion_status,
+		"work_done": doc.work_done,
+		"hours": doc.get("contractor_hours"),
+		"other_parts_used": doc.get("other_parts_used"),
+		"signed_by": doc.signed_by,
+		"signed": bool(doc.customer_signature),
+		"customer_not_present": cint(doc.get("customer_not_present")),
+		"not_present_reason": doc.get("not_present_reason"),
+		"photos": photos_of(doc.name),
 	}
 
 

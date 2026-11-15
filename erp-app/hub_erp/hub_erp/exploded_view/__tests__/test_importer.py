@@ -578,3 +578,37 @@ def test_the_page_picture_reading_the_text_layer_numbers_does_not_drop_the_outli
 	result = importer.run(pdf, known=known, read_shape=read_shape, read_words=read_words)
 	assert result.not_callouts == 0
 	assert sorted(c.text for c in result.callouts) == sorted(known)
+
+
+def test_the_report_of_a_scan_of_two_pages_with_no_callout_says_what_a_person_must_do():
+	result = importer.Result(
+		width=200,
+		height=100,
+		svg="",
+		png=b"",
+		png_size=(0, 0),
+		page_count=2,
+		text_objects=1,
+		annotations=1,
+		images=1,
+	)
+	assert importer.describe(result, set()) == [
+		"Page: 200.00 by 100.00 points. Drawing paths: 0.",
+		"The PDF has 2 pages. Only page 1 was read.",
+		(
+			"The page is a picture (an image-only PDF, such as a scan). OCR found the callouts on it: check the boxes "
+			"as well as the numbers. The SVG holds the picture."
+		),
+		"Callouts found: 0.",
+		"No callout was found. Place the boxes by hand.",
+		"No BOM numbers to match: nothing was matched to a BOM line.",
+		"Left out of the SVG: 1 text objects, 0 pictures and 1 annotations (a stamp, for example).",
+	]
+
+
+def test_the_report_names_the_quarter_turn_a_drawing_was_read_at():
+	result = importer.Result(width=200, height=100, svg="", png=b"", png_size=(0, 0), path_count=5, turn=270)
+	assert (
+		"The drawing is drawn sideways on the page: it was read turned a quarter anticlockwise. "
+		"The hotspots are on the page as it is, and the viewer shows the page turned upright."
+	) in importer.describe(result, set())

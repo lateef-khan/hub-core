@@ -33,7 +33,8 @@ from hub_erp.shop.guest.shopper import SHOPPER_DOMAIN, require_shopper, shopper_
 
 MAX_LENGTH = 140
 SAVES_PER_HOUR = 60
-_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}")
+# The domain's first dot (after its first character) splits it, so the match cannot backtrack.
+_EMAIL = re.compile(r"[^@\s]+@[^@\s][^@\s.]*\.[^@\s]{2,}")
 
 
 class InvalidDetails(ValueError):

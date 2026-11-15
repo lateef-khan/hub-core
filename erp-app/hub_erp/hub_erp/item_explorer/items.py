@@ -234,5 +234,8 @@ def _attachment(url: str, name: str = "", thumbnail: str = "") -> dict:
 	extension = os.path.splitext(name)[1].lower()
 	image = extension in PICTURE_EXTENSIONS
 	# A drawing (SVG) is small and has no small version: it is its own.
-	src = (url if extension == ".svg" else thumbnail or "") if image else ""
+	src = ""
+	if image:
+		src = url if extension == ".svg" else thumbnail or ""
+
 	return {"url": url, "name": name, "image": image, "src": src}

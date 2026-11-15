@@ -142,6 +142,15 @@ def test_without_a_module_map_no_user_is_touched(steps, capsys):
 	assert "no hub_erp_module_access in the company app" in capsys.readouterr().err
 
 
+def test_a_module_the_module_map_has_no_rule_for_is_named_in_the_log(steps, capsys):
+	steps.unmapped_modules.return_value = ["Payroll", "Projects"]
+	run.setup_site(DEV)
+	assert (
+		"Module access: no rule for Payroll, Projects; only System Manager sees them.\n"
+		in capsys.readouterr().err
+	)
+
+
 def test_a_new_hub_api_pair_is_returned_for_the_setup_script_to_write(steps):
 	steps.ensure_hub_api_user.return_value = ApiPair("key", "secret")
 	assert run.setup_site(DEV).hub_api == ApiPair("key", "secret")

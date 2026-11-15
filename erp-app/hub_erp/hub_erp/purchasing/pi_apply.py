@@ -78,25 +78,10 @@ def _apply(sq) -> dict:
 				po.remove(row)
 				changed += 1
 			continue
-		before = None
-		if row is not None:
-			before = (row.qty, row.rate)
-		elif action is Action.ADD:
-			row = _add_row(po, line)
-		else:
-			raise PiApplyError(
-				frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
-					line.item_code, po.name
-				)
-			)
-		_check_unit(row, line)
-		if action in (Action.ACCEPT, Action.ADD):
-			row.qty = line.qty
-		if line.rate:
-			prices += record_price(line, sq.supplier, price_list, pi_date, note)
-			row.price_list_rate = row.rate = line.rate
-		_link(row, sq, line)
-		changed += (row.qty, row.rate) != before
+
+		written, row_changed = _settle_line(po, sq, line, action, row, price_list, pi_date, note)
+		prices += written
+		changed += row_changed
 
 	# A PO line the PI has no line for is still waiting for one.
 	open_items += list(free_rows)
@@ -109,6 +94,34 @@ def _apply(sq) -> dict:
 	po.order_confirmation_date = pi_date
 	po.submit() if confirmed else po.save()
 	return {"prices": prices, "lines": changed, "open": open_items, "confirmed": confirmed}
+
+
+def _settle_line(po, sq, line: PiLine, action, row, price_list, pi_date, note) -> tuple[int, bool]:
+	"""Give the PO line (`row`, None when the PO has none) of a PI line the person accepted, added or kept the PI's
+	quantity (when accepted or added) and rate, and link it to the PI line. Returns how many prices were written and
+	whether the PO line changed."""
+	before = None
+	if row is not None:
+		before = (row.qty, row.rate)
+	elif action is Action.ADD:
+		row = _add_row(po, line)
+	else:
+		raise PiApplyError(
+			frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
+				line.item_code, po.name
+			)
+		)
+
+	_check_unit(row, line)
+	if action in (Action.ACCEPT, Action.ADD):
+		row.qty = line.qty
+
+	prices = 0
+	if line.rate:
+		prices = record_price(line, sq.supplier, price_list, pi_date, note)
+		row.price_list_rate = row.rate = line.rate
+	_link(row, sq, line)
+	return prices, (row.qty, row.rate) != before
 
 
 def _draft_po(sq):

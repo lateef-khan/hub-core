@@ -35,7 +35,7 @@ from hub_erp.shared.types.setup_error import SetupError
 MIN_SECRET_LENGTH = 32
 OPEN_WEBUI_CLIENT_ID = "open-webui"
 DESK_CLIENT_ID = "desk"
-_ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
+_ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", re.ASCII)
 
 
 @entry_point
@@ -57,23 +57,16 @@ def apply(
 	`desk_program_url` is the desk program's public origin, the one it sends its sign-in back to (not
 	Chatwoot's `desk_url`). With it, `desk_client_secret` is needed, and the `desk` OAuth Client is made.
 	"""
-	for name, secret in (
-		("client_secret", client_secret),
-		("open_webui_client_secret", open_webui_client_secret),
-		("desk_client_secret", desk_client_secret),
-	):
-		if secret is not None and len(secret) < MIN_SECRET_LENGTH:
-			# The server checks the ID token's HS256 signature with this secret; HS256 needs a key of at least 256 bits.
-			raise SetupError(f"{name} must be at least {MIN_SECRET_LENGTH} characters.")
-	if open_webui_url and not open_webui_client_secret:
-		raise SetupError("open_webui_url needs open_webui_client_secret.")
-	if desk_program_url and not desk_client_secret:
-		raise SetupError("desk_program_url needs desk_client_secret.")
+	_check_secrets(
+		client_secret, open_webui_url, open_webui_client_secret, desk_program_url, desk_client_secret
+	)
+
 	erp_url = _origin("erp_url", erp_url)
 	hub_url = _origin("hub_url", hub_url)
 	desk_url = _origin("desk_url", desk_url) if desk_url else None
 	open_webui_url = _origin("open_webui_url", open_webui_url) if open_webui_url else None
 	desk_program_url = _origin("desk_program_url", desk_program_url) if desk_program_url else None
+
 	# Read every hook value before the first change, so a missing one costs nothing.
 	roles = hook_list("hub_erp_roles")
 	client_id = hook_value("hub_erp_client_id")
@@ -106,6 +99,29 @@ def apply(
 		_say(f"OAuth Client {DESK_CLIENT_ID}: {'saved' if saved else 'already set'}.")
 	_say(f"Site config: wrote {_names(written)}.")
 	frappe.db.commit()
+
+
+def _check_secrets(
+	client_secret: str,
+	open_webui_url: str | None,
+	open_webui_client_secret: str | None,
+	desk_program_url: str | None,
+	desk_client_secret: str | None,
+) -> None:
+	"""Refuse a secret that is too short, and a program's origin given without its client's secret."""
+	for name, secret in (
+		("client_secret", client_secret),
+		("open_webui_client_secret", open_webui_client_secret),
+		("desk_client_secret", desk_client_secret),
+	):
+		if secret is not None and len(secret) < MIN_SECRET_LENGTH:
+			# The server checks the ID token's HS256 signature with this secret; HS256 needs a key of at least 256 bits.
+			raise SetupError(f"{name} must be at least {MIN_SECRET_LENGTH} characters.")
+
+	if open_webui_url and not open_webui_client_secret:
+		raise SetupError("open_webui_url needs open_webui_client_secret.")
+	if desk_program_url and not desk_client_secret:
+		raise SetupError("desk_program_url needs desk_client_secret.")
 
 
 def _ensure_issuer(erp_url: str) -> bool:

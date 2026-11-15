@@ -86,43 +86,25 @@ def check_claim(doc, method=None) -> None:
 	approver's save, and each other Covered line is covered."""
 	approver = settings.approver_role()
 	_check_override(doc, approver)
+
 	overriding = bool(doc.get("coverage_override"))
 	rows = doc.get("parts") or []
 	if overriding and approver in frappe.get_roles():
-		for row in rows:
-			row.override_covered = int(row.action == ADD and bool(row.covered))
+		_cover_by_override(rows)
 		return
+
 	before = doc.get_doc_before_save()
 	everything = before is None or any(_changed(doc, before, field) for field in CLAIM_KEYS)
 	held = overriding and not any(_changed(doc, before, field) for field in UNIT_KEYS)
-	old_rows = {row.name: row for row in (before.get("parts") or [])} if before else {}
+	old_rows = _rows_by_name(before)
 	for row in rows:
-		old = old_rows.get(row.name)
-		row.override_covered = int(
-			bool(
-				held
-				and row.action == ADD
-				and row.covered
-				and old
-				and old.get("override_covered")
-				and old.item_code == row.item_code
-				and (row.qty or 0) <= (old.qty or 0)
-			)
-		)
+		row.override_covered = int(held and _keeps_override(row, old_rows.get(row.name)))
+
 	answer = coverage.resolve(doc.serial_no, doc.complaint_date) if doc.serial_no else None
 	for row in rows:
-		if row.action != ADD or not row.covered or row.override_covered:
+		if not _to_check(row, old_rows.get(row.name), everything):
 			continue
-		old = old_rows.get(row.name)
-		if not (
-			everything
-			or old is None
-			or old.item_code != row.item_code
-			or old.action != ADD
-			or not old.covered
-			or old.get("override_covered")
-		):
-			continue
+
 		component = components.component_for(row.item_code)
 		if not _covers(answer, component):
 			frappe.throw(
@@ -130,6 +112,46 @@ def check_claim(doc, method=None) -> None:
 					row.idx, row.item_code, refusal(doc.serial_no, component, answer, approver)
 				)
 			)
+
+
+def _cover_by_override(rows: list) -> None:
+	"""The approver's save: the override covers each Covered Add line."""
+	for row in rows:
+		row.override_covered = int(row.action == ADD and bool(row.covered))
+
+
+def _rows_by_name(before) -> dict:
+	"""The claim's Parts rows before this save, by name. Empty before the first save."""
+	return {row.name: row for row in (before.get("parts") or [])} if before else {}
+
+
+def _keeps_override(row, old) -> bool:
+	"""Whether a Covered Add line stays covered by the override: it was covered by it, keeps its Item, and its Qty did
+	not go up."""
+	return bool(
+		row.action == ADD
+		and row.covered
+		and old
+		and old.get("override_covered")
+		and old.item_code == row.item_code
+		and (row.qty or 0) <= (old.qty or 0)
+	)
+
+
+def _to_check(row, old, everything: bool) -> bool:
+	"""Whether a line's coverage is checked on this save: a Covered Add line the override does not cover, when every line
+	is checked, or when it is new or its Item, Action or Covered changed."""
+	if row.action != ADD or not row.covered or row.override_covered:
+		return False
+
+	return bool(
+		everything
+		or old is None
+		or old.item_code != row.item_code
+		or old.action != ADD
+		or not old.covered
+		or old.get("override_covered")
+	)
 
 
 def refusal(

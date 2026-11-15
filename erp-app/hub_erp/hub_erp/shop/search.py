@@ -79,15 +79,7 @@ def get_product_filter_data(query_args=None):
 
 	start = 0 if args.get("from_filters") else _as_int(args.get("start"))
 	if term:
-		items = put_exact_first(result.get("items") or [], term)
-		if _is_plain(args):
-			if start:
-				items = [item for item in items if not _has_exact([item], term)]
-			elif can_find(term) and not _has_exact(items, term):
-				part = _listing_row(term)
-				if part:
-					items = [part, *items]
-		result = {**result, "items": items}
+		result = {**result, "items": _with_exact_first(result.get("items") or [], args, term, start)}
 	if finished_good_filter.finished_good_setup():
 		result = {
 			**result,
@@ -123,6 +115,24 @@ def search(query):
 			rows = [*part, *rows][:DROPDOWN_LIMIT]
 
 	return {"product_results": rows, "category_results": get_category_suggestions(term).get("results") or []}
+
+
+def _with_exact_first(items: list, args: dict, term: str, start: int) -> list:
+	"""The page's parts with the exact part first. A plain search adds it at the front of its first page when the page
+	does not hold it, and drops it from a later page, since the first page shows it."""
+	items = put_exact_first(items, term)
+	if not _is_plain(args):
+		return items
+
+	if start:
+		return [item for item in items if not _has_exact([item], term)]
+
+	if can_find(term) and not _has_exact(items, term):
+		part = _listing_row(term)
+		if part:
+			return [part, *items]
+
+	return items
 
 
 def _has_exact(rows: Sequence, term: str) -> bool:

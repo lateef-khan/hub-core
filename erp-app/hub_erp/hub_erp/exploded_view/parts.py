@@ -35,17 +35,24 @@ def pick_prices(rows, stock_uoms, today):
 	best: dict[str, tuple] = {}
 	for row in rows:
 		code = row["item_code"]
-		if row.get("uom") and row["uom"] != stock_uoms.get(code):
+		if not _price_counts(row, stock_uoms.get(code), today):
 			continue
-		if (row.get("min_qty") or 0) > 1:
-			continue
-		start, end = row.get("valid_from"), row.get("valid_upto")
-		if (start and start > today) or (end and end < today):
-			continue
-		key = start or date.min
+		key = row.get("valid_from") or date.min
 		if code not in best or key > best[code][0]:
 			best[code] = (key, {"price": float(row["price_list_rate"]), "currency": row.get("currency")})
 	return {code: found for code, (_key, found) in best.items()}
+
+
+def _price_counts(row, stock_uom, today) -> bool:
+	"""Whether an Item Price row is a part's price on `today`: in its stock UOM (or naming none), with no quantity break
+	above 1, and holding on that day."""
+	if row.get("uom") and row["uom"] != stock_uom:
+		return False
+	if (row.get("min_qty") or 0) > 1:
+		return False
+
+	start, end = row.get("valid_from"), row.get("valid_upto")
+	return not ((start and start > today) or (end and end < today))
 
 
 def read_part_info(item_codes: list[str], today) -> dict[str, dict]:

@@ -32,7 +32,7 @@ SIGN_IN_SETTINGS = {
 	"login_with_email_link_expiry": 10,
 	"rate_limit_email_link_login": 30,
 }
-_SENDER = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+_SENDER = re.compile(r"[^@\s]+@[^@\s][^@\s.]*\.[^@\s]+")
 
 
 @entry_point

@@ -269,3 +269,12 @@ def test_a_part_the_draft_does_not_hold_is_still_added_as_a_new_row_beside_a_gro
 	assert [item["item_code"] for item in company_items[1]] == ["P2"]
 	assert site.into_draft.call_args.kwargs["args"]["filtered_children"] == ["MAT-1-2"]
 	draft.save.assert_called_once_with()
+
+
+def test_a_draft_whose_only_part_was_skipped_is_left_as_it_is(site):
+	draft = draft_with(site, po_row("P1", 30, warehouse="Transit - TC"))
+	requests, orders, ordered = module.make_draft_orders("Group A", STOCK, [line("P1", "Dyaco")])
+	assert (requests, orders, ordered) == ([], [], 0)
+	draft.save.assert_not_called()
+	site.create.assert_not_called()
+	site.frappe.db.set_value.assert_not_called()
