@@ -379,6 +379,8 @@ doctype_list_js = {
 	"Warranty Claim": "public/js/warranty_claim_list.js",
 	"Task": "public/js/task_list.js",
 }
+# The Tree view of Issue Type asks for a new type's name (public/js/issue_type_tree.js, service/issue_type_tree.py).
+doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 
 # Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults. The service's seeds
 # (`service.apply.seed_service`) need ERPNext's setup wizard to have run, so only `after_migrate` runs them here; on a

@@ -23,6 +23,7 @@ ERPNext's Issue Type is a flat list. Hub Core makes it a tree, as Warehouse is o
 - The tree fields in the table above, made with the other custom fields.
 - `is_tree`, a DocType-level Property Setter (`apply_issue_type_tree`, on every install and migrate). A Custom Field cannot switch a DocType's flags.
 - The controller `IssueTypeTree`, set in `override_doctype_class` in `hooks.py`: ERPNext's own Issue Type controller plus Frappe's `NestedSet`.
+- The Tree view's Add dialog, which asks for a new type's name (`public/js/issue_type_tree.js`, `doctype_tree_js` in `hooks.py`): an Issue Type is named by hand, so Frappe's dialog has no name field of its own.
 - One root group, "All Issue Types" (`seed_issue_type_root`, in `seed_service`), so a new type has a place. It is made once; staff rename or delete it as they like.
 
 Open **Issue Type** in the list and choose **Tree** to see it, then add a type under a group. A type with no parent still works: it shows at the top of the tree. A group is a type like any other, so an Issue can name it; Hub Core does not hide groups from the `issue_type` picker.

@@ -44,6 +44,9 @@ def bounds(name):
 
 
 class TestIssueTypeTreeLive(IntegrationTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
 	def test_issue_type_is_a_tree_with_a_root_group_and_a_second_run_changes_nothing(self):
 		assert frappe.get_meta("Issue Type").is_tree
 		assert frappe.db.get_value("Issue Type", ROOT, "is_group") == 1
