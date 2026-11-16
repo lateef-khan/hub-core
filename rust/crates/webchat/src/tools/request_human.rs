@@ -1,16 +1,19 @@
-use std::collections::BTreeMap;
-
-use chatwoot::models::{ConversationStatus, CustomAttributeModel, MessageType, NewMessage};
+use chatwoot::models::{ConversationStatus, CustomAttributeModel};
+use staff_note::StaffNote;
 
 use super::HumanRequest;
 use super::ToolError;
-use super::utils::{handoff_note::handoff_note, kept_fields::kept_fields, promise::promise};
+use super::utils::{kept_fields::kept_fields, promise::promise};
 use crate::app::App;
 use crate::assistant::Assistant;
 
+/// What the model is told when it gave no note: nobody is handed over until it writes one.
+const NO_NOTE: &str = "Nobody is handed over: the private note is missing. Write the private note for staff as your documents' template says, pass it as the summary, then call request_human again.";
+
 impl<A: Assistant> App<A> {
-    /// Hands the conversation to the team: team, contact fields, status open, then the summary
-    /// as a private note. The conversation is opened before the note is written, because the
+    /// Hands the conversation to the team: team, contact fields, status open, then the model's
+    /// note as a private note, word for word. A blank note stops the hand-off before anything
+    /// changes. The conversation is opened before the note is written, because the
     /// Desk sounds for a message in an open conversation, never in a pending one.
     ///
     /// Opening is the one step that must work; a team, fields or note that Chatwoot refuses are
@@ -20,6 +23,11 @@ impl<A: Assistant> App<A> {
         conversation: u64,
         request: HumanRequest,
     ) -> Result<String, ToolError> {
+        let Ok(note) = StaffNote::new(request.summary.as_str()) else {
+            tracing::warn!(conversation, "hand-off refused: the note is missing");
+            return Ok(NO_NOTE.to_owned());
+        };
+
         if let Some(team) = request.team_id {
             self.skip_on_failure(
                 "assigning the team",
@@ -40,17 +48,10 @@ impl<A: Assistant> App<A> {
             .toggle_status(conversation, ConversationStatus::Open)
             .await?;
 
-        let note = NewMessage {
-            content: handoff_note(&request.summary),
-            message_type: MessageType::Outgoing,
-            private: true,
-            source_id: None,
-            content_attributes: BTreeMap::new(),
-        };
         self.skip_on_failure(
             "posting the note",
             conversation,
-            self.bot.messages().create(conversation, &note),
+            note.post(&self.bot, conversation),
         )
         .await;
 

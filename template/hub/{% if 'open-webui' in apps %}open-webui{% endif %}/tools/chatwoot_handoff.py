@@ -47,8 +47,8 @@ class Tools:
 
     async def request_human(self, summary: str, team_id: int = 0, contact_fields: dict = {}, __chat_id__: str = "") -> str:
         """
-        Hand this chat to a person on the team, who takes it over and replies in this chat. Nobody calls back. Load the `handoff` skill first; it says what to pass. Call it once. It answers one sentence to tell the person.
-        :param summary: The summary staff read before they reply.
+        Hand this chat to a person on the team, who takes it over and replies in this chat. Nobody calls back. Load the `handoff` skill first; it says how to write the note. Call it once. A blank note hands nobody over. It answers one sentence to tell the person.
+        :param summary: The whole private note for the person who takes the chat over, written as your documents say to write it. It is posted as you write it; nothing is added.
         :param team_id: The id of the team that fits, from list_teams; 0 for none.
         :param contact_fields: Contact field values the chat already gave, by key from list_contact_fields.
         """

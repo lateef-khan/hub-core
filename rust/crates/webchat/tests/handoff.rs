@@ -118,9 +118,10 @@ async fn the_handoff_sets_team_fields_status_and_note_in_order_as_the_right_iden
                 "conversations/24/messages".into(),
                 BOT_TOKEN.into(),
                 json!({
-                    "content": "Handoff — web chat\n\nWhat they want\n- A technician visit",
+                    "content": "What they want\n- A technician visit",
                     "message_type": "outgoing",
-                    "private": true
+                    "private": true,
+                    "content_attributes": { "hub_core_note": "transfer" }
                 })
             ),
         ]
@@ -174,6 +175,26 @@ async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
             "conversations/24/messages",
         ]
     );
+}
+
+// A blank note stops the hand-off before anything changes, and the model is told to write it.
+#[tokio::test]
+async fn a_blank_note_hands_nobody_over_and_tells_the_model_to_write_it() {
+    let world = world().await;
+
+    let result = world
+        .tool(
+            "chat-24",
+            "request_human",
+            json!({ "team_id": 2, "contact_fields": { "probe_serial": "SN123" }, "summary": " \n " }),
+        )
+        .await;
+
+    assert_eq!(
+        result,
+        "Nobody is handed over: the private note is missing. Write the private note for staff as your documents' template says, pass it as the summary, then call request_human again."
+    );
+    assert!(world.calls().await.is_empty());
 }
 
 #[tokio::test]

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
+use staff_note::StaffNote;
 
 use crate::app::App;
 use crate::assistant::Assistant;
@@ -113,11 +114,10 @@ impl<A: Assistant> App<A> {
             Err(TransferRefusal::NoLine) => return Ok(CALL_AGAIN.to_owned()),
         };
 
-        let note = note.unwrap_or_default();
-        if note.trim().is_empty() {
+        let Ok(note) = StaffNote::new(note.unwrap_or_default()) else {
             tracing::warn!(call = call.key, "transfer refused: the note is missing");
             return Ok(NO_NOTE.to_owned());
-        }
+        };
 
         if let (TransferMode::Goto, Some(system)) =
             (self.options.phone.transfer.mode, &self.phone_system)
@@ -136,6 +136,9 @@ impl<A: Assistant> App<A> {
             ));
         }
 
-        Ok(call.request_transfer(&line, note, team).await.to_owned())
+        Ok(call
+            .request_transfer(&line, note.text(), team)
+            .await
+            .to_owned())
     }
 }
