@@ -44,8 +44,8 @@ def rows(
 	if parent is None and frappe.db.count(doctype) <= LOAD_WHOLE_LIMIT:
 		return {"rows": tree.whole(), "complete": True}
 
-	page, more = tree.level(parent or "", int(start or 0))
-	return {"rows": page, "complete": False, "more": more}
+	page, next_start = tree.level(parent or "", int(start or 0))
+	return {"rows": page, "complete": False, "next": next_start}
 
 
 class _Tree:
@@ -88,17 +88,18 @@ class _Tree:
 			row["match"] = row["name"] in names
 		return rows
 
-	def level(self, parent: str, start: int) -> tuple[list[dict], bool]:
-		"""One page of the rows right under `parent` ("" for the top). A group stays even when the filters leave it out:
-		a row under it may be one they keep."""
+	def level(self, parent: str, start: int) -> tuple[list[dict], int | None]:
+		"""One page of the rows right under `parent` ("" for the top), and the `start` of the next page (None when there
+		is none). A group stays even when the filters leave it out: a row under it may be one they keep. The next page
+		starts after the rows read, not the rows sent, as the filters may drop some."""
 		under = [self.parent_field, "=", parent] if parent else [self.parent_field, "is", "not set"]
 		page = self._get([under], limit_start=start, limit_page_length=PAGE_LENGTH + 1)
-		more = len(page) > PAGE_LENGTH
+		next_start = start + PAGE_LENGTH if len(page) > PAGE_LENGTH else None
 		page = page[:PAGE_LENGTH]
 
 		kept = self._passing({row["name"] for row in page})
 		shown = [row for row in page if row["name"] in kept or _has_children(row)]
-		return [_out(row, row["name"] in kept) for row in shown], more
+		return [_out(row, row["name"] in kept) for row in shown], next_start
 
 	def _with_groups_above(self, found: list[dict]) -> list[dict]:
 		"""`found` and every group above a row of it, in tree order. A group above is pickable when the filters keep it."""

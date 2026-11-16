@@ -3,15 +3,16 @@
 // where the arrow keys go. A row from the server (tree_picker/api.py) is `{name, parent, title, has_children, pickable}`,
 // in the tree's own order; `title` is the DocType's title field (an Employee's name), or null.
 //
-// An index is `{nodes, roots, more}`: `nodes` maps a name to `{name, parent, has_children, pickable, children, loaded,
-// more}`. `children` lists the names of the rows under it known so far; `loaded` says they are all known, or the first
-// page of them (`more` says the server has more). The index's own `more` says the same of the top level.
+// An index is `{nodes, roots, next}`: `nodes` maps a name to `{name, parent, has_children, pickable, children, loaded,
+// next}`. `children` lists the names of the rows under it known so far; `loaded` says they are all known, or the first
+// page of them. `next` is the server's `start` of the group's next page, or null when there is no more. The index's own
+// `next` says the same of the top level.
 
 export function indexRows(rows, complete) {
 	const nodes = new Map();
 	const roots = [];
 
-	for (const row of rows) nodes.set(row.name, { ...row, children: [], loaded: complete, more: false });
+	for (const row of rows) nodes.set(row.name, { ...row, children: [], loaded: complete, next: null });
 
 	// A row whose parent is not in the rows (the user may not see that parent) is shown at the top.
 	for (const node of nodes.values()) {
@@ -23,24 +24,25 @@ export function indexRows(rows, complete) {
 	// In a whole tree, a group has the rows that came under it: the filters may have left them all out.
 	if (complete) for (const node of nodes.values()) node.has_children = node.children.length > 0;
 
-	return { nodes, roots, more: false };
+	return { nodes, roots, next: null };
 }
 
-// Puts one page of a group's rows from the server under it (`parent` null: the top level).
-export function addChildren(index, parent, rows, more) {
+// Puts one page of a group's rows from the server under it (`parent` null: the top level). `next` is the server's start
+// of the page after it, or null.
+export function addChildren(index, parent, rows, next) {
 	const group = parent === null ? null : index.nodes.get(parent);
 	const list = group ? group.children : index.roots;
 
 	for (const row of rows) {
 		if (index.nodes.has(row.name)) continue;
-		index.nodes.set(row.name, { ...row, children: [], loaded: false, more: false });
+		index.nodes.set(row.name, { ...row, children: [], loaded: false, next: null });
 		list.push(row.name);
 	}
 
 	if (group) {
 		group.loaded = true;
-		group.more = more;
-	} else index.more = more;
+		group.next = next;
+	} else index.next = next;
 }
 
 // The rows on screen, top to bottom. `open` and `loading` are sets of names. Each entry is a row (`kind` "row"), a
@@ -65,12 +67,12 @@ export function flatten(index, open, loading = new Set()) {
 			}
 
 			walk(node.children, level + 1, below);
-			if (node.more) entries.push({ kind: "more", key: `more:${name}`, parent: name, level: level + 1, lines: below, last: true });
+			if (node.next != null) entries.push({ kind: "more", key: `more:${name}`, parent: name, level: level + 1, lines: below, last: true });
 		});
 	};
 
 	walk(index.roots, 0, []);
-	if (index.more) entries.push({ kind: "more", key: "more:", parent: null, level: 0, lines: [], last: true });
+	if (index.next != null) entries.push({ kind: "more", key: "more:", parent: null, level: 0, lines: [], last: true });
 	return entries;
 }
 
@@ -100,7 +102,7 @@ export function searchIndex(index, text) {
 	};
 
 	const roots = index.roots.filter((name) => keep(name, null));
-	return { index: { nodes, roots, more: false }, open, matches };
+	return { index: { nodes, roots, next: null }, open, matches };
 }
 
 function copyBelow(index, node, nodes) {

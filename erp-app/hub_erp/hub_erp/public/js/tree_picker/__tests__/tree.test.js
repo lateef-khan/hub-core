@@ -65,9 +65,17 @@ describe("flatten", () => {
 
 	it("ends a group that has more rows on the server with one Show more row", () => {
 		const index = indexRows([row("Stores", null, true)], false);
-		addChildren(index, "Stores", [row("Bin 1", "Stores"), row("Bin 2", "Stores")], true);
+		addChildren(index, "Stores", [row("Bin 1", "Stores"), row("Bin 2", "Stores")], 40);
 
 		expect(names(flatten(index, new Set(["Stores"])))).toEqual(["Stores", "Bin 1", "Bin 2", "more"]);
+	});
+
+	it("drops a group's Show more row once the server says its last page came", () => {
+		const index = indexRows([row("Stores", null, true)], false);
+		addChildren(index, "Stores", [row("Bin 1", "Stores")], 40);
+		addChildren(index, "Stores", [], null);
+
+		expect(names(flatten(index, new Set(["Stores"])))).toEqual(["Stores", "Bin 1"]);
 	});
 
 	it("gives no arrow to a group of a whole tree when none of its rows came (the filters left them out)", () => {
@@ -79,7 +87,7 @@ describe("flatten", () => {
 
 	it("ends the top level of a big tree with Show more when the server has more top rows", () => {
 		const index = indexRows([], false);
-		addChildren(index, null, [row("Stores"), row("Transit")], true);
+		addChildren(index, null, [row("Stores"), row("Transit")], 40);
 
 		expect(names(flatten(index, new Set()))).toEqual(["Stores", "Transit", "more"]);
 	});
