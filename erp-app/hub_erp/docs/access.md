@@ -3,8 +3,7 @@
 Which ERPNext role works the Service Desk, reviews the AI agent's drafts or opens Field Service is the company's choice, not
 Hub Core's. Hub Core still needs a role name for each of these, so it keeps them in one table, `hub_erp/access/choices.py`.
 Each row is a `RoleChoice` (`hub_erp/access/types/role_choice.py`): a key, and the roles that screen or action uses. The
-company app replaces a row through one hook, `hub_erp_role_choices`. See
-[ADR 0021](../../../docs/adr/0021-hub-core-names-the-roles-each-screen-uses-in-one-table-the-company-app-replaces-them.md).
+company app replaces a row through one hook, `hub_erp_role_choices`.
 
 Each default is the role name Hub Core's code used before the table, so a site with no company row works as before.
 
@@ -69,7 +68,7 @@ the row keeps what it got.
 | What | Where a company changes it |
 | --- | --- |
 | Hub Core's own roles: Hub Agent, Hub User Manager, Hub AI Reader | Not a choice: they are Hub Core's service users ([Agent access](agent-access.md), [AI reader user](ai-reader-user.md)). A company may add rights to them on other DocTypes in its own app |
-| Supplier (a contractor user) and Customer (the guest shopper) | Not a choice: ERPNext's and Webshop's roles for these users (ADR 0019, ADR 0013) |
+| Supplier (a contractor user) and Customer (the guest shopper) | Not a choice: ERPNext's and Webshop's roles for these users |
 | System Manager and All in module access | Frappe's own rules. The company's map is `hub_erp_module_access` ([Module access](module-access.md)) |
 | The sign-in roles and each external app's roles | The hooks `hub_erp_roles` and `hub_erp_external_apps` ([Company hooks](company-hooks.md)) |
 | Price Floor Override Role, Item Explorer's money columns | Their settings records ([Price floor](price-floor.md), [Item Explorer](item-explorer.md)) |

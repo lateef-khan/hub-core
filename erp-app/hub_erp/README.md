@@ -1,6 +1,6 @@
 # hub_erp
 
-A Frappe v16 app for a company whose ERPNext is the front door (ADR 0009). Staff sign in to the ERP,
+A Frappe v16 app for a company whose ERPNext is the front door. Staff sign in to the ERP,
 and the Hub signs them in through the ERP's own OAuth server. This app is the ERP's side of that:
 
 - every ERP user gets a Person id, a UUID, which is the `sub` of the ID token the Hub reads;

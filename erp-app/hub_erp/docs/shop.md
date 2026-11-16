@@ -25,7 +25,6 @@ box back on in Customize Form, and it stays.
 
 A visitor adds to the cart and pays with an email, a name, a phone and an address, with no password. Webshop has no
 guest checkout of its own (it sends a guest to the login page), and no free one exists for Frappe, so this is it.
-The research is in the task notes; the decision is [ADR 0013](../../../docs/adr/0013-guest-checkout-is-a-throwaway-shopper-user.md).
 
 How it works, in the order the guest meets it:
 

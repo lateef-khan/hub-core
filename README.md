@@ -6,7 +6,7 @@ sign-in), and the server tooling. It is a set of private packages and images, no
 Implementation signs its Persons in, decides their access and keeps its own data. Hub Core owns no
 database.
 
-Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/adr](docs/adr).
+Terms are in [GLOSSARY.md](GLOSSARY.md).
 
 ## Packages
 
@@ -71,7 +71,7 @@ release pushes, with the same `read:packages` token. See
 ## The ops kit
 
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
-`template/`, ADR 0012): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
+`template/`): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
 ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
 branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
 build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), and two CI checks.
