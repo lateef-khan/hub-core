@@ -58,6 +58,9 @@ services:
     <<: *chatwoot
     command: ["bundle", "exec", "rails", "db:chatwoot_prepare"]
     restart: "no"
+    # Server monitoring does not report a run-once container as down after it has finished.
+    labels:
+      hub-core.run-once: "true"
 
   web:
     <<: *chatwoot

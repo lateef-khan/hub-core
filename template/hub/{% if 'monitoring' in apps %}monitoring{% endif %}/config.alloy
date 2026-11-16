@@ -1,0 +1,148 @@
+// Grafana Alloy's pipeline for one Hub Core server (hub/monitoring/compose.yaml). Every minute it
+// reads the host, the containers and the drives, and sends the figures and every container's log
+// lines to Grafana Cloud over OTLP, with the sign-in that env.sh wrote. Each series carries the
+// label stack=<STACK_NAME>, and each log line the service namespace <STACK_NAME>, so one Grafana
+// Cloud can watch several stacks and the alert rules (alerts/rules.json) pick theirs.
+
+// ---- Metrics ----
+
+// The host: CPU, memory, disks (space and IO), network. The host's /, /proc and /sys are mounted
+// under /host.
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+}
+
+// Every container: up, start time (a restart moves it), CPU, memory. Only these container labels
+// are kept: a run-once container (Compose's `run`, or a service labelled hub-core.run-once, such as a
+// migration) is not "down" when it has finished.
+prometheus.exporter.cadvisor "containers" {
+  docker_host            = "unix:///var/run/docker.sock"
+  store_container_labels = false
+  allowlisted_container_labels = [
+    "com.docker.compose.project",
+    "com.docker.compose.service",
+    "com.docker.compose.oneoff",
+    "hub-core.run-once",
+  ]
+  docker_only = true
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  job_name        = "integrations/unix"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.stack.receiver]
+}
+
+prometheus.scrape "containers" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  job_name        = "integrations/cadvisor"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.stack.receiver]
+}
+
+// The SMART exporter (drive health), or nothing when it is off: env.sh writes the list.
+prometheus.scrape "smart" {
+  targets         = encoding.from_json(sys.env("SMART_TARGETS"))
+  job_name        = "integrations/smartctl"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.stack.receiver]
+}
+
+// The server's name is the instance, and the stack a label of its own.
+prometheus.relabel "stack" {
+  rule {
+    target_label = "instance"
+    replacement  = constants.hostname
+  }
+
+  rule {
+    target_label = "stack"
+    replacement  = sys.env("STACK_NAME")
+  }
+
+  forward_to = [otelcol.receiver.prometheus.metrics.receiver]
+}
+
+otelcol.receiver.prometheus "metrics" {
+  output {
+    metrics = [otelcol.processor.batch.out.input]
+  }
+}
+
+// ---- Logs ----
+
+// Every running container's output, stdout and stderr.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "30s"
+}
+
+discovery.relabel "logs" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.logs.rules
+  forward_to    = [otelcol.receiver.loki.logs.receiver]
+}
+
+otelcol.receiver.loki "logs" {
+  output {
+    logs = [otelcol.processor.transform.logs.input]
+  }
+}
+
+// Grafana Cloud makes service_name and service_namespace labels of each log line: the container and
+// the stack. The receiver gives each line a resource of its own, so this sets them per line.
+otelcol.processor.transform "logs" {
+  error_mode = "ignore"
+
+  log_statements {
+    context    = "log"
+    statements = [
+      `set(resource.attributes["service.name"], attributes["container"])`,
+      string.format(`set(resource.attributes["service.namespace"], %q)`, sys.env("STACK_NAME")),
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.batch.out.input]
+  }
+}
+
+// ---- Send ----
+
+otelcol.processor.batch "out" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    logs    = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+otelcol.auth.basic "grafana_cloud" {
+  username = sys.env("OTEL_USERNAME")
+  password = sys.env("OTEL_PASSWORD")
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = sys.env("OTEL_ENDPOINT")
+    auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+}
