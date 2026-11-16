@@ -27,7 +27,7 @@ share a number; the drawing's 95 can be drawn 18 times. The import also fills `s
 **The callout field.** Hub Core does not know which BOM Item field holds the number. **Exploded View Settings** has
 "BOM Item field that holds the callout number": a list of the BOM Item fields that hold text or a whole number (Data,
 Int, Small Text, Select), so a company's own custom field is among them. A company sets it in its own setup, for
-example to `dyaco_no`. Empty by default, and then no hotspot gets a line. Saving a field that is not in the list is
+example to `supplier_part_no`. Empty by default, and then no hotspot gets a line. Saving a field that is not in the list is
 refused.
 
 **Import from PDF.** A button on the form, when the Drawing (PDF) is attached and saved. It runs
