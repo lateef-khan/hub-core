@@ -9,8 +9,8 @@ function setup({ answer = 40, rows = {} } = {}) {
 		locals[cdt][cdn][field] = value;
 		return Promise.resolve();
 	});
+	const server = vi.fn(() => Promise.resolve(answer));
 	const frappe = {
-		xcall: vi.fn(() => Promise.resolve(answer)),
 		msgprint: vi.fn(),
 		model: { set_value },
 	};
@@ -22,6 +22,7 @@ function setup({ answer = 40, rows = {} } = {}) {
 			__: (text, args) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]),
 		},
 		frappe,
+		server,
 	});
 	const frm = { doc: { doctype: "Sales Order", name: "SO-1", items: Object.values(rows) }, set_query: vi.fn() };
 	return { ...loaded, frm, frappe: loaded.frappe, set_value, locals };
@@ -31,10 +32,10 @@ const ROW = { doctype: "Sales Order Item", name: "row-1", item_code: "BOLT", qui
 
 describe("the Quick Price of an order line", () => {
 	it("fills Rate with the price the server gives for the picked list", async () => {
-		const { form_handlers, frm, frappe, set_value } = setup({ answer: 40, rows: { "row-1": { ...ROW } } });
+		const { form_handlers, frm, server, set_value } = setup({ answer: 40, rows: { "row-1": { ...ROW } } });
 		const order_as_picked = JSON.stringify(frm.doc);
 		await form_handlers["Sales Order Item"].quick_price_list(frm, "Sales Order Item", "row-1");
-		expect(frappe.xcall).toHaveBeenCalledWith(METHOD, {
+		expect(server).toHaveBeenCalledWith(METHOD, {
 			doc: order_as_picked,
 			child_name: "row-1",
 			price_list: "Dealer",
@@ -58,15 +59,15 @@ describe("the Quick Price of an order line", () => {
 	});
 
 	it("asks nothing when the pick is cleared", async () => {
-		const { form_handlers, frm, frappe } = setup({ rows: { "row-1": { ...ROW, quick_price_list: "" } } });
+		const { form_handlers, frm, server } = setup({ rows: { "row-1": { ...ROW, quick_price_list: "" } } });
 		await form_handlers["Sales Order Item"].quick_price_list(frm, "Sales Order Item", "row-1");
-		expect(frappe.xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("is left to the person who picks a list before choosing an item", async () => {
-		const { form_handlers, frm, frappe } = setup({ rows: { "row-1": { ...ROW, item_code: "" } } });
+		const { form_handlers, frm, server } = setup({ rows: { "row-1": { ...ROW, item_code: "" } } });
 		await form_handlers["Sales Order Item"].quick_price_list(frm, "Sales Order Item", "row-1");
-		expect(frappe.xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("keeps the pick while Rate is the price it filled, and clears it when the person types another Rate", async () => {

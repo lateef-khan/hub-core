@@ -111,16 +111,16 @@ describe("picking a serial", () => {
 			"frappe.desk.search.search_link": () => found,
 			"hub_erp.service.registration.can_take_over_many": () => takeable,
 		};
-		const xcall = vi.fn((method, args) => Promise.resolve(method in answers ? answers[method](args) : { units }));
+		const server = vi.fn((method, args) => Promise.resolve(method in answers ? answers[method](args) : { units }));
 		const { hub_erp } = runDeskScript(["search/search_box.js", "serial_picker.js"], {
 			// Desk's `__` fills {0}, {1}...
 			globals: {
 				hub_erp: { service: { coverage_pill, register_serial: vi.fn() } },
 				__: (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]),
 			},
+			server,
 			frappe: {
 				ui: { Dialog },
-				xcall,
 				utils: { escape_html: (text) => String(text).replace(/</g, "&lt;") },
 			},
 		});
@@ -130,14 +130,14 @@ describe("picking a serial", () => {
 			for (const listener of listeners.input) listener();
 			await vi.advanceTimersByTimeAsync(300);
 		};
-		return { dialog, list, results, primary, typed, handlers, type, xcall, service: hub_erp.service };
+		return { dialog, list, results, primary, typed, handlers, type, server, service: hub_erp.service };
 	}
 
 	it("lists the units of the customer on the case with customer_summary.get", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn() };
-		const { xcall, list } = open({ frm });
+		const { server, list } = open({ frm });
 		await Promise.resolve();
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_summary.get", { customer: "Jane Alvarez" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.customer_summary.get", { customer: "Jane Alvarez" });
 		await vi.waitFor(() => expect(list.html).toHaveBeenCalled());
 	});
 
@@ -168,10 +168,10 @@ describe("picking a serial", () => {
 
 	it("searches every serial of Serial No by the typed text, not only the customer's", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn() };
-		const { type, typed, xcall, results } = open({ frm });
+		const { type, typed, server, results } = open({ frm });
 		typed.search = "T85-JA-0001";
 		await type();
-		expect(xcall).toHaveBeenCalledWith("frappe.desk.search.search_link", {
+		expect(server).toHaveBeenCalledWith("frappe.desk.search.search_link", {
 			doctype: "Serial No",
 			txt: "T85-JA-0001",
 			page_length: 10,
@@ -181,11 +181,11 @@ describe("picking a serial", () => {
 
 	it("asks the link search once for what is typed, as the serial typed comes first when there is one", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { type, typed, primary, xcall, results } = open({ frm });
+		const { type, typed, primary, server, results } = open({ frm });
 		typed.search = "t85-ja-0001";
 		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
-		expect(xcall.mock.calls.filter(([method]) => method === "frappe.desk.search.search_link")).toHaveLength(1);
+		expect(server.mock.calls.filter(([method]) => method === "frappe.desk.search.search_link")).toHaveLength(1);
 		expect(results.html.mock.calls.at(-1)[0]).toContain('data-serial="T85-JA-0001"');
 	});
 
@@ -228,11 +228,11 @@ describe("picking a serial", () => {
 
 	it("asks the server once which rows found can be taken over, and gives only those a Register button", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { type, typed, results, xcall } = open({ frm, takeable: ["T85-JA-0001"] });
+		const { type, typed, results, server } = open({ frm, takeable: ["T85-JA-0001"] });
 		typed.search = "T85-JA-00";
 		await type();
 		await vi.waitFor(() => expect(results.html.mock.calls.at(-1)[0]).toContain('data-register="1"'));
-		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toEqual([
+		expect(server.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toEqual([
 			["hub_erp.service.registration.can_take_over_many", { serial_nos: ["T85-JA-0001", "T85-JA-0010"] }],
 		]);
 		const html = results.html.mock.calls.at(-1)[0];
@@ -252,21 +252,21 @@ describe("picking a serial", () => {
 
 	it("does not ask the server when the search finds nothing", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { type, typed, primary, xcall } = open({ frm, found: [] });
+		const { type, typed, primary, server } = open({ frm, found: [] });
 		typed.search = "T85-KW-0777";
 		await type();
 		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(true));
-		expect(xcall.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toHaveLength(0);
+		expect(server.mock.calls.filter(([method]) => method === "hub_erp.service.registration.can_take_over_many")).toHaveLength(0);
 	});
 
 	it("drops the answer of an older search when a newer one has been typed", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
-		const { type, typed, results, xcall } = open({ frm });
+		const { type, typed, results, server } = open({ frm });
 		let release;
 		const held = new Promise((resolve) => (release = resolve));
-		const answer = xcall.getMockImplementation();
+		const answer = server.getMockImplementation();
 		let asked = 0;
-		xcall.mockImplementation((method, args) =>
+		server.mockImplementation((method, args) =>
 			method === "hub_erp.service.registration.can_take_over_many" && ++asked === 1 ? held : answer(method, args)
 		);
 
@@ -285,8 +285,8 @@ describe("picking a serial", () => {
 	it("shows only the answer to the newest text when an older answer comes back last", async () => {
 		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
 		const answers = {};
-		const { type, typed, results, xcall } = open({ frm });
-		xcall.mockImplementation((method, args) =>
+		const { type, typed, results, server } = open({ frm });
+		server.mockImplementation((method, args) =>
 			method === "frappe.desk.search.search_link"
 				? new Promise((resolve) => (answers[args.txt] = resolve))
 				: Promise.resolve(method === "hub_erp.service.registration.can_take_over_many" ? [] : { units: [] })

@@ -11,15 +11,13 @@ frappe.ui.form.on("Supplier Group", {
 				frappe.msgprint(__("Save the group first. The job reads the saved group."));
 				return;
 			}
-			frappe.call({
-				method: "hub_erp.ordering.job.enqueue_make_drafts",
-				args: { group: frm.doc.name },
-				callback: () =>
-					frappe.show_alert({
-						message: __("Making the draft purchase orders. You get a message when it is done."),
-						indicator: "blue",
-					}),
-			});
+			// The job makes Purchase Orders later; Frappe's change messages clear what is kept of them then.
+			hub_erp.data.act("hub_erp.ordering.job.enqueue_make_drafts", { group: frm.doc.name }, { clears: [] }).then(() =>
+				frappe.show_alert({
+					message: __("Making the draft purchase orders. You get a message when it is done."),
+					indicator: "blue",
+				})
+			);
 		});
 	},
 });

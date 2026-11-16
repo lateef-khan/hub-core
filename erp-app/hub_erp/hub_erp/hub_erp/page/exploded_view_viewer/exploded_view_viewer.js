@@ -51,14 +51,14 @@ function open_view(state, name, callout) {
 		state.viewer.destroy();
 		state.viewer = null;
 	}
-	Promise.all([frappe.xcall(`${API}.get_view`, { name }), state.bundle]).then(
+	Promise.all([hub_erp.data.read("Exploded View", `${API}.get_view`, { name }), state.bundle]).then(
 		([view]) => {
 			if (token !== state.token) return;
 			state.page.set_title(view.title || name);
 			state.viewer = hub_erp.exploded_view.mount(state.host, {
 				view,
 				callout,
-				partInfo: (item_codes) => frappe.xcall(`${API}.get_part_info`, { item_codes }),
+				partInfo: (item_codes) => hub_erp.data.read("Item", `${API}.get_part_info`, { item_codes }),
 				translate: __,
 				locale: frappe.boot.lang,
 			});

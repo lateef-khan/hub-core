@@ -17,14 +17,11 @@
 	const MIN_LENGTH = 4;
 
 	hub_erp.scan_to_open.open = function (text) {
-		return frappe.call({
-			method: "hub_erp.shipping.scan.open_by_scan",
-			args: { text },
-			// A dialog would need a click; a wrong scan shows a message that goes away.
-			silent: true,
-			callback: (r) => frappe.set_route(...r.message),
-			error: (r) => frappe.show_alert({ message: refusal(r), indicator: "red" }),
-		});
+		// A dialog would need a click; a wrong scan shows a message that goes away.
+		return hub_erp.data.read("hub:scan", "hub_erp.shipping.scan.open_by_scan", { text }, { silent: true }).then(
+			(route) => frappe.set_route(...route),
+			(error) => frappe.show_alert({ message: refusal(error?.answer), indicator: "red" })
+		);
 	};
 
 	// The message `frappe.throw` sent, or the usual one when the answer has none (no connection, a server error).

@@ -49,6 +49,60 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
   its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
   Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
 
+## Getting data
+
+Every Hub Core screen asks the server through one module, `hub_erp/public/js/data/`: the Desk form and list scripts, the Desk
+pages, the Item Explorer and Contractor Explorer grids, the shop's scripts and the frappe-ui pages. A page has one TanStack Query
+store (`QueryClient`), shared by every tool on it, so two tools that read the same thing make one call and show one answer.
+
+| Where | How it gets the module |
+| --- | --- |
+| A classic script (`doctype_js`, a list script, a Desk page's script, a shop script) | `hub_erp.data` (`hub_data.bundle.js`, which `app_include_js` and `web_include_js` load before every other Hub Core script) |
+| A Desk bundle (`*.bundle.js`) or a frappe-ui page | `import { read, act, call } from ".../public/js/data/index.js"`. Each bundle gets its own copy of the code, but the store is kept on the page (`globalThis`), so all copies share it |
+| A Vue app (`VueQueryPlugin`) | `app.use(VueQueryPlugin, { queryClient: vueClient() })` (`data/vue.js`) |
+| A frappe-ui page | `host.call` (`src/shared/host.js`): the Desk script that mounts the page gives it a `call` of the module; a website page's `page_options.js` uses `data/call.js` |
+
+- **Read.** `read(first, method, args, options)` runs a whitelisted method that changes nothing and keeps its answer under the key
+  `[first, method, args]`. Two reads of one key at once make one call. A Vue component uses `useQuery(readOptions(...))`, or
+  `useQuery` with its own `queryFn` that calls `call(method, args, { signal })`. `options` may hold `staleTime` (how long the answer
+  is trusted without a new call), and what `call` takes.
+- **Act.** `act(method, args, { clears })` runs a method that changes data. `clears` is required: the DocTypes the call may change
+  (`[]` when it changes nothing kept). After the call succeeds, the kept answers of each of these DocTypes are marked old, and those on
+  screen are read again. A refusal clears nothing.
+- **Call.** `call(method, args, options)` is the one door both use. Use it only for a call whose answer is not kept and that changes
+  nothing kept, such as a draft that is not saved yet (`make_*`). `options`: `signal` (an `AbortSignal`: the call stops and the promise
+  rejects with the signal's reason), `silent` (no Frappe dialog: a refusal only rejects), `type: "GET"` (a method that allows only
+  GET), and Desk's `btn`, `freeze` and `freeze_message`. A refusal rejects with a `CallError`: `answer` is Frappe's answer, `exc_type`
+  its exception, and `serverReason(error)` the server's sentence, for a screen that says it in place.
+- **How the call goes.** On a Desk page, a call goes through Desk's own `frappe.call`, so a refusal opens Frappe's dialog, `freeze`
+  and `btn` work, and an ended session goes to the login. On a website page, and for a `silent` call anywhere, it goes through `fetch`
+  as JSON with the page's CSRF token. The website's `frappe.call` has no handler for HTTP 400, 401 or 500, so such a call would never
+  end. Desk's opens a dialog for a refusal even when it is told to be silent. A website call that is not `silent` shows the server's
+  messages in Frappe's "Message" dialog.
+- **Key names.** The first part of a key is the DocType the answer is about (`"Item"`), so a change to that DocType clears it. An answer
+  that is about no one DocType has a fixed name that starts with `hub:` (`"hub:external-apps"`, `"hub:scan"`): lowercase letters,
+  digits, `_`, `.` and `-`. `keyOf` makes every key and throws for any other first part, so a page's name (`"item-explorer"`) is
+  refused. Pick the DocType whose change makes the answer wrong; a form's script uses `frm.doctype`. A grid's own keys are made with
+  `keyOf` too (`item_explorer/query_keys.js`, `contractor_explorer/grid_keys.js`).
+- **Defaults** (`data/store.js`). `staleTime` is 0: a read asks the server again each time, unless it names a longer `staleTime` (the
+  Explorer grids trust a page for 5 minutes). An answer that no screen shows is dropped after 5 minutes (`gcTime`). There is no read
+  again on the return to the browser tab (`refetchOnWindowFocus: false`): `act` and Frappe's change messages already clear what
+  changed, and a read again on each return would ask the server for every grid page on screen. There is no retry: Desk's call
+  already showed the refusal, and a retry would show it again.
+- **Clearing.** After the commit of each save, insert and delete, Frappe sends `list_update` to the DocType's room (as for its own
+  list view). The first kept answer about a DocType joins that room (`frappe.realtime.doctype_subscribe`, `data/changes.js`). A
+  `list_update` marks the DocType's kept answers old 1 second later (one clear for a burst of saves, such as a submit and its lines),
+  and those on screen are read again. A message for a DocType with nothing kept clears nothing. The page never leaves a room,
+  because Frappe's own list of the same DocType may still need it. Frappe sends nothing for `frappe.db.set_value`, raw SQL, an
+  import, a patch or a migrate, and nothing while the socket is down; a website page has no socket. For these, the short keep time is
+  the backstop. A change that Hub Core makes outside `act` (a Desk form's own save) can call `clear(doctype)`.
+- **The lint rule.** `npm run lint` in `erp-app/hub_erp` (`lint/data_calls.mjs`; CI and `scripts/pipeline-lint.sh` run it) fails on
+  `new QueryClient` and on a direct call (`frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, `fetch(`) in Hub Core's
+  front-end code (`hub_erp/` and `frontend/src/`). It does not read the module itself, tests (they may fake the module), the
+  libraries in `public/js/lib/` or the built pages. A call with a real reason to stay direct has a comment with
+  `data-call-ok: <reason>` on its line, or on a comment line just above it. Today two do: the file upload of Field Service (a form,
+  not JSON), and the shop's wrap of the Webshop app's own `frappe.call`.
+
 ## The shared list (a list that loads more as the user scrolls)
 
 One list is used by both builds: `hub_erp/public/js/virtual_list/VirtualList.vue`. It is under `public/js` and not in `frontend/` because

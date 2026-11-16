@@ -11,14 +11,13 @@ frappe.ui.form.on("Shop Catalog Settings", {
 				frappe.msgprint(__("Save the settings first. The job reads the saved settings."));
 				return;
 			}
-			frappe.call({
-				method: "hub_erp.shop.catalog_rule.enqueue_publish_now",
-				callback: () =>
-					frappe.show_alert({
-						message: __("Publishing the catalog. You get a message when it is done."),
-						indicator: "blue",
-					}),
-			});
+			// The job changes Items later; Frappe's change messages clear what is kept of them then.
+			hub_erp.data.act("hub_erp.shop.catalog_rule.enqueue_publish_now", {}, { clears: [] }).then(() =>
+				frappe.show_alert({
+					message: __("Publishing the catalog. You get a message when it is done."),
+					indicator: "blue",
+				})
+			);
 		}).addClass("btn-primary");
 	},
 });

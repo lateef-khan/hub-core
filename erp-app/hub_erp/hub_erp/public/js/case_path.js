@@ -76,8 +76,8 @@ hub_erp.service.show_case_path = function (frm) {
 	frm.layout.wrapper.find(".hub-case-path-holder").remove();
 	if (frm.is_new()) return Promise.resolve();
 	const name = frm.doc.name;
-	return frappe
-		.xcall("hub_erp.service.case_path.case_path", { doctype: frm.doctype, name })
+	return hub_erp.data
+		.read(frm.doctype, "hub_erp.service.case_path.case_path", { doctype: frm.doctype, name })
 		.then((path) => {
 			if (!path || frm.doc.name !== name) return;
 			hub_erp.service.place_section(frm, "hub-case-path-holder", __("Case path"), hub_erp.service.case_path_html(path));

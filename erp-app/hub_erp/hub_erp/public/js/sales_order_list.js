@@ -7,6 +7,8 @@
 // Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
+	// What the shipping buttons change: the orders and the notes (pick sheets) made for them.
+	const SHIPPING_CHANGES = ["Sales Order", "Delivery Note"];
 	const erpnext_onload = settings.onload;
 	const COLORS = {
 		"On hold": "red",
@@ -56,14 +58,13 @@
 	function print_pick_sheets(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
-		frappe
-			.call({
-				method: "hub_erp.shipping.actions.make_pick_sheets",
-				args: { orders, point: tab_point(listview) },
-				freeze: true,
-				freeze_message: __("Making pick sheets..."),
-			})
-			.then(({ message }) => {
+		hub_erp.data
+			.act(
+				"hub_erp.shipping.actions.make_pick_sheets",
+				{ orders, point: tab_point(listview) },
+				{ clears: SHIPPING_CHANGES, freeze: true, freeze_message: __("Making pick sheets...") }
+			)
+			.then((message) => {
 				listview.refresh();
 				const notes = message.delivery_notes;
 				const lines = [
@@ -89,14 +90,13 @@
 	function reserve_stock(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
-		frappe
-			.call({
-				method: "hub_erp.shipping.actions.reserve_stock",
-				args: { orders, point: tab_point(listview) },
-				freeze: true,
-				freeze_message: __("Reserving stock..."),
-			})
-			.then(({ message }) => {
+		hub_erp.data
+			.act(
+				"hub_erp.shipping.actions.reserve_stock",
+				{ orders, point: tab_point(listview) },
+				{ clears: SHIPPING_CHANGES, freeze: true, freeze_message: __("Reserving stock...") }
+			)
+			.then((message) => {
 				listview.refresh();
 				const ready = message.reserved.filter((row) => row.stage === "Ready").length;
 				const lines = [
@@ -113,14 +113,13 @@
 	function hand_over(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
-		frappe
-			.call({
-				method: "hub_erp.shipping.actions.hand_over",
-				args: { orders, point: tab_point(listview) },
-				freeze: true,
-				freeze_message: __("Handing over..."),
-			})
-			.then(({ message }) => {
+		hub_erp.data
+			.act(
+				"hub_erp.shipping.actions.hand_over",
+				{ orders, point: tab_point(listview) },
+				{ clears: SHIPPING_CHANGES, freeze: true, freeze_message: __("Handing over...") }
+			)
+			.then((message) => {
 				listview.refresh();
 				const lines = [
 					__("{0} orders handed over.", [new Set(message.handed_over.map((row) => row.order)).size]),

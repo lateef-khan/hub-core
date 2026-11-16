@@ -20,7 +20,8 @@
 	const WISHLIST = "webshop.webshop.doctype.wishlist.wishlist.";
 	const params = () => frappe.utils.get_query_params();
 	const escape = (text) => frappe.utils.escape_html(String(text ?? ""));
-	const server = (method, args, prefix = API) => frappe.call({ method: prefix + method, args }).then((r) => r.message);
+	// Every call of this file reads the shop's parts: `hub_erp.data` (hub_data.bundle.js) loads before it.
+	const server = (method, args, prefix = API) => hub_erp.data.read("Item", prefix + method, args);
 	const picked_in_address = () => {
 		try {
 			const finished_goods = JSON.parse(params().field_filters || "{}").finished_good || [];
@@ -152,8 +153,9 @@
 		};
 
 		// The listing call also answers `total_count`; the scrolling list shows it as "16,033 parts" over the list.
+		// data-call-ok: this wraps the calls Webshop's own scripts make; Hub Core's own calls go through hub_erp.data.
 		const call = frappe.call;
-		frappe.call = function (opts) {
+		frappe.call = function (opts) { // data-call-ok: the same wrapper
 			// A part added to the cart or the wish list stays so in the list when its row is drawn again.
 			if (opts?.callback && (opts.method === CART || String(opts.method).startsWith(WISHLIST))) {
 				const original = opts.callback;
@@ -263,10 +265,8 @@
 		return hub_erp.shop.grid.mount(product_view.products_section.find("#products-grid-area")[0], {
 			first: { items, start: cint(params().start || 0), pageLength: page_length, total: product_view.total_count ?? null },
 			fetchPage: (start) =>
-				frappe
-					.call({ method: LISTING, args: { query_args: { ...product_view.get_query_filters(), start, from_filters: false } } })
-					.then((r) => {
-						const message = r?.message;
+				server(LISTING, { query_args: { ...product_view.get_query_filters(), start, from_filters: false } }, "")
+					.then((message) => {
 						if (!message || message.exc) throw new Error("The listing call failed");
 						return { items: message.items || [], total: message.total_count ?? null };
 					}),

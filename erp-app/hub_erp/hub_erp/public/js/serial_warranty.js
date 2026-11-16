@@ -9,7 +9,7 @@ hub_erp.service.ask_warranty_action = function (frm, { title, primary_label, fie
 		fields: [...fields, { fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 }],
 		primary_action_label: primary_label,
 		primary_action(values) {
-			frappe.xcall(method, { serial_no: frm.doc.name, ...values }).then(() => {
+			hub_erp.data.act(method, { serial_no: frm.doc.name, ...values }, { clears: ["Serial No", "Warranty Coverage"] }).then(() => {
 				dialog.hide();
 				frm.reload_doc();
 			});

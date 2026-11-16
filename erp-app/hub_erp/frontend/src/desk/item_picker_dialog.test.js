@@ -3,6 +3,8 @@
 // opened in a small fake of Desk's Dialog. Tested here because the bundle needs this package's Vue (see item_explorer_grid.test.js).
 import { expect, it, vi } from "vitest";
 
+import { deskCalls } from "../shared/test-support.js";
+
 // Desk's `__` (frappe/public/js/frappe/translate.js): a row with a context is found as `text:context`, and a text with no
 // translation stays as it is. `rows` are the rows of the apps' translations files for the user's language.
 function translator(rows) {
@@ -39,7 +41,7 @@ it("labels the picker's BOM box from the translation row with the context Item E
 		utils: { escape_html: (text) => text },
 		model: { user_settings: { get: () => new Promise(() => {}) } },
 		// The server's answers never come: this test reads the dialog as it opens.
-		xcall: () => new Promise(() => {}),
+		...deskCalls(() => new Promise(() => {})),
 	};
 	await import("../../../hub_erp/public/js/item_explorer.bundle.js");
 

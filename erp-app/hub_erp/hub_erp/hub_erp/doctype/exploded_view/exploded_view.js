@@ -69,12 +69,9 @@ function import_from_pdf(frm) {
 		? __("The {0} checked callouts stay. The other callouts are replaced.", [checked])
 		: __("Callouts already on the drawing are replaced.");
 	frappe.confirm(`${__("Read the PDF and make the drawing and its callouts?")} ${keep}`, () => {
-		frappe.call({
-			method: "hub_erp.exploded_view.job.import_from_pdf",
-			args: { name: frm.doc.name },
-			freeze: true,
-			callback: () => frm.reload_doc(),
-		});
+		hub_erp.data
+			.act("hub_erp.exploded_view.job.import_from_pdf", { name: frm.doc.name }, { clears: ["Exploded View"], freeze: true })
+			.then(() => frm.reload_doc());
 	});
 }
 
@@ -89,15 +86,11 @@ function read_view(frm) {
 	const name = frm.doc.name;
 	const token = (frm.ev_token = (frm.ev_token || 0) + 1);
 	if ((frm.doc.hotspots || []).length === 0 && !editor_is_ready(frm)) return unmount_editor(frm);
-	frappe.call({
-		method: `${API}.get_view`,
-		args: { name },
-		callback: ({ message }) => {
-			if (!message || token !== frm.ev_token || frm.doc.name !== name) return;
-			frm.ev_view = message;
-			mark_unmatched(frm, message);
-			frm.ev_bundle.then(() => token === frm.ev_token && show_editor(frm, message));
-		},
+	hub_erp.data.read("Exploded View", `${API}.get_view`, { name }).then((view) => {
+		if (!view || token !== frm.ev_token || frm.doc.name !== name) return;
+		frm.ev_view = view;
+		mark_unmatched(frm, view);
+		frm.ev_bundle.then(() => token === frm.ev_token && show_editor(frm, view));
 	});
 }
 

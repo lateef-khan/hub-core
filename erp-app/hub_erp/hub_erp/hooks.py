@@ -578,6 +578,8 @@ override_doctype_class = {
 }
 web_include_js = [
 	"/shop_script_messages.js",
+	# The one door to the server (docs/frappe-ui-pages.md, "Getting data"), before the scripts that ask the server.
+	"hub_data.bundle.js",
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
@@ -666,6 +668,9 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
 app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
+	# The one door to the server and the one store of kept answers (docs/frappe-ui-pages.md, "Getting data"), before every
+	# script that asks the server.
+	"hub_data.bundle.js",
 	# The one search box of the Desk (docs/search.md), before the scripts that use it.
 	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/sign_out_fan_out.js",

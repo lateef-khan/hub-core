@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // A stand-in for Desk's dialog: it keeps the fields and the primary action it was made with.
-function load(xcall = vi.fn().mockResolvedValue({})) {
+function load(server = vi.fn().mockResolvedValue({})) {
 	const dialogs = [];
 	class Dialog {
 		constructor(options) {
@@ -12,8 +12,8 @@ function load(xcall = vi.fn().mockResolvedValue({})) {
 			dialogs.push(this);
 		}
 	}
-	const { hub_erp } = runDeskScript("solve_remotely.js", { frappe: { xcall, ui: { Dialog } } });
-	return { service: hub_erp.service, dialogs, xcall };
+	const { hub_erp } = runDeskScript("solve_remotely.js", { server, frappe: { ui: { Dialog } } });
+	return { service: hub_erp.service, dialogs, server };
 }
 
 const form = (dirty = false) => ({
@@ -37,11 +37,11 @@ describe("Solved remotely", () => {
 	});
 
 	it("closes the case with the answers, then reloads the form", async () => {
-		const { service, dialogs, xcall } = load();
+		const { service, dialogs, server } = load();
 		const frm = form();
 		await service.solve_remotely(frm);
 		await dialogs[0].primary_action({ resolution_type: "Reset or setting", resolution: "Reset the console." });
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.solve_remotely.solve", {
+		expect(server).toHaveBeenCalledWith("hub_erp.service.solve_remotely.solve", {
 			issue: "ISS-1",
 			resolution: "Reset the console.",
 			resolution_type: "Reset or setting",

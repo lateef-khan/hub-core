@@ -49,3 +49,18 @@ export async function mountWith(component, host, props = {}, plugins = []) {
 	await flushPromises();
 	return wrapper;
 }
+
+// Desk's `frappe.call` as far as the one door to the server (hub_erp/public/js/data/call.js) uses it, for a test that mounts a
+// Desk bundle: spread it into `window.frappe`. `server(method, args)` answers each call (a value or a promise); a rejection is a
+// refusal.
+export function deskCalls(server) {
+	return {
+		request: { call: () => {} },
+		call: ({ method, args, callback, error }) => {
+			Promise.resolve()
+				.then(() => server(method, args))
+				.then((message) => callback({ message }), error);
+			return { fail: () => {}, abort: () => {} };
+		},
+	};
+}

@@ -138,7 +138,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	// Desk loads a DocType's user settings with the DocType; a page's are read here.
 	const settings = frappe.model.user_settings.get(SETTINGS);
 	state.ready = Promise.all([
-		frappe.xcall(`${API}.get_columns`),
+		hub_erp.data.read("Item", `${API}.get_columns`),
 		settings,
 		frappe.require("item_explorer.bundle.js"),
 		item_meta,
@@ -193,7 +193,7 @@ function sync_drawings(state, again = false) {
 	state.drawings = [];
 	close_drawing(state);
 	if (!bom) return show_drawings(state, []);
-	frappe.xcall(`${DRAWING_API}.drawings_for_bom`, { bom }).then(
+	hub_erp.data.read("Exploded View", `${DRAWING_API}.drawings_for_bom`, { bom }).then(
 		(found) => token === state.drawingToken && show_drawings(state, found),
 		() => token === state.drawingToken && show_drawings(state, [])
 	);
@@ -296,7 +296,7 @@ function open_drawing(state, name) {
 	}
 	render_drawing_control(state);
 	Promise.all([
-		frappe.xcall(`${DRAWING_API}.get_view`, { name }),
+		hub_erp.data.read("Exploded View", `${DRAWING_API}.get_view`, { name }),
 		frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"]),
 		state.ready,
 	]).then(
@@ -307,7 +307,7 @@ function open_drawing(state, name) {
 				view,
 				onClose: () => close_drawing(state),
 				mountViewer: hub_erp.exploded_view.mount,
-				partInfo: (item_codes) => frappe.xcall(`${DRAWING_API}.get_part_info`, { item_codes }),
+				partInfo: (item_codes) => hub_erp.data.read("Item", `${DRAWING_API}.get_part_info`, { item_codes }),
 				translate: __,
 				locale: frappe.boot.lang,
 			});
@@ -323,7 +323,9 @@ function remember_bom_item(state) {
 		state.bomItem = "";
 		return Promise.resolve();
 	}
-	return frappe.db.get_value("BOM", bom, "item").then((r) => (state.bomItem = r.message?.item || ""));
+	return hub_erp.data
+		.read("BOM", "frappe.client.get_value", { doctype: "BOM", filters: bom, fieldname: "item" }, { type: "GET" })
+		.then((found) => (state.bomItem = found?.item || ""));
 }
 
 // A BOM to compare with belongs to the BOM it was chosen beside, so a new BOM brings its own previous version.
@@ -337,7 +339,7 @@ function bom_changed(wrapper) {
 		return;
 	}
 	// The Compare with list (and its check of the value) holds only BOMs of the item, so it must be the new item first.
-	Promise.all([frappe.xcall(`${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) =>
+	Promise.all([hub_erp.data.read("BOM", `${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) =>
 		set_compare_with(state, previous)
 	);
 }
@@ -349,7 +351,7 @@ function compare_with_previous(wrapper) {
 		frappe.msgprint(__("Choose a BOM first."));
 		return;
 	}
-	Promise.all([frappe.xcall(`${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) => {
+	Promise.all([hub_erp.data.read("BOM", `${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) => {
 		if (!previous) {
 			frappe.msgprint(__("{0} is the first version of its item: there is no earlier BOM to compare it with.", [bom]));
 		}

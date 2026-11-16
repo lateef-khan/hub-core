@@ -26,7 +26,7 @@ frappe.pages["contractor-explorer"].on_page_load = function (wrapper) {
 	const host = $('<div class="contractor-explorer hub-page"></div>').appendTo(page.main).get(0);
 	state.ready = frappe.require("contractor_explorer.bundle.js").then(() => {
 		for (const field of hub_erp.contractor_explorer.filterFields(changed)) page.add_field(field);
-		return frappe.xcall(`${API}.get_columns`).then((columns) => {
+		return hub_erp.data.read("Supplier", `${API}.get_columns`).then((columns) => {
 			state.grid = hub_erp.contractor_explorer.mount(host, { columns, filters: read(), refreshButton: page.btn_secondary.get(0) });
 		});
 	});

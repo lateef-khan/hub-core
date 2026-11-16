@@ -20,8 +20,8 @@ hub_erp.service.solve_remotely = function (frm) {
 			],
 			primary_action_label: __("Close case"),
 			primary_action: ({ resolution_type, resolution }) =>
-				frappe
-					.xcall("hub_erp.service.solve_remotely.solve", { issue: frm.doc.name, resolution, resolution_type })
+				hub_erp.data
+					.act("hub_erp.service.solve_remotely.solve", { issue: frm.doc.name, resolution, resolution_type }, { clears: ["Issue"] })
 					.then(() => {
 						dialog.hide();
 						frm.reload_doc();

@@ -17,11 +17,11 @@ frappe.ui.form.on("Supplier Quotation", {
 // The check works on the saved quotation, so a change not yet saved is saved first (the save checks it too).
 function check_again(frm) {
 	if (frm.is_dirty()) return frm.save();
-	return frappe.call({
-		method: "hub_erp.supplier_pi.quotation.check_again",
-		args: { supplier_quotation: frm.doc.name },
-		freeze: true,
-		freeze_message: __("Checking..."),
-		callback: () => frm.reload_doc(),
-	});
+	return hub_erp.data
+		.act(
+			"hub_erp.supplier_pi.quotation.check_again",
+			{ supplier_quotation: frm.doc.name },
+			{ clears: ["Supplier Quotation"], freeze: true, freeze_message: __("Checking...") }
+		)
+		.then(() => frm.reload_doc());
 }

@@ -3,17 +3,17 @@
 // mounts, and that Book visit on a visit (Task) mounts in a dialog to pick the contractor (`pick`). Both use the same
 // filter controls (`filterFields`). The grid's parts are the Item Explorer's (explorer_grid/).
 import { createApp, reactive, watch } from "vue";
-import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { VueQueryPlugin } from "@tanstack/vue-query";
+import { keyOf, read as readData } from "./data/index.js";
+import { vueClient } from "./data/vue.js";
 import "./explorer_grid/grid.css";
 import { showBusy } from "./explorer_grid/busy_button.js";
 import ContractorExplorer from "./contractor_explorer/ContractorExplorer.vue";
-import { toColumns } from "./contractor_explorer/grid_keys.js";
+import { FIND_METHOD, toColumns } from "./contractor_explorer/grid_keys.js";
 import { pageSizeFor } from "./explorer_grid/paging.js";
 import { SHEET_START_PX } from "./explorer_grid/picks.js";
 
 const API = "hub_erp.service.contractors.api";
-// Rows are kept for this long after the grid stops showing them, so going back to filters seen before costs no call.
-const KEEP_MS = 30 * 60 * 1000;
 // The columns the dialog shows: what the person who books needs to choose. The page shows them all.
 const DIALOG_COLUMNS = new Set(["supplier_name", "preferred", "serves_area", "distance", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"]);
 // The labor pricings of a Supplier (`service/contractors/pricing.py`).
@@ -96,9 +96,8 @@ function mount(host, options) {
 		sheetOpen: false,
 		sheetHeight: SHEET_START_PX,
 	});
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },
-	});
+	// The page's one store (data/store.js): the grid's rows are kept with every other answer of the page.
+	const queryClient = vueClient();
 	const app = createApp(ContractorExplorer, { store, columns: toColumns(options.columns), pickable: !!options.pickable });
 	app.use(VueQueryPlugin, { queryClient });
 	app.mount(host);
@@ -107,7 +106,7 @@ function mount(host, options) {
 		store,
 		// The picked contractor's row, or undefined.
 		picked: () => [...store.picks.values()][0],
-		refresh: () => queryClient.resetQueries({ queryKey: ["contractor-explorer"] }),
+		refresh: () => queryClient.resetQueries({ queryKey: keyOf("Supplier", FIND_METHOD) }),
 		destroy: () => {
 			stopSpinning();
 			app.unmount();
@@ -161,7 +160,7 @@ function pick({ title, filters, onPick, onNone }) {
 	dialog.onhide = () => grid?.destroy();
 	dialog.set_values(filters || {}).then(() => {
 		dialog.show();
-		frappe.xcall(`${API}.get_columns`).then((columns) => {
+		readData("Supplier", `${API}.get_columns`).then((columns) => {
 			const host = $("<div></div>").appendTo(dialog.fields_dict.grid.$wrapper).get(0);
 			grid = mount(host, {
 				columns: columns.filter((column) => DIALOG_COLUMNS.has(column.fieldname)),

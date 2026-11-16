@@ -4,13 +4,14 @@ import { runDeskScript } from "./desk_script.js";
 // Desk's `__` fills {0}, {1}...
 const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]);
 
-// The billing summary (hub_erp.service.billing) never answers here, so only the visit button is added.
-function refreshed(doc, frappe = {}) {
+// The billing summary (hub_erp.service.billing) never answers here unless a test gives `server`, so only the visit button is added.
+function refreshed(doc, { server = vi.fn(() => new Promise(() => {})), ...frappe } = {}) {
 	const add_custom_button = vi.fn();
 	const service = { show_coverage: vi.fn().mockResolvedValue(undefined), show_case_path: vi.fn() };
 	const { form_handlers } = runDeskScript("warranty_claim.js", {
 		globals: { __: fill, hub_erp: { service } },
-		frappe: { xcall: vi.fn(() => new Promise(() => {})), ...frappe },
+		server,
+		frappe,
 	});
 	const frm = {
 		doc,
@@ -64,7 +65,8 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 		const service = { show_coverage: vi.fn().mockResolvedValue(undefined), show_case_path: vi.fn() };
 		const { form_handlers } = runDeskScript("warranty_claim.js", {
 			globals: { __: fill, hub_erp: { service, item_explorer: { pick, add_to_table } } },
-			frappe: { xcall: vi.fn(() => new Promise(() => {})), require: vi.fn().mockResolvedValue(), msgprint: vi.fn() },
+			server: vi.fn(() => new Promise(() => {})),
+			frappe: { require: vi.fn().mockResolvedValue(), msgprint: vi.fn() },
 		});
 		const button = vi.fn();
 		const frm = {
@@ -103,20 +105,21 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 describe("a row of the Items table whose Item is set", () => {
 	function itemSet(item_code, covered) {
 		const set_value = vi.fn();
-		const xcall = vi.fn().mockResolvedValue(covered);
+		const server = vi.fn().mockResolvedValue(covered);
 		const { form_handlers } = runDeskScript("warranty_claim.js", {
 			globals: { hub_erp: { service: {} }, locals: { "Warranty Claim Part": { "row-1": { item_code } } } },
-			frappe: { model: { set_value }, xcall },
+			server,
+			frappe: { model: { set_value } },
 		});
 		const frm = { doc: { serial_no: "SN-123", complaint_date: "2026-10-30" } };
 		const done = form_handlers["Warranty Claim Part"].item_code(frm, "Warranty Claim Part", "row-1");
-		return { done, set_value, xcall };
+		return { done, set_value, server };
 	}
 
 	it("starts Covered as the unit's coverage on the Issue Date covers that Item", async () => {
-		const { done, set_value, xcall } = itemSet("P-MOTOR", 1);
+		const { done, set_value, server } = itemSet("P-MOTOR", 1);
 		await done;
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.warranty_gate.line_covered", {
+		expect(server).toHaveBeenCalledWith("hub_erp.service.warranty_gate.line_covered", {
 			serial_no: "SN-123",
 			item_code: "P-MOTOR",
 			on_date: "2026-10-30",
@@ -125,7 +128,7 @@ describe("a row of the Items table whose Item is set", () => {
 	});
 
 	it("asks nothing when the Item is cleared", () => {
-		expect(itemSet("", 0).xcall).not.toHaveBeenCalled();
+		expect(itemSet("", 0).server).not.toHaveBeenCalled();
 	});
 });
 
@@ -133,7 +136,7 @@ describe("the billing buttons of a Warranty Claim", () => {
 	const flush = () => new Promise((resolve) => setTimeout(resolve));
 	const SUMMARY = { to_order: 2, can_invoice: true, to_receive: 0, to_send_out: 0, currency: "USD" };
 	const buttonsOf = async (summary) => {
-		const frm = refreshed({ name: "WC-1", status: "Open" }, { xcall: vi.fn().mockResolvedValue(summary) });
+		const frm = refreshed({ name: "WC-1", status: "Open" }, { server: vi.fn().mockResolvedValue(summary) });
 		await flush();
 		return frm.add_custom_button.mock.calls.map(([label, , group]) => [label, group]);
 	};

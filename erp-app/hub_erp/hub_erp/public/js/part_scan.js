@@ -32,19 +32,11 @@
 	frappe.provide("hub_erp.part_scan");
 
 	// The server's method `method`, with no dialog to close: a refusal shows as a red message that goes away by itself
-	// (scanning is done with no mouse) and rejects.
+	// (scanning is done with no mouse) and rejects. Each method writes a scan on the note or the pick sheet.
 	hub_erp.part_scan.call = function (method, args) {
-		return new Promise((resolve, reject) => {
-			frappe.call({
-				method,
-				args,
-				silent: true,
-				callback: (r) => resolve(r.message),
-				error: (r) => {
-					frappe.show_alert({ message: refusal(r), indicator: "red" });
-					reject();
-				},
-			});
+		return hub_erp.data.act(method, args, { clears: ["Delivery Note", "Pick List"], silent: true }).catch((error) => {
+			frappe.show_alert({ message: refusal(error?.answer), indicator: "red" });
+			throw error;
 		});
 	};
 

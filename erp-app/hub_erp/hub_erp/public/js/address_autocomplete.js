@@ -37,14 +37,7 @@
 
 	// A GET with no Desk dialog on a failure (a rate limit, no network): the box then stays a plain text box.
 	function call(method, args) {
-		const query = new URLSearchParams(args).toString();
-		return fetch(`/api/method/${API}${method}?${query}`, {
-			headers: { Accept: "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token || "" },
-			credentials: "same-origin",
-		}).then((response) => {
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			return response.json().then((body) => body.message);
-		});
+		return hub_erp.data.read("Address", API + method, args, { type: "GET", silent: true });
 	}
 
 	// The list's script and style, once for the page, of the build the server named.

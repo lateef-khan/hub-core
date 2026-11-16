@@ -43,11 +43,11 @@
 					{ fieldname: "qty", fieldtype: "Float", label: __("How many are missing?"), default: missing, reqd: 1 },
 				],
 				async ({ qty }) => {
-					const result = await frappe.xcall("hub_erp.shipping.short.mark_short", {
-						delivery_note: frm.doc.name,
-						line: row.name,
-						qty,
-					});
+					const result = await hub_erp.data.act(
+						"hub_erp.shipping.short.mark_short",
+						{ delivery_note: frm.doc.name, line: row.name, qty },
+						{ clears: ["Delivery Note", "Stock Entry", "Sales Order"] }
+					);
 
 					frappe.show_alert({
 						message: __("Stock Entry {0} took the missing units out of stock.", [

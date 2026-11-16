@@ -86,11 +86,11 @@ function load({ rows = [], route_options = null, bundle = Promise.resolve(), exp
 		ui: { make_app_page: vi.fn(() => page), FilterGroup },
 		utils: { icon: (name) => `<svg data-icon="${name}"></svg>` },
 		model: { with_doctype: vi.fn((doctype, done) => Promise.resolve(done && done())), user_settings: { get: vi.fn(() => Promise.resolve({})) } },
-		db: { get_value: vi.fn(() => Promise.resolve({ message: {} })) },
-		xcall: vi.fn(() => Promise.resolve([])),
 		require: vi.fn(() => bundle),
 		route_options,
 	};
+	// The one door to the server (data/): a field's value is an object, every other read a list.
+	sandbox.hub_erp.data = { read: vi.fn((first, method) => Promise.resolve(method === "frappe.client.get_value" ? {} : [])) };
 	// The BOM box comes from item_explorer_bom_box.bundle.js, a module that reads Desk's `__` from the window.
 	globalThis.__ = sandbox.__;
 	vm.createContext(sandbox);

@@ -6,6 +6,8 @@ import { flushPromises } from "@vue/test-utils";
 import L from "leaflet";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
+import { sharedClient } from "../../../hub_erp/public/js/data/store.js";
+import { deskCalls } from "../shared/test-support.js";
 import { addLeafletPlugins } from "./leaflet_plugins.js";
 
 const COSI = { lat: 39.9596528, lng: -83.0066678 };
@@ -47,8 +49,11 @@ function page(extra) {
 	return { rows: [SOUTH, WEST, UNPLACED], total: 3, next_start: null, max_page_length: 500, hours: 1, group: "Contractors", distance_unit: "km", ...extra };
 }
 
+// The server of the grid's calls; a test may change it after the grid is up.
+let server = vi.fn();
+
 async function mountExplorer(answer, options = {}) {
-	window.frappe.xcall = vi.fn(async () => answer);
+	server = vi.fn(async () => answer);
 	const host = document.body.appendChild(document.createElement("div"));
 	const grid = hub_erp.contractor_explorer.mount(host, { columns: options.columns || COLUMNS, filters: options.filters || {}, pickable: !!options.pickable });
 	await flushPromises();
@@ -84,6 +89,7 @@ afterAll(() => {
 beforeEach(() => {
 	window.frappe = {
 		provide: () => {},
+		...deskCalls((method, args) => server(method, args)),
 		require: vi.fn(),
 		utils: {
 			map_defaults: {
@@ -101,6 +107,8 @@ afterEach(() => {
 	resizeWatchers.clear();
 	document.body.innerHTML = "";
 	localStorage.clear();
+	// The page's one store outlives a grid, as on a Desk page: each test starts with nothing kept.
+	sharedClient().clear();
 });
 
 it("shows each contractor's distance in the unit of Geolocation Settings, and a blank one for a contractor with no office point", async () => {
@@ -220,7 +228,7 @@ it("hides a column from the Columns menu, keeps the Contractor column, and remem
 it("drops a column's filter text and sort when the Columns menu hides it, so a hidden column never filters or sorts the list", async () => {
 	const columns = [...COLUMNS, { fieldname: "territories", label: "Territories", fieldtype: "Data", filterable: 1 }];
 	const { host } = await mountExplorer(page({ origin: COSI }), { columns });
-	window.frappe.xcall = vi.fn(async (_method, { filters, sort_by }) => {
+	server = vi.fn(async (_method, { filters, sort_by }) => {
 		const kept = filters.columns ? [SOUTH, WEST] : [SOUTH, WEST, UNPLACED];
 		const rows = sort_by ? [...kept].reverse() : kept;
 		return page({ origin: COSI, rows, total: rows.length });

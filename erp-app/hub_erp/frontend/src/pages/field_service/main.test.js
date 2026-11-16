@@ -113,6 +113,7 @@ describe("the page's start", () => {
 	afterEach(() => {
 		started?.destroy();
 		page?.remove();
+		vi.unstubAllGlobals();
 	});
 
 	function loadingPage() {
@@ -142,7 +143,9 @@ describe("the page's start", () => {
 		const fetcher = answer(true, 200, { message: { groups: [] } });
 		const doc = loadingPage();
 
-		started = start(doc, frappe, fetcher);
+		vi.stubGlobal("frappe", frappe);
+		vi.stubGlobal("fetch", fetcher);
+		started = start(doc);
 		await flushPromises();
 		expect(fetcher).not.toHaveBeenCalled();
 
@@ -159,7 +162,9 @@ describe("the page's start", () => {
 		const refusal = { exc_type: "CSRFTokenError", _server_messages: JSON.stringify([JSON.stringify({ message: "Invalid Request" })]) };
 		const doc = loadingPage();
 
-		started = start(doc, frappe, answer(false, 400, refusal));
+		vi.stubGlobal("frappe", frappe);
+		vi.stubGlobal("fetch", answer(false, 400, refusal));
+		started = start(doc);
 		doc.finishReading();
 		await flushPromises();
 
@@ -171,7 +176,9 @@ describe("the page's start", () => {
 	it("starts at once when the page has been read already", async () => {
 		const doc = { ...loadingPage(), readyState: "interactive" };
 
-		started = start(doc, { csrf_token: "token-1", msgprint: vi.fn() }, answer(true, 200, { message: { groups: [] } }));
+		vi.stubGlobal("frappe", { csrf_token: "token-1", msgprint: vi.fn() });
+		vi.stubGlobal("fetch", answer(true, 200, { message: { groups: [] } }));
+		started = start(doc);
 		await flushPromises();
 
 		expect(page.textContent).toContain("No jobs.");

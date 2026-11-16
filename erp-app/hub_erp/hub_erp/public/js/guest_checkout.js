@@ -24,9 +24,9 @@
 
 	function start() {
 		// A refusal (guest checkout off, too many requests) is "not started": the page does what Webshop does.
-		return frappe
-			.call({ type: "POST", method: API + "shopper.start", error: () => {} })
-			.then((r) => Boolean(r?.message?.started))
+		return hub_erp.data
+			.act(API + "shopper.start", {}, { clears: [] })
+			.then((answer) => Boolean(answer?.started))
 			.catch(() => false);
 	}
 
@@ -178,26 +178,17 @@
 				billing: readPlace($card, "billing"),
 			};
 			$error.addClass("d-none");
-			frappe.call({
-				type: "POST",
-				method: API + "details.save_details",
-				args: { details: JSON.stringify(details) },
-				btn: $save,
-				error: () => {},
-				callback: (r) => {
-					if (r.exc) {
-						let message = "";
-						if (r._server_messages) {
-							message = JSON.parse(r._server_messages)
-								.map((m) => (typeof m === "string" ? JSON.parse(m).message : m.message))
-								.join("<br>");
-						}
-						$error.html(message || __("Something went wrong!")).removeClass("d-none");
-					} else {
-						window.location.reload();
-					}
-				},
-			});
+			// A refusal shows in the card, not in a dialog.
+			hub_erp.data
+				.act(
+					API + "details.save_details",
+					{ details: JSON.stringify(details) },
+					{ clears: ["Customer", "Address", "Contact"], btn: $save, silent: true }
+				)
+				.then(
+					() => window.location.reload(),
+					(error) => $error.html(hub_erp.data.serverReason(error?.answer) || __("Something went wrong!")).removeClass("d-none")
+				);
 		});
 		return $card;
 	}
@@ -207,32 +198,25 @@
 		const shopping_cart = cart();
 		shopping_cart.place_order = function (btn) {
 			shopping_cart.freeze();
-			return frappe.call({
-				type: "POST",
-				method: "webshop.webshop.shopping_cart.cart.place_order",
-				btn,
-				callback: (r) => {
-					if (r.exc) {
+			// A refusal shows over the cart, not in a dialog.
+			return hub_erp.data
+				.act("webshop.webshop.shopping_cart.cart.place_order", {}, { clears: ["Sales Order", "Quotation"], btn, silent: true })
+				.then(
+					(name) => {
+						$(btn).hide();
+						const order = encodeURIComponent(name);
+						window.location.href = form.checkout
+							? `${PAY}?dn=${order}&dt=Sales%20Order&submit_doc=1&order_type=Shopping%20Cart`
+							: `/orders/${order}`;
+					},
+					(error) => {
 						shopping_cart.unfreeze();
-						let message = "";
-						if (r._server_messages) {
-							message = JSON.parse(r._server_messages || [])
-								.map((m) => (typeof m === "string" ? JSON.parse(m).message : m.message))
-								.join("<br>");
-						}
 						$("#cart-error")
 							.empty()
-							.html(message || __("Something went wrong!"))
+							.html(hub_erp.data.serverReason(error?.answer) || __("Something went wrong!"))
 							.toggle(true);
-						return;
 					}
-					$(btn).hide();
-					const order = encodeURIComponent(r.message);
-					window.location.href = form.checkout
-						? `${PAY}?dn=${order}&dt=Sales%20Order&submit_doc=1&order_type=Shopping%20Cart`
-						: `/orders/${order}`;
-				},
-			});
+				);
 		};
 	}
 
@@ -241,8 +225,7 @@
 		if (!isShopper() || window.location.pathname !== "/cart" || !$right.length) return;
 		// Until the details are saved, Webshop's address pickers and the button are hidden (CSS below).
 		document.body.classList.add(HIDING);
-		frappe.call({ type: "GET", method: API + "details.get_form" }).then((r) => {
-			const form = r.message;
+		hub_erp.data.read("Customer", API + "details.get_form", {}, { type: "GET" }).then((form) => {
 			if (!form) return;
 			patchPlaceOrder(form);
 			if (!form.ready) {
@@ -270,14 +253,10 @@
 	function setupOrder() {
 		const match = /^\/orders\/([^/]+)$/.exec(window.location.pathname);
 		if (!isShopper() || !match) return;
-		frappe
-			.call({
-				type: "GET",
-				method: API + "order_link.get_order_link",
-				args: { order: decodeURIComponent(match[1]) },
-			})
-			.then((r) => {
-				if (!r.message) return;
+		hub_erp.data
+			.read("Sales Order", API + "order_link.get_order_link", { order: decodeURIComponent(match[1]) }, { type: "GET" })
+			.then((link) => {
+				if (!link) return;
 				const $notice = $("<div class='alert alert-info'></div>");
 				$("<p class='mb-2'></p>")
 					.text(
@@ -287,7 +266,7 @@
 					)
 					.appendTo($notice);
 				$("<input class='form-control' readonly />")
-					.val(r.message)
+					.val(link)
 					.on("focus", function () {
 						this.select();
 					})

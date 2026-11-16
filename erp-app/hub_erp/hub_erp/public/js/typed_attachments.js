@@ -55,7 +55,13 @@
 							...opts,
 							on_success: (file_doc, ...rest) => {
 								on_success?.(file_doc, ...rest);
-								if (file_doc?.name) frappe.db.set_value("File", file_doc.name, typed_values);
+								if (file_doc?.name) {
+									hub_erp.data.act(
+										"frappe.client.set_value",
+										{ doctype: "File", name: file_doc.name, fieldname: typed_values },
+										{ clears: ["File"] }
+									);
+								}
 							},
 						});
 					}

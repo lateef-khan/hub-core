@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pageOptions, serverReason } from "./page_options.js";
 
@@ -8,9 +8,19 @@ const fetching = (ok, answer, status = ok ? 200 : 400) => vi.fn(async () => ({ o
 const frappeWith = (token = "token-1") => ({ csrf_token: token, msgprint: vi.fn() });
 const messagesOf = (...texts) => JSON.stringify(texts.map((message) => JSON.stringify({ message })));
 
+// The website page's `frappe` and `fetch`, as the call reads them when it goes out.
+function onPage(frappe, fetcher) {
+	vi.stubGlobal("frappe", frappe);
+	vi.stubGlobal("fetch", fetcher);
+	return fetcher;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe("what the page gives the app", () => {
 	it("is the person and what the page's Python wrote", () => {
-		const options = pageOptions(page(boot), frappeWith(), fetching(true, {}));
+		onPage(frappeWith(), fetching(true, {}));
+		const options = pageOptions(page(boot));
 
 		expect(options.user).toBe("dan@example.com");
 		expect(options.boot).toEqual(boot);
@@ -19,14 +29,16 @@ describe("what the page gives the app", () => {
 	it("reads the boot data from the element a page names, for a page that is not Field Service", () => {
 		const root = { getElementById: (id) => (id === "contractor-money-boot" ? { textContent: JSON.stringify({ user: "sam@acme.example" }) } : null) };
 
-		const options = pageOptions(root, frappeWith(), fetching(true, {}), "contractor-money-boot");
+		onPage(frappeWith(), fetching(true, {}));
+		const options = pageOptions(root, "contractor-money-boot");
 
 		expect(options.user).toBe("sam@acme.example");
 	});
 
 	it("calls the visit API by its short name, and any other call by its own, as JSON with the page's CSRF token", async () => {
 		const fetcher = fetching(true, { message: "answer" });
-		const options = pageOptions(page(boot), frappeWith(), fetcher);
+		onPage(frappeWith(), fetcher);
+		const options = pageOptions(page(boot));
 
 		const visit = await options.call("get_visit", { task: "TASK-1", note: undefined });
 		const apps = await options.request("frappe.apps.get_apps");
@@ -48,7 +60,8 @@ describe("what the page gives the app", () => {
 	it("sends the token the page has at the moment of the call", async () => {
 		const frappe = frappeWith(undefined);
 		const fetcher = fetching(true, { message: "answer" });
-		const options = pageOptions(page(boot), frappe, fetcher);
+		onPage(frappe, fetcher);
+		const options = pageOptions(page(boot));
 
 		frappe.csrf_token = "token-written-later";
 		await options.call("my_visits");
@@ -58,7 +71,8 @@ describe("what the page gives the app", () => {
 
 	it("calls the contractor API, under the same short names, for a contractor user", async () => {
 		const fetcher = fetching(true, { message: "answer" });
-		const options = pageOptions(page({ ...boot, is_contractor: true }), frappeWith(), fetcher);
+		onPage(frappeWith(), fetcher);
+		const options = pageOptions(page({ ...boot, is_contractor: true }));
 
 		await options.call("get_visit", { task: "TASK-1" });
 
@@ -68,17 +82,20 @@ describe("what the page gives the app", () => {
 	// Frappe's answer to a call with no valid token, as the site sent it (400, `CSRFTokenError`).
 	const csrfRefusal = { exc_type: "CSRFTokenError", exception: "frappe.exceptions.CSRFTokenError: Invalid Request", _server_messages: messagesOf("Invalid Request") };
 
+	// A refusal is a `CallError` (data/call.js) that holds Frappe's answer, so a screen reads `exc_type` or the reason.
 	it("rejects a call the server answered with 400, so the page can say it failed", async () => {
-		const options = pageOptions(page(boot), frappeWith(), fetching(false, csrfRefusal, 400));
+		onPage(frappeWith(), fetching(false, csrfRefusal, 400));
+		const options = pageOptions(page(boot));
 
-		await expect(options.call("my_visits")).rejects.toEqual(csrfRefusal);
+		await expect(options.call("my_visits")).rejects.toMatchObject({ answer: csrfRefusal, exc_type: "CSRFTokenError", status: 400 });
 	});
 
 	it("rejects when the answer cannot be read, so the page says its general sentence", async () => {
 		const unreadable = vi.fn(async () => ({ ok: false, status: 502, json: async () => Promise.reject(new SyntaxError("bad json")) }));
-		const options = pageOptions(page(boot), frappeWith(), unreadable);
+		onPage(frappeWith(), unreadable);
+		const options = pageOptions(page(boot));
 
-		await expect(options.call("my_visits")).rejects.toEqual({});
+		await expect(options.call("my_visits")).rejects.toMatchObject({ answer: {}, status: 502 });
 	});
 
 	// Every call but a silent one shows the server's reason in Frappe's dialog, as Frappe's own `frappe.call` does. A silent call is
@@ -89,18 +106,20 @@ describe("what the page gives the app", () => {
 
 		it("opens in Frappe's dialog for a refused call", async () => {
 			const frappe = frappeWith();
-			const options = pageOptions(page(boot), frappe, fetching(false, refusal, 417));
+			onPage(frappe, fetching(false, refusal, 417));
+			const options = pageOptions(page(boot));
 
-			await expect(options.request(ANSWER, { offer: "OFFER-1" })).rejects.toEqual(refusal);
+			await expect(options.request(ANSWER, { offer: "OFFER-1" })).rejects.toMatchObject({ answer: refusal });
 
 			expect(frappe.msgprint).toHaveBeenCalledWith({ message: "This job cannot be accepted online. Please call the office." });
 		});
 
-		it("opens in no Frappe dialog for a silent call, which rejects with the server's answer", async () => {
+		it("opens in no Frappe dialog for a silent call, which rejects with the server's answer all the same", async () => {
 			const frappe = frappeWith();
-			const options = pageOptions(page(boot), frappe, fetching(false, refusal, 417));
+			onPage(frappe, fetching(false, refusal, 417));
+			const options = pageOptions(page(boot));
 
-			await expect(options.request(ANSWER, { offer: "OFFER-1" }, { silent: true })).rejects.toEqual(refusal);
+			await expect(options.request(ANSWER, { offer: "OFFER-1" }, { silent: true })).rejects.toMatchObject({ answer: refusal });
 
 			expect(frappe.msgprint).not.toHaveBeenCalled();
 		});
@@ -114,7 +133,8 @@ describe("posting a file", () => {
 
 	it("sends the file and the other fields to the contractor API's call with the page's CSRF token, and returns the answer", async () => {
 		const fetcher = answered(true, { message: { photos: [] } });
-		const options = pageOptions(page({ ...boot, is_contractor: true }), frappe, fetcher);
+		onPage(frappe, fetcher);
+		const options = pageOptions(page({ ...boot, is_contractor: true }));
 
 		const photos = await options.upload("upload_photo", file, { task: "TASK-1" });
 
@@ -129,13 +149,15 @@ describe("posting a file", () => {
 
 	it("throws the reason the server gave", async () => {
 		const reason = JSON.stringify([JSON.stringify({ message: "A job has at most 10 photos." })]);
-		const options = pageOptions(page({ ...boot, is_contractor: true }), frappe, answered(false, { _server_messages: reason }));
+		onPage(frappe, answered(false, { _server_messages: reason }));
+		const options = pageOptions(page({ ...boot, is_contractor: true }));
 
 		await expect(options.upload("upload_photo", file)).rejects.toThrow("A job has at most 10 photos.");
 	});
 
 	it("throws the status text when the server gave no reason", async () => {
-		const options = pageOptions(page({ ...boot, is_contractor: true }), frappe, answered(false, {}, "Forbidden"));
+		onPage(frappe, answered(false, {}, "Forbidden"));
+		const options = pageOptions(page({ ...boot, is_contractor: true }));
 
 		await expect(options.upload("upload_photo", file)).rejects.toThrow("Forbidden");
 	});

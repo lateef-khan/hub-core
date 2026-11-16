@@ -5,6 +5,8 @@
 import { flushPromises } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
 
+import { deskCalls } from "../shared/test-support.js";
+
 // Desk's `__` (frappe/public/js/frappe/translate.js): a row with a context is found as `text:context`, and a text with no
 // translation stays as it is. `rows` are the rows of the apps' translations files for the user's language.
 function translator(rows) {
@@ -24,7 +26,7 @@ it("marks a machine with the pill BOM when an app renames the Item Explorer's BO
 	globalThis.hub_erp = { item_explorer: {} };
 	globalThis.frappe = {
 		provide: () => {},
-		xcall: vi.fn(async () => ({ rows: [MACHINE], total: 1, next_start: null, max_page_length: 500 })),
+		...deskCalls(async () => ({ rows: [MACHINE], total: 1, next_start: null, max_page_length: 500 })),
 		router: { slug: (doctype) => doctype.toLowerCase().replace(/ /g, "-") },
 	};
 	await import("../../../hub_erp/public/js/item_explorer.bundle.js");

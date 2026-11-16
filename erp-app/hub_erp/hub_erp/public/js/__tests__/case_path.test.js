@@ -14,7 +14,7 @@ const PATH = {
 	],
 };
 
-const load = (frappe) => runDeskScript(["form_section.js", "case_path.js"], { frappe }).hub_erp.service;
+const load = (server) => runDeskScript(["form_section.js", "case_path.js"], { server }).hub_erp.service;
 
 describe("case_path_html", () => {
 	const html = load().case_path_html(PATH);
@@ -110,10 +110,10 @@ describe("show_case_path", () => {
 	});
 
 	it("asks for the path of this record and puts the bar in the dashboard", async () => {
-		const xcall = vi.fn().mockResolvedValue(PATH);
+		const server = vi.fn().mockResolvedValue(PATH);
 		const frm = form();
-		const path = await load({ xcall }).show_case_path(frm);
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.case_path.case_path", { doctype: "Issue", name: "ISS-1" });
+		const path = await load(server).show_case_path(frm);
+		expect(server).toHaveBeenCalledWith("hub_erp.service.case_path.case_path", { doctype: "Issue", name: "ISS-1" });
 		const [html, title, holder] = frm.dashboard.add_section.mock.calls[0];
 		expect([title, holder]).toEqual(["Case path", "hub-case-path-holder"]);
 		expect(html).toContain("Ship items");
@@ -128,7 +128,7 @@ describe("show_case_path", () => {
 		});
 		const { hub_erp } = runDeskScript(["form_section.js", "case_path.js"], {
 			globals: { $ },
-			frappe: { xcall: vi.fn().mockResolvedValue(PATH) },
+			server: vi.fn().mockResolvedValue(PATH),
 		});
 		const frm = form({ name: "SAL-ORD-1" }, [{ wrapper: "details tab" }, { wrapper: "connections tab" }]);
 		await hub_erp.service.show_case_path(frm);
@@ -141,21 +141,21 @@ describe("show_case_path", () => {
 		const remove = vi.fn();
 		const frm = form();
 		frm.layout.wrapper.find = vi.fn(() => ({ remove }));
-		expect(await load({ xcall: vi.fn().mockResolvedValue(null) }).show_case_path(frm)).toBeUndefined();
+		expect(await load(vi.fn().mockResolvedValue(null)).show_case_path(frm)).toBeUndefined();
 		expect(remove).toHaveBeenCalled();
 		expect(frm.dashboard.add_section).not.toHaveBeenCalled();
 	});
 
 	it("asks for nothing on a form that is not saved", async () => {
-		const xcall = vi.fn();
+		const server = vi.fn();
 		const frm = { ...form(), is_new: () => true };
-		await load({ xcall }).show_case_path(frm);
-		expect(xcall).not.toHaveBeenCalled();
+		await load(server).show_case_path(frm);
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("drops an answer for a record the form has moved away from", async () => {
 		const frm = form();
-		const answer = load({ xcall: vi.fn().mockResolvedValue(PATH) }).show_case_path(frm);
+		const answer = load(vi.fn().mockResolvedValue(PATH)).show_case_path(frm);
 		frm.doc.name = "ISS-2";
 		expect(await answer).toBeUndefined();
 		expect(frm.dashboard.add_section).not.toHaveBeenCalled();
@@ -163,7 +163,7 @@ describe("show_case_path", () => {
 
 	it("shows nothing when the call fails", async () => {
 		const frm = form();
-		await expect(load({ xcall: vi.fn().mockRejectedValue(new Error("no")) }).show_case_path(frm)).resolves.toBeUndefined();
+		await expect(load(vi.fn().mockRejectedValue(new Error("no"))).show_case_path(frm)).resolves.toBeUndefined();
 		expect(frm.dashboard.add_section).not.toHaveBeenCalled();
 	});
 });

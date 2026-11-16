@@ -7,7 +7,7 @@ frappe.ui.form.on("Partner Request", {
 		const status = frm.doc.status;
 		const run = (method, confirm) =>
 			frappe.confirm(confirm, () =>
-				frappe.xcall(`hub_erp.shipping.partner_send.${method}`, { name: frm.doc.name }).then((result) =>
+				hub_erp.data.act(`hub_erp.shipping.partner_send.${method}`, { name: frm.doc.name }, { clears: ["Partner Request"] }).then((result) =>
 					method === "send_again" && result !== frm.doc.name
 						? frappe.set_route("Form", "Partner Request", result)
 						: frm.reload_doc()

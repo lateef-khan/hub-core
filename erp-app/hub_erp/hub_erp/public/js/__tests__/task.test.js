@@ -5,7 +5,7 @@ function refreshed(doc, { can_create_invoice = false } = {}) {
 	const service = { show_case_path: vi.fn() };
 	const { form_handlers } = runDeskScript("task.js", {
 		globals: { hub_erp: { service } },
-		frappe: { xcall: vi.fn(), model: { can_create: (doctype) => doctype === "Purchase Invoice" && can_create_invoice } },
+		frappe: { model: { can_create: (doctype) => doctype === "Purchase Invoice" && can_create_invoice } },
 	});
 	const frm = { doc, add_custom_button: vi.fn() };
 	form_handlers.Task.refresh(frm);
@@ -40,22 +40,23 @@ describe("Book visit", () => {
 	function booking(booked) {
 		const alerts = [];
 		const pick = vi.fn(async ({ onPick }) => onPick({ supplier: "Acme Repair" }, { hide: vi.fn(), get_value: (name) => (name === "hours" ? 2.5 : undefined) }));
-		const xcall = vi.fn(async (method) => (method.endsWith("book_visit") ? booked : {}));
+		const server = vi.fn(async (method) => (method.endsWith("book_visit") ? booked : {}));
 		const { frappe, hub_erp } = runDeskScript("task.js", {
 			globals: { __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]), hub_erp: { service: {}, contractor_explorer: { pick } } },
-			frappe: { xcall, require: async () => {}, show_alert: (alert) => alerts.push(alert) },
+			server,
+			frappe: { require: async () => {}, show_alert: (alert) => alerts.push(alert) },
 		});
 		const frm = { doc: { name: "TASK-1", subject: "Fix belt" }, is_dirty: () => false, is_new: () => false, reload_doc: vi.fn() };
-		return { frappe, hub_erp, frm, alerts, xcall };
+		return { frappe, hub_erp, frm, alerts, server };
 	}
 
 	it("offers the visit with the hours of the picker, and tells who was offered it and until when, not that the visit is booked", async () => {
-		const { hub_erp, frm, alerts, xcall } = booking({ task: "TASK-1", contractor: "Acme Repair", reply_by: "11-05-2026 9:00 AM" });
+		const { hub_erp, frm, alerts, server } = booking({ task: "TASK-1", contractor: "Acme Repair", reply_by: "11-05-2026 9:00 AM" });
 
 		await hub_erp.service.book_visit(frm);
 		await new Promise((resolve) => setTimeout(resolve));
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.api.book_visit", { task: "TASK-1", contractor: "Acme Repair", estimate_hours: 2.5 });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.api.book_visit", { task: "TASK-1", contractor: "Acme Repair", estimate_hours: 2.5 });
 		expect(alerts).toEqual([{ message: "The visit is offered to Acme Repair. They answer by 11-05-2026 9:00 AM.", indicator: "green" }]);
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
@@ -87,50 +88,50 @@ describe("the review of a contractor's finished job", () => {
 	function reviewing(doc = { ...visit, status: "Pending Review" }) {
 		const alerts = [];
 		const reviewed = { status: "Completed" };
-		const xcall = vi.fn(async () => reviewed);
+		const server = vi.fn(async () => reviewed);
 		const prompts = [];
 		const { hub_erp } = runDeskScript("task.js", {
 			globals: { hub_erp: { service: {} } },
+			server,
 			frappe: {
-				xcall,
 				show_alert: (alert) => alerts.push(alert),
 				prompt: (fields, onSubmit) => prompts.push({ fields, onSubmit }),
 				confirm: (_message, onYes) => onYes(),
 			},
 		});
 		const frm = { doc, is_dirty: () => false, is_new: () => false, reload_doc: vi.fn() };
-		return { hub_erp, frm, alerts, xcall, prompts };
+		return { hub_erp, frm, alerts, server, prompts };
 	}
 
 	it("approves with the hours the office typed, starting from the hours the contractor wrote", async () => {
-		const { hub_erp, frm, alerts, xcall, prompts } = reviewing();
+		const { hub_erp, frm, alerts, server, prompts } = reviewing();
 
 		await hub_erp.service.approve_result(frm);
 		expect(prompts[0].fields.default).toBe(1.5);
 		await prompts[0].onSubmit({ hours: 2.25 });
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.approve_result", { task: "TASK-1", hours: 2.25 });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.review.approve_result", { task: "TASK-1", hours: 2.25 });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 		expect(alerts).toEqual([{ message: "The result is approved.", indicator: "green" }]);
 	});
 
 	it("sends back with a note that is needed", async () => {
-		const { hub_erp, frm, xcall, prompts } = reviewing();
+		const { hub_erp, frm, server, prompts } = reviewing();
 
 		await hub_erp.service.send_back_result(frm);
 		expect(prompts[0].fields.reqd).toBe(1);
 		await prompts[0].onSubmit({ note: "The belt photo is blurry." });
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.send_back_result", { task: "TASK-1", note: "The belt photo is blurry." });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.review.send_back_result", { task: "TASK-1", note: "The belt photo is blurry." });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
 
 	it("undoes an approval after the person confirms", async () => {
-		const { hub_erp, frm, xcall } = reviewing({ ...visit, status: "Completed" });
+		const { hub_erp, frm, server } = reviewing({ ...visit, status: "Completed" });
 
 		await hub_erp.service.undo_approval(frm);
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.undo_approval", { task: "TASK-1" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.review.undo_approval", { task: "TASK-1" });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
 });
@@ -157,21 +158,22 @@ describe("Make Purchase Invoice", () => {
 	function making(made) {
 		const alerts = [];
 		const set_route = vi.fn();
-		const xcall = vi.fn(async () => ({ purchase_invoice: "ACC-PINV-1", made }));
+		const server = vi.fn(async () => ({ purchase_invoice: "ACC-PINV-1", made }));
 		const { hub_erp } = runDeskScript("task.js", {
 			globals: { hub_erp: { service: {} } },
-			frappe: { xcall, set_route, show_alert: (alert) => alerts.push(alert) },
+			server,
+			frappe: { set_route, show_alert: (alert) => alerts.push(alert) },
 		});
 		const frm = { doc: approved, is_dirty: () => false, is_new: () => false };
-		return { hub_erp, frm, alerts, set_route, xcall };
+		return { hub_erp, frm, alerts, set_route, server };
 	}
 
 	it("makes the draft from the job and opens it", async () => {
-		const { hub_erp, frm, alerts, set_route, xcall } = making(true);
+		const { hub_erp, frm, alerts, set_route, server } = making(true);
 
 		await hub_erp.service.make_purchase_invoice(frm);
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.purchase_invoice.make_purchase_invoice", { task: "TASK-1" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.purchase_invoice.make_purchase_invoice", { task: "TASK-1" });
 		expect(set_route).toHaveBeenCalledWith("Form", "Purchase Invoice", "ACC-PINV-1");
 		expect(alerts).toEqual([{ message: "A draft Purchase Invoice is made. Check it, then submit it.", indicator: "green" }]);
 	});

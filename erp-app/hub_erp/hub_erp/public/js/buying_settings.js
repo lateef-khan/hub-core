@@ -8,14 +8,13 @@ frappe.ui.form.on("Buying Settings", {
 				frappe.msgprint(__("Save the settings first. The job reads the saved settings."));
 				return;
 			}
-			frappe.call({
-				method: "hub_erp.usage.job.enqueue_recompute",
-				callback: () =>
-					frappe.show_alert({
-						message: __("Recomputing usage. You get a message when it is done."),
-						indicator: "blue",
-					}),
-			});
+			// The job writes Items with frappe.db.set_value, which sends no list_update: only the 5-minute keep time clears them.
+			hub_erp.data.act("hub_erp.usage.job.enqueue_recompute", {}, { clears: [] }).then(() =>
+				frappe.show_alert({
+					message: __("Recomputing usage. You get a message when it is done."),
+					indicator: "blue",
+				})
+			);
 		});
 	},
 });

@@ -3,14 +3,14 @@ import { runDeskScript } from "./desk_script.js";
 
 function load({ answer, result = { outcome: "deleted", stock_entry: "STE-1" } } = {}) {
 	const prompt = vi.fn((_fields, callback) => callback(answer));
-	const { form_handlers, frappe } = runDeskScript("delivery_note_short.js", {
+	const { form_handlers, frappe, server } = runDeskScript("delivery_note_short.js", {
+		server: vi.fn(() => Promise.resolve(result)),
 		globals: {
 			flt: (value) => Number(value || 0),
 			__: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]),
 		},
 		frappe: {
 			prompt,
-			xcall: vi.fn(() => Promise.resolve(result)),
 			get_doc: (_doctype, name) => row_by_name[name],
 			set_route: vi.fn(),
 			show_alert: vi.fn(),
@@ -18,7 +18,7 @@ function load({ answer, result = { outcome: "deleted", stock_entry: "STE-1" } } 
 			msgprint: vi.fn(),
 		},
 	});
-	return { handlers: form_handlers, prompt, frappe };
+	return { handlers: form_handlers, prompt, frappe, server };
 }
 
 let row_by_name = {};
@@ -41,13 +41,13 @@ function form(doc = {}, { dirty = false } = {}) {
 
 describe("the Short button on a line of a pick sheet", () => {
 	it("asks for the short quantity, defaulting to what is not scanned, in one dialog, and sends it", async () => {
-		const { handlers, prompt, frappe } = load({ answer: { qty: 1 } });
+		const { handlers, prompt, frappe, server } = load({ answer: { qty: 1 } });
 		line(3, 1);
 		await handlers["Delivery Note Item"].ship_queue_short(form(), "Delivery Note Item", "DNI-1");
 		const [fields] = prompt.mock.calls[0];
 		expect(fields.find((field) => field.fieldname === "qty").default).toBe(2);
 		expect(prompt).toHaveBeenCalledTimes(1);
-		expect(frappe.xcall).toHaveBeenCalledWith("hub_erp.shipping.short.mark_short", {
+		expect(server).toHaveBeenCalledWith("hub_erp.shipping.short.mark_short", {
 			delivery_note: "DN-1",
 			line: "DNI-1",
 			qty: 1,
@@ -55,7 +55,7 @@ describe("the Short button on a line of a pick sheet", () => {
 	});
 
 	it("leaves the list when the note was deleted, and tells where the Stock Entry is", async () => {
-		const { handlers, frappe } = load({ answer: { qty: 2 } });
+		const { handlers, frappe, server } = load({ answer: { qty: 2 } });
 		line(3, 1);
 		await handlers["Delivery Note Item"].ship_queue_short(form(), "Delivery Note Item", "DNI-1");
 		expect(frappe.set_route).toHaveBeenCalledWith("List", "Delivery Note");
@@ -63,7 +63,7 @@ describe("the Short button on a line of a pick sheet", () => {
 	});
 
 	it("reloads the note when it was cut down and not deleted", async () => {
-		const { handlers, frappe } = load({ answer: { qty: 2 }, result: { outcome: "reduced", stock_entry: "STE-1" } });
+		const { handlers, frappe, server } = load({ answer: { qty: 2 }, result: { outcome: "reduced", stock_entry: "STE-1" } });
 		const frm = form();
 		line(3, 1);
 		await handlers["Delivery Note Item"].ship_queue_short(frm, "Delivery Note Item", "DNI-1");
@@ -72,21 +72,21 @@ describe("the Short button on a line of a pick sheet", () => {
 	});
 
 	it("saves a changed form first, because the server reads the scanned quantity it was saved with", async () => {
-		const { handlers, frappe } = load({ answer: { qty: 2 } });
+		const { handlers, frappe, server } = load({ answer: { qty: 2 } });
 		const frm = form({}, { dirty: true });
 		line(3, 1);
 		await handlers["Delivery Note Item"].ship_queue_short(frm, "Delivery Note Item", "DNI-1");
 		expect(frm.save).toHaveBeenCalled();
-		expect(frappe.xcall).toHaveBeenCalled();
+		expect(server).toHaveBeenCalled();
 	});
 
 	it("says nothing is short, and asks nothing, when the line is fully scanned", async () => {
-		const { handlers, prompt, frappe } = load({ answer: { qty: 1 } });
+		const { handlers, prompt, frappe, server } = load({ answer: { qty: 1 } });
 		line(3, 3);
 		await handlers["Delivery Note Item"].ship_queue_short(form(), "Delivery Note Item", "DNI-1");
 		expect(frappe.msgprint).toHaveBeenCalledWith("Nothing is short on BOLT: all 3 are scanned.");
 		expect(prompt).not.toHaveBeenCalled();
-		expect(frappe.xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("does nothing on a note that is not a draft pick sheet", async () => {

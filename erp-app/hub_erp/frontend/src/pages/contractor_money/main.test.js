@@ -112,6 +112,7 @@ describe("the page's start", () => {
 	afterEach(() => {
 		started?.destroy();
 		page?.remove();
+		vi.unstubAllGlobals();
 	});
 
 	function loadingPage() {
@@ -138,7 +139,9 @@ describe("the page's start", () => {
 		const fetcher = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ message: { orders: [], has_more: false } }) }));
 		const doc = loadingPage();
 
-		started = start(doc, frappe, fetcher);
+		vi.stubGlobal("frappe", frappe);
+		vi.stubGlobal("fetch", fetcher);
+		started = start(doc);
 		await flushPromises();
 		expect(fetcher).not.toHaveBeenCalled();
 

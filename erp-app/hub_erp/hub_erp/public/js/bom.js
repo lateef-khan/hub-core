@@ -13,7 +13,7 @@ frappe.ui.form.on("BOM", {
 function add_drawing_buttons(frm) {
 	// A form refreshes often and the answer is slow: only the latest refresh adds the buttons.
 	const ticket = (frm.__open_drawing = (frm.__open_drawing || 0) + 1);
-	frappe.xcall("hub_erp.exploded_view.api.drawings_for_bom", { bom: frm.doc.name }).then((drawings) => {
+	hub_erp.data.read("Exploded View", "hub_erp.exploded_view.api.drawings_for_bom", { bom: frm.doc.name }).then((drawings) => {
 		if (ticket !== frm.__open_drawing || !drawings.length) return;
 		const label = __("Open the drawing");
 		if (drawings.length === 1) {
@@ -27,7 +27,7 @@ function add_drawing_buttons(frm) {
 }
 
 function compare_with_previous(frm) {
-	frappe.xcall("hub_erp.item_explorer.api.previous_bom", { bom: frm.doc.name }).then((previous) => {
+	hub_erp.data.read("BOM", "hub_erp.item_explorer.api.previous_bom", { bom: frm.doc.name }).then((previous) => {
 		if (!previous) {
 			frappe.msgprint(
 				__("{0} is the first version of {1}: there is no earlier BOM to compare it with.", [

@@ -6,14 +6,15 @@ const FORM = "../../hub_erp/doctype/assignment_offer/assignment_offer.js";
 function refreshed(status, partyType = "Supplier") {
 	const confirms = [];
 	const prompts = [];
-	const xcall = vi.fn(async () => status);
+	const server = vi.fn(async () => status);
 	const { form_handlers } = runDeskScript(FORM, {
 		globals: { __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]), },
-		frappe: { xcall, confirm: (message, onYes) => confirms.push({ message, onYes }), prompt: (field, onSubmit, title, label) => prompts.push({ field, onSubmit, title, label }) },
+		server,
+		frappe: { confirm: (message, onYes) => confirms.push({ message, onYes }), prompt: (field, onSubmit, title, label) => prompts.push({ field, onSubmit, title, label }) },
 	});
 	const frm = { doc: { name: "OFFER-1", status, party_type: partyType, party: "Acme Repair", estimate_hours: 1.5 }, add_custom_button: vi.fn(() => ({ addClass: vi.fn() })), reload_doc: vi.fn() };
 	form_handlers["Assignment Offer"].refresh(frm);
-	return { frm, xcall, confirms, prompts };
+	return { frm, server, confirms, prompts };
 }
 
 const press = (frm, label) => frm.add_custom_button.mock.calls.find(([name]) => name === label)[1]();
@@ -38,26 +39,26 @@ describe("the Assignment Offer form", () => {
 	});
 
 	it("asks before it withdraws, then withdraws the offer and reads the form again", async () => {
-		const { frm, xcall, confirms } = refreshed("Offered");
+		const { frm, server, confirms } = refreshed("Offered");
 
 		press(frm, "Withdraw");
 		expect(confirms[0].message).toBe("Withdraw the offer to Acme Repair? The visit goes on the Needs a Person list.");
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 		await confirms[0].onYes();
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.offers.withdraw_by_staff", { offer: "OFFER-1" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.offers.withdraw_by_staff", { offer: "OFFER-1" });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
 
 	it("asks for the new hours, starting from the offer's own, then saves them and reads the form again", async () => {
-		const { frm, xcall, prompts } = refreshed("Offered");
+		const { frm, server, prompts } = refreshed("Offered");
 
 		press(frm, "Change Hours");
 		expect(prompts[0].field).toMatchObject({ fieldname: "hours", fieldtype: "Float", reqd: 1, default: 1.5 });
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 		await prompts[0].onSubmit({ hours: 3 });
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.offers.set_estimate_hours", { offer: "OFFER-1", hours: 3 });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.contractors.offers.set_estimate_hours", { offer: "OFFER-1", hours: 3 });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
 });

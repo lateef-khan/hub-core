@@ -23,15 +23,15 @@ frappe.ui.form.on("Purchase Order", {
 // The Excel is built from the saved PO, so a change not yet saved is saved first.
 function send_to_supplier(frm) {
 	const send = () =>
-		frappe.call({
-			method: "hub_erp.purchasing.send_to_supplier.send_to_supplier",
-			args: { purchase_order: frm.doc.name },
-			freeze: true,
-			freeze_message: __("Sending to the supplier..."),
-			callback: () => {
+		hub_erp.data
+			.act(
+				"hub_erp.purchasing.send_to_supplier.send_to_supplier",
+				{ purchase_order: frm.doc.name },
+				{ clears: ["Purchase Order"], freeze: true, freeze_message: __("Sending to the supplier...") }
+			)
+			.then(() => {
 				frappe.show_alert({ message: __("Sent to the supplier."), indicator: "green" });
 				frm.reload_doc();
-			},
-		});
+			});
 	return frm.is_dirty() ? frm.save().then(send) : send();
 }

@@ -11,10 +11,10 @@ function load() {
 			dialogs.push(this);
 		}
 	}
-	const xcall = vi.fn(() => Promise.resolve({}));
-	const loaded = runDeskScript("serial_warranty.js", { frappe: { xcall } });
+	const server = vi.fn(() => Promise.resolve({}));
+	const loaded = runDeskScript("serial_warranty.js", { server });
 	loaded.frappe.ui.Dialog = Dialog;
-	return { ...loaded, dialogs, xcall };
+	return { ...loaded, dialogs, server };
 }
 
 const form = (doc = {}) => ({
@@ -61,14 +61,14 @@ describe("the Warranty buttons of a Serial No", () => {
 
 describe("the dialogs", () => {
 	it("Transfer asks for the new owner and a reason, and sends both with the unit", async () => {
-		const { sandbox, dialogs, xcall } = load();
+		const { sandbox, dialogs, server } = load();
 		const frm = form();
 		sandbox.hub_erp.service.add_warranty_buttons(frm);
 		frm.add_custom_button.mock.calls[0][1]();
 		const [dialog] = dialogs;
 		expect(dialog.fields.map((field) => field.fieldname)).toEqual(["to_customer", "reason"]);
 		await dialog.primary_action({ to_customer: "Ken Wu", reason: "Sold on" });
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.transfer.transfer_unit", {
+		expect(server).toHaveBeenCalledWith("hub_erp.service.transfer.transfer_unit", {
 			serial_no: "SN-1",
 			to_customer: "Ken Wu",
 			reason: "Sold on",
@@ -85,14 +85,14 @@ describe("the dialogs", () => {
 	});
 
 	it("Void asks only for a reason", async () => {
-		const { sandbox, dialogs, xcall } = load();
+		const { sandbox, dialogs, server } = load();
 		const frm = form();
 		sandbox.hub_erp.service.add_warranty_buttons(frm);
 		frm.add_custom_button.mock.calls[1][1]();
 		const [dialog] = dialogs;
 		expect(dialog.fields.map((field) => field.fieldname)).toEqual(["reason"]);
 		await dialog.primary_action({ reason: "Bought used" });
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.transfer.void_warranty", {
+		expect(server).toHaveBeenCalledWith("hub_erp.service.transfer.void_warranty", {
 			serial_no: "SN-1",
 			reason: "Bought used",
 		});

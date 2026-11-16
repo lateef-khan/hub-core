@@ -42,12 +42,13 @@ function load({
 			return () => Promise.resolve(items);
 		}
 	}
-	const xcall = vi.fn(() => (fails ? Promise.reject(new Error("offline")) : Promise.resolve(groups)));
+	const server = vi.fn(() => (fails ? Promise.reject(new Error("offline")) : Promise.resolve(groups)));
 	const loaded = runDeskScript("layout_menu_groups.js", {
-		frappe: { views: { ListViewSelect }, xcall, boot: { layout_menu_group_doctypes: registered } },
+		server,
+		frappe: { views: { ListViewSelect }, boot: { layout_menu_group_doctypes: registered } },
 	});
 	const submenu = new ListViewSelect().get_layout_submenu({});
-	return { ...loaded, submenu, items, click, xcall };
+	return { ...loaded, submenu, items, click, server };
 }
 
 const GROUPS = [
@@ -64,9 +65,9 @@ const labels = (rows) => rows.map((row) => row.label ?? row.group);
 
 describe("a list's layout menu", () => {
 	it("shows each point's tabs in one submenu named after the point, with the stage as each row's label", async () => {
-		const { submenu, xcall } = load({ groups: GROUPS });
+		const { submenu, server } = load({ groups: GROUPS });
 		const items = await submenu();
-		expect(xcall).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
+		expect(server).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
 			doctype: "Sales Order",
 		});
 		const global = items.find((item) => item.group === "Global Layouts");
@@ -116,16 +117,16 @@ describe("a list's layout menu", () => {
 	});
 
 	it("does not touch the layout menu of a DocType no app lists, and does not ask for the groups", async () => {
-		const { submenu, items, xcall } = load({ doctype: "Task", groups: GROUPS });
+		const { submenu, items, server } = load({ doctype: "Task", groups: GROUPS });
 		expect(await submenu()).toEqual(items);
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("groups the layouts of any DocType an app lists, asking for that DocType", async () => {
-		const { submenu, xcall } = load({ doctype: "Task", registered: ["Task"], groups: GROUPS });
+		const { submenu, server } = load({ doctype: "Task", registered: ["Task"], groups: GROUPS });
 		const global = (await submenu()).find((item) => item.group === "Global Layouts");
 		expect(labels(global.options[1].submenu)).toEqual(["Awaiting payment", "Ready"]);
-		expect(xcall).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
+		expect(server).toHaveBeenCalledWith("hub_erp.layout_menu.groups.layout_menu_groups", {
 			doctype: "Task",
 		});
 	});

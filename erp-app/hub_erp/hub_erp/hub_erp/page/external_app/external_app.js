@@ -35,14 +35,10 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 	page.clear_menu();
 	set_head(page, __("App"));
 
-	frappe.call({
-		method: "hub_erp.external_apps.apps.get_external_app",
-		args: { app_id },
-		// A 403 is the answer here, not an error to pop up: the page says it in place.
-		silent: true,
-		callback(r) {
+	// A 403 is the answer here, not an error to pop up: the page says it in place.
+	hub_erp.data.read("hub:external-apps", "hub_erp.external_apps.apps.get_external_app", { app_id }, { silent: true }).then(
+		(app) => {
 			if (!is_current()) return;
-			const app = r.message;
 			set_head(page, app.title, app.logo);
 			page.add_menu_item(__("Open in new tab"), () => window.open(app.url, "_blank"), true);
 
@@ -58,7 +54,7 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 				$frame.attr("title", app.title).show();
 			}
 		},
-		error() {
+		() => {
 			if (!is_current()) return;
 			frame_of(app_id).remove();
 			set_head(page, __("No access"));
@@ -72,8 +68,8 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 					)
 				)
 				.appendTo($body);
-		},
-	});
+		}
+	);
 };
 
 // The title area is a button that goes Home. It shows the app's icon, or the app's title as text
