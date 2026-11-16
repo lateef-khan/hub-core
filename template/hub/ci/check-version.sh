@@ -19,7 +19,7 @@ code=(':(exclude)hub/' '*Dockerfile*' '*.yaml' '*.yml' '*justfile' '*.just' '*.s
 
 while IFS= read -r line; do
     miss "$line: a Hub Core image at another tag than $pin; use \${HUB_CORE_VERSION}."
-done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-(desk|erp|postgres):[A-Za-z0-9]' -- "${code[@]}" | grep -vE "ghcr\.io/lateef-khan/hub-(desk|erp|postgres):$pin([^0-9.]|$)" || true)
+done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-(chatwoot|erp|postgres):[A-Za-z0-9]' -- "${code[@]}" | grep -vE "ghcr\.io/lateef-khan/hub-(chatwoot|erp|postgres):$pin([^0-9.]|$)" || true)
 
 while IFS= read -r line; do
     miss "$line: HUB_CORE_VERSION fixed to another version than $pin; let the recipes pass the pin."

@@ -1051,6 +1051,9 @@ echo 'build: (docker build "--build-arg" "HUB_CORE_VERSION=0.0.1" ".")' >> justf
 cp "$work/override" chatwoot/compose.override.yaml
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a --build-arg HUB_CORE_VERSION at another version"; fi
 git checkout --quiet -- justfile
+echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerfile
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
+git checkout --quiet -- chatwoot/Dockerfile
 
 step "A stack with only the tunnel and monitoring"
 small="$work/small"
