@@ -27,7 +27,7 @@ Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for 
 and Issue and Task are rows beside Warranty Claim (see [Where the screens are](../screens.md#where-the-screens-are)). A company with the module map
 `hub_erp_module_access` lists Quality Management for the service roles, or they do not see it.
 
-**Roles and rights are the company's.** Hub Core makes no Role Profile and gives no extra right to an ERPNext role (ADR 0011). ERPNext
+**Roles and rights are the company's.** Hub Core makes no Role Profile and gives no extra right to an ERPNext role. ERPNext
 spreads the service work over four roles, and each gives its record to a different one: `Support Team` works Issues, `Maintenance User`
 works Warranty Claims, `Projects User` works Tasks (the visits) and `Stock User` reads Serial Nos. A company app makes the Role Profiles
 it wants and grants the rights its screens need; [Rights by screen](rights-by-screen.md) lists them, for example the right to read

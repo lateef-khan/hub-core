@@ -206,7 +206,7 @@ dispatcher's ToDo and email. The days and the conditions are not used, since the
 Frappe's `do_assignment` cancels every ToDo of the visit before it adds the dispatcher's, so a ToDo that someone assigned by hand to a visit
 at the moment it goes to Needs a Person is cancelled.
 
-**The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
+**The Purchase Order** (`purchase_order.py`). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
 the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on ERPNext's Purchase Orders portal row, which opens Hub Core's Purchase Orders page ([Purchase Orders and Purchase Invoices](contractor-money.md)). The Assignment Offer keeps its
 name in `purchase_order`.

@@ -5,8 +5,7 @@ Field Service is the page of the technician and of the contractor: the jobs assi
 [A contractor's Field Service](#a-contractors-field-service)). It is a website page,
 `/field-service` and `/field-service/<job>` (`www/field-service.html` and `www/field_service.py`, and a `website_route_rules` row), inside ERPNext's portal (see
 **The frame** below), with no Desk frame, and it has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the claim and its Issue close by the
-hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
-[ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
+hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group). It replaces the Desk page "My visits".
 
 - **Who.** Anyone who may read a Task, and every contractor user (below), opens the page. The app drawer shows the Portal tile (`add_to_apps_screen` with
   `service/field_service.has_app_permission`) to the people the portal menu shows the "Field Service" row to (Entry, below). A guest goes to the login page and back to the job they asked for. A
@@ -71,7 +70,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
 A **contractor user** is a person the office added to the **Portal Users** of a Supplier that is a contractor (in the contractor group of Support Settings, or under it) and that is not
 disabled. They are a website user, so they have no Desk and no right on a Task, a Warranty Claim, an Address or a Contact. `service/contractors/contractor_user.py` says who they are:
 `contractors_of(user)` is their contractors, read from the database on every call and kept nowhere. Disabling the Supplier, moving it out of the group or removing the Portal User ends the
-access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-contractors-are-erpnext-website-users-on-supplier-portal-users.md).
+access at the person's next request.
 
 - **Logins.** One login for each person, added by the office to the Portal Users table of the Supplier form. Whoever may edit the Supplier (ERPNext's own rule) adds and removes logins. There is no
   sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.

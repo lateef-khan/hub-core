@@ -7,7 +7,7 @@ The shared base for a company's staff and customer hub. Hub Core is the same for
 ### Product
 
 **Hub**:
-The whole product a company runs: the staff chat, the customer widget, and the links to the Desk and the Linked apps. A company puts its ERP in front of it as the front door (ADR 0009): staff sign in to the ERP, and the Hub is the engine behind it.
+The whole product a company runs: the staff chat, the customer widget, and the links to the Desk and the Linked apps. A company puts its ERP in front of it as the front door: staff sign in to the ERP, and the Hub is the engine behind it.
 _Avoid_: portal, app
 
 **Hub Core**:
@@ -21,7 +21,7 @@ _Avoid_: tenant, customer, plugin, flavour
 ### Outside apps
 
 **Linked app**:
-An outside app a Person opens from the ERP, the front door (ADR 0009), with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
+An outside app a Person opens from the ERP, the front door, with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
 _Avoid_: plugin, integration, slot (in product language)
 
 **Desk**:
@@ -63,11 +63,11 @@ Whoever sends a request to the Hub: a Person or a Visitor. The Implementation de
 _Avoid_: user, principal, account
 
 **Permission**:
-A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions and says which ERP roles give them (ADR 0011).
+A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions and says which ERP roles give them.
 _Avoid_: role, scope, claim
 
 **Role choice**:
-The ERP roles one Hub Core screen or action uses, such as the roles that open Field Service. Hub Core gives a default, and the Implementation names its own (ADR 0021).
+The ERP roles one Hub Core screen or action uses, such as the roles that open Field Service. Hub Core gives a default, and the Implementation names its own.
 _Avoid_: role mapping, role setting
 
 **Linked user**:

@@ -1,7 +1,7 @@
 # Desk image files
 
 Hub Core talks to a company's own Chatwoot (the Desk). The company builds that Chatwoot image
-itself, from the stock `chatwoot/chatwoot:<tag>-ce` image (ADR 0006). Hub Core does not build or run
+itself, from the stock `chatwoot/chatwoot:<tag>-ce` image. Hub Core does not build or run
 the image. It ships the files for it as a small files-only image on GitHub's image registry (GHCR),
 `ghcr.io/lateef-khan/hub-desk:<version>`, one tag for each release. The company's Dockerfile copies
 the files out of it at build time. No copy of these files lives in the company's repository.
@@ -103,7 +103,7 @@ the guard patches. Fix the guard before you update the image.
 
 ## The Hub glue (optional)
 
-`hub_glue.rb` lets a parent page hold Desk in a frame and signs people in through the Hub. The parent is the company's ERP, the front door (ADR 0009):
+`hub_glue.rb` lets a parent page hold Desk in a frame and signs people in through the Hub. The parent is the company's ERP, the front door:
 
 - A response that refuses framing, with no `Content-Security-Policy` of its own, gets
   `frame-ancestors 'self' <HUB_ORIGIN>`. A response that already has its own policy is left alone.
