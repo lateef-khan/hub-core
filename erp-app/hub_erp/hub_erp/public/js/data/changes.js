@@ -16,7 +16,7 @@ export const CHANGE_WAIT_MS = 1000;
 export function watchChanges(client, realtime) {
 	const joined = new Set();
 	const timers = new Map();
-	let listening = false;
+	let socket = null;
 
 	const onChange = (data) => {
 		const doctype = data?.doctype;
@@ -31,14 +31,19 @@ export function watchChanges(client, realtime) {
 		);
 	};
 
+	const onEvent = (event, data) => {
+		if (event === "list_update") onChange(data);
+	};
+
 	const join = (doctype) => {
 		const live = realtime();
-		// Before Desk starts its socket, `on` does nothing: the room is joined with the next answer kept.
+		// Before Desk starts its socket there is nothing to listen on: the room is joined with the next answer kept.
 		if (!live?.socket || joined.has(doctype)) return;
 
-		if (!listening) {
-			live.on("list_update", onChange);
-			listening = true;
+		// `onAny`, not `on`: Frappe's list view calls `off("list_update")` with no handler, which drops every `on` listener.
+		if (!socket) {
+			socket = live.socket;
+			socket.onAny(onEvent);
 		}
 
 		live.doctype_subscribe(doctype);
@@ -56,6 +61,6 @@ export function watchChanges(client, realtime) {
 		unsubscribe();
 		timers.forEach((timer) => clearTimeout(timer));
 		timers.clear();
-		if (listening) realtime()?.off("list_update", onChange);
+		socket?.offAny(onEvent);
 	};
 }
