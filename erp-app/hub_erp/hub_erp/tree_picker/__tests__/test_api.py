@@ -213,7 +213,7 @@ def test_a_big_tree_sends_one_level_at_a_time(frappe):
 	assert top["complete"] is False
 	assert _rows(top) == [("All Warehouses", None, True, True)]
 	assert [r["name"] for r in under["rows"]] == ["Stores", "Transit", "Returns"]
-	assert under["more"] is False
+	assert under["next"] is None
 
 
 def test_a_big_trees_level_keeps_its_groups_for_the_way_down_and_drops_end_rows_the_filters_leave_out(frappe):
@@ -234,8 +234,20 @@ def test_a_big_trees_level_comes_in_pages_and_says_when_there_is_more(frappe):
 		first = module.rows("Warehouse", parent="All Warehouses")
 		second = module.rows("Warehouse", parent="All Warehouses", start=2)
 
-	assert ([r["name"] for r in first["rows"]], first["more"]) == (["Stores", "Transit"], True)
-	assert ([r["name"] for r in second["rows"]], second["more"]) == (["Returns"], False)
+	assert ([r["name"] for r in first["rows"]], first["next"]) == (["Stores", "Transit"], 2)
+	assert ([r["name"] for r in second["rows"]], second["next"]) == (["Returns"], None)
+
+
+def test_a_big_trees_next_page_starts_after_the_rows_read_not_the_rows_the_filters_kept(frappe):
+	frappe.db.count.return_value = module.LOAD_WHOLE_LIMIT + 1
+
+	# Under Stores: Bin 1 (Test Company), then Bin 2 (Other Company, disabled). The filters keep neither.
+	with mock.patch.object(module, "PAGE_LENGTH", 1):
+		first = module.rows("Warehouse", {"company": "Other Company"}, parent="Stores")
+		second = module.rows("Warehouse", {"company": "Other Company"}, parent="Stores", start=first["next"])
+
+	assert (first["rows"], first["next"]) == ([], 1)
+	assert (second["rows"], second["next"]) == ([], None)
 
 
 def test_a_list_that_is_not_a_tree_is_refused(frappe):

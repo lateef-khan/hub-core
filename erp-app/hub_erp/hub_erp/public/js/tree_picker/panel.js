@@ -78,7 +78,10 @@ export function makePanel(control) {
 		const key = JSON.stringify(params);
 
 		// The same field may get other filters later (set_query reads the form): then the tree is read again.
-		if (key === sourceKey && tree) return Promise.resolve();
+		if (key === sourceKey && tree) {
+			state.status = "ready";
+			return Promise.resolve();
+		}
 
 		sourceKey = key;
 		source = createSource(call, params);
@@ -93,7 +96,7 @@ export function makePanel(control) {
 
 			complete = answer.complete;
 			tree = indexRows(answer.rows, complete);
-			tree.more = !!answer.more;
+			tree.next = answer.next ?? null;
 			state.status = "ready";
 
 			// A lone top row is only the tree's name ("All Item Groups"), so it starts open.
@@ -175,17 +178,23 @@ export function makePanel(control) {
 	function loadPage(index, parent, from, showLoading) {
 		if (showLoading) loading.add(parent);
 
-		source.children(parent ?? "", from).then((answer) => {
-			addChildren(index, parent, answer.rows, !!answer.more);
-			loading.delete(parent);
-			refresh();
-		}, failed);
+		source.children(parent ?? "", from).then(
+			(answer) => {
+				addChildren(index, parent, answer.rows, answer.next ?? null);
+				loading.delete(parent);
+				refresh();
+			},
+			() => {
+				loading.delete(parent);
+				failed();
+			},
+		);
 	}
 
 	function more(parent) {
 		const { index } = view();
-		const shown = parent === null ? index.roots.length : index.nodes.get(parent).children.length;
-		loadPage(index, parent, shown, false);
+		const next = parent === null ? index.next : index.nodes.get(parent).next;
+		loadPage(index, parent, next, false);
 	}
 
 	function pick(name) {
@@ -205,7 +214,10 @@ export function makePanel(control) {
 		const action = state.actions.find((one) => one.key === key);
 		if (!action) return;
 
-		if (key === "create") source?.forget();
+		if (key === "create") {
+			source?.forget();
+			sourceKey = null;
+		}
 		close();
 		action.run();
 	}
