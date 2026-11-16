@@ -1,7 +1,7 @@
 # Tree picker
 
 Every Link field of a Desk form whose list is a tree (Warehouse, Item Group, Account, Cost Center, Territory, Task, and any
-DocType with "Is Tree") shows that tree under its box, in place of Frappe's flat list. A person sees where a row sits, opens a
+DocType that is a tree) shows that tree under its box, in place of Frappe's flat list. A person sees where a row sits, opens a
 group with its arrow, and picks a row (a group too) by its name. Typing searches the tree: the matches stay in their groups,
 with the typed text marked.
 
@@ -27,8 +27,10 @@ There is no setting and no off switch.
 
 ## Which fields
 
-A Link field of a form (also a table row in a form), whose DocType is in the boot list `hub_tree_doctypes` (every DocType with
-"Is Tree" that is not a child table; `tree_picker/boot.py`). A DocType made a tree later shows from the next page load.
+A Link field of a form (also a table row in a form), whose DocType is in the boot list `hub_tree_doctypes` (every DocType that is a
+tree and not a child table; `tree_picker/boot.py`). A DocType is a tree when its own "Is Tree" is on, or when a DocType-level
+Property Setter turns "Is Tree" on (Hub Core makes Issue Type a tree this way); a Property Setter that turns it off leaves the
+DocType out. A DocType made a tree later shows from the next page load.
 
 These keep Frappe's flat list:
 
