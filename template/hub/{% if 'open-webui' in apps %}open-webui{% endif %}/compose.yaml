@@ -266,8 +266,8 @@ services:
   # folder's messages, read one message, make a reply draft) behind a bridge that gives it
   # the Streamable HTTP address Open WebUI speaks (ms365-mail-image/README.md in Hub Core). It signs in to
   # Microsoft with the company's own app registration and a client secret. Off unless
-  # OPENWEBUI_MAIL_ENABLED is true and OPENWEBUI_MAIL_TENANT_ID, OPENWEBUI_MAIL_CLIENT_ID,
-  # OPENWEBUI_MAIL_CLIENT_SECRET and OPENWEBUI_MAIL_API_KEY are set in secrets/<env>.env (`just
+  # OPENWEBUI_MS365_MAIL_ENABLED is true and OPENWEBUI_MS365_MAIL_TENANT_ID, OPENWEBUI_MS365_MAIL_CLIENT_ID,
+  # OPENWEBUI_MS365_MAIL_CLIENT_SECRET and OPENWEBUI_MS365_MAIL_API_KEY are set in secrets/<env>.env (`just
   # open-webui up` says which is missing). Only Open WebUI reaches it, on the mail network, at
   # http://ms365-mail:8000/mcp with the key as X-Api-Key: the company's agents.yaml has a `servers:`
   # entry for it, and `just open-webui setup` makes the connection.
@@ -276,7 +276,7 @@ services:
   # read: the app's Exchange role is limited to the mailboxes the company chose, and has no right to send.
   ms365-mail:
     image: ghcr.io/lateef-khan/hub-ms365-mail:${HUB_CORE_VERSION:?run compose through the app's justfile}
-    profiles: [mail]
+    profiles: [ms365-mail]
     restart: unless-stopped
     init: true
     # Each open session is one server process of about 100 MB; one closes 5 minutes after its last call.
@@ -287,11 +287,11 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       # Empty is allowed here: the container then stops at start and names the empty one.
-      MS365_MCP_TENANT_ID: ${MAIL_TENANT_ID:-}
-      MS365_MCP_CLIENT_ID: ${MAIL_CLIENT_ID:-}
-      MS365_MCP_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
+      MS365_MCP_TENANT_ID: ${MS365_MAIL_TENANT_ID:-}
+      MS365_MCP_CLIENT_ID: ${MS365_MAIL_CLIENT_ID:-}
+      MS365_MCP_CLIENT_SECRET: ${MS365_MAIL_CLIENT_SECRET:-}
       # Open WebUI's connection sends this as the X-Api-Key header.
-      SUPERGATEWAY_API_KEY: ${MAIL_API_KEY:-}
+      SUPERGATEWAY_API_KEY: ${MS365_MAIL_API_KEY:-}
       # A list call returns at most this many messages.
       MS365_MCP_MAX_TOP: "25"
     healthcheck:
