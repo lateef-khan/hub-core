@@ -19,7 +19,7 @@ console.log(`health=${health.status}`);
 const initialize = rpc(1, "initialize", {
   protocolVersion: "2025-03-26",
   capabilities: {},
-  clientInfo: { name: "hub-mail-test", version: "0" },
+  clientInfo: { name: "hub-ms365-mail-test", version: "0" },
 });
 const noKey = await fetch(`${base}/mcp`, { method: "POST", headers, body: initialize });
 console.log(`no_key=${noKey.status}`);

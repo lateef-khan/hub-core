@@ -1,5 +1,5 @@
 {
-  "name": "hub-mail",
+  "name": "hub-ms365-mail",
   "private": true,
   "description": "The bridge that gives the Microsoft 365 mail server a Streamable HTTP address. See README.md.",
   "dependencies": {

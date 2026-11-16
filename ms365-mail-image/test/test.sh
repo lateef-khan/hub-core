@@ -5,12 +5,12 @@
 # and the Microsoft permissions those tools need are Mail.ReadWrite and no Mail.Send. The Microsoft
 # credentials are made-up ids: nothing reaches Microsoft, and the checks need no tenant. Needs docker.
 #
-#   mail-image/test/test.sh <image>
+#   ms365-mail-image/test/test.sh <image>
 set -euo pipefail
 
 image="${1:?usage: test.sh <image>}"
 here="$(cd "$(dirname "$0")" && pwd)"
-name="hub-mail-test-$$"
+name="hub-ms365-mail-test-$$"
 key=test-key
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
@@ -43,7 +43,7 @@ pass "no tenant id, client id, client secret or bridge key, no start"
 step "The permissions of the three tools"
 mapfile -t args < <(env_args)
 permissions="$(docker run --rm --network none --entrypoint ms-365-mcp-server "${args[@]}" "$image" \
-    --app-mode --enabled-tools-file /etc/hub-mail/tools.txt --list-permissions | jq -c .effectivePermissions)"
+    --app-mode --enabled-tools-file /etc/hub-ms365-mail/tools.txt --list-permissions | jq -c .effectivePermissions)"
 [ "$permissions" = '["Mail.ReadBasic.All","Mail.ReadWrite"]' ] || fail "the effective permissions: $permissions"
 pass "Mail.ReadWrite and Mail.ReadBasic.All, no Mail.Send"
 

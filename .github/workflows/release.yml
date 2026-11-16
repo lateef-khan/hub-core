@@ -1,7 +1,7 @@
 name: release
 
 # Push a tag such as v0.1.0 to publish. The tag is the tag of the hub-desk and
-# hub-erp files images and the hub-agents, hub-terminal, hub-mail and hub-postgres images on GHCR. It is also the
+# hub-erp files images and the hub-agents, hub-terminal, hub-ms365-mail and hub-postgres images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag. The retention
 # job keeps the last 10 versions of each image: a company must take a newer Hub Core release before
@@ -191,9 +191,9 @@ jobs:
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-terminal:${GITHUB_REF_NAME#v}" || true
 
-  # The Hub mail server (mail-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-mail:<version>.
+  # The Hub mail server (ms365-mail-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-ms365-mail:<version>.
   # Compose runs it as the ms365-mail service when a company turns it on.
-  mail-image:
+  ms365-mail-image:
     runs-on: [self-hosted, hubcore-lab]
 
     permissions:
@@ -217,9 +217,9 @@ jobs:
       - name: Build, test and push the mail image
         run: |
           version="${GITHUB_REF_NAME#v}"
-          image="ghcr.io/lateef-khan/hub-mail:$version"
-          docker build --provenance=false --sbom=false -f mail-image/Dockerfile --build-arg "VERSION=$version" -t "$image" mail-image
-          mail-image/test/test.sh "$image"
+          image="ghcr.io/lateef-khan/hub-ms365-mail:$version"
+          docker build --provenance=false --sbom=false -f ms365-mail-image/Dockerfile --build-arg "VERSION=$version" -t "$image" ms365-mail-image
+          ms365-mail-image/test/test.sh "$image"
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -227,7 +227,7 @@ jobs:
         if: always()
         run: |
           docker logout ghcr.io || true
-          docker rmi -f "ghcr.io/lateef-khan/hub-mail:${GITHUB_REF_NAME#v}" || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-ms365-mail:${GITHUB_REF_NAME#v}" || true
 
   # The Hub's PostgreSQL (postgres-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-postgres:<version>.
   # The postgres app's compose files run it. It has no company input, so every company pulls this one.
@@ -294,7 +294,7 @@ jobs:
   # Keeps the 10 newest versions of each hub-* image and deletes the older ones. It runs after every
   # image is pushed, so the version this tag just published is always among the newest.
   retention:
-    needs: [desk-image, erp-image, agents-image, terminal-image, mail-image, postgres-image]
+    needs: [desk-image, erp-image, agents-image, terminal-image, ms365-mail-image, postgres-image]
     runs-on: [self-hosted, hubcore-lab]
 
     permissions:
@@ -302,7 +302,7 @@ jobs:
 
     strategy:
       matrix:
-        package: [hub-desk, hub-erp, hub-agents, hub-terminal, hub-mail, hub-postgres]
+        package: [hub-desk, hub-erp, hub-agents, hub-terminal, hub-ms365-mail, hub-postgres]
 
     steps:
       - uses: actions/delete-package-versions@v5
