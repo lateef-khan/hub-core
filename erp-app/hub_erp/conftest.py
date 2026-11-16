@@ -31,6 +31,10 @@ FRAPPE_MODULES = (
 	"erpnext.setup.doctype.item_group",
 	"erpnext.setup.doctype.item_group.item_group",
 	"erpnext.stock",
+	"erpnext.support",
+	"erpnext.support.doctype",
+	"erpnext.support.doctype.issue_type",
+	"erpnext.support.doctype.issue_type.issue_type",
 	"erpnext.stock.doctype.item",
 	"erpnext.stock.doctype.item.item",
 	"erpnext.stock.doctype.serial_no",
@@ -174,6 +178,9 @@ if not _frappe_is_installed():
 	sys.modules["payments.payment_gateways.doctype.paypal_settings.paypal_settings"].PayPalSettings = type(
 		"PayPalSettings", (), {}
 	)
+	# hub_erp's Issue Type class extends ERPNext's and Frappe's nested set, so the stand-ins must be classes.
+	sys.modules["erpnext.support.doctype.issue_type.issue_type"].IssueType = type("IssueType", (), {})
+	sys.modules["frappe.utils.nestedset"].NestedSet = type("NestedSet", (), {})
 	# hub_erp's Payment Request class extends Webshop's, so the stand-in must be a class.
 	sys.modules["webshop.webshop.doctype.override_doctype.payment_request"].PaymentRequest = type(
 		"PaymentRequest", (), {"set_as_paid": lambda self: "paid"}

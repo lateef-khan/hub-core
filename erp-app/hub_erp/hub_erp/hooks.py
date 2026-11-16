@@ -379,6 +379,8 @@ doctype_list_js = {
 	"Warranty Claim": "public/js/warranty_claim_list.js",
 	"Task": "public/js/task_list.js",
 }
+# The Tree view of Issue Type asks for a new type's name (public/js/issue_type_tree.js, service/issue_type_tree.py).
+doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 
 # Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults. The service's seeds
 # (`service.apply.seed_service`) need ERPNext's setup wizard to have run, so only `after_migrate` runs them here; on a
@@ -564,12 +566,15 @@ override_whitelisted_methods = {
 }
 
 # The shop (shop/) is Webshop made ready to sell parts. Its overrides are the entries in `override_whitelisted_methods` and `override_doctype_class`.
+# All of `override_doctype_class` goes in this one dict: a second assignment would replace the first.
 # The catalog rule (shop/catalog_rule.py) brings each Item to the rule of Shop Catalog Settings on save; "Publish now" runs it on every Item.
 # The finished good filter is off until Shop Finished Good Filter Settings is enabled (shop/finished_good_filter.py).
 override_doctype_class = {
 	"Payment Request": "hub_erp.shop.payment.PaymentRequest",
 	# TODO(paypal-nvp): works around frappe/payments issue #256 / PR #259. Remove this line, shop/paypal_nvp.py and its test when the payments app ships that fix.
 	"PayPal Settings": "hub_erp.shop.paypal_nvp.HubPayPalSettings",
+	# Issue Type is a tree like Warehouse: ERPNext's controller plus Frappe's nested set (service/issue_type_tree.py).
+	"Issue Type": "hub_erp.service.issue_type_tree.IssueTypeTree",
 }
 web_include_js = [
 	"/shop_script_messages.js",

@@ -12,6 +12,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
   chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
   was solved (`solve_remotely.py`).
+- Issue Type `parent_issue_type`, `is_group`, `lft`, `rgt`, `old_parent`: the fields that make it a tree like Warehouse
+  (`issue_type_tree.py`).
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `coverage_override`, `override_reason`, `override_by`, `override_on`
   (permlevel 1): the approver's override of the coverage (`warranty_gate.py`). `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
@@ -47,6 +49,7 @@ SALES_INVOICE_ITEM = "Sales Invoice Item"
 SUPPORT_SETTINGS = "Support Settings"
 COMPANY = "Company"
 ISSUE = "Issue"
+ISSUE_TYPE = "Issue Type"
 WARRANTY_CLAIM = "Warranty Claim"
 SERIAL_NO = "Serial No"
 TASK = "Task"
@@ -71,12 +74,47 @@ def apply_custom_fields() -> None:
 			COMPANY: after(company_fields(), "default_expense_account"),
 			ISSUE: after(issue_fields(), "issue_type")
 			+ after(issue_resolution_fields(), "resolution_details"),
+			ISSUE_TYPE: after(issue_type_tree_fields(), "description"),
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
 			+ after(claim_coverage_fields(), "amc_expiry_date"),
 			SERIAL_NO: after(serial_no_fields(), "customer"),
 			TASK: after(task_fields(), TASK_ANCHOR),
 		}
 	)
+
+
+def issue_type_tree_fields() -> list[dict]:
+	"""The tree fields of Warehouse (`parent_warehouse`, `is_group`, `lft`, `rgt`, `old_parent`) on Issue Type. Frappe's
+	nested set fills `lft`, `rgt` and `old_parent`; nobody edits them. `is_tree` is a Property Setter (`issue_type_tree.py`)."""
+	return [
+		{
+			"fieldname": "parent_issue_type",
+			"fieldtype": "Link",
+			"options": "Issue Type",
+			"label": "Parent Issue Type",
+			"ignore_user_permissions": 1,
+			"search_index": 1,
+		},
+		{
+			"fieldname": "is_group",
+			"fieldtype": "Check",
+			"label": "Is Group",
+			"default": "0",
+			"in_list_view": 1,
+		},
+		{"fieldname": "lft", "fieldtype": "Int", "label": "lft", "hidden": 1, "read_only": 1, "no_copy": 1},
+		{"fieldname": "rgt", "fieldtype": "Int", "label": "rgt", "hidden": 1, "read_only": 1, "no_copy": 1},
+		{
+			"fieldname": "old_parent",
+			"fieldtype": "Link",
+			"options": "Issue Type",
+			"label": "Old Parent",
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+			"ignore_user_permissions": 1,
+		},
+	]
 
 
 def item_plan_fields() -> list[dict]:
