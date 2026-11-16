@@ -81,7 +81,7 @@ export function flatten(index, open, loading = new Set()) {
 export function searchIndex(index, text) {
 	const matches = [];
 	const wanted = text.trim().toLowerCase();
-	const isMatch = (node) => [node.name, node.title].some((value) => value && value.toLowerCase().includes(wanted));
+	const isMatch = (node) => [node.name, node.title].some((value) => value?.toLowerCase().includes(wanted));
 	const nodes = new Map();
 	const open = new Set();
 

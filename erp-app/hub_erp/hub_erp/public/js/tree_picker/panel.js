@@ -235,6 +235,30 @@ export function makePanel(control) {
 
 	const entryOf = (name) => state.entries.find((entry) => entry.kind === "row" && entry.name === name);
 
+	function keyRight(focus, entry) {
+		if (!entry?.node.has_children) return false;
+
+		if (!entry.open) toggle(focus);
+		else state.focus = moveFocus(keys, focus, 1);
+		return true;
+	}
+
+	function keyLeft(focus, entry) {
+		if (!entry) return false;
+
+		if (entry.open) toggle(focus);
+		else if (entry.node.parent && entryOf(entry.node.parent)) state.focus = entry.node.parent;
+		return true;
+	}
+
+	function keyEnter(focus, entry) {
+		if (!focus) return false;
+
+		if (entry) pick(focus);
+		else runAction(focus);
+		return true;
+	}
+
 	// What a key in the box does while the list is open. Returns false for a key the list leaves to the box.
 	function key(event) {
 		const focus = state.focus;
@@ -246,20 +270,11 @@ export function makePanel(control) {
 				state.focus = moveFocus(keys, focus, event.key === "ArrowDown" ? 1 : -1);
 				return true;
 			case "ArrowRight":
-				if (!entry?.node.has_children) return false;
-				if (!entry.open) toggle(focus);
-				else state.focus = moveFocus(keys, focus, 1);
-				return true;
+				return keyRight(focus, entry);
 			case "ArrowLeft":
-				if (!entry) return false;
-				if (entry.open) toggle(focus);
-				else if (entry.node.parent && entryOf(entry.node.parent)) state.focus = entry.node.parent;
-				return true;
+				return keyLeft(focus, entry);
 			case "Enter":
-				if (!focus) return false;
-				if (entry) pick(focus);
-				else runAction(focus);
-				return true;
+				return keyEnter(focus, entry);
 			case "Escape":
 				close();
 				return true;
