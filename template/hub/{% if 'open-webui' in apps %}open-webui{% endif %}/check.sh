@@ -126,7 +126,7 @@ if is_running ms365-mail; then
     status="$(status_of POST "$mail/mcp")"
     if [ "$status" = 401 ]; then pass "the mail server refuses a call with no key (401)"; else miss "the mail server answered $status to a call with no key, expected 401"; fi
 else
-    echo "OFF: the mail server (OPENWEBUI_MAIL_ENABLED is not true, or a setting is empty: just open-webui up says which)"
+    echo "OFF: the mail server (OPENWEBUI_MS365_MAIL_ENABLED is not true, or a setting is empty: just open-webui up says which)"
 fi
 
 exit "$failed"

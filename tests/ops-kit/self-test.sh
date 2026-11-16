@@ -139,7 +139,7 @@ step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
 for env in dev prod; do
-    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MAIL_API_KEY; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY; do
         grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
     done
     [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
@@ -177,7 +177,7 @@ for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
 # Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
-printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal --profile mail config --quiet\n    {{prod}} --profile setup --profile terminal --profile mail config --quiet\n' >> open-webui/justfile
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal --profile ms365-mail config --quiet\n    {{prod}} --profile setup --profile terminal --profile ms365-mail config --quiet\n' >> open-webui/justfile
 printf '\n_compose-base:\n    {{dev}} config --quiet open-webui hub-agents\n    {{prod}} config --quiet open-webui hub-agents\n' >> open-webui/justfile
 for app in cloudflared api worker; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
@@ -228,8 +228,8 @@ hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED ""
     || fail "setup gets the terminal's key with the switch off: $(just open-webui _terminal-links)"
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # The Microsoft 365 mail server (ms365-mail) is off until it is turned on and has all four settings,
-# and `mail-profile.sh --missing` names each one that is empty.
-printf '\n_mail-missing:\n    {{prod}} config --quiet\n    @../hub/open-webui/mail-profile.sh --missing | tr %s " "\n' "'\\n'" >> open-webui/justfile
+# and `ms365-mail-profile.sh --missing` names each one that is empty.
+printf '\n_mail-missing:\n    {{prod}} config --quiet\n    @../hub/open-webui/ms365-mail-profile.sh --missing | tr %s " "\n' "'\\n'" >> open-webui/justfile
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the services with the mail server off: $(just open-webui _services)"
 # A company that does not use it never pulls or creates its image: `pull` and `up` take the images of the
 # services in the command, and the mail profile is not in it.
@@ -240,17 +240,17 @@ webui_image=$(just open-webui _webui-image)
 [ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 $webui_image " ] \
     || fail "the images with the mail server off: $(just open-webui _images)"
 # `just secrets init` generated the bridge key; the company fills the other three.
-hub/secrets/set.sh prod OPENWEBUI_MAIL_API_KEY ""
-hub/secrets/set.sh prod OPENWEBUI_MAIL_ENABLED true
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_API_KEY ""
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_ENABLED true
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the mail server is on without its settings: $(just open-webui _services)"
-[ "$(just open-webui _mail-missing)" = "OPENWEBUI_MAIL_TENANT_ID OPENWEBUI_MAIL_CLIENT_ID OPENWEBUI_MAIL_CLIENT_SECRET OPENWEBUI_MAIL_API_KEY " ] \
+[ "$(just open-webui _mail-missing)" = "OPENWEBUI_MS365_MAIL_TENANT_ID OPENWEBUI_MS365_MAIL_CLIENT_ID OPENWEBUI_MS365_MAIL_CLIENT_SECRET OPENWEBUI_MS365_MAIL_API_KEY " ] \
     || fail "the mail settings it names as missing: $(just open-webui _mail-missing)"
-hub/secrets/set.sh prod OPENWEBUI_MAIL_TENANT_ID mail-sample-tenant
-hub/secrets/set.sh prod OPENWEBUI_MAIL_CLIENT_SECRET mail-sample-secret
-hub/secrets/set.sh prod OPENWEBUI_MAIL_API_KEY mail-sample-key
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_TENANT_ID mail-sample-tenant
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_CLIENT_SECRET mail-sample-secret
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_API_KEY mail-sample-key
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the mail server is on without the company's own client id: $(just open-webui _services)"
-[ "$(just open-webui _mail-missing)" = "OPENWEBUI_MAIL_CLIENT_ID " ] || fail "the mail settings it names as missing with only the client id empty: $(just open-webui _mail-missing)"
-hub/secrets/set.sh prod OPENWEBUI_MAIL_CLIENT_ID mail-sample-client
+[ "$(just open-webui _mail-missing)" = "OPENWEBUI_MS365_MAIL_CLIENT_ID " ] || fail "the mail settings it names as missing with only the client id empty: $(just open-webui _mail-missing)"
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_CLIENT_ID mail-sample-client
 [ "$(just open-webui _services)" = "hub-agents ms365-mail open-webui " ] || fail "the services with the mail server on: $(just open-webui _services)"
 [ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/lateef-khan/hub-ms365-mail:0.0.1 $webui_image " ] \
     || fail "the images with the mail server on: $(just open-webui _images)"
@@ -269,7 +269,7 @@ expected='{"image":"ghcr.io/lateef-khan/hub-ms365-mail:0.0.1","networks":["mail"
 printf '\n_mail-network:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.services | to_entries[] | select(.value.networks | has(\"mail\")) | .key] | sort'" >> open-webui/justfile
 [ "$(just open-webui _mail-network)" = '["ms365-mail","open-webui"]' ] || fail "who is on the mail network: $(just open-webui _mail-network)"
-hub/secrets/set.sh prod OPENWEBUI_MAIL_ENABLED ""
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_ENABLED ""
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the mail server is on with the switch off: $(just open-webui _services)"
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.

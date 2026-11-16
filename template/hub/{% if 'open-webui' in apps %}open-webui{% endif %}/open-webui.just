@@ -17,9 +17,9 @@ import '../just/hub-files.just'
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env
 # (hub/open-webui/env.sh). The Hub terminal is part of every command while it is on
 # (hub/open-webui/terminal-profile.sh), and left out while it is off; the Microsoft 365 mail server is the
-# same (hub/open-webui/mail-profile.sh).
-dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/mail-profile.sh)"
-prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/mail-profile.sh)"
+# same (hub/open-webui/ms365-mail-profile.sh).
+dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/ms365-mail-profile.sh)"
+prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/ms365-mail-profile.sh)"
 
 # Local dev: start the shared database server, then Open WebUI and the hub program.
 up: _edge
@@ -30,7 +30,7 @@ up: _edge
 # Local dev: stop everything and delete Open WebUI's data folder and its database, and the Hub
 # terminal's home folder.
 down:
-    {{dev}} --profile setup --profile terminal --profile mail down --volumes --remove-orphans
+    {{dev}} --profile setup --profile terminal --profile ms365-mail down --volumes --remove-orphans
     cd ../postgres && just drop openwebui
 
 # Local dev: show the containers.
@@ -107,7 +107,7 @@ prod-update: _edge _db
 
 # Production: stop everything. Keeps the data volumes, also the Hub terminal's.
 prod-down:
-    {{prod}} --profile setup --profile terminal --profile mail down
+    {{prod}} --profile setup --profile terminal --profile ms365-mail down
 
 # Production: show the containers.
 prod-status:
@@ -143,16 +143,16 @@ _up env:
         bash -c "$compose --profile terminal rm --stop --force open-terminal" >/dev/null 2>&1 || true
     fi
     # The mail server: the same, and it names each of its four settings that is empty.
-    if [ -n "$(../hub/open-webui/mail-profile.sh)" ]; then
+    if [ -n "$(../hub/open-webui/ms365-mail-profile.sh)" ]; then
         bash -c "$compose up --detach --wait --wait-timeout 300 ms365-mail" \
             || echo "ms365-mail did not start. Read: just open-webui logs" >&2
     else
-        missing="$(../hub/open-webui/mail-profile.sh --missing | paste -sd, -)"
+        missing="$(../hub/open-webui/ms365-mail-profile.sh --missing | paste -sd, -)"
         if [ -n "$missing" ]; then
             echo "ms365-mail is off: not set in secrets/{{env}}.env: ${missing//,/, }" >&2
         fi
         # A mail server that ran before it was turned off is stopped.
-        bash -c "$compose --profile mail rm --stop --force ms365-mail" >/dev/null 2>&1 || true
+        bash -c "$compose --profile ms365-mail rm --stop --force ms365-mail" >/dev/null 2>&1 || true
     fi
     # The hub program's /health, read from the Open WebUI container, which is on the same network.
     health="$(bash -c "$compose exec -T open-webui curl --silent --max-time 10 http://hub-agents:8801/health" || true)"
