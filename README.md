@@ -74,7 +74,8 @@ The server tooling every company runs next to its Hub is a copier template in th
 `template/`, ADR 0012): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
 ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
 branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
-build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), and two CI checks.
+build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), the server
+monitoring (`monitoring`, see `template/hub/README.md`), and two CI checks.
 Chatwoot and ERPNext stay stock images plus these files, built by the company's CI; Postgres runs
 Hub Core's own `hub-postgres` image (`postgres-image/`).
 
