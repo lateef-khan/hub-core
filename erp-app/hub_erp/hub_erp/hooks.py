@@ -541,7 +541,12 @@ standard_portal_menu_items = [
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
-boot_session = ["hub_erp.app_drawer.app_brands.extend_boot", "hub_erp.maps.tiles.extend_boot"]
+# The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py).
+boot_session = [
+	"hub_erp.app_drawer.app_brands.extend_boot",
+	"hub_erp.maps.tiles.extend_boot",
+	"hub_erp.tree_picker.boot.extend_boot",
+]
 # The first website hook is the tile setting; the second adds a technician's Field Service row to the portal menu; the third
 # makes the portal menu show one row for each route.
 update_website_context = [
@@ -683,6 +688,8 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
+	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/tree-picker.md).
+	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
 	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).

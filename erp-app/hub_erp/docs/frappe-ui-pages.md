@@ -52,7 +52,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 ## Getting data
 
 Every Hub Core screen asks the server through one module, `hub_erp/public/js/data/`: the Desk form and list scripts, the Desk
-pages, the Item Explorer and Contractor Explorer grids, the shop's scripts and the frappe-ui pages. A page has one TanStack Query
+pages, the Item Explorer and Contractor Explorer grids, the tree picker, the shop's scripts and the frappe-ui pages. A page has one TanStack Query
 store (`QueryClient`), shared by every tool on it, so two tools that read the same thing make one call and show one answer.
 
 | Where | How it gets the module |
@@ -106,7 +106,7 @@ store (`QueryClient`), shared by every tool on it, so two tools that read the sa
 ## The shared list (a list that loads more as the user scrolls)
 
 One list is used by both builds: `hub_erp/public/js/virtual_list/VirtualList.vue`. It is under `public/js` and not in `frontend/` because
-the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab of Field Service, the Purchase Orders and Purchase Invoices pages of a contractor user, the Machines and History cards of the Customer summary) all use it, and
+the Desk bundles (the Item Explorer and Contractor Explorer grids, the tree picker's list) and the frappe-ui pages (the Done tab of Field Service, the Purchase Orders and Purchase Invoices pages of a contractor user, the Machines and History cards of the Customer summary) all use it, and
 Frappe's own Vue only reaches code under `public/js`. The frappe-ui build imports it through `src/shared/virtual_list.js`; `build.mjs`
 and `vitest.config.js` make it use this package's Vue and `@tanstack/vue-virtual` (`resolve.dedupe`), which `package.json` lists for that.
 The component uses nothing of Desk or frappe-ui.
