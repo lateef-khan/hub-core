@@ -1,0 +1,69 @@
+# Server monitoring: Grafana Alloy reads the host (CPU, memory, disks, network), every container
+# (up, restarts, CPU, memory) and every container's log lines, and sends them each minute to Grafana
+# Cloud over OTLP. The SMART exporter reads drive health for it. Use it through `just monitoring
+# prod-*`, never alone. The dashboard and the alerts live in Grafana Cloud: `just monitoring
+# grafana-load` puts them there.
+#
+# Both agents see the whole host, so both are privileged: Alloy reads /proc, /sys, the cgroups and the
+# Docker socket (read-only), the SMART exporter reads the drives. They share the host's network, so
+# Alloy's network figures are the host's, and each listens on the host's loopback only.
+
+name: ${STACK_NAME:?run compose through the app's justfile}-monitoring
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  alloy:
+    <<: *logging
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      # Alloy otherwise sends Grafana Labs anonymous usage reports.
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      OTEL_ENDPOINT: ${OTEL_ENDPOINT:?MONITORING_OTEL_ENDPOINT must be set in secrets/prod.env}
+      OTEL_USERNAME: ${OTEL_USERNAME:?MONITORING_OTEL_USERNAME must be set in secrets/prod.env}
+      OTEL_PASSWORD: ${OTEL_PASSWORD:?MONITORING_OTEL_PASSWORD must be set in secrets/prod.env}
+      STACK_NAME: ${STACK_NAME}
+      # The SMART exporter's address as Alloy's scrape targets, or [] when it is off (env.sh).
+      SMART_TARGETS: ${SMART_TARGETS:-[]}
+    volumes:
+      - ../hub/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - data:/var/lib/alloy/data
+      - /:/host/root:ro,rslave
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # cAdvisor finds each container's files under Docker's data folder, at the same path.
+      - ${DOCKER_ROOT:-/var/lib/docker}:${DOCKER_ROOT:-/var/lib/docker}:ro
+      - /dev/disk:/dev/disk:ro
+    privileged: true
+    pid: host
+    cgroup: host
+    network_mode: host
+    restart: unless-stopped
+
+  # Drive health. Off when MONITORING_SMART is false, such as on a virtual server whose disks have no
+  # SMART data.
+  smart:
+    <<: *logging
+    image: prometheuscommunity/smartctl-exporter:v0.15.0
+    profiles: [smart]
+    command: ["--web.listen-address=127.0.0.1:9633"]
+    # smartctl opens the drives, which only root may do.
+    user: root
+    privileged: true
+    network_mode: host
+    restart: unless-stopped
+
+volumes:
+  # Alloy's place in each log and its queue of what Grafana Cloud has not taken yet.
+  data:

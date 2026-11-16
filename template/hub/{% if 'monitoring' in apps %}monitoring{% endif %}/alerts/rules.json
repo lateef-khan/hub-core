@@ -1,0 +1,589 @@
+{
+  "_comment": "The alert rules of one stack, for `just monitoring grafana-load` (hub/monitoring/grafana-load.sh). It fills __STACK__, __UID__, __METRICS__, __LOGS__ and __RECEIVER__, drops a rule whose needs_app is not in stack_apps, and writes the rest as the rule group <stack> in the folder Hub Core. The body of each rule is Grafana's alert rule provisioning API.",
+  "rules": [
+    {
+      "uid": "__UID__-disk",
+      "title": "__STACK__: a disk is over 80% full",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "100 * (1 - node_filesystem_avail_bytes{stack=\"__STACK__\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs|fuse\\\\..*\"} / node_filesystem_size_bytes{stack=\"__STACK__\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs|fuse\\\\..*\"})",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    80
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "5m",
+      "annotations": {
+        "summary": "{{ $labels.instance }}: {{ $labels.mountpoint }} is {{ humanize $values.A.Value }}% full.",
+        "description": "Free space on the disk, or give it more room, before it fills: a full disk stops the database and the apps."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-smart-failed",
+      "title": "__STACK__: a drive reports a failed health check",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "min by (instance, device) (smartctl_device_smart_status{stack=\"__STACK__\"})",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.instance }}: drive {{ $labels.device }} failed its SMART health check.",
+        "description": "The drive says it is failing. Check the backups now and plan to replace the drive."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-nvme-warning",
+      "title": "__STACK__: an NVMe drive reports a critical warning",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "max by (instance, device) (smartctl_device_critical_warning{stack=\"__STACK__\"})",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.instance }}: NVMe drive {{ $labels.device }} reports critical warning {{ $values.A.Value }}.",
+        "description": "The NVMe drive reports a problem (spare space, temperature, read-only mode or wear). Check the backups and the drive."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-media-errors",
+      "title": "__STACK__: a drive reports media errors",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "max by (instance, device) (max_over_time(smartctl_device_media_errors{stack=\"__STACK__\"}[1d]) - min_over_time(smartctl_device_media_errors{stack=\"__STACK__\"}[1d]))",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.instance }}: drive {{ $labels.device }} found {{ $values.A.Value }} new media errors in the last day.",
+        "description": "The drive could not read or write some of its data. Check the backups and plan to replace the drive."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-container-down",
+      "title": "__STACK__: a container is down",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - max by (name) (max_over_time(container_last_seen{stack=\"__STACK__\",name!=\"\",container_label_com_docker_compose_oneoff!=\"True\",container_label_hub_core_run_once!=\"true\"}[1d]))) and on() count(node_uname_info{stack=\"__STACK__\"})",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    300
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.name }} stopped running {{ humanizeDuration $values.A.Value }} ago.",
+        "description": "A container that ran in the last day is gone. Start it again with the app's prod-up, or silence this alert when it was stopped on purpose. The alert ends by itself a day after the container stopped."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-restarts",
+      "title": "__STACK__: a container keeps restarting",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "max by (name) (changes(container_start_time_seconds{stack=\"__STACK__\",name!=\"\"}[15m]))",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    2
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.name }} restarted {{ $values.A.Value }} times in 15 minutes.",
+        "description": "The container stops and Docker starts it again. Read why in its logs: the app's prod-logs, or Grafana's logs for service_name {{ $labels.name }}."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-errors",
+      "title": "__STACK__: a container writes errors",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__LOGS__",
+          "model": {
+            "refId": "A",
+            "expr": "sum by (service_name) (count_over_time({service_namespace=\"__STACK__\"} |~ `(?i)\\b(error|fatal|panic)\\b` [10m]))",
+            "queryType": "instant",
+            "datasource": {
+              "type": "loki",
+              "uid": "__LOGS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    10
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "{{ $labels.service_name }} wrote {{ $values.A.Value }} error lines in 10 minutes.",
+        "description": "Read them in Grafana: Explore, the logs data source, service_name {{ $labels.service_name }}."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    },
+    {
+      "uid": "__UID__-backup",
+      "title": "__STACK__: the last database backup is older than 1 day",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__LOGS__",
+          "model": {
+            "refId": "A",
+            "expr": "absent_over_time({service_namespace=\"__STACK__\", service_name=\"__STACK__-postgres-prod-backup-1\"} |= \"backup command end: completed successfully\" [25h])",
+            "queryType": "instant",
+            "datasource": {
+              "type": "loki",
+              "uid": "__LOGS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0m",
+      "annotations": {
+        "summary": "No database backup finished in the last 25 hours.",
+        "description": "The backup container runs one each day. Read why it failed with `just postgres prod-logs`, list the backups with `just postgres backups`, and run one with `just postgres backup`. Backups are off while POSTGRES_SERVER_S3_ENDPOINT is empty."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      },
+      "needs_app": "postgres"
+    },
+    {
+      "uid": "__UID__-silent",
+      "title": "__STACK__: the server stopped sending",
+      "condition": "B",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__METRICS__",
+          "model": {
+            "refId": "A",
+            "expr": "count(node_uname_info{stack=\"__STACK__\"})",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "__METRICS__"
+            }
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ],
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            }
+          }
+        }
+      ],
+      "noDataState": "Alerting",
+      "execErrState": "Error",
+      "for": "10m",
+      "annotations": {
+        "summary": "Grafana Cloud has had nothing from the server for 10 minutes.",
+        "description": "The server, its network or the monitoring app is down. Check the server, then `just monitoring prod-status`."
+      },
+      "labels": {
+        "stack": "__STACK__"
+      },
+      "notification_settings": {
+        "receiver": "__RECEIVER__"
+      }
+    }
+  ]
+}

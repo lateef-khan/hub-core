@@ -18,7 +18,11 @@
 #   6. the drift check passes, and fails on an edited or added hub file;
 #   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
 #      company-owned file as the company left it; the version check fails on a part at another version;
-#   8. a stack with only some of the apps gets only those, and copier insists on image_registry.
+#   8. a stack with only some of the apps gets only those, and copier insists on image_registry;
+#   9. server monitoring signs in to Grafana Cloud with its own keys, runs the SMART
+#      exporter unless it is off, listens on loopback only, and `just monitoring grafana-load` loads the
+#      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
+#      (a fake curl), with the backup alert only on a stack with Postgres.
 #
 # The template is this checkout's, uncommitted edits included, published as two releases (v0.0.1,
 # then v0.0.2 with a changed hub file and a changed starter file) in a git repo of its own. Needs
@@ -112,10 +116,10 @@ commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext open-webui cloudflared api worker; do
+for module in secrets server postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext open-webui cloudflared api worker; do
+for dir in secrets postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -179,11 +183,17 @@ done
 # Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
 printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal --profile ms365-mail config --quiet\n    {{prod}} --profile setup --profile terminal --profile ms365-mail config --quiet\n' >> open-webui/justfile
 printf '\n_compose-base:\n    {{dev}} config --quiet open-webui hub-agents\n    {{prod}} config --quiet open-webui hub-agents\n' >> open-webui/justfile
-for app in cloudflared api worker; do
+for app in cloudflared api worker monitoring; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
 printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
-for app in postgres chatwoot erpnext open-webui cloudflared api worker; do
+# Monitoring has nowhere to send without a Grafana Cloud sign-in, so compose refuses to start it.
+if just monitoring _compose-check 2>/dev/null; then fail "compose started monitoring with no Grafana Cloud endpoint"; fi
+# The monitoring app's own Grafana Cloud sign-in.
+hub/secrets/set.sh prod MONITORING_OTEL_ENDPOINT https://otlp-2.example.test/otlp
+hub/secrets/set.sh prod MONITORING_OTEL_USERNAME 654321
+hub/secrets/set.sh prod MONITORING_OTEL_PASSWORD monitoring-token
+for app in postgres chatwoot erpnext open-webui cloudflared api worker monitoring; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
 # A stack with no GoTo account, no desk keys and no hub API key yet still starts Open WebUI and the
@@ -408,6 +418,111 @@ rm brand/logos/logo.png
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY ""
 if just open-webui _compose-check 2>/dev/null; then fail "compose started Open WebUI without WEBUI_SECRET_KEY"; fi
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY sample
+
+step "Server monitoring signs in to Grafana Cloud and loads its dashboard and alerts"
+# Alloy sends with the monitoring app's own keys, and reads drive health from the SMART exporter
+# unless MONITORING_SMART is false.
+printf '\n_alloy:\n    {{compose}} config --format json | jq -r %s\n' \
+    "'.services.alloy.environment | [.OTEL_ENDPOINT, .OTEL_USERNAME, .OTEL_PASSWORD, .STACK_NAME, .SMART_TARGETS] | join(\" \")'" >> monitoring/justfile
+printf '\n_services:\n    {{compose}} config --services | sort | tr %s " "\n' "'\\n'" >> monitoring/justfile
+[ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme [{"__address__":"127.0.0.1:9633"}]' ] \
+    || fail "monitoring with its own sign-in: $(just monitoring _alloy)"
+[ "$(just monitoring _services)" = "alloy smart " ] || fail "the monitoring services with SMART on: $(just monitoring _services)"
+hub/secrets/set.sh prod MONITORING_SMART false
+[ "$(just monitoring _services)" = "alloy " ] || fail "the monitoring services with SMART off: $(just monitoring _services)"
+[ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme []' ] \
+    || fail "Alloy still reads the SMART exporter with SMART off: $(just monitoring _alloy)"
+hub/secrets/set.sh prod MONITORING_SMART ""
+# The agents share the host's network, so each one listens on the host's loopback only, never on a
+# public address.
+printf '\n_listen:\n    {{compose}} config --format json | jq -c %s\n' \
+    "'[.services[].command[] | select(test(\"listen\"))] | sort'" >> monitoring/justfile
+[ "$(just monitoring _listen)" = '["--server.http.listen-addr=127.0.0.1:12345","--web.listen-address=127.0.0.1:9633"]' ] \
+    || fail "the monitoring agents' listen addresses: $(just monitoring _listen)"
+
+# A fake Grafana: curl writes each call (method, path, body) to a log and answers as Grafana Cloud's
+# HTTP API does. Its data sources are a Grafana Cloud stack's, decoys included.
+grafana_bin="$work/grafana-bin"
+mkdir -p "$grafana_bin"
+cat > "$grafana_bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+method=GET out=/dev/stdout body=""
+while [ "$#" -gt 1 ]; do
+    case "$1" in
+        -X|--request) method="$2"; shift ;;
+        -o|--output) out="$2"; shift ;;
+        --data-binary) body="$(cat "${2#@}")"; shift ;;
+        -H|--header|-w|--write-out) shift ;;
+    esac
+    shift
+done
+path="${1#"$FAKE_GRAFANA_URL"}"
+printf '%s %s %s\n' "$method" "$path" "$(printf '%s' "$body" | jq -c . 2>/dev/null)" >> "$FAKE_GRAFANA_LOG"
+code=200 answer='{}'
+case "$method $path" in
+    "GET /api/datasources")
+        answer='[{"uid":"usage-uid","name":"grafanacloud-usage","type":"prometheus"},{"uid":"prom-uid","name":"grafanacloud-acme-prom","type":"prometheus"},{"uid":"history-uid","name":"grafanacloud-acme-alert-state-history","type":"loki"},{"uid":"logs-uid","name":"grafanacloud-acme-logs","type":"loki"}]' ;;
+    "GET /api/folders/hub-core") [ -n "${FAKE_GRAFANA_FOLDER:-}" ] || { code=404 answer='{"message":"folder not found"}'; } ;;
+    "GET /api/v1/provisioning/contact-points") answer="${FAKE_GRAFANA_CONTACT_POINTS:-[]}" ;;
+esac
+printf '%s' "$answer" > "$out"
+printf '%s' "$code"
+FAKE
+chmod +x "$grafana_bin/curl"
+grafana_log="$work/grafana.log"
+grafana_env=(PATH="$grafana_bin:$PATH" FAKE_GRAFANA_URL=https://acme.grafana.example.test FAKE_GRAFANA_LOG="$grafana_log")
+hub/secrets/set.sh prod MONITORING_GRAFANA_URL https://acme.grafana.example.test
+hub/secrets/set.sh prod MONITORING_GRAFANA_TOKEN glsa_sample-grafana-token
+# With no alert destination, nothing is loaded, and the message names both settings.
+: > "$grafana_log"
+if env "${grafana_env[@]}" just monitoring grafana-load >"$work/grafana.out" 2>&1; then
+    fail "grafana-load ran with no alert destination"
+fi
+{ grep -q MONITORING_ALERT_EMAILS "$work/grafana.out" && grep -q MONITORING_ALERT_GOOGLE_CHAT_URL "$work/grafana.out"; } \
+    || fail "grafana-load without a destination does not name the settings: $(cat "$work/grafana.out")"
+[ ! -s "$grafana_log" ] || fail "grafana-load called Grafana with no alert destination: $(cat "$grafana_log")"
+# A first load, to email: the folder, the email contact point, the stack's rule group and the dashboard.
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS "ops@example.test;it@example.test"
+env "${grafana_env[@]}" just monitoring grafana-load >"$work/grafana.out" 2>&1 || fail "grafana-load: $(cat "$work/grafana.out")"
+grep -q '^POST /api/folders {"uid":"hub-core","title":"Hub Core"}$' "$grafana_log" || fail "grafana-load did not make the folder: $(cat "$grafana_log")"
+grep '^POST /api/v1/provisioning/contact-points ' "$grafana_log" | cut -d' ' -f3- | jq -c '{name, type, settings}' > "$work/contact-points"
+[ "$(cat "$work/contact-points")" = '{"name":"Hub Core acme","type":"email","settings":{"addresses":"ops@example.test;it@example.test"}}' ] \
+    || fail "the email contact point: $(cat "$work/contact-points")"
+rules="$(grep '^PUT /api/v1/provisioning/folder/hub-core/rule-groups/acme ' "$grafana_log" | cut -d' ' -f3-)"
+[ -n "$rules" ] || fail "grafana-load did not write the acme rule group: $(cat "$grafana_log")"
+# The captain's alerts, and the one that says the server stopped sending.
+[ "$(jq -c '[.rules[].title] | sort' <<<"$rules")" = '["acme: a container is down","acme: a container keeps restarting","acme: a container writes errors","acme: a disk is over 80% full","acme: a drive reports a failed health check","acme: a drive reports media errors","acme: an NVMe drive reports a critical warning","acme: the last database backup is older than 1 day","acme: the server stopped sending"]' ] \
+    || fail "the acme alert rules: $(jq -c '[.rules[].title]' <<<"$rules")"
+[ "$(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")" = '["logs-uid","prom-uid"]' ] \
+    || fail "the rules' data sources: $(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")"
+jq -e 'all(.rules[]; (.data[0].model.expr | contains("\"acme\"")) and .notification_settings.receiver == "Hub Core acme" and .folderUID == "hub-core" and .ruleGroup == "acme")' <<<"$rules" >/dev/null \
+    || fail "a rule that is not the acme stack's, or not sent to its contact point: $rules"
+grep '^POST /api/dashboards/db ' "$grafana_log" | cut -d' ' -f3- | jq -e '.folderUid == "hub-core" and .overwrite == true and .dashboard.uid == "hub-core-server"' >/dev/null \
+    || fail "grafana-load did not write the dashboard: $(cat "$grafana_log")"
+# Again, now to Google Chat as well: the email contact point is updated in place and the chat one added.
+hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL "https://chat.googleapis.com/v1/spaces/AAA/messages?key=chat-secret-key"
+: > "$grafana_log"
+env "${grafana_env[@]}" FAKE_GRAFANA_FOLDER=1 FAKE_GRAFANA_CONTACT_POINTS='[{"uid":"acme-email","name":"Hub Core acme","type":"email"}]' \
+    just monitoring grafana-load >"$work/grafana.out" 2>&1 || fail "grafana-load again: $(cat "$work/grafana.out")"
+grep '^PUT /api/v1/provisioning/contact-points/acme-email ' "$grafana_log" | cut -d' ' -f3- | jq -e '.type == "email"' >/dev/null \
+    || fail "grafana-load did not update the email contact point: $(cat "$grafana_log")"
+[ "$(grep '^POST /api/v1/provisioning/contact-points ' "$grafana_log" | cut -d' ' -f3- | jq -c '{name, type, settings}')" \
+    = '{"name":"Hub Core acme","type":"googlechat","settings":{"url":"https://chat.googleapis.com/v1/spaces/AAA/messages?key=chat-secret-key"}}' ] \
+    || fail "the Google Chat contact point: $(cat "$grafana_log")"
+# The token and the chat webhook (its URL holds a key) are never printed.
+! grep -q -e glsa_sample-grafana-token -e chat-secret-key "$work/grafana.out" || fail "grafana-load printed a secret: $(cat "$work/grafana.out")"
+# From email to Google Chat only: Grafana does not remove the last integration of a contact point
+# that rules use, so the chat one is added before the email one is removed.
+emails="$(grep -m1 '^MONITORING_ALERT_EMAILS=' secrets/prod.env | cut -d= -f2-)"
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS ""
+: > "$grafana_log"
+env "${grafana_env[@]}" FAKE_GRAFANA_FOLDER=1 FAKE_GRAFANA_CONTACT_POINTS='[{"uid":"acme-email","name":"Hub Core acme","type":"email"}]' \
+    just monitoring grafana-load >"$work/grafana.out" 2>&1 || fail "grafana-load to chat only: $(cat "$work/grafana.out")"
+[ "$(grep -E '^(POST|PUT|DELETE) /api/v1/provisioning/contact-points' "$grafana_log" | cut -d' ' -f1,2 | tr '\n' '|')" \
+    = 'POST /api/v1/provisioning/contact-points|DELETE /api/v1/provisioning/contact-points/acme-email|' ] \
+    || fail "the contact point calls from email to chat: $(cat "$grafana_log")"
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS "$emails"
+hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL ""
 rm -f -- */.secrets.env
 
 step "The image builds run the right docker build, and the registry logins the right logins"
@@ -937,7 +1052,7 @@ cp "$work/override" chatwoot/compose.override.yaml
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a --build-arg HUB_CORE_VERSION at another version"; fi
 git checkout --quiet -- justfile
 
-step "A stack with the tunnel only"
+step "A stack with only the tunnel and monitoring"
 small="$work/small"
 mkdir "$small"
 git -C "$small" init --quiet
@@ -948,7 +1063,7 @@ fi
 if copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' --data image_registry=https://ghcr.io/acme "$tpl" "$small" 2>/dev/null; then
     fail "copier took an image_registry with https://"
 fi
-copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' \
+copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared", "monitoring"]' \
     --data image_registry=registry.example.test:5000/small --data image_keep=5 "$tpl" "$small"
 cd "$small"
 [ "$(just --evaluate HUB_IMAGE_REGISTRY)" = registry.example.test:5000/small ] || fail "the small stack's HUB_IMAGE_REGISTRY"
@@ -959,5 +1074,16 @@ done
 ! grep -q '^CHATWOOT_' hub/secrets/hub.example.env || fail "the small stack's example has Chatwoot's keys"
 just --list >/dev/null
 just --list cloudflared >/dev/null
+# A stack with no Postgres has no backup to watch, so it gets every alert but that one.
+just secrets init prod >/dev/null
+hub/secrets/set.sh prod MONITORING_GRAFANA_URL https://small.grafana.example.test
+hub/secrets/set.sh prod MONITORING_GRAFANA_TOKEN glsa_sample-grafana-token
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS ops@example.test
+: > "$grafana_log"
+env "${grafana_env[@]}" FAKE_GRAFANA_URL=https://small.grafana.example.test just monitoring grafana-load >"$work/grafana.out" 2>&1 \
+    || fail "grafana-load on the small stack: $(cat "$work/grafana.out")"
+[ "$(grep '^PUT /api/v1/provisioning/folder/hub-core/rule-groups/small ' "$grafana_log" | cut -d' ' -f3- | jq -c '[.rules[].title] | sort')" \
+    = '["small: a container is down","small: a container keeps restarting","small: a container writes errors","small: a disk is over 80% full","small: a drive reports a failed health check","small: a drive reports media errors","small: an NVMe drive reports a critical warning","small: the server stopped sending"]' ] \
+    || fail "the small stack's alert rules: $(cat "$grafana_log")"
 
 echo "The ops kit's self-test passed."

@@ -1,0 +1,6 @@
+# Server monitoring, to the company's Grafana Cloud: `just monitoring <recipe>`. The recipes are Hub
+# Core's (hub/monitoring/monitoring.just). Start it with prod-up on the server, and load the dashboard
+# and the alerts with grafana-load (hub/README.md, "Server monitoring").
+
+set allow-duplicate-recipes
+import '../hub/monitoring/monitoring.just'

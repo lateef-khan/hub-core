@@ -56,6 +56,9 @@ services:
         if [ -x "$$HUB_CHROMIUM_PATH" ] && [ -z "$$(jq -r '.chromium_path // empty' sites/common_site_config.json)" ]; then
         bench set-config -g chromium_path "$$HUB_CHROMIUM_PATH"; fi;
     restart: "no"
+    # Server monitoring does not report a run-once container as down after it has finished.
+    labels:
+      hub-core.run-once: "true"
 
   # Upgrades the site's schema after an image update, then exits. Before `just erpnext setup` has
   # made the site there is nothing to migrate. First it installs hub_erp and the shop (webshop, which
@@ -78,6 +81,9 @@ services:
       redis-queue:
         condition: service_started
     restart: "no"
+    # Server monitoring does not report a run-once container as down after it has finished.
+    labels:
+      hub-core.run-once: "true"
 
   # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
   # default is 127.0.0.1, but the frontend is another container. Without it Frappe sees plain HTTP and

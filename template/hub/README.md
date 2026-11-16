@@ -24,6 +24,7 @@ touches them again.
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
+| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `env.sh`, `smart-profile.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
@@ -299,6 +300,97 @@ A company needs one read-only key to Hub Core's packages: a classic token with `
 Put it in two places, as `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`: the repo's Actions
 secrets, for CI, and the server's `secrets/prod.env`. With `image_registry` on `ghcr.io`, CI needs no
 other key: the workflow's `GITHUB_TOKEN` writes the company's packages.
+
+## Server monitoring
+
+The `monitoring` app watches the server and tells you when something goes wrong, so you do not have
+to log in and look. It is off until the company picks it. It runs two containers on the server:
+
+- Grafana Alloy (`grafana/alloy`). Each minute it reads the host (CPU, memory, disk space, disk
+  reads and writes, network), every container (running or not, restarts, CPU, memory) and the
+  error lines the containers write, and sends them to the company's Grafana Cloud over OTLP.
+- The SMART exporter (`prometheuscommunity/smartctl-exporter`). It reads each drive's own health
+  report (SMART) for Alloy. On a virtual server whose disks have no SMART data, turn it off with
+  `MONITORING_SMART=false`.
+
+Both see the whole host, so both run privileged: Alloy reads `/proc`, `/sys`, the cgroups and the
+Docker socket (read-only), and the SMART exporter opens the drives. They share the host's network
+and listen on its loopback only (Alloy on `127.0.0.1:12345`, the exporter on `127.0.0.1:9633`).
+
+In Grafana Cloud you get one dashboard, "Hub Core server" (folder Hub Core), with the server, the
+disks, the drives, the containers, the error lines and the database backups. You also get these
+alerts, by email or in a Google Chat space:
+
+| Alert | Fires when |
+| --- | --- |
+| A disk is over 80% full | a disk has been over 80% full for 5 minutes |
+| A drive reports a failed health check | a drive's SMART health check fails |
+| An NVMe drive reports a critical warning | an NVMe drive reports low spare space, heat, read-only mode or wear |
+| A drive reports media errors | a drive found new read or write errors in the last day |
+| A container is down | a container that ran in the last day has been gone for 5 minutes |
+| A container keeps restarting | a container started more than 2 times in 15 minutes |
+| A container writes errors | a container wrote more than 10 lines with error, fatal or panic in 10 minutes |
+| The last database backup is older than 1 day | no backup finished in 25 hours (only with the `postgres` app) |
+| The server stopped sending | Grafana Cloud has had nothing from the server for 10 minutes |
+
+"A container is down" leaves out a container that runs once and stops: one from `docker compose
+run`, and a service with the label `hub-core.run-once: "true"`, such as Chatwoot's and ERPNext's
+migrations. Give a company service that runs once the same label in its compose file. The alert
+ends by itself a day after the container stopped; silence it in Grafana when you stopped one on
+purpose. The backup alert reads the backup container's log line "backup command end: completed
+successfully", so it also fires while backups are off (`POSTGRES_SERVER_S3_ENDPOINT` empty).
+
+### Turn it on
+
+1. Pick the app. A new stack picks `monitoring` when copier asks for the apps. A stack that runs
+   already adds it to both answers, keeping its other apps, at its current pin:
+
+   ```sh
+   copier update --defaults --vcs-ref=:current: \
+     --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "cloudflared", "monitoring"]' \
+     --data stack_apps="postgres chatwoot erpnext open-webui cloudflared monitoring"
+   ```
+
+   Copier writes `hub/monitoring/` and the starter `monitoring/`. The root `justfile` is the
+   company's, so add the line `mod monitoring` to it yourself. Run `just secrets tidy prod` to add
+   the new keys to `secrets/prod.env`.
+2. The sign-in. Alloy sends with `MONITORING_OTEL_ENDPOINT`, `MONITORING_OTEL_USERNAME` and
+   `MONITORING_OTEL_PASSWORD`, the monitoring app's own keys. While the endpoint is empty, monitoring
+   stays off: `prod-up` refuses and names the key. Another app that sends to the same Grafana Cloud
+   has its own keys; set the same values in both. The token must be allowed to write metrics and
+   logs (`metrics:write`, `logs:write`): Grafana Cloud > your stack > OpenTelemetry > Configure
+   makes one.
+3. Where the alerts go: `MONITORING_ALERT_EMAILS` (addresses separated by `;`),
+   `MONITORING_ALERT_GOOGLE_CHAT_URL` (a Google Chat space's incoming webhook), or both.
+4. The loader's key: `MONITORING_GRAFANA_URL` (`https://<stack>.grafana.net`) and
+   `MONITORING_GRAFANA_TOKEN`, a Grafana service account token with the role Editor
+   (Administration > Users and access > Service accounts). Grafana's API does not take the OTLP
+   token, so this is a second key. Only `grafana-load` reads it.
+5. Ship and start it, then load the dashboard and the alerts:
+
+   ```sh
+   just server secrets
+   just server sync v2026.11.1
+   just server run monitoring prod-up
+   just monitoring grafana-load
+   ```
+
+`grafana-load` runs from the laptop (it needs `curl` and `jq`) and is safe to run again: it makes
+the folder Hub Core, the contact point "Hub Core <stack>", the rule group `<stack>` and the dashboard,
+and each run replaces what the last one loaded. Run it again after a Hub Core upgrade, or after you
+change where the alerts go. You can change a rule in Grafana, but the next run puts Hub Core's back.
+Each stack has its own rules, so several stacks can share one Grafana Cloud. Without the API key,
+import `hub/monitoring/dashboards/server.json` by hand (Dashboards > New > Import); the alerts need
+the loader.
+
+Only two kinds of log line leave the server: a line with `error`, `fatal` or `panic` (any case),
+and the backup's line "backup command end: completed successfully". A container from `docker compose
+run` sends none, because a setup run can print API keys. All other lines, such as
+request logs, stay on the server: read them with the app's `prod-logs`.
+
+Each series carries the label `stack=<stack>`, and each log line the labels
+`service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of one
+container are `{service_namespace="<stack>", service_name="<container>"}`.
 
 ## Local Hub Core
 
