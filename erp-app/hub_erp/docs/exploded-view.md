@@ -141,7 +141,7 @@ Python package, and about 30 MB: the company ERPNext image installs it with apt 
 `tesseract-ocr-eng`; the kit's `image/Dockerfile` does, as root, then back to `frappe`), and so does the test-site
 tool's `site.Dockerfile`. A company whose own Dockerfile builds the image must add the same step.
 
-**PDFs with a path in front of the header.** Dyaco's drawing PDFs begin with the network path they were saved from, then
+**PDFs with a path in front of the header.** Some drawing PDFs begin with the network path they were saved from, then
 `%PDF-1.6`. Readers accept that, but Frappe's upload check for JavaScript in a PDF (pypdf) does not: it failed with
 "Cannot find Root object in pdf" on both drawings tried, so they could not be attached at all. `exploded_view/pdf_file.py`
 is mixed into File (`extend_doctype_class` in `hooks.py`, as the S3 app does) and runs the same check on the bytes from the

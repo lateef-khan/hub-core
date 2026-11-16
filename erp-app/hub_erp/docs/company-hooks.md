@@ -32,7 +32,7 @@ hub_erp_external_apps = [
 		"app_id": "desk",
 		"title": "Desk",
 		"logo": "/assets/acme_custom/images/app_drawer/desk.svg",
-		"url": "{desk_url}/desk/open",
+		"url": "{desk_url}",
 		"roles": ["Support Team"],
 	},
 ]

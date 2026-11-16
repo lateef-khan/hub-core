@@ -131,7 +131,7 @@ with no Item Alternative never sees a hint.
 - **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
 - **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
   none set, every warehouse. The note above the grid says which.
-- **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
+- **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as a supplier part number): see "Filters under
   the column headings" below.
 - **Compare with**: see "Compare two BOMs" below.
 - **Filter** (Desk's own Filter button and its **x**, in the row of the boxes, as in a list view; on Item): the user adds a filter on any Item field, a custom field
@@ -254,7 +254,7 @@ for it. Example: Cost with Roles *Purchase Manager* and *Stock Manager*, Dealer 
 that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its own setup; a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
 
 **Filters under the column headings.** A box under the heading of **Item**, **Item Name** and each **text field of BOM
-Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Only fields, such as a company's Dyaco No.:
+Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Only fields, such as a company's supplier part number:
 no name of a company's field is in this app) filters the grid. The server does it (the call sends `filters.columns`,
 `{column: text}`, a moment after the last key): a row stays when its value has the text in it, whatever the case, and a row
 must pass every box. Item and Item Name find the text through the Item rule's index (ERPNext's Item Search Index, see

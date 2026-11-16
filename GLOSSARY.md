@@ -47,7 +47,7 @@ _Avoid_: PBX
 ### Access
 
 **Person**:
-A staff member who signs in, to the Hub or to the Implementation's ERP;
+A staff member who signs in, to the Hub or to the Implementation's ERP.
 _Avoid_: user (say "Desk user" or "ERP user" for the other apps' records), account, staff user
 
 **Visitor**:

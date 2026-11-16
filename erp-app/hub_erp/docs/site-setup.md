@@ -37,7 +37,7 @@ what differs.
 A site that finished the wizard before it got this app needs no special case: `install-app` makes the fields, and the next site setup run makes the seeds.
 
 Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
-API user got a new key (the setup script writes it to the Hub's `Auth:Erp:ApiKey` and
-`Auth:Erp:ApiSecret`), and `AI_READER_PAIR <key> <secret>`, printed when the AI reader user got a new key
+API user got a new key (the setup script writes it to the Hub's
+settings), and `AI_READER_PAIR <key> <secret>`, printed when the AI reader user got a new key
 (the setup script writes it to `ERPNEXT_AI_READER_AUTH`). On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.
