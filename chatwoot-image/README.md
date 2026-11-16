@@ -124,19 +124,19 @@ visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's
 
 Hub Core does not make inboxes, agent bots or teams. The company sets up its Chatwoot the way it
 wants. A Hub feature needs something in Chatwoot only when that feature is on. Each feature's
-settings are in [rust/README.md](../rust/README.md).
+settings are on its own page in [rust/docs/](../rust/README.md#pages).
 
-- **Web chat** ([`webchat`](../rust/README.md#webchat-settings)) answers one inbox, whose id is
+- **Web chat** ([`webchat`](../rust/docs/webchat.md)) answers one inbox, whose id is
   `OPENWEBUI_WEBCHAT_WEBSITE_INBOX`. Connect an agent bot to that inbox, and set the bot's outgoing
   URL to the program's `POST /webchat/chatwoot` route on the private port. With a bot in the inbox,
   Chatwoot starts each new conversation `pending`. Web chat answers only a `pending` conversation in
   its inbox, so a conversation a person took over is left to them.
-- **Phone** ([`phone`](../rust/README.md#phone-settings)) writes each call into one inbox,
+- **Phone** ([`phone`](../rust/docs/phone.md)) writes each call into one inbox,
   `chatwoot.phone_inbox` in the company's `voice/phone.yaml`. It finds or makes the caller's contact
   and conversation there.
-- **Call log** ([`calls`](../rust/README.md#calls-settings)) copies ended calls into one inbox,
+- **Call log** ([`calls`](../rust/docs/calls.md)) copies ended calls into one inbox,
   `OPENWEBUI_CALLS_PHONE_INBOX_ID`. It can be the phone's inbox.
-- **Staff sign-in** ([`desk`](../rust/README.md#desk-settings)) puts each person it links into the
+- **Staff sign-in** ([`desk`](../rust/docs/desk.md)) puts each person it links into the
   inboxes `OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Both are optional; a blank
   one is skipped. Add other staff to inboxes by hand.
 
