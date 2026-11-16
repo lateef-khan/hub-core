@@ -145,23 +145,4 @@ describe("askFirst", () => {
 		await expect(running).resolves.toBeUndefined();
 		expect(callsTo(frappe, MAKE)).toHaveLength(0);
 	});
-
-	it("keeps the box open, and runs nothing, while a required question has no answer", async () => {
-		const { frappe, dialogs } = fakeDesk(
-			{ make_pick_sheets: [{ fieldname: "packer", fieldtype: "Data", reqd: 1 }] },
-			{ [MAKE]: () => ({ delivery_notes: [] }) }
-		);
-		vi.stubGlobal("frappe", frappe);
-
-		const running = askFirst("make_pick_sheets", MAKE, {}, { clears: [] });
-		await settle();
-		dialogs[0].answer({ packer: "  " });
-		await settle();
-
-		expect(dialogs[0].shown).toBe(true);
-		expect(callsTo(frappe, MAKE)).toHaveLength(0);
-
-		dialogs[0].answer({ packer: "Ann" });
-		await expect(running).resolves.toEqual({ delivery_notes: [] });
-	});
 });

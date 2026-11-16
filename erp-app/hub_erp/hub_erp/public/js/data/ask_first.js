@@ -50,12 +50,6 @@ function ask(title, fields) {
 			fields,
 			primary_action_label: __(title),
 			primary_action: (values) => {
-				const missing = fields.filter((field) => field.reqd && !String(values?.[field.fieldname] ?? "").trim());
-				if (missing.length) {
-					frappe.msgprint?.(__("Answer {0}.", [missing.map((field) => __(field.label || field.fieldname)).join(", ")]));
-					return;
-				}
-
 				answered = true;
 				dialog.hide();
 				resolve(values);
