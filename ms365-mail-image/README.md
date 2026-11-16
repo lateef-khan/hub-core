@@ -1,4 +1,4 @@
-# mail-image: the Hub mail server
+# ms365-mail-image: the Hub mail server
 
 [Softeria's Microsoft 365 MCP server](https://github.com/Softeria/ms-365-mcp-server) (version 0.184.0, pinned
 by digest) in one container, in app mode, with three tools, behind a small bridge
@@ -6,8 +6,8 @@ by digest) in one container, in app mode, with three tools, behind a small bridg
 address Open WebUI speaks. An Open WebUI agent uses it to read one company mailbox and make reply drafts in
 it, for example from a scheduled Automation. A person reads and sends every draft in Outlook.
 
-It is **off** until a company turns it on: a company that sets nothing gets no container and no change. With `OPENWEBUI_MAIL_ENABLED` unset, no compose command (`up`, `prod-up`, `prod-update`, `pull`) includes the `mail` profile, so the `hub-mail` image is never downloaded or created, just like the Hub terminal's. The
-release workflow pushes the image as `ghcr.io/lateef-khan/hub-mail:<version>`; compose runs it as the
+It is **off** until a company turns it on: a company that sets nothing gets no container and no change. With `OPENWEBUI_MAIL_ENABLED` unset, no compose command (`up`, `prod-up`, `prod-update`, `pull`) includes the `mail` profile, so the `hub-ms365-mail` image is never downloaded or created, just like the Hub terminal's. The
+release workflow pushes the image as `ghcr.io/lateef-khan/hub-ms365-mail:<version>`; compose runs it as the
 `ms365-mail` service (`hub/open-webui/compose.yaml`, profile `mail`).
 
 ## What it can and cannot do
@@ -47,7 +47,7 @@ PowerShell ([Microsoft: RBAC for Applications](https://learn.microsoft.com/en-us
 New-ServicePrincipal -AppId <client id> -ObjectId <enterprise application object id> -DisplayName "Hub mail"
 
 # A filter that matches only the chosen mailbox(es), for example a CustomAttribute set on them.
-New-ManagementScope -Name "Hub mail mailboxes" -RecipientRestrictionFilter "CustomAttribute1 -eq 'hub-mail'"
+New-ManagementScope -Name "Hub mail mailboxes" -RecipientRestrictionFilter "CustomAttribute1 -eq 'hub-ms365-mail'"
 
 New-ManagementRoleAssignment -Role "Application Mail.ReadWrite" -App <client id> -CustomResourceScope "Hub mail mailboxes"
 

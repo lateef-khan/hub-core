@@ -27,7 +27,7 @@ jobs:
       rust: ${{ steps.areas.outputs.rust }}
       agents-image: ${{ steps.areas.outputs.agents-image }}
       terminal-image: ${{ steps.areas.outputs.terminal-image }}
-      mail-image: ${{ steps.areas.outputs.mail-image }}
+      ms365-mail-image: ${{ steps.areas.outputs.ms365-mail-image }}
       postgres-image: ${{ steps.areas.outputs.postgres-image }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
 
@@ -59,7 +59,7 @@ jobs:
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
             [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
-            [mail-image]='^mail-image/'
+            [ms365-mail-image]='^ms365-mail-image/'
             [postgres-image]='^postgres-image/'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
           )
@@ -442,13 +442,13 @@ jobs:
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-terminal:ci || true
 
-  # The Hub mail server (mail-image/README.md): Softeria's Microsoft 365 MCP server in app mode, with three
+  # The Hub mail server (ms365-mail-image/README.md): Softeria's Microsoft 365 MCP server in app mode, with three
   # tools, behind a Streamable HTTP bridge. The release job pushes this image. test/test.sh runs it the way
   # Open WebUI does, with no network and made-up Microsoft ids, and checks the settings it insists on, the
   # bridge's key, the three tools and their permissions.
-  mail-image:
+  ms365-mail-image:
     needs: changes
-    if: needs.changes.outputs.mail-image == 'true'
+    if: needs.changes.outputs.ms365-mail-image == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -462,18 +462,18 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Shellcheck
-        run: shellcheck mail-image/bin/* mail-image/test/test.sh
+        run: shellcheck ms365-mail-image/bin/* ms365-mail-image/test/test.sh
 
       - name: Build the mail image
-        run: docker build -f mail-image/Dockerfile -t ghcr.io/lateef-khan/hub-mail:ci mail-image
+        run: docker build -f ms365-mail-image/Dockerfile -t ghcr.io/lateef-khan/hub-ms365-mail:ci ms365-mail-image
 
       - name: Test the mail image
-        run: mail-image/test/test.sh ghcr.io/lateef-khan/hub-mail:ci
+        run: ms365-mail-image/test/test.sh ghcr.io/lateef-khan/hub-ms365-mail:ci
 
       # The runner is shared: remove the image this job built, and nothing else.
       - name: Remove this job's image
         if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-mail:ci || true
+        run: docker rmi -f ghcr.io/lateef-khan/hub-ms365-mail:ci || true
 
   # The Hub's PostgreSQL (postgres-image/README.md). The release job pushes this image. Here it must build,
   # and pgBackRest, the one thing it adds to the stock image, must run.

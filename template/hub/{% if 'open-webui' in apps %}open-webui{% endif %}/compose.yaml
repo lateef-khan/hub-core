@@ -264,7 +264,7 @@ services:
 
   # The Microsoft 365 mail server: Softeria's ms-365-mcp-server in app mode, with three tools (read one
   # folder's messages, read one message, make a reply draft) behind a bridge that gives it
-  # the Streamable HTTP address Open WebUI speaks (mail-image/README.md in Hub Core). It signs in to
+  # the Streamable HTTP address Open WebUI speaks (ms365-mail-image/README.md in Hub Core). It signs in to
   # Microsoft with the company's own app registration and a client secret. Off unless
   # OPENWEBUI_MAIL_ENABLED is true and OPENWEBUI_MAIL_TENANT_ID, OPENWEBUI_MAIL_CLIENT_ID,
   # OPENWEBUI_MAIL_CLIENT_SECRET and OPENWEBUI_MAIL_API_KEY are set in secrets/<env>.env (`just
@@ -275,7 +275,7 @@ services:
   # Nothing of the company is mounted and it has no port on the host. Microsoft decides what it may
   # read: the app's Exchange role is limited to the mailboxes the company chose, and has no right to send.
   ms365-mail:
-    image: ghcr.io/lateef-khan/hub-mail:${HUB_CORE_VERSION:?run compose through the app's justfile}
+    image: ghcr.io/lateef-khan/hub-ms365-mail:${HUB_CORE_VERSION:?run compose through the app's justfile}
     profiles: [mail]
     restart: unless-stopped
     init: true

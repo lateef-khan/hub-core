@@ -252,7 +252,7 @@ hub/secrets/set.sh prod OPENWEBUI_MAIL_API_KEY mail-sample-key
 [ "$(just open-webui _mail-missing)" = "OPENWEBUI_MAIL_CLIENT_ID " ] || fail "the mail settings it names as missing with only the client id empty: $(just open-webui _mail-missing)"
 hub/secrets/set.sh prod OPENWEBUI_MAIL_CLIENT_ID mail-sample-client
 [ "$(just open-webui _services)" = "hub-agents ms365-mail open-webui " ] || fail "the services with the mail server on: $(just open-webui _services)"
-[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/lateef-khan/hub-mail:0.0.1 $webui_image " ] \
+[ "$(just open-webui _images)" = "ghcr.io/lateef-khan/hub-agents:0.0.1 ghcr.io/lateef-khan/hub-ms365-mail:0.0.1 $webui_image " ] \
     || fail "the images with the mail server on: $(just open-webui _images)"
 [ -z "$(just open-webui _mail-missing)" ] || fail "the mail settings it names as missing with all four set: $(just open-webui _mail-missing)"
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED true
@@ -264,7 +264,7 @@ hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # settings are the company's own Microsoft app login and the key Open WebUI signs in with.
 printf '\n_mail:\n    {{prod}} config --format json | jq -c %s\n' \
     "'.services.\"ms365-mail\" | {image, networks: (.networks | keys), logging: .logging.options, tenant: .environment.MS365_MCP_TENANT_ID, client: .environment.MS365_MCP_CLIENT_ID, secret: .environment.MS365_MCP_CLIENT_SECRET, key: .environment.SUPERGATEWAY_API_KEY}'" >> open-webui/justfile
-expected='{"image":"ghcr.io/lateef-khan/hub-mail:0.0.1","networks":["mail"],"logging":{"max-file":"3","max-size":"10m"},"tenant":"mail-sample-tenant","client":"mail-sample-client","secret":"mail-sample-secret","key":"mail-sample-key"}'
+expected='{"image":"ghcr.io/lateef-khan/hub-ms365-mail:0.0.1","networks":["mail"],"logging":{"max-file":"3","max-size":"10m"},"tenant":"mail-sample-tenant","client":"mail-sample-client","secret":"mail-sample-secret","key":"mail-sample-key"}'
 [ "$(just open-webui _mail)" = "$expected" ] || fail "the mail server's compose settings: $(just open-webui _mail)"
 printf '\n_mail-network:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.services | to_entries[] | select(.value.networks | has(\"mail\")) | .key] | sort'" >> open-webui/justfile
