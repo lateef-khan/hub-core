@@ -1,5 +1,3 @@
-mod utils;
-
 use reqwest::Method;
 use serde::Serialize;
 
@@ -7,8 +5,6 @@ use crate::client::Auth;
 use crate::models::{Agent, Inbox, InboxChanges, NewWebsiteInbox};
 use crate::payload::Payload;
 use crate::{ChatwootClient, Error};
-
-pub use utils::office_hours;
 
 #[derive(Serialize)]
 struct NewMembers<'a> {

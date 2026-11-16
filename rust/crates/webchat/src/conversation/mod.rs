@@ -5,6 +5,7 @@ mod ask_error;
 mod job;
 mod utils;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -101,6 +102,7 @@ impl<A: Assistant> App<A> {
             message_type: MessageType::Outgoing,
             private: false,
             source_id: None,
+            content_attributes: BTreeMap::new(),
         };
         if let Err(error) = self.bot.messages().create(job.conversation, &reply).await {
             tracing::error!(conversation = job.conversation, %error, "could not post the answer");

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use chatwoot::models::{ConversationStatus, CustomAttributeModel, MessageType, NewMessage};
 
 use super::HumanRequest;
@@ -43,6 +45,7 @@ impl<A: Assistant> App<A> {
             message_type: MessageType::Outgoing,
             private: true,
             source_id: None,
+            content_attributes: BTreeMap::new(),
         };
         self.skip_on_failure(
             "posting the note",

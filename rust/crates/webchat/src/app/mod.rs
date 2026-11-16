@@ -1,22 +1,18 @@
 //! The program's shared state.
 
 mod app_options;
-mod clock;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use chatwoot::ChatwootClient;
-use chatwoot::models::Inbox;
 use tokio_util::task::TaskTracker;
 
 use crate::conversation::{Job, Queues};
 use crate::webhook::SeenMessages;
 
 pub use app_options::AppOptions;
-pub use clock::Clock;
 
 /// How many message ids are remembered to catch a webhook that arrives twice.
 const SEEN_CAPACITY: usize = 4096;
@@ -28,13 +24,10 @@ pub struct App<A> {
     /// The agent bot's token: answers, and the hand-off to staff.
     pub(crate) bot: ChatwootClient,
     pub(crate) options: AppOptions,
-    pub(crate) clock: Clock,
     /// Where the answer workers run, so a stop can wait for them.
     pub(crate) tracker: TaskTracker,
     pub(crate) seen: Mutex<SeenMessages>,
     pub(crate) queues: Mutex<Queues<Job>>,
-    /// The hours inbox as last read.
-    pub(crate) hours: tokio::sync::Mutex<Option<(Instant, Inbox)>>,
 }
 
 impl<A> App<A> {
@@ -43,7 +36,6 @@ impl<A> App<A> {
         staff: ChatwootClient,
         bot: ChatwootClient,
         options: AppOptions,
-        clock: Clock,
         tracker: TaskTracker,
     ) -> Arc<Self> {
         Arc::new(Self {
@@ -51,11 +43,9 @@ impl<A> App<A> {
             staff,
             bot,
             options,
-            clock,
             tracker,
             seen: Mutex::new(SeenMessages::new(SEEN_CAPACITY)),
             queues: Mutex::new(Queues::new(HashMap::new())),
-            hours: tokio::sync::Mutex::new(None),
         })
     }
 }

@@ -27,7 +27,7 @@ impl PhoneSystem for Extensions {
 
 fn phone(departments: &str) -> PhoneFile {
     PhoneFile::parse(&format!(
-        "chatwoot: {{ phone_inbox: 2, hours_inbox: 1 }}\ntransfer: {{ mode: goto }}\ndepartments:\n{departments}"
+        "chatwoot: {{ phone_inbox: 2 }}\ntransfer: {{ mode: goto }}\ndepartments:\n{departments}"
     ))
     .unwrap()
 }

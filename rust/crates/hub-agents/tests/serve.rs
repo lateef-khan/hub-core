@@ -407,7 +407,7 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
     };
     let phone = write(
         "phone.yaml",
-        "chatwoot: { phone_inbox: 2, hours_inbox: 1 }\ntransfer: { mode: sip-refer }\n",
+        "chatwoot: { phone_inbox: 2 }\ntransfer: { mode: sip-refer }\n",
     );
     let instructions = write("instructions.md", "You answer the phone.");
     let greeting = write("greeting.txt", "Thanks for calling.");

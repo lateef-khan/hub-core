@@ -33,12 +33,6 @@ class Tools:
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as error:
             return f"The web chat program could not run {name} ({type(error).__name__})."
 
-    async def business_hours(self, __chat_id__: str = "") -> dict:
-        """
-        Whether the office is open now, today's hours, and when it next opens, in the office's own time zone.
-        """
-        return await self._post("business_hours", __chat_id__, {})
-
     async def list_teams(self, __chat_id__: str = "") -> list:
         """
         The support teams, each with its id and the description you pick a team by.

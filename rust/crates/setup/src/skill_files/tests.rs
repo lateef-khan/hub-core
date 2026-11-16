@@ -179,3 +179,25 @@ fn folders_that_are_not_there_hold_nothing() {
 
     assert!(files.get("vat-rules").is_none());
 }
+
+#[test]
+fn the_company_docs_are_in_docs_when_that_folder_exists_else_in_skills() {
+    let dir = tempfile::tempdir().unwrap();
+    let neither = dir.path().join("neither");
+    let only_skills = dir.path().join("only_skills");
+    let only_docs = dir.path().join("only_docs");
+    let both = dir.path().join("both");
+    fs::create_dir_all(&neither).unwrap();
+    fs::create_dir_all(only_skills.join("skills")).unwrap();
+    fs::create_dir_all(only_docs.join("docs")).unwrap();
+    fs::create_dir_all(both.join("skills")).unwrap();
+    fs::create_dir_all(both.join("docs")).unwrap();
+
+    assert_eq!(SkillFiles::company_dir(&neither), neither.join("skills"));
+    assert_eq!(
+        SkillFiles::company_dir(&only_skills),
+        only_skills.join("skills")
+    );
+    assert_eq!(SkillFiles::company_dir(&only_docs), only_docs.join("docs"));
+    assert_eq!(SkillFiles::company_dir(&both), both.join("docs"));
+}

@@ -1,14 +1,13 @@
 use super::{PhoneFile, TransferLine, TransferMode, TransferRefusal};
 
-const INBOXES: &str = "chatwoot:\n  phone_inbox: 2\n  hours_inbox: 1\n";
+const INBOXES: &str = "chatwoot:\n  phone_inbox: 2\n";
 
 fn file(rest: &str) -> PhoneFile {
     PhoneFile::parse(&format!("{INBOXES}{rest}")).unwrap()
 }
 
-fn line(department: &str, extension: &str) -> TransferLine {
+fn line(extension: &str) -> TransferLine {
     TransferLine {
-        department: department.into(),
         extension: extension.into(),
     }
 }
@@ -20,14 +19,13 @@ fn the_inboxes_are_read_and_the_idle_time_defaults_to_an_hour() {
     let file = file("transfer:\n  mode: goto\n");
 
     assert_eq!(file.chatwoot.phone_inbox, 2);
-    assert_eq!(file.chatwoot.hours_inbox, Some(1));
     assert_eq!(file.call_chat_idle_minutes, 60);
 }
 
 #[test]
 fn the_idle_time_can_be_set() {
     let file = PhoneFile::parse(
-        "chatwoot: { phone_inbox: 2, hours_inbox: 1 }\ntransfer: { mode: goto }\ncall_chat_idle_minutes: 30\n",
+        "chatwoot: { phone_inbox: 2 }\ntransfer: { mode: goto }\ncall_chat_idle_minutes: 30\n",
     )
     .unwrap();
 
@@ -36,18 +34,9 @@ fn the_idle_time_can_be_set() {
 
 #[test]
 fn a_missing_phone_inbox_is_an_error_that_names_it() {
-    let error =
-        PhoneFile::parse("chatwoot:\n  hours_inbox: 1\ntransfer: { mode: goto }\n").unwrap_err();
+    let error = PhoneFile::parse("chatwoot: {}\ntransfer: { mode: goto }\n").unwrap_err();
 
     assert!(error.contains("phone_inbox"), "{error}");
-}
-
-#[test]
-fn the_hours_inbox_is_optional() {
-    let file =
-        PhoneFile::parse("chatwoot: { phone_inbox: 2 }\ntransfer: { mode: goto }\n").unwrap();
-
-    assert_eq!(file.chatwoot.hours_inbox, None);
 }
 
 #[test]
@@ -77,16 +66,12 @@ fn refused(file: &PhoneFile, asked: &str) -> Option<TransferRefusal> {
 }
 
 #[test]
-fn an_internal_extension_goes_through_and_is_named_by_the_department_that_has_it() {
+fn an_internal_extension_goes_through_whether_or_not_a_department_lists_it() {
     let file = file(DEPARTMENTS);
 
-    assert_eq!(file.transfer_line("1102"), Ok(line("service", "1102")));
-    assert_eq!(file.transfer_line(" 1101 "), Ok(line("sales", "1101")));
-    // No department has it: the note says the extension.
-    assert_eq!(
-        file.transfer_line("1199"),
-        Ok(line("extension 1199", "1199"))
-    );
+    assert_eq!(file.transfer_line("1102"), Ok(line("1102")));
+    assert_eq!(file.transfer_line(" 1101 "), Ok(line("1101")));
+    assert_eq!(file.transfer_line("1199"), Ok(line("1199")));
 }
 
 #[test]
@@ -117,14 +102,8 @@ fn by_default_only_three_to_five_digits_go_through_and_an_outside_number_never_d
 fn the_phone_file_sets_which_extensions_are_allowed_and_the_pattern_must_match_all_of_it() {
     let file = file("transfer: { mode: goto, extension_pattern: '2[0-9]{3}|9000' }\n");
 
-    assert_eq!(
-        file.transfer_line("2301"),
-        Ok(line("extension 2301", "2301"))
-    );
-    assert_eq!(
-        file.transfer_line("9000"),
-        Ok(line("extension 9000", "9000"))
-    );
+    assert_eq!(file.transfer_line("2301"), Ok(line("2301")));
+    assert_eq!(file.transfer_line("9000"), Ok(line("9000")));
     for asked in ["1101", "23010", "x2301", "90001"] {
         assert_eq!(
             refused(&file, asked),
@@ -158,11 +137,7 @@ fn a_test_target_takes_every_transfer_and_is_a_tel_uri_or_bare_digits() {
             "transfer: {{ mode: goto, test_target: '{target}' }}\ndepartments:\n  sales: '1101'\n"
         ));
 
-        assert_eq!(
-            file.transfer_line("1101"),
-            Ok(line("sales", "8610")),
-            "{target:?}"
-        );
+        assert_eq!(file.transfer_line("1101"), Ok(line("8610")), "{target:?}");
     }
 }
 
@@ -193,7 +168,7 @@ fn a_failed_answer_goes_to_the_failure_extension_else_to_the_operator_department
     let operator = file(DEPARTMENTS);
     let none = file("transfer: { mode: goto }\n");
 
-    assert_eq!(own.failure_line(), Some(line("extension 1500", "1500")));
-    assert_eq!(operator.failure_line(), Some(line("operator", "1107")));
+    assert_eq!(own.failure_line(), Some(line("1500")));
+    assert_eq!(operator.failure_line(), Some(line("1107")));
     assert_eq!(none.failure_line(), None);
 }

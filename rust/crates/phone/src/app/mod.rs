@@ -2,7 +2,6 @@
 
 mod app_error;
 mod app_options;
-mod clock;
 mod run_call;
 
 use std::collections::HashMap;
@@ -10,9 +9,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use chatwoot::ChatwootClient;
-use chatwoot::models::Inbox;
 use standardwebhooks::Webhook;
-use tokio::time::Instant;
 
 use crate::assistant::Assistant;
 use crate::call::Call;
@@ -23,7 +20,6 @@ use crate::voice_provider::VoiceProvider;
 
 pub use app_error::AppError;
 pub use app_options::AppOptions;
-pub use clock::Clock;
 pub use run_call::new_key;
 
 /// How many call ids are remembered to catch a webhook that arrives twice.
@@ -37,13 +33,10 @@ pub struct App<A> {
     /// Finds and makes the caller's contact and conversation, and reads.
     pub(crate) chatwoot: ChatwootClient,
     pub(crate) options: AppOptions,
-    pub(crate) clock: Clock,
     pub(crate) webhook: Webhook,
     pub(crate) seen: Mutex<SeenCalls>,
     /// The calls that are up, by key.
     pub(crate) calls: tokio::sync::Mutex<HashMap<String, Arc<Call>>>,
-    /// The hours inbox as last read.
-    pub(crate) hours: tokio::sync::Mutex<Option<(Instant, Inbox)>>,
 }
 
 impl<A: Assistant> App<A> {
@@ -57,7 +50,6 @@ impl<A: Assistant> App<A> {
         chatwoot: ChatwootClient,
         options: AppOptions,
         webhook_secret: &str,
-        clock: Clock,
     ) -> Result<Arc<Self>, AppError> {
         if options.phone.transfer.mode == TransferMode::Goto && phone_system.is_none() {
             return Err(AppError::NoPhoneSystem);
@@ -68,11 +60,9 @@ impl<A: Assistant> App<A> {
             phone_system,
             chatwoot,
             options,
-            clock,
             webhook: Webhook::new(webhook_secret)?,
             seen: Mutex::new(SeenCalls::new(SEEN_CAPACITY)),
             calls: tokio::sync::Mutex::new(HashMap::new()),
-            hours: tokio::sync::Mutex::new(None),
         }))
     }
 }

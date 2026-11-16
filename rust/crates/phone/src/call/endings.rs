@@ -18,10 +18,15 @@ pub const CALL_ENDS: &str = "The call ends after this answer.";
 pub const ALREADY_ENDING: &str = "The call is already ending. Answer with one short goodbye.";
 
 impl Call {
-    /// The model put the caller through to staff. The note for staff is written now; the call
-    /// itself is put through once the voice has read the answer. Gives the sentence for the
-    /// model.
-    pub async fn request_transfer(&self, line: &TransferLine, summary: &str) -> &'static str {
+    /// The model put the caller through to staff. The private `note` is written now, as it is,
+    /// and so is the `team` when Chatwoot has one of that name; the call itself is put through
+    /// once the voice has read the answer. Gives the sentence for the model.
+    pub async fn request_transfer(
+        &self,
+        line: &TransferLine,
+        note: &str,
+        team: Option<&str>,
+    ) -> &'static str {
         {
             let mut state = self.state();
             if state.ending.is_some() {
@@ -30,17 +35,13 @@ impl Call {
             state.ending = Some(EndReason::Transferred);
             state.transfer_to = Some(line.extension.clone());
         }
-        tracing::info!(
-            call = self.key,
-            department = line.department,
-            "transfer asked for"
-        );
+        tracing::info!(call = self.key, "transfer asked for");
         // Staff need the handoff note, so this waits for room instead of being dropped.
         let _ = self
             .desk
             .send(DeskMessage::Transfer {
-                department: line.department.clone(),
-                summary: summary.to_owned(),
+                note: note.to_owned(),
+                team: team.map(str::to_owned),
             })
             .await;
         CONNECTING

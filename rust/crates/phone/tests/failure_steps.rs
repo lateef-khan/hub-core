@@ -38,7 +38,6 @@ fn voice_lines(call: &mut Harness) -> Vec<String> {
 
 fn operator() -> TransferLine {
     TransferLine {
-        department: "operator".into(),
         extension: "1107".into(),
     }
 }
@@ -184,10 +183,10 @@ async fn when_every_ask_fails_the_call_is_put_through_to_a_person() {
     assert_eq!(call.leg.transfers(), ["1107"]);
     let notes = call.desk_messages();
     assert!(notes.iter().any(|message| matches!(message,
-        DeskMessage::Transfer { department, summary }
-            if department == "operator"
-                && summary.contains("Token rate limit exceeded, please try again later.")
-                && summary.contains("My console is blank."))));
+        DeskMessage::Transfer { note, team: None }
+            if note.starts_with("Handoff — phone")
+                && note.contains("Token rate limit exceeded, please try again later.")
+                && note.contains("My console is blank."))));
 }
 
 #[tokio::test(start_paused = true)]

@@ -1,6 +1,6 @@
 [package]
 name = "chatwoot"
-description = "Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours"
+description = "Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +8,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-chrono.workspace = true
-chrono-tz.workspace = true
 reqwest.workspace = true
 reqwest-middleware.workspace = true
 reqwest-retry.workspace = true

@@ -11,7 +11,7 @@ settings.
 | `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the six features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
 | `hub-host` (`crates/host`) | What `serve` is built on: starts each feature, restarts a job that fails, keeps the board `/health` reads, and stops on SIGTERM and SIGINT |
 | `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
-| `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
+| `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
 | `webchat` | Feature: answers the visitors of a Chatwoot website chat with an Open WebUI model, and hands them to staff |
@@ -108,7 +108,6 @@ as not set.
 |---|---|
 | `OPENWEBUI_WEBCHAT_MODEL` | The Open WebUI model that answers visitors (required) |
 | `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in |
-| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours the `business_hours` tool reads; without it that tool tells the model to use the clock tool. Nothing else reads the hours: the clock tool is the way to tell if a team is open |
 | `OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
@@ -186,23 +185,31 @@ any other server, or uses Open WebUI's own Knowledge.
 ```yaml
 chatwoot:
   phone_inbox: 1   # where the calls are written
-  hours_inbox: 2   # optional; whose working hours the business_hours tool reads
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
   extension_pattern: "[0-9]{3,5}"  # optional; the extensions the model may use (this is the default)
   failure_extension: "1107"        # optional; where a call goes when the model cannot answer
-departments:       # optional; name: extension. Names the department in the note for staff
+departments:       # optional; name: extension. Checked at GoTo at start; `operator` is where a failed call goes
   sales: "1101"
   operator: "1107"
 call_chat_idle_minutes: 60   # optional
 ```
 
-`transfer_to_staff(extension, summary)` takes the internal extension the model read in its documents. The
+`transfer_to_staff(extension, note, team)` takes the internal extension the model read in its documents, the
+whole private note, and optionally a team name. The
 program puts the call through only when `transfer.extension_pattern` matches all of the extension (three
 to five digits when not set), so a phone number outside the office is refused whatever the model says,
-and the model is told so. The note for staff names the department of `departments` that lists the
-extension, else "extension <number>"; the team of that name is set on the conversation. With
+and the model is told so. The model writes the whole note, from a template in its documents, and the
+program posts it as the private note of the call's conversation just as it is: no wording is added.
+A blank note is refused like a wrong extension: nobody is put through, nothing is posted, and the model is
+told to write the note and ask again.
+When `team` is given and Chatwoot has a team of that name (the case does not matter), the program sets it on
+the conversation; with no team or no such team the conversation has none, and the call goes on. The note
+carries the hidden pair `hub_core_note: transfer`, which `POST /phone/handoff-note` finds it by, so the
+template needs no fixed first word. When the model cannot answer, no model writes the note, and the
+program writes a short `Handoff — phone` note of its own that says why and what the caller said, with
+the same hidden pair. With
 `test_target` set every transfer still goes there, and the pattern still applies to what the model gave.
 The program does not check the office hours: the model asks the clock tool first and decides.
 
@@ -295,9 +302,12 @@ token: Open WebUI lets any of its administrators run Python and read what the co
 this program already holds the token.
 
 - `200` with `{ "note": "<text>" }`: the newest private note on the caller's conversation in the phone
-  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that starts with `Handoff`. The text is as
-  Chatwoot holds it, heading included; the Filter decides what to keep and what to tell the model.
-  Only the newest page of messages is read.
+  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that carries the hidden pair
+  `hub_core_note: transfer`. The program puts that pair on every private note a transfer leaves
+  (Chatwoot's `content_attributes`, which staff do not see), so the note is found by the pair and
+  not by words the model wrote. The text is as Chatwoot holds it; the Filter decides what to keep and
+  what to tell the model. Only the newest page of messages is read. Notes left before this pair
+  existed are not found.
 - `200` with `{ "note": null }`: the caller is not a contact, the contact has no conversation in the
   phone inbox, or the conversation has no handoff note.
 - `502` when Chatwoot answers with an error, `504` when it takes more than 3 seconds. The Filter treats
@@ -329,7 +339,7 @@ the agent's own documents, and the program knows no company's hours.
 - `special` days have their own hours in place of the weekday's; `name` is optional.
 - `now` (an RFC 3339 time) is optional and is for tests; without it the answer is for the real time.
 
-The answer is 200 and the same shape `business_hours` gives:
+The answer is 200:
 
 ```json
 { "open": false, "time_zone": "America/Chicago", "now": "Thursday 10:00",
@@ -406,10 +416,10 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 |---|---|
 | the feature `glue` | `webchat`: `/health` names it `webchat` |
 | the feature `sideband` | `phone`: `/health` names it `phone` |
-| `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
+| `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
 | `OPENWEBUI_SIDEBAND_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
 | `OPENWEBUI_SIDEBAND_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
-| the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
+| the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
 | the compose variables `SIDEBAND_<NAME>` | `PHONE_<NAME>` (`MODEL`, `ANSWER_WAIT_SECONDS`) |
 | `POST /glue/chatwoot`, `POST /glue/tool` | `POST /webchat/chatwoot`, `POST /webchat/tool` |
 | `POST /sideband/webhook`, `POST /sideband/tool` | `POST /phone/webhook`, `POST /phone/tool` |
@@ -594,7 +604,7 @@ an agent without the key is never changed.
 ### Skills and pinned parts
 
 Skills are kept in Open WebUI, in one scheme. A company keeps them under `open-webui/skills/` beside
-`agents.yaml`; Hub Core ships its own the same way, in `hub/open-webui/skills/` (the image's
+`agents.yaml` (or under `open-webui/docs/`, which is read instead when that folder exists); Hub Core ships its own the same way, in `hub/open-webui/skills/` (the image's
 `/opt/hub/open-webui/skills/`). The names are lower-case letters, digits, `-` and `_`. The skill's id in
 Open WebUI comes from where it is, with the folder names joined by `-`:
 

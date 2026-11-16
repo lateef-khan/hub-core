@@ -35,8 +35,6 @@ use tool_result::ToolResult;
 
 /// What the model is told when a tool cannot run, so it does not promise what did not happen.
 const FAILED: &str = "The tool failed.";
-const NO_OFFICE_HOURS: &str =
-    "Office hours are not set here. Use the clock tool to find out whether a team is open.";
 
 pub(crate) async fn call<A: Assistant>(
     State(app): State<Arc<App<A>>>,
@@ -56,10 +54,6 @@ impl<A: Assistant> App<A> {
         Ok(match &request.tool {
             Tool::Known(KnownTool::ListTeams) => self.list_teams().await?,
             Tool::Known(KnownTool::ListContactFields) => self.list_contact_fields().await?,
-            Tool::Known(KnownTool::BusinessHours) => match self.office_hours().await? {
-                Some(hours) => ToolResult::Hours(hours),
-                None => ToolResult::Text(NO_OFFICE_HOURS.to_owned()),
-            },
             Tool::Known(KnownTool::RequestHuman { args }) => {
                 ToolResult::Text(self.request_human(conversation, args.clone()).await?)
             }

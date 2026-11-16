@@ -45,6 +45,27 @@
       "message_type": 1,
       "content_type": "text",
       "status": "sent",
+      "content_attributes": {
+        "hub_core_note": "transfer"
+      },
+      "created_at": 1791170735,
+      "private": true,
+      "source_id": null,
+      "sender": {
+        "id": 1,
+        "name": "Hub AI",
+        "avatar_url": "",
+        "type": "agent_bot"
+      }
+    },
+    {
+      "id": 141,
+      "content": "Handoff — phone\n\nAn unmarked note that starts the same way.",
+      "inbox_id": 1,
+      "conversation_id": 2,
+      "message_type": 1,
+      "content_type": "text",
+      "status": "sent",
       "content_attributes": {},
       "created_at": 1791170735,
       "private": true,

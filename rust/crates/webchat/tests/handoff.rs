@@ -5,24 +5,11 @@ mod support;
 use std::time::Duration;
 
 use serde_json::json;
-use support::{
-    BOT_TOKEN, FakeAssistant, HOURS_INBOX, Reply, STAFF_TOKEN, World, fixture, message_event,
-};
+use support::{BOT_TOKEN, FakeAssistant, Reply, STAFF_TOKEN, World, fixture, message_event};
 
-const SATURDAY: &str = "2026-10-24T15:00:00Z";
-const MONDAY_MORNING: &str = "2026-10-26T15:00:00Z";
-
-async fn world(now: &str) -> World {
+async fn world() -> World {
     let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    let world = World::start(fake, now).await;
-    world
-        .mount(
-            "GET",
-            &format!("inboxes/{HOURS_INBOX}"),
-            200,
-            fixture("inbox_hours"),
-        )
-        .await;
+    let world = World::start(fake).await;
     world
         .mount(
             "POST",
@@ -48,7 +35,7 @@ fn request_human_args() -> serde_json::Value {
 // A Saturday: the code does not check the hours, the model does.
 #[tokio::test]
 async fn the_handoff_promises_a_reply_whatever_the_day() {
-    let world = world(SATURDAY).await;
+    let world = world().await;
 
     let result = world
         .tool("chat-24", "request_human", request_human_args())
@@ -62,7 +49,7 @@ async fn the_handoff_promises_a_reply_whatever_the_day() {
 
 #[tokio::test]
 async fn the_handoff_sets_team_fields_status_and_note_in_order_as_the_right_identity() {
-    let world = world(MONDAY_MORNING).await;
+    let world = world().await;
     world
         .mount(
             "GET",
@@ -144,7 +131,7 @@ async fn the_handoff_sets_team_fields_status_and_note_in_order_as_the_right_iden
 #[tokio::test]
 async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
     let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    let world = World::start(fake, MONDAY_MORNING).await;
+    let world = World::start(fake).await;
     world
         .mount(
             "POST",
@@ -192,7 +179,7 @@ async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
 #[tokio::test]
 async fn a_conversation_that_cannot_be_opened_tells_the_model_the_tool_failed() {
     let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    let world = World::start(fake, MONDAY_MORNING).await;
+    let world = World::start(fake).await;
     world
         .mount("POST", "conversations/24/toggle_status", 500, "{}")
         .await;
@@ -209,48 +196,8 @@ async fn a_conversation_that_cannot_be_opened_tells_the_model_the_tool_failed() 
 }
 
 #[tokio::test]
-async fn business_hours_answers_the_office_hours_and_reads_the_inbox_once_in_five_minutes() {
-    let world = world(SATURDAY).await;
-
-    let first = world.tool("chat-24", "business_hours", json!({})).await;
-    world.tool("chat-24", "business_hours", json!({})).await;
-
-    assert_eq!(
-        first,
-        json!({
-            "open": false,
-            "time_zone": "America/Chicago",
-            "now": "Saturday 10:00",
-            "today": "closed",
-            "next_opening": "Monday 2026-10-26 09:00",
-        })
-    );
-    let reads = world
-        .calls()
-        .await
-        .into_iter()
-        .filter(|call| call.route == format!("inboxes/{HOURS_INBOX}"))
-        .count();
-    assert_eq!(reads, 1);
-}
-
-// With no hours inbox the tool does not guess the hours; it sends the model to the clock tool.
-#[tokio::test]
-async fn business_hours_without_an_hours_inbox_sends_the_model_to_the_clock() {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    let world = World::start_with_hours(fake, SATURDAY, None).await;
-
-    let answer = world.tool("chat-24", "business_hours", json!({})).await;
-
-    assert_eq!(
-        answer,
-        "Office hours are not set here. Use the clock tool to find out whether a team is open."
-    );
-}
-
-#[tokio::test]
 async fn list_teams_and_list_contact_fields_give_what_the_model_picks_by() {
-    let world = world(SATURDAY).await;
+    let world = world().await;
     world.mount("GET", "teams", 200, fixture("teams")).await;
     world
         .mount(
@@ -285,7 +232,7 @@ async fn an_unknown_tool_is_named_back_and_a_foreign_chat_is_refused() {
     let fake = FakeAssistant::default()
         .with_chat("chatwoot:24", "chat-24")
         .with_chat("some staff chat", "chat-staff");
-    let world = World::start(fake, SATURDAY).await;
+    let world = World::start(fake).await;
 
     let unknown = world.tool("chat-24", "launch_rocket", json!({})).await;
     let foreign = world.tool("chat-staff", "list_teams", json!({})).await;
@@ -306,21 +253,15 @@ async fn a_message_queued_before_the_handoff_gets_no_bot_answer() {
             "A person will reply here.",
             Duration::from_millis(300),
         )]);
-    let world = World::start(fake, MONDAY_MORNING).await;
-    for (verb, route, body) in [
-        (
-            "GET",
-            format!("inboxes/{HOURS_INBOX}"),
-            fixture("inbox_hours"),
-        ),
-        (
+    let world = World::start(fake).await;
+    world
+        .mount(
             "POST",
-            "conversations/24/toggle_status".to_owned(),
+            "conversations/24/toggle_status",
+            200,
             fixture("bot_handoff_opened"),
-        ),
-    ] {
-        world.mount(verb, &route, 200, body).await;
-    }
+        )
+        .await;
 
     world
         .webhook(message_event(

@@ -106,10 +106,9 @@ phone_inbox_id="$(ensure_inbox "$phone_inbox_name")"
 
 # The Web chat inbox is a Website inbox: Chatwoot's stock widget, which the company's site embeds
 # (just chatwoot widget-snippet). The colour is the brand's, turned from OKLCH to hex because
-# Chatwoot takes only hex. The office hours are the staff's, set in Chatwoot on this inbox; a run
-# never touches them. The out-of-office message stays empty for the reason given above the Phone
-# inbox, and so does auto-assignment. Chatwoot saves the colour in the case it was given, so the
-# check below compares without case.
+# Chatwoot takes only hex. The out-of-office message stays empty for the reason given above the
+# Phone inbox, and so does auto-assignment. Chatwoot saves the colour in the case it was given, so
+# the check below compares without case.
 #
 # Prints the inbox id; the messages go to stderr.
 ensure_website_inbox() {

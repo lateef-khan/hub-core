@@ -14,7 +14,6 @@ pub enum Tool {
 impl Tool {
     pub fn name(&self) -> &str {
         match self {
-            Self::Known(KnownTool::BusinessHours) => "business_hours",
             Self::Known(KnownTool::ListTeams) => "list_teams",
             Self::Known(KnownTool::ListContactFields) => "list_contact_fields",
             Self::Known(KnownTool::RequestHuman { .. }) => "request_human",

@@ -9,8 +9,6 @@ use open_webui::models::SeedMessage;
 use serde_json::json;
 use support::{BOT_TOKEN, FakeAssistant, Reply, World, message_event};
 
-const NOW: &str = "2026-10-26T15:00:00Z";
-
 fn visitor(conversation: u64, message: u64, content: &str) -> serde_json::Value {
     message_event(conversation, "pending", message, "incoming", content)
 }
@@ -24,7 +22,7 @@ fn in_inbox(inbox: u64, mut event: serde_json::Value) -> serde_json::Value {
 
 async fn world_with_chat() -> World {
     let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
-    World::start(fake, NOW).await
+    World::start(fake).await
 }
 
 fn contents(posted: &[(String, serde_json::Value)]) -> Vec<String> {
@@ -131,7 +129,7 @@ async fn two_messages_answered_in_order() {
             Reply::slow("first answer", Duration::from_millis(150)),
             Reply::text("second answer"),
         ]);
-    let world = World::start(fake, NOW).await;
+    let world = World::start(fake).await;
 
     world.webhook(visitor(24, 101, "first question")).await;
     world.webhook(visitor(24, 102, "second question")).await;
@@ -154,7 +152,7 @@ async fn conversations_do_not_wait_for_each_other() {
         .with_chat("chatwoot:24", "chat-24")
         .with_chat("chatwoot:31", "chat-31")
         .script(vec![Reply::slow("slow one", Duration::from_millis(400))]);
-    let world = World::start(fake, NOW).await;
+    let world = World::start(fake).await;
 
     world.webhook(visitor(24, 101, "slow question")).await;
     world.webhook(visitor(31, 201, "quick question")).await;
@@ -167,7 +165,7 @@ async fn conversations_do_not_wait_for_each_other() {
 
 #[tokio::test]
 async fn new_chat_seeded_with_last_20() {
-    let world = World::start(FakeAssistant::default(), NOW).await;
+    let world = World::start(FakeAssistant::default()).await;
     let page: Vec<_> = (1..=20)
         .map(|n| {
             json!({
@@ -238,7 +236,7 @@ async fn ask_failure_sends_sorry_text() {
             Reply::failing(Error::Timeout),
             Reply::text("Back to normal."),
         ]);
-    let world = World::start(fake, NOW).await;
+    let world = World::start(fake).await;
 
     for (message, text) in [(101, "one"), (102, "two"), (103, "three")] {
         world.webhook(visitor(24, message, text)).await;
@@ -251,7 +249,7 @@ async fn ask_failure_sends_sorry_text() {
 
 #[tokio::test]
 async fn a_chatwoot_that_refuses_the_history_gets_the_visitor_the_sorry_text() {
-    let world = World::start(FakeAssistant::default(), NOW).await;
+    let world = World::start(FakeAssistant::default()).await;
     world
         .mount("GET", "conversations/24/messages", 500, "{}")
         .await;

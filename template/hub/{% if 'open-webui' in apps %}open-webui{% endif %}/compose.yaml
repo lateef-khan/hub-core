@@ -164,7 +164,6 @@ services:
       # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/webchat/chatwoot, from Chatwoot's
       # worker on the edge network. It answers only the Web chat inbox.
       OPENWEBUI_WEBCHAT_MODEL: ${WEBCHAT_MODEL:-guest}
-      OPENWEBUI_WEBCHAT_HOURS_INBOX: ${WEBCHAT_HOURS_INBOX:-${DESK_WEBSITE_INBOX_ID:-}}
       OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES: ${WEBCHAT_CHAT_IDLE_MINUTES:-60}
       OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS: ${WEBCHAT_ANSWER_WAIT_SECONDS:-120}
       # Desk__WebsiteInboxId, which `just chatwoot setup` writes.

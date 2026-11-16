@@ -137,6 +137,7 @@ async fn private_note_sends_the_wire_body() {
                 message_type: MessageType::Outgoing,
                 private: true,
                 source_id: None,
+                content_attributes: BTreeMap::new(),
             },
         )
         .await

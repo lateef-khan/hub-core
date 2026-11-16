@@ -6,7 +6,6 @@ use super::human_request::HumanRequest;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "name", rename_all = "snake_case")]
 pub enum KnownTool {
-    BusinessHours,
     ListTeams,
     ListContactFields,
     RequestHuman {

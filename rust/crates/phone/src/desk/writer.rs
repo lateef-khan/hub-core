@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use chatwoot::ChatwootClient;
 use chatwoot::models::{ConversationStatus, MessageType, NewMessage};
 use tokio::sync::mpsc::Receiver;
 
-use super::DeskMessage;
 use super::phone_conversation::find_or_make;
+use super::{DeskMessage, TRANSFER_NOTE_KEY, TRANSFER_NOTE_VALUE};
 use crate::ledger::Speaker;
 
 /// Writes the call into Chatwoot until the end note, which is last. A step Chatwoot refuses is
@@ -46,6 +48,29 @@ pub async fn write(
                         message_type,
                         private,
                         source_id: None,
+                        content_attributes: BTreeMap::new(),
+                    },
+                )
+                .await
+                .map(drop)
+        }
+    };
+    // The note of a transfer is posted as the model wrote it; the hidden pair is how it is found.
+    let post_transfer_note = |content: String| {
+        let bot = &bot;
+        async move {
+            bot.messages()
+                .create(
+                    conversation,
+                    &NewMessage {
+                        content,
+                        message_type: MessageType::Outgoing,
+                        private: true,
+                        source_id: None,
+                        content_attributes: BTreeMap::from([(
+                            TRANSFER_NOTE_KEY.to_owned(),
+                            TRANSFER_NOTE_VALUE.to_owned(),
+                        )]),
                     },
                 )
                 .await
@@ -73,19 +98,14 @@ pub async fn write(
             }
             // The note first, while the conversation is still the AI's and nobody is told;
             // then the team, then open.
-            DeskMessage::Transfer {
-                department,
-                summary,
-            } => {
-                let note = handoff_note(&department, &summary);
-                skip(
-                    "handoff note",
-                    post(note, MessageType::Outgoing, true).await,
-                );
-                skip(
-                    "team",
-                    assign_team(&chatwoot, &bot, conversation, &department).await,
-                );
+            DeskMessage::Transfer { note, team } => {
+                skip("handoff note", post_transfer_note(note).await);
+                if let Some(team) = team.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+                    skip(
+                        "team",
+                        assign_team(&chatwoot, &bot, conversation, team).await,
+                    );
+                }
                 skip(
                     "open",
                     bot.conversations()
@@ -100,10 +120,6 @@ pub async fn write(
             }
         }
     }
-}
-
-fn handoff_note(department: &str, summary: &str) -> String {
-    format!("Handoff — phone, to {department}\n\n{}", summary.trim())
 }
 
 /// Sets the team whose name is `name`, when there is one. `chatwoot` reads the teams and `bot`

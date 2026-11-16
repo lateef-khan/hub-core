@@ -91,7 +91,6 @@ impl PhoneFeature {
                 tracker: ctx.tracker.clone(),
             },
             settings.webhook_secret.expose_secret(),
-            Arc::new(chrono::Utc::now),
         )
         .map_err(StartError::failed)?;
 

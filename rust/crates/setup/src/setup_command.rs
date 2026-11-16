@@ -47,7 +47,7 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
         settings.company_tools(),
         settings.company_filters(),
     )?;
-    let skills = SkillFiles::load(&settings.hub_dir, &file.dir().join("skills"))?;
+    let skills = SkillFiles::load(&settings.hub_dir, &SkillFiles::company_dir(file.dir()))?;
     let logo = settings.logo().map(|path| Logo::load(path)).transpose()?;
 
     let mut secrets = BTreeMap::new();

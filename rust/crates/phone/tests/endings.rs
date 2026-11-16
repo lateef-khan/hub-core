@@ -13,7 +13,6 @@ const TRANSFER_FAILED: &str = "Sorry, I couldn't reach the team just now. Goodby
 
 fn sales() -> TransferLine {
     TransferLine {
-        department: "sales".into(),
         extension: "1101".into(),
     }
 }
@@ -79,7 +78,7 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
     call.settle().await;
     assert_eq!(
         call.call
-            .request_transfer(&sales(), "The console is dead.")
+            .request_transfer(&sales(), "The console is dead.", None)
             .await,
         CONNECTING
     );
@@ -99,8 +98,8 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
     assert_eq!(call.leg.hang_ups(), 0);
     let messages = call.desk_messages();
     assert!(messages.contains(&DeskMessage::Transfer {
-        department: "sales".into(),
-        summary: "The console is dead.".into()
+        note: "The console is dead.".into(),
+        team: None
     }));
     let notes = ended_notes(&messages);
     assert_eq!(notes.len(), 1);
@@ -117,7 +116,7 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
 async fn a_sip_refer_transfer_the_phone_side_took_hangs_up_the_session_without_a_failure_line() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     call.leg.stays_up_on_transfer();
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.sent();
@@ -146,7 +145,7 @@ async fn a_sip_refer_transfer_the_phone_side_refuses_still_speaks_failure() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     call.leg.stays_up_on_transfer();
     *call.leg.transfer_refused.lock().unwrap() = Some("the voice refused the refer".into());
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.sent();
@@ -166,7 +165,7 @@ async fn a_sip_refer_transfer_the_phone_side_refuses_still_speaks_failure() {
 #[tokio::test(start_paused = true)]
 async fn a_caller_who_hangs_up_before_the_transfer_is_not_put_through() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.voice_says("Connecting you now.");
@@ -187,7 +186,7 @@ async fn a_caller_who_hangs_up_before_the_transfer_is_not_put_through() {
 async fn transfer_wait_expires_speaks_failure() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     // The phone side takes the request, but the session stays up.
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -220,7 +219,7 @@ async fn transfer_wait_expires_speaks_failure() {
 async fn a_transfer_the_phone_side_refuses_speaks_failure_at_once() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     *call.leg.transfer_refused.lock().unwrap() = Some("GoTo answered 409".into());
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
 
@@ -264,7 +263,7 @@ async fn a_call_that_is_ending_refuses_a_second_ending() {
 
     assert_eq!(call.call.request_end(), ALREADY_ENDING);
     assert_eq!(
-        call.call.request_transfer(&sales(), "x").await,
+        call.call.request_transfer(&sales(), "x", None).await,
         ALREADY_ENDING
     );
 }
@@ -301,7 +300,7 @@ async fn hang_up_mid_delegation_deletes_chat_and_writes_one_end_note() {
 async fn a_failed_transfer_tells_the_caller_sorry_and_says_goodbye() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     *call.leg.transfer_refused.lock().unwrap() = Some("the phone side said no".into());
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
 
@@ -320,7 +319,7 @@ async fn refer_in_flight(refused: Option<&str>) -> Harness {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     *call.leg.transfer_takes.lock().unwrap() = Duration::from_secs(10);
     *call.leg.transfer_refused.lock().unwrap() = refused.map(str::to_owned);
-    call.call.request_transfer(&sales(), "x").await;
+    call.call.request_transfer(&sales(), "x", None).await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.voice_says("Connecting you now.");

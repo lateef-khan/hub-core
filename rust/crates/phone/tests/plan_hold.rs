@@ -41,7 +41,6 @@ async fn start(assistant: FakeAssistant) -> (Harness, Router) {
             tracker: tokio_util::task::TaskTracker::new(),
         },
         "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
-        Arc::new(|| "2026-10-26T15:00:00Z".parse().unwrap()),
     )
     .unwrap();
     app.add_call(call.call.clone()).await;

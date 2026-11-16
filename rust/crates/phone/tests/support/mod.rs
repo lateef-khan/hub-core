@@ -552,10 +552,7 @@ pub fn appends(frames: &[Value]) -> Vec<(String, Option<String>, String)> {
 
 /// A phone file with the inboxes of the other tests and `rest` after them.
 pub fn phone_file(rest: &str) -> phone::phone_file::PhoneFile {
-    phone::phone_file::PhoneFile::parse(&format!(
-        "chatwoot: {{ phone_inbox: 1, hours_inbox: 3 }}\n{rest}"
-    ))
-    .unwrap()
+    phone::phone_file::PhoneFile::parse(&format!("chatwoot: {{ phone_inbox: 1 }}\n{rest}")).unwrap()
 }
 
 /// Departments sales (1101), service (1102) and operator (1107), put through by `mode`.
