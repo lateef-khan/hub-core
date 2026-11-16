@@ -355,10 +355,11 @@ successfully", so it also fires while backups are off (`POSTGRES_SERVER_S3_ENDPO
    company's, so add the line `mod monitoring` to it yourself. Run `just secrets tidy prod` to add
    the new keys to `secrets/prod.env`.
 2. The sign-in. Alloy sends with `MONITORING_OTEL_ENDPOINT`, `MONITORING_OTEL_USERNAME` and
-   `MONITORING_OTEL_PASSWORD`. Leave all three empty to use Open WebUI's `OPENWEBUI_OTEL_*`, the
-   Grafana Cloud sign-in the stack sends its traces with. The token must be allowed to write metrics
-   and logs (`metrics:write`, `logs:write`): Grafana Cloud > your stack > OpenTelemetry > Configure
-   makes one. A token made only for traces needs `logs:write` added.
+   `MONITORING_OTEL_PASSWORD`, the monitoring app's own keys. While the endpoint is empty, monitoring
+   stays off: `prod-up` refuses and names the key. Another app that sends to the same Grafana Cloud
+   has its own keys; set the same values in both. The token must be allowed to write metrics and
+   logs (`metrics:write`, `logs:write`): Grafana Cloud > your stack > OpenTelemetry > Configure
+   makes one.
 3. Where the alerts go: `MONITORING_ALERT_EMAILS` (addresses separated by `;`),
    `MONITORING_ALERT_GOOGLE_CHAT_URL` (a Google Chat space's incoming webhook), or both.
 4. The loader's key: `MONITORING_GRAFANA_URL` (`https://<stack>.grafana.net`) and
@@ -384,12 +385,12 @@ the loader.
 
 Only two kinds of log line leave the server: a line with `error`, `fatal` or `panic` (any case),
 and the backup's line "backup command end: completed successfully". A container from `docker compose
-run` sends none, because a run such as Open WebUI's setup prints API keys. All other lines, such as
+run` sends none, because a setup run can print API keys. All other lines, such as
 request logs, stay on the server: read them with the app's `prod-logs`.
 
 Each series carries the label `stack=<stack>`, and each log line the labels
-`service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of
-Chatwoot's web container are `{service_namespace="<stack>", service_name="<stack>-chatwoot-prod-web-1"}`.
+`service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of one
+container are `{service_namespace="<stack>", service_name="<container>"}`.
 
 ## Local Hub Core
 

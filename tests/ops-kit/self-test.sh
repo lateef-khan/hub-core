@@ -19,7 +19,7 @@
 #   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
 #      company-owned file as the company left it; the version check fails on a part at another version;
 #   8. a stack with only some of the apps gets only those, and copier insists on image_registry;
-#   9. server monitoring signs in to Grafana Cloud with its own keys or Open WebUI's, runs the SMART
+#   9. server monitoring signs in to Grafana Cloud with its own keys, runs the SMART
 #      exporter unless it is off, listens on loopback only, and `just monitoring grafana-load` loads the
 #      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
 #      (a fake curl), with the backup alert only on a stack with Postgres.
@@ -189,10 +189,10 @@ done
 printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
 # Monitoring has nowhere to send without a Grafana Cloud sign-in, so compose refuses to start it.
 if just monitoring _compose-check 2>/dev/null; then fail "compose started monitoring with no Grafana Cloud endpoint"; fi
-# The sign-in Open WebUI already sends its telemetry with.
-hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otlp.example.test/otlp
-hub/secrets/set.sh prod OPENWEBUI_OTEL_USERNAME 123456
-hub/secrets/set.sh prod OPENWEBUI_OTEL_PASSWORD webui-token
+# The monitoring app's own Grafana Cloud sign-in.
+hub/secrets/set.sh prod MONITORING_OTEL_ENDPOINT https://otlp-2.example.test/otlp
+hub/secrets/set.sh prod MONITORING_OTEL_USERNAME 654321
+hub/secrets/set.sh prod MONITORING_OTEL_PASSWORD monitoring-token
 for app in postgres chatwoot erpnext open-webui cloudflared api worker monitoring; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
@@ -420,20 +420,14 @@ if just open-webui _compose-check 2>/dev/null; then fail "compose started Open W
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY sample
 
 step "Server monitoring signs in to Grafana Cloud and loads its dashboard and alerts"
-# Alloy sends with the monitoring keys, or with Open WebUI's telemetry keys when those are empty, and
-# reads drive health from the SMART exporter unless MONITORING_SMART is false.
+# Alloy sends with the monitoring app's own keys, and reads drive health from the SMART exporter
+# unless MONITORING_SMART is false.
 printf '\n_alloy:\n    {{compose}} config --format json | jq -r %s\n' \
     "'.services.alloy.environment | [.OTEL_ENDPOINT, .OTEL_USERNAME, .OTEL_PASSWORD, .STACK_NAME, .SMART_TARGETS] | join(\" \")'" >> monitoring/justfile
 printf '\n_services:\n    {{compose}} config --services | sort | tr %s " "\n' "'\\n'" >> monitoring/justfile
-hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otlp.example.test/otlp
-[ "$(just monitoring _alloy)" = 'https://otlp.example.test/otlp 123456 webui-token acme [{"__address__":"127.0.0.1:9633"}]' ] \
-    || fail "monitoring with Open WebUI's sign-in: $(just monitoring _alloy)"
-[ "$(just monitoring _services)" = "alloy smart " ] || fail "the monitoring services with SMART on: $(just monitoring _services)"
-hub/secrets/set.sh prod MONITORING_OTEL_ENDPOINT https://otlp-2.example.test/otlp
-hub/secrets/set.sh prod MONITORING_OTEL_USERNAME 654321
-hub/secrets/set.sh prod MONITORING_OTEL_PASSWORD monitoring-token
 [ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme [{"__address__":"127.0.0.1:9633"}]' ] \
     || fail "monitoring with its own sign-in: $(just monitoring _alloy)"
+[ "$(just monitoring _services)" = "alloy smart " ] || fail "the monitoring services with SMART on: $(just monitoring _services)"
 hub/secrets/set.sh prod MONITORING_SMART false
 [ "$(just monitoring _services)" = "alloy " ] || fail "the monitoring services with SMART off: $(just monitoring _services)"
 [ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme []' ] \

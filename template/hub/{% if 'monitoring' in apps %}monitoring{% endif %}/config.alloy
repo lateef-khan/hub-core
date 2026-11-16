@@ -75,7 +75,7 @@ otelcol.receiver.prometheus "metrics" {
 // ---- Logs ----
 
 // The output of every running container, stdout and stderr, except a run-once container from
-// Compose's `run`: such a one (Open WebUI's setup) can print API keys.
+// Compose's `run`: such a one, a setup run, can print API keys.
 discovery.docker "containers" {
   host             = "unix:///var/run/docker.sock"
   refresh_interval = "30s"

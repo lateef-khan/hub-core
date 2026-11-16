@@ -29,9 +29,9 @@ services:
       - --disable-reporting
       - /etc/alloy/config.alloy
     environment:
-      OTEL_ENDPOINT: ${OTEL_ENDPOINT:?MONITORING_OTEL_ENDPOINT or OPENWEBUI_OTEL_ENDPOINT must be set in secrets/prod.env}
-      OTEL_USERNAME: ${OTEL_USERNAME:?MONITORING_OTEL_USERNAME or OPENWEBUI_OTEL_USERNAME must be set in secrets/prod.env}
-      OTEL_PASSWORD: ${OTEL_PASSWORD:?MONITORING_OTEL_PASSWORD or OPENWEBUI_OTEL_PASSWORD must be set in secrets/prod.env}
+      OTEL_ENDPOINT: ${OTEL_ENDPOINT:?MONITORING_OTEL_ENDPOINT must be set in secrets/prod.env}
+      OTEL_USERNAME: ${OTEL_USERNAME:?MONITORING_OTEL_USERNAME must be set in secrets/prod.env}
+      OTEL_PASSWORD: ${OTEL_PASSWORD:?MONITORING_OTEL_PASSWORD must be set in secrets/prod.env}
       STACK_NAME: ${STACK_NAME}
       # The SMART exporter's address as Alloy's scrape targets, or [] when it is off (env.sh).
       SMART_TARGETS: ${SMART_TARGETS:-[]}

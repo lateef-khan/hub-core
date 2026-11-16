@@ -1,6 +1,6 @@
 # The server monitoring's recipes. monitoring/justfile imports this file: `just monitoring <recipe>`.
 # It runs on the server only, so it has only the prod- recipes. Its keys are in secrets/prod.env:
-# the Grafana Cloud OTLP sign-in (MONITORING_OTEL_*, or Open WebUI's OPENWEBUI_OTEL_*), and for
+# the Grafana Cloud OTLP sign-in (MONITORING_OTEL_*), and for
 # `grafana-load` the Grafana API token and where the alerts go. hub/README.md, "Server monitoring",
 # says how to turn it on.
 
