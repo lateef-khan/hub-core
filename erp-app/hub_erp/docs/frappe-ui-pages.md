@@ -69,6 +69,10 @@ store (`QueryClient`), shared by every tool on it, so two tools that read the sa
 - **Act.** `act(method, args, { clears })` runs a method that changes data. `clears` is required: the DocTypes the call may change
   (`[]` when it changes nothing kept). After the call succeeds, the kept answers of each of these DocTypes are marked old, and those on
   screen are read again. A refusal clears nothing.
+- **Ask first.** `askFirst(action, method, args, options)` is `act` for an action a company app may ask questions of
+  first (`hub_erp_ask_first`, see [Ask first](company-hooks.md#ask-first)). It shows the action's questions in one box, then
+  runs `act` with the answers as `args.answers`. With no questions it runs `act` at once. Closing the box runs nothing, and the
+  promise ends with `undefined`. `options` is what `act` takes, plus `title`, the box's title.
 - **Call.** `call(method, args, options)` is the one door both use. Use it only for a call whose answer is not kept and that changes
   nothing kept, such as a draft that is not saved yet (`make_*`). `options`: `signal` (an `AbortSignal`: the call stops and the promise
   rejects with the signal's reason), `silent` (no Frappe dialog: a refusal only rejects), `type: "GET"` (a method that allows only

@@ -33,6 +33,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from hub_erp.ask_first.answers import asking
 from hub_erp.shipping.fill import can_fill, stock_needed
 from hub_erp.shipping.fulfillment_points import POINT_FIELD, point_type, scans_parts
 from hub_erp.shipping.orders import (
@@ -127,11 +128,18 @@ def order_points(name: str) -> list[str]:
 
 
 @frappe.whitelist(methods=["POST"])
-def make_pick_sheets(orders, point: str | None = None) -> dict:
+def make_pick_sheets(orders, point: str | None = None, answers=None) -> dict:
 	"""One draft Delivery Note per ticked work in Ready: of `point`, or of each point of the order. Returns the notes
-	made and the orders skipped or failed."""
+	made and the orders skipped or failed.
+
+	`answers` are the answers to the company's questions (`hub_erp_ask_first`, ask_first/): checked before anything is
+	made, and given to the company's own code while the notes are saved (`current_answers("make_pick_sheets")`)."""
 	frappe.has_permission(DELIVERY_NOTE, "create", throw=True)
-	point = point or None
+	with asking("make_pick_sheets", answers):
+		return _make_pick_sheets(orders, point or None)
+
+
+def _make_pick_sheets(orders, point: str | None) -> dict:
 	part_shipments = part_shipments_allowed()
 	result = {"delivery_notes": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):

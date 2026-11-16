@@ -1,7 +1,8 @@
 // Runs one of the classic Desk scripts of public/js/ (or several, in the order given, as `doctype_js` loads them) as the
 // browser does, against a small fake of Frappe, so a test reads the file that ships. `form_handlers[doctype]` holds what the script registered with `frappe.ui.form.on`.
-// The scripts ask the server through `hub_erp.data` (data/): here `call`, `read` and `act` all go to `overrides.server(method,
-// args)`, a fake of the server that a test gives (or a `vi.fn()`), and `act` also records its options (`hub_erp.data.act.mock`).
+// The scripts ask the server through `hub_erp.data` (data/): here `call`, `read`, `act` and `askFirst` all go to
+// `overrides.server(method, args)`, a fake of the server that a test gives (or a `vi.fn()`), and `act` also records its options
+// (`hub_erp.data.act.mock`). `askFirst` asks nothing: a test of a closed box replaces it.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +51,7 @@ export function runDeskScript(names, overrides = {}) {
 		call: vi.fn((method, args) => server(method, args)),
 		read: vi.fn((first, method, args) => server(method, args)),
 		act: vi.fn((method, args) => server(method, args)),
+		askFirst: vi.fn((action, method, args) => server(method, args)),
 		clear: vi.fn(),
 		serverReason: (answer) => answer?.message || "",
 	};

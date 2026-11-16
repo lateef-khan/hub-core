@@ -58,6 +58,7 @@ hub_erp_role_choices = ["acme_custom.access.role_choices.role_choices"]
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see [Ordering](ordering.md#ordering)) |
 | `hub_erp_role_choices` | list of functions | `access` | Functions that return role choices (`hub_erp.access.types.role_choice.RoleChoice`): the roles a Hub Core screen or action uses, such as the role that opens Field Service. Each row replaces Hub Core's row for its key, and a later app's row for the same key wins. A row with a key Hub Core does not know, with no role, or with two roles for `warranty_approver` stops with an error that names the key (see [Role choices](access.md#role-choices)). None: Hub Core's defaults, the ERPNext roles it always used |
 | `hub_erp_search_rules` | list of functions | `search` | Functions that return search rules (`hub_erp.search.rule.SearchRule`) for the company's DocTypes, or for a stock or Hub Core DocType whose rule the company replaces. A later app's rule for the same DocType wins. Each DocType's Link boxes with no query of their own then use its rule, through Hub Core's search router (see [Search](search.md#one-door)); no `standard_queries` entry is needed. None: Hub Core's rules only |
+| `hub_erp_ask_first` | dict of lists | `ask_first` | The questions a person answers before a Hub Core action runs, by the action's name: Frappe dialog fields, each with an optional `options_method`. The answers go with the action, and the company's own code reads them while it runs (see [Ask first](#ask-first)). None: every action runs at once, as before |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,
@@ -86,3 +87,68 @@ Frappe's own hooks follow Frappe's rules:
   `frappe.www.login.login_via_key` (`front_door.sign_in_link.login_via_key`). The company app must not
   override any of them. One that does replaces this app's function, so its own must call this app's
   function itself. To add a tile to the drawer, use `hub_erp_external_apps` instead.
+
+## Ask first
+
+A company may need a person to answer something before a Hub Core action runs. Example: Acme's packers share one login, so
+Print pick sheets asks who picked the orders. The company names the questions in `hub_erp_ask_first`, by the action's name.
+Each question is a Frappe dialog field (a dict, as for `frappe.ui.Dialog`), plus an optional `options_method`:
+
+```python
+hub_erp_ask_first = {
+	"make_pick_sheets": [
+		{
+			"fieldname": "packer",
+			"label": "Picked By",
+			"fieldtype": "Select",
+			"options_method": "acme_custom.shipping.packers.packer_options",
+			"reqd": 1,
+		},
+	],
+}
+```
+
+| Action name | Action |
+| --- | --- |
+| `make_pick_sheets` | "Print pick sheets" in the Sales Order list (`shipping/actions.py`) |
+
+These are the actions that ask today. Another action asks once its script runs through `askFirst` and its server code
+runs inside `asking` (below).
+
+- **The box.** The Desk's boot carries the questions (`frappe.boot.hub_erp_ask_first`). Before the action runs, Hub Core's
+  `askFirst` (`public/js/data/ask_first.js`, `hub_erp.data.askFirst`) shows them in one box, titled with the action's label.
+  An action with no questions runs at once. Closing the box runs nothing. A required question must have an answer before
+  the button runs the action.
+- **Options.** `options_method` is a whitelisted method of the company app. The box reads it (through the shared data
+  module's `read`, see [Getting data](frappe-ui-pages.md#getting-data)) with one argument, `action`, which the method may
+  take or leave out. For a Select it returns the options: a list of texts, or of `{"value": ..., "label": ...}`. For a Link
+  it returns the filters of the list, as a dict. A question with no `options_method` uses its own `options`. The method
+  checks its own permission: anyone who may run the action calls it.
+- **The answers go with the action.** The box's answers go to the action's method as one argument, `answers`
+  (`{fieldname: value}`).
+- **The server checks them again.** The browser is not trusted. Before the action changes anything, `asking(action, answers)`
+  (`ask_first/answers.py`) checks each answer against its question. A required question has an answer. A Select answer is
+  one of the options. A Link answer is a record of its DocType that the filters keep. A wrong answer stops the action with
+  a message. An answer to no declared question is dropped.
+- **The handoff: `current_answers(action)`.** While the action runs, `hub_erp.ask_first.answers.current_answers(action)`
+  gives the checked answers (`{}` when the action has no questions). It gives None outside the action. The company reads
+  them in its own Frappe `doc_events` handler, so the answer is saved with the document the action makes, in the same
+  save. For Print pick sheets, a Delivery Note `before_insert` handler:
+
+```python
+# acme_custom/hooks.py
+doc_events = {"Delivery Note": {"before_insert": "acme_custom.shipping.packers.set_packer"}}
+
+# acme_custom/shipping/packers.py
+from hub_erp.ask_first.answers import current_answers
+
+
+def set_packer(doc, method=None):
+	answers = current_answers("make_pick_sheets")
+	if answers:
+		doc.acme_packer = answers["packer"]
+```
+
+Every app's questions for one action are asked together, in install order. A later app's question with the same
+`fieldname` replaces the earlier app's. "Ask first" is only for questions. A check before an action, or a step after it,
+is not part of this hook.

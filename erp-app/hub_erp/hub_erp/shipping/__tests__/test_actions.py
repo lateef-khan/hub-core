@@ -6,6 +6,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.ask_first import answers as ask_first_answers
+from hub_erp.ask_first import questions as ask_first_questions
 from hub_erp.shipping import actions as module
 
 
@@ -98,6 +100,57 @@ def test_pick_sheets_are_made_for_ready_orders_in_queue_order(site, erpnext):
 	assert result["delivery_notes"] == ["DN-SO-2", "DN-SO-1"]
 	assert result["skipped"] == [{"order": "SO-3", "stage": "Back ordered", "reason": ""}]
 	assert selling.make_delivery_note.call_args.kwargs == {"kwargs": {"for_reserved_stock": 1}}
+
+
+@pytest.fixture
+def ask_first(site):
+	"""A company app that asks who picked the orders (`hub_erp_ask_first`), from two packers."""
+	frappe, _state = site
+	frappe.get_hooks.side_effect = lambda key: (
+		{
+			"make_pick_sheets": [
+				{
+					"fieldname": "packer",
+					"label": "Picked By",
+					"fieldtype": "Select",
+					"reqd": 1,
+					"options": "EMP-1\nEMP-2",
+				}
+			]
+		}
+		if key == "hub_erp_ask_first"
+		else []
+	)
+	frappe.flags = {}
+	with (
+		mock.patch.object(ask_first_answers, "frappe", frappe),
+		mock.patch.object(ask_first_questions, "frappe", frappe),
+		mock.patch.object(ask_first_answers, "_", side_effect=lambda text: text),
+	):
+		frappe.throw.side_effect = lambda message, *args, **kwargs: (_ for _ in ()).throw(Refused(message))
+		yield
+
+
+def test_the_company_code_has_the_answers_while_each_pick_sheet_is_saved(site, erpnext, ask_first):
+	selling, _reservation = erpnext
+	note = delivery_note("SO-1")
+	selling.make_delivery_note.return_value = note
+	seen = []
+	note.insert.side_effect = lambda: seen.append(ask_first_answers.current_answers("make_pick_sheets"))
+
+	module.make_pick_sheets(["SO-1"], answers='{"packer": "EMP-2"}')
+
+	assert seen == [{"packer": "EMP-2"}]
+	assert ask_first_answers.current_answers("make_pick_sheets") is None
+
+
+def test_a_wrong_answer_makes_no_pick_sheet(site, erpnext, ask_first):
+	selling, _reservation = erpnext
+
+	with pytest.raises(Refused):
+		module.make_pick_sheets(["SO-1"], answers={"packer": "EMP-9"})
+
+	selling.make_delivery_note.assert_not_called()
 
 
 def test_an_order_awaiting_payment_gets_no_pick_sheet(site, erpnext):

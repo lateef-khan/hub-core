@@ -40,6 +40,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_address_services  the address services Geolocation Settings offers, for suggestions and geocoding, a name
 #                         and the dotted path of an `AddressService` class (geolocation/registry.py); hub_erp's own are
 #                         named below
+#   hub_erp_ask_first      the questions a person answers before a Hub Core action runs, by the action's name: Frappe
+#                         dialog fields, each with an optional `options_method` (ask_first/, public/js/data/ask_first.js)
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -622,6 +624,8 @@ extend_bootinfo = [
 	"hub_erp.layout_menu.groups.extend_boot",
 	# The fewest characters of each search rule, for the search boxes (search/boot.py, public/js/search/search_box.js).
 	"hub_erp.search.boot.extend_boot",
+	# The company's questions before each action, for the ask-first box (ask_first/questions.py, public/js/data/ask_first.js).
+	"hub_erp.ask_first.questions.extend_boot",
 ]
 
 # The saved layouts of a DocType's list that its layout menu shows as submenus: a function for each DocType that returns
