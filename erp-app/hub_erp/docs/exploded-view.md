@@ -4,7 +4,7 @@ A parts drawing of a machine, with a hotspot at each numbered callout. The viewe
 click a callout and see the parts it names. The record, the join, the importer, the Desk viewer, the hotspot editor and the
 shop's drawing page (see [Parts diagrams in the shop](#parts-diagrams-in-the-shop-exploded_viewshoppy) below) are here. The module is **Hub ERP**.
 
-**Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
+**Exploded View.** Named by its `title` (unique, for example `AB12-XY345`).
 
 | Field | Holds |
 | --- | --- |
@@ -36,7 +36,7 @@ The job reads page 1 of the PDF and writes, on the record:
 
 | What | How |
 | --- | --- |
-| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them. A page with no drawn lines (a scan) has its picture in the SVG instead, and so does a page with too many lines for one file (see "What is not read") |
+| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so a large drawing's 50,000 paths can be a few elements and a few MB. Text and pictures on the page are left out; the report counts them. A page with no drawn lines (a scan) has its picture in the SVG instead, and so does a page with too many lines for one file (see "What is not read") |
 | `drawing_png` | A grey picture of the page, 3600 pixels on its long side (about 640 KB), for a viewer to show while its camera moves |
 | `page_width`, `page_height` | The page in points |
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
@@ -67,12 +67,12 @@ access to BOMs, or to run the import."
    number are not in the picture. Callouts with the same outline name the same number, so each outline is read once.
 3. **The page as a picture.** The whole page is drawn grey at 300 dpi and tesseract finds the numbers on it (sparse
    text, digits only, and the letters that end a BOM number: see "The number" below), each with its box. A drawing
-   whose numbers are drawn with lines (a CAD line font: about 300 of Spirit's 700 drawings) has no shapes for step 2,
+   whose numbers are drawn with lines (a CAD line font: some drawings) has no shapes for step 2,
    and an image-only PDF (a scan) has no drawn lines at all; this read is how their callouts are found. The page is read
    again at 200 and 400 dpi, as each read finds about two thirds of the numbers and not the same two thirds, and again
    at 200, 250 and 500 dpi with its lines made 0.3 points thinner on each side: a line font draws its digits as thick as
-   the part lines, and tesseract misses many of them until they are thinner (on four of Spirit's sideways drawings the
-   import names 464 BOM numbers without these reads, 665 with them). Where the reads disagree the number most of them
+   the part lines, and tesseract misses many of them until they are thinner (on some sideways drawings the
+   import names far fewer BOM numbers without these reads). Where the reads disagree the number most of them
    read is taken, but a read that is part of a longer BOM number read there at a confidence of 70 or more has no vote:
    OCR often reads only the "63" of a 163 drawn with lines, and 63 is on the BOM too. A read with a digit-sized piece of
    ink right beside it on its line, and no part line going past, is read again on the thin pictures, widened to take the
@@ -259,13 +259,13 @@ and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). Th
 and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
 `--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
 
-**Speed** (the GT85-YT101 drawing: one A3 page, 54,867 paths, 342 callouts; headless Chrome, no GPU, on a busy build machine): a
+**Speed** (a large drawing: one A3 page, about 55,000 paths, about 340 callouts; headless Chrome, no GPU, on a busy build machine): a
 move takes 59 to 66 frames over 1.1 s, a median frame of 16.7 ms and a worst frame of 17 to 67 ms (one slow frame, on the first move);
 drawing the sharp picture at 10x takes about 190 ms and costs no frame above 34 ms. Opening the drawing is the slow part:
 pdf.js draws the whole page once, which took 4 to 8 s with the page frozen in half-second steps, behind a "Drawing the page…" note.
 The importer's ready-made PNG or SVG (`drawing.js`) is meant to remove that wait.
 
-**Known limits.** The red stamp's Chinese text on the GT85-YT101 drawing is not drawn: pdf.js needs its character maps for it
+**Known limits.** The red stamp's Chinese text on a drawing is not drawn: pdf.js needs its character maps for it
 (`cMapUrl`), which the bundle does not carry. The highlight is the callout and its leader end, not the part's outline (the PDF has no
 part shapes).
 

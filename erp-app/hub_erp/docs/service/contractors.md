@@ -164,7 +164,7 @@ Then:
   an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
   **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link. A booking
   has no reply time, so it is no offer: it does not count toward the most offers, and a visit whose contractor is
-  cleared is offered again. A site with bookings, or the Notification, from before PR 2 needs a one-time update by
+  cleared is offered again. A site with bookings, or the Notification, from an earlier release needs a one-time update by
   hand (an Accepted offer for each visit booked to a contractor, the condition on the Notification): no migration code is
   shipped. Likewise a site that made "New contractor offer" before it got its Field Service link keeps its old text: add
   the link by hand in the Notification list.
@@ -286,8 +286,6 @@ frappe.db.commit()
 - **Extra lines** can be added by the office on the draft, as on any Purchase Invoice. The Supplier portal's invoice copies only the order's lines, and a contractor cannot add more. ERPNext's check against billing above the order stays as the company's Accounts Settings sets it; Hub Core changes no Accounts Settings.
 - Undo approval is refused once an invoice that is not cancelled exists for the order (see "Result review"). Cancel or delete the invoice first.
 
-The Purchase Order and Invoice tabs in Field Service come in a later release.
-
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
 (a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
 the site's secret over the offer, the action and the expiry, which is the reply time (the offer's `link_expires`); nothing
@@ -296,5 +294,3 @@ signs no one in and changes nothing: it shows the job (its subject, model, posta
 and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
 while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and
 changes nothing. The links stay for a contractor who answers from the email without signing in; a contractor who is signed in to Field Service sees the same offer on its Offers tab.
-
-A map of the contractors is not part of this; it would need map points for the addresses.

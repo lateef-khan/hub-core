@@ -13,9 +13,9 @@ its message and exits with status 1. Progress goes to stderr.
 Run `apply` with `erp_url`, `client_secret`, `hub_url` and `desk_url`. When the ERP moves to another
 host, run `apply` again with the new `erp_url`.
 
-The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 6) makes it,
+The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 9) makes it,
 and prints a new key pair on stdout as `HUB_API_PAIR <key> <secret>`, for the setup script to write
-into the Hub's settings (`Auth:Erp:ApiKey`, `Auth:Erp:ApiSecret`). With the known pair in
+into the Hub's settings (the Hub's settings). With the known pair in
 `HUB_API_KEY` and `HUB_API_SECRET` still the user's, it keeps it and prints nothing.
 
 The role `Hub User Manager` has no desk access. It may read, create and change User at permission

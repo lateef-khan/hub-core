@@ -114,6 +114,9 @@ One file for each topic, in `docs/`.
 - [Shop](docs/shop.md): Frappe's Webshop made ready to sell parts
 - [Ship queue](docs/ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Fulfillment points](docs/fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
+- [Maps](docs/maps.md): Address services, geocoding, tiles and the shared map
+- [Tree picker](docs/tree-picker.md): The tree under every Link field whose list is a tree
+- [AI reader user](docs/ai-reader-user.md): The one user the company's AI tools read ERPNext as
 - [Layout menu groups](docs/layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](docs/price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](docs/workflow-guards.md): Two boxes on Frappe's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts

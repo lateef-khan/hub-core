@@ -246,7 +246,7 @@ A company rule for a DocType that Hub Core has a rule for replaces Hub Core's.
 
 ## Timings
 
-Measured on a production site in November 2026 (MariaDB 11.8, 468,537 Serial Nos, 563 Customers), each the best of two or three runs.
+Measured on a large site (MariaDB 11.8, about 470,000 Serial Nos, about 500 Customers), each the best of two or three runs.
 
 | Search | Before | With the rule |
 | --- | --- | --- |

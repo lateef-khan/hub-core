@@ -1,8 +1,5 @@
 # Item Explorer
 
-The screen was called "Parts Explorer" before. It is the Item Explorer everywhere now: the page `item-explorer`, the Python
-package `item_explorer/` and `public/js/item_explorer/`. The settings DocType is **Item Explorer Settings**. The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias. The hook `hub_erp_item_explorer_filters` that replaced the old one is gone too: the text boxes under the column headings do its work (see "Filters under the column headings"); a company's `hooks.py` that still names it is ignored.
-
 A parts grid in place of a report for each question. It is a Desk page, **Item Explorer** (`/app/item-explorer`,
 module Hub ERP). The code is in `item_explorer/`: one row builder behind the whitelisted calls
 (`item_explorer/api.py`): `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as
@@ -111,8 +108,8 @@ with no Item Alternative never sees a hint.
 
 - **BOM** finds a BOM by its item code, item name, BOM number or the day it was made (`2026`, `2026-10`,
   `2026-10-15`; several words must all match). In the BOM, Compare with and the picker's BOM boxes, each choice has the
-  item code and name as its title and, under it, the BOM number, Version, Created and State: `F63 Sole F63` over
-  `BOM-F63-002 · v002 · 2026-10-15 · Default` (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js`
+  item code and name as its title and, under it, the BOM number, Version, Created and State: `FG-001 Example part` over
+  `BOM-FG-001-002 · v002 · 2026-10-15 · Default` (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js`
   draws them). ERPNext's BOM has no date field, so the grid shows the **Version** (the number in ERPNext's name
   `BOM-<item>-<NNN>`; an amended BOM is `001 (amended 1)`), **Created** (the BOM's `creation` day) and **State** (Default,
   Active, Inactive, Draft or Cancelled). Each item's BOMs are listed newest Created first: Created is always right, even
@@ -254,8 +251,7 @@ Who sees a money column:
 
 The server decides it: a column the user may not see is not in `get_columns`, is never read, and the rows carry no value
 for it. Example: Cost with Roles *Purchase Manager* and *Stock Manager*, Dealer and Retail with Roles set to every role
-that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its own setup (SpiritAI sets Cost,
-Dealer and Retail); a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
+that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its own setup; a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
 
 **Filters under the column headings.** A box under the heading of **Item**, **Item Name** and each **text field of BOM
 Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Only fields, such as a company's Dyaco No.:

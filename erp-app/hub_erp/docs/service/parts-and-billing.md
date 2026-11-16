@@ -100,7 +100,7 @@ Any way, the order then moves on by itself, to Ready or Back ordered, as soon as
 Cancelling the payment puts it back in Awaiting payment. Then ship it as usual (Print pick sheets in the ship queue). To send the
 pay link email again, use **Resend Payment Email** on the request.
 
-**Set up the gateway** (once, in ERPNext; Hub Core holds no gateway keys). For PayPal:
+**Set up the gateway** (once, in ERPNext; Hub Core holds no gateway keys). Here PayPal is one example; another gateway has its own settings:
 
 1. **Outgoing email**: an Email Account with "Enable Outgoing" and "Default Outgoing" on. The pay link goes out by email.
 2. **PayPal Settings**: API Username, API Password and Signature ("Use Sandbox" to try it first). Saving it makes the

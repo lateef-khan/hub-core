@@ -204,7 +204,7 @@ The box on the left of the product list: a tree of finished goods. The levels ar
 Brand > Type > Model, or Item Group alone). A visitor opens a group, then the next, and ticks the finished goods they own. The list shows the parts that fit the ticked finished goods, the search box above the list
 searches inside them, and with nothing ticked the list is every part. The list is always paged (Webshop's 24 a page),
 and the box opens one level at a time (a page of 50 finished goods at the last level), so nothing loads whole.
-The tick is kept in the address (`?field_filters={"finished_good": ["F63"]}`), so refresh, back and a shared link keep it.
+The tick is kept in the address (`?field_filters={"finished_good": ["FG-001"]}`), so refresh, back and a shared link keep it.
 
 The address key is `finished_good`.
 
@@ -243,7 +243,7 @@ order of `shop/search.py`).
   `get_finished_goods_for_part(item_code, start)` (the "Fits N finished goods" list on a part's page, each a link that ticks that
   finished good; a finished good whose BOM holds the part on two lines counts once). The field names come from the Levels and filters of the settings page, and Frappe checks the filters; every value is a bound parameter.
 - **Indexes.** Finished good to parts uses BOM `item`, then BOM Item `parent`. Part to finished goods uses BOM Item `item_code`,
-  then the BOM. The one new index is BOM Item (`parent`, `item_code`), which holds the part code so the read stays inside the index (`shop/indexes.py`, with the Website Item index of the list). Measured with Spirit's data (30,850 Items, 734 finished goods, 106,978 BOM lines): 0.7 ms for
+  then the BOM. The one new index is BOM Item (`parent`, `item_code`), which holds the part code so the read stays inside the index (`shop/indexes.py`, with the Website Item index of the list). Measured on a large catalog (about 30,000 Items, 700 finished goods, 100,000 BOM lines): 0.7 ms for
   the parts of one finished good, 13 ms for 50.
 - **Multi-level BOMs** are not followed: a part counts only when it is a line of the finished good's own BOM. A company with
   sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
@@ -316,8 +316,8 @@ names a group that does not exist. A BOM filter takes the BOM lines the same way
 submitted, takes nothing.
 
 Example for a company that sells the parts and the machines of two brands: a row **Parts** with Item groups `Spare
-Parts` and the BOM filter *Brand in Spirit, Xterra*; and a row **Machines** with the Item groups of the machine types
-(`Treadmills`, `Bikes`, one on each line) and the item filter *Brand in Spirit, Xterra* and *Disabled = No*. A
+Parts` and the BOM filter *Brand in Acme, Birch*; and a row **Machines** with the Item groups of the machine types
+(`Type A`, `Type B`, one on each line) and the item filter *Brand in Acme, Birch* and *Disabled = No*. A
 different company could say "the Items whose Species is a mammal that swims in the ocean" in the same way, with a
 custom field.
 
@@ -368,7 +368,7 @@ When it runs:
   goes to the Error Log and is counted, and the run goes on to the next Item. The settings must be saved first: the
   job reads the saved rule. The counts go in a message to the person who pressed the button. With a failed Item, the
   message is an orange warning that says how many failed. A run of 200 Items took 3 seconds on a test site, so a shop
-  of 11,000 parts takes a few minutes.
+  of 10,000 parts takes a few minutes.
 
 A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs
 during an install, a migrate or a patch. The rule does not change what Webshop does with the Item Group's own "Show in
@@ -386,7 +386,7 @@ and prices, and checks the rows, both filters, the price check, the settings' re
 For a group warehouse, Webshop reads the stock of each warehouse under the group with its own query
 (`webshop/webshop/utils/product.py` `get_web_item_qty_in_stock`), and the product list does that twice for each part:
 once for the price and stock, once for the "in stock" mark (`webshop/templates/pages/wishlist.py`
-`get_stock_availability`). With a group of 2,039 bin locations that was about 4,080 queries for each part, and the
+`get_stock_availability`). With a group of about 2,000 bin locations that was about 4,080 queries for each part, and the
 first page of 24 parts ran past the 120-second time-out, so the list stayed empty. `hooks.py` runs
 `shop.group_stock.install` in `before_request` and `before_job`. It wraps both Webshop functions so that a group
 warehouse is read in one query for each, over every warehouse inside the group in the warehouse tree (the group
@@ -398,11 +398,11 @@ function only for a product bundle's parts.
 ## The product list's speed (`shop/listing.py`)
 
 Webshop's listing call (`webshop.webshop.api.get_product_filter_data`, which `shop/search.py` runs) builds a page
-with `ProductQuery` (`webshop/webshop/product_data_engine/query.py`). On Spirit's shop (9,083 published parts) the
+with `ProductQuery` (`webshop/webshop/product_data_engine/query.py`). On a shop of about 9,000 published parts the
 call took about 2.4 seconds for the first page, for two reasons:
 
 - **The count.** `query_items` reads the name of every part the filters take, from the page's start to the end, and
-  counts them in Python: 9,083 rows for the first page, about 1.7 of the 2.4 seconds. A later page reads fewer rows,
+  counts them in Python: about 9,000 rows for the first page, about 1.7 of the 2.4 seconds. A later page reads fewer rows,
   so the last page took 0.7 seconds.
 - **The parts.** `add_display_details` works out each of the page's 24 parts on its own: Webshop's
   `get_product_info_for_website` (the party and the price list, the price, the stock, the UOMs), then the "in stock"
@@ -428,5 +428,5 @@ where Webshop's listing call makes one, with those two steps changed and nothing
   fields: one more row in `filters`, so the page, the count and the other filters, a picked finished good too, stay Webshop's.
 
 The parts, their order, their prices, the marks and the count are Webshop's. A page of 24 parts runs about 100
-queries instead of about 320, and the count sends one row instead of 9,083. `shop/__tests__/test_live_listing.py`
+queries instead of about 320, and the count sends one row instead of about 9,000. `shop/__tests__/test_live_listing.py`
 runs Webshop's listing call with both queries on a test site and checks the answers are the same.

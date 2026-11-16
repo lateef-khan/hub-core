@@ -15,13 +15,13 @@ The part of the Hub that is the same for every company.
 _Avoid_: framework, platform, base
 
 **Implementation**:
-One company's Hub, built on Hub Core. Spirit AI is an Implementation; it calls its server the Spirit AI server.
+One company's Hub, built on Hub Core. A company's Hub is an Implementation.
 _Avoid_: tenant, customer, plugin, flavour
 
 ### Outside apps
 
 **Linked app**:
-An outside app a Person opens from the ERP, the front door, with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
+An outside app a Person opens from the ERP, the front door, with their own sign-in there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core does not name them.
 _Avoid_: plugin, integration, slot (in product language)
 
 **Desk**:
@@ -29,8 +29,8 @@ The help desk where staff answer customers. It is Chatwoot.
 _Avoid_: inbox, support app
 
 **CRM**:
-A Linked app for customer records, such as Frappe CRM or Twenty.
-_Avoid_: Frappe CRM, Twenty (in product language), contacts app
+A Linked app for customer records.
+_Avoid_: contacts app
 
 **ERP**:
 A Linked app for stock, orders and service work, such as ERPNext.
@@ -41,42 +41,22 @@ An AI assistant that runs on Open WebUI and answers in the chat or on the phone.
 _Avoid_: bot, assistant
 
 **Phone System**:
-The company's telephone service, which the Hub uses to take, transfer, and log calls. Each Implementation plugs in its own.
-_Avoid_: GoTo (in Hub Core), PBX
-
-**Answer feedback**:
-A Person's thumbs up or down on one answer of an Agent, with the reasons and note they give for a thumbs down. Hub Core takes it in the chat and hands it to the Implementation, which keeps it.
-_Avoid_: rating, review
+The company's telephone service, which the Hub uses to take, transfer, and log calls. Each Implementation plugs in its own. The phone feature names GoTo; this term stays for the general idea.
+_Avoid_: PBX
 
 ### Access
 
 **Person**:
-A staff member who signs in, to the Hub or to the Implementation's ERP; the one identity every Linked user hangs off.
+A staff member who signs in, to the Hub or to the Implementation's ERP;
 _Avoid_: user (say "Desk user" or "ERP user" for the other apps' records), account, staff user
 
 **Visitor**:
 A customer who chats through the widget without signing in.
 _Avoid_: guest, anonymous user, customer (in Hub Core)
 
-**Caller**:
-Whoever sends a request to the Hub: a Person or a Visitor. The Implementation decides who the Caller is.
-_Avoid_: user, principal, account
-
-**Permission**:
-A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions and says which ERP roles give them.
-_Avoid_: role, scope, claim
-
 **Role choice**:
 The ERP roles one Hub Core screen or action uses, such as the roles that open Field Service. Hub Core gives a default, and the Implementation names its own.
 _Avoid_: role mapping, role setting
-
-**Linked user**:
-A Desk user or a Linked app's user that is recorded against a Person by its id in that app.
-_Avoid_: matched user, mapped account
-
-**Local sign-in**:
-An outside app's own password login page, kept as a back door for when the front door (the Hub, or the ERP) is down. An Implementation that signs in by email link alone may turn it off.
-_Avoid_: break-glass login, admin login
 
 ### Tax
 
