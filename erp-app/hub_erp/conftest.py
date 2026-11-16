@@ -151,8 +151,6 @@ if not _frappe_is_installed():
 	sys.modules["frappe"]._ = lambda text, *_args, **_kwargs: text
 	# `flt(value)` reads a blank or missing number as 0.0, as Frappe's does.
 	sys.modules["frappe.utils"].flt = lambda value, *_args, **_kwargs: float(value or 0)
-	# `cint(value)` reads a blank or missing number, and text such as "1", as Frappe's does.
-	sys.modules["frappe.utils"].cint = lambda value, *_args, **_kwargs: int(float(value or 0))
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
 	# hub_erp's page renderer for the contractor money pages extends Frappe's, so the stand-ins must be classes. `TemplatePage`
