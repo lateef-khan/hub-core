@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes or updates what the Hub needs in Chatwoot: the Phone API inbox, the Web chat Website inbox
-# (the stock widget), the agent bot, the service user in both inboxes, the teams
+# (the stock widget), the agent bot, the teams
 # in chatwoot/desk-teams.tsv, the account feature that hides "Powered by", and the Hub's Platform
 # App. Then writes their ids and tokens into secrets/<env>.env (the Desk keys in
 # hub/secrets/hub.example.env).
@@ -53,7 +53,6 @@ fi
 admin_token="$(read_secret CHATWOOT_ADMIN_TOKEN)"
 account_id="$(read_secret Chatwoot__AccountId)"
 base="$(read_secret Chatwoot__BaseUrl)"
-service_token="$(read_secret Chatwoot__Service__ApiAccessToken)"
 
 : "${admin_token:?set CHATWOOT_ADMIN_TOKEN in secrets/$env.env}"
 : "${account_id:?set Chatwoot__AccountId in secrets/$env.env}"
@@ -229,18 +228,6 @@ fi
 
 bot="$(call GET "/agent_bots/$bot_id")"
 
-# A plain agent only sees conversations in its own inboxes. The Hub finds a caller's conversation
-# as the service user, so the service user joins both inboxes. A repeat add is harmless.
-if [ -n "$service_token" ]; then
-    service_id="$(curl --silent --show-error --fail-with-body \
-        --header "api_access_token: $service_token" "$base/api/v1/profile" | jq '.id')"
-    for inbox_id in "$phone_inbox_id" "$website_inbox_id"; do
-        call POST /inbox_members "$(jq -n --argjson inbox "$inbox_id" --argjson user "$service_id" \
-            '{inbox_id: $inbox, user_ids: [$user]}')" >/dev/null
-    done
-    echo "Added the service user (id $service_id) to both inboxes." >&2
-fi
-
 # The teams are the company's: chatwoot/desk-teams.tsv, one per line, a name and a description
 # separated by a tab. The AI picks the team of a chat handoff by its description (list_teams). A
 # phone transfer sets the team whose name is the department's (PhoneTransfer:Departments).
@@ -296,7 +283,3 @@ set_secret Chatwoot__Admin__ApiAccessToken "$admin_token"
 set_secret Desk__PhoneInboxId "$phone_inbox_id"
 set_secret Desk__WebsiteInboxId "$website_inbox_id"
 echo "Wrote Chatwoot__Platform__PlatformToken, Chatwoot__Admin__ApiAccessToken, Desk__PhoneInboxId, and Desk__WebsiteInboxId to secrets/$env.env." >&2
-
-if [ -z "$service_token" ]; then
-    echo "Chatwoot__Service__ApiAccessToken is not set: the Hub cannot list teams or find calls." >&2
-fi

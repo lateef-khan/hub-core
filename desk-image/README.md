@@ -150,7 +150,6 @@ in the shared `Chatwoot` section belongs to no identity.
 | Identity | Setting | What the Hub does as it |
 |---|---|---|
 | Agent bot | `Chatwoot:Bot:ApiAccessToken` | posts the Agent's lines and notes, hands a chat to staff |
-| Service user (an agent in the inbox) | `Chatwoot:Service:ApiAccessToken` | reads teams, contacts and their conversations |
 | Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Desk linking) |
 | Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links and, to turn on their handoff alerts, their access tokens (Desk linking) |
 
