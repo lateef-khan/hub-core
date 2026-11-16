@@ -99,6 +99,39 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
 
+### Upgrading Open WebUI
+
+A new Open WebUI version can change the database schema, and Open WebUI changes the schema on its
+first start. A schema that moved forward does not move back, and two versions must not run on one
+database. So, when a Hub Core update moves Open WebUI to a new version, on a server that runs it:
+
+1. Back up the database first. Open WebUI keeps its data in the shared Postgres server:
+   `just postgres backup full`, then `just postgres backups` to see it is there. Write down the UTC
+   time now (`date -u '+%F %T+00'`), before step 2.
+2. Update every Open WebUI of that database at once: `just open-webui prod-update`. A rolling update
+   (old and new side by side, one after the other) is not safe. Hub Core runs one container per
+   site, so there is nothing more to do.
+3. Run `just open-webui setup` again, so the agents get the settings of the new version. An agent
+   that sets `builtin_tools` keeps on only the built-in tools it lists. An agent without that key gets
+   every built-in tool its user may use, such as Tool Creation for an administrator. To stop that, give
+   the agent `builtin_tools`.
+4. To go back, put the server back to the time of step 1, then deploy the older tag. A restore with
+   no target replays all the WAL (the log of every change), so it brings back the upgraded schema
+   too. The restore puts back the whole Postgres server: every app's database (such as Chatwoot) goes back
+   to that time, and you lose what changed after it. Stop every app that uses the server first, with
+   its `prod-down`. Then run `just postgres prod-restore target="<time of step 1>"`.
+
+Open WebUI makes at most 256 tool-call rounds for one answer: `open-webui/compose.yaml` sets
+`CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS`, whatever Open WebUI's own default is. Hub Core does not
+turn sub-agents on (`ENABLE_SUBAGENTS` stays off), so their "no limit" defaults do not apply.
+
+DeepSeek: DeepSeek's thinking mode with skills, knowledge and memories works only on a connection
+whose Provider is set to "llama.cpp" (Admin Settings, Connections). That setting is for an OpenAI-compatible
+connection on chat completions: it makes Open WebUI send an earlier reply's reasoning back as `reasoning_content`,
+which DeepSeek's API requires. A connection whose API type is Responses sends a saved reply's reasoning back as Responses
+items, not as `reasoning_content`, so a DeepSeek model on a Responses connection does not need the Provider.
+Setup does not set a connection's Provider.
+
 ## The images
 
 Every image the server runs is built by CI. The server only downloads them, and never builds. Your
