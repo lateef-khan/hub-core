@@ -121,6 +121,21 @@ def test_a_select_with_its_own_options_checks_against_them(site):
 		pytest.fail("the action ran")
 
 
+def test_a_select_with_its_own_options_as_a_list_checks_against_them(site):
+	shift = {
+		"fieldname": "shift",
+		"label": "Shift",
+		"fieldtype": "Select",
+		"options": ["Day", {"value": "Night", "label": "Night shift"}],
+	}
+	site["hooks"]["hub_erp_ask_first"] = {"make_pick_sheets": [shift]}
+
+	with module.asking("make_pick_sheets", {"shift": "Night"}) as answers:
+		assert answers == {"shift": "Night"}
+	with pytest.raises(Refused), module.asking("make_pick_sheets", {"shift": "Noon"}):
+		pytest.fail("the action ran")
+
+
 def test_a_link_answer_must_be_in_the_filtered_list(site):
 	site["methods"][PACKERS] = lambda action=None: {"department": "Warehouse - AM"}
 	packer = {

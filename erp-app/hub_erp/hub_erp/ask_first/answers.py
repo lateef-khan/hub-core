@@ -60,7 +60,8 @@ def is_choice(action: str, field: dict, value) -> bool:
 	"""A Select answer is one of its options; a Link answer is a record in its list, under the method's filters."""
 	given = frappe.call(field["options_method"], action=action) if field.get("options_method") else None
 	if field.get("fieldtype") == "Select":
-		options = given if given is not None else (field.get("options") or "").split("\n")
+		options = given if given is not None else field.get("options") or ""
+		options = options.split("\n") if isinstance(options, str) else options
 		return value in {option.get("value") if isinstance(option, dict) else option for option in options}
 
 	if field.get("fieldtype") == "Link":
