@@ -126,8 +126,12 @@ contact() {
         must POST /api/v1/provisioning/contact-points "$work/contact.json"
     fi
 }
-contact "$uid-email" email "$([ -z "$emails" ] || jq -n --arg a "$emails" '{addresses: $a}')"
-contact "$uid-chat" googlechat "$([ -z "$chat" ] || jq -n --arg u "$chat" '{url: $u}')"
+# The destinations that are set come first: Grafana does not remove the last integration of a contact
+# point that rules still send to.
+[ -z "$emails" ] || contact "$uid-email" email "$(jq -n --arg a "$emails" '{addresses: $a}')"
+[ -z "$chat" ] || contact "$uid-chat" googlechat "$(jq -n --arg u "$chat" '{url: $u}')"
+[ -n "$emails" ] || contact "$uid-email" email ""
+[ -n "$chat" ] || contact "$uid-chat" googlechat ""
 
 # The rules of this stack, with the placeholders filled. A rule that needs an app the stack does not
 # run is left out.

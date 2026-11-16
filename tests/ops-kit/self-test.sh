@@ -517,6 +517,17 @@ grep '^PUT /api/v1/provisioning/contact-points/acme-email ' "$grafana_log" | cut
     || fail "the Google Chat contact point: $(cat "$grafana_log")"
 # The token and the chat webhook (its URL holds a key) are never printed.
 ! grep -q -e glsa_sample-grafana-token -e chat-secret-key "$work/grafana.out" || fail "grafana-load printed a secret: $(cat "$work/grafana.out")"
+# From email to Google Chat only: Grafana does not remove the last integration of a contact point
+# that rules use, so the chat one is added before the email one is removed.
+emails="$(grep -m1 '^MONITORING_ALERT_EMAILS=' secrets/prod.env | cut -d= -f2-)"
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS ""
+: > "$grafana_log"
+env "${grafana_env[@]}" FAKE_GRAFANA_FOLDER=1 FAKE_GRAFANA_CONTACT_POINTS='[{"uid":"acme-email","name":"Hub Core acme","type":"email"}]' \
+    just monitoring grafana-load >"$work/grafana.out" 2>&1 || fail "grafana-load to chat only: $(cat "$work/grafana.out")"
+[ "$(grep -E '^(POST|PUT|DELETE) /api/v1/provisioning/contact-points' "$grafana_log" | cut -d' ' -f1,2 | tr '\n' '|')" \
+    = 'POST /api/v1/provisioning/contact-points|DELETE /api/v1/provisioning/contact-points/acme-email|' ] \
+    || fail "the contact point calls from email to chat: $(cat "$grafana_log")"
+hub/secrets/set.sh prod MONITORING_ALERT_EMAILS "$emails"
 hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL ""
 rm -f -- */.secrets.env
 

@@ -1,5 +1,5 @@
 // Grafana Alloy's pipeline for one Hub Core server (hub/monitoring/compose.yaml). Every minute it
-// reads the host, the containers and the drives, and sends the figures and every container's log
+// reads the host, the containers and the drives, and sends the figures and the containers' error
 // lines to Grafana Cloud over OTLP, with the sign-in that env.sh wrote. Each series carries the
 // label stack=<STACK_NAME>, and each log line the service namespace <STACK_NAME>, so one Grafana
 // Cloud can watch several stacks and the alert rules (alerts/rules.json) pick theirs.
@@ -74,7 +74,8 @@ otelcol.receiver.prometheus "metrics" {
 
 // ---- Logs ----
 
-// Every running container's output, stdout and stderr.
+// The output of every running container, stdout and stderr, except a run-once container from
+// Compose's `run`: such a one (Open WebUI's setup) can print API keys.
 discovery.docker "containers" {
   host             = "unix:///var/run/docker.sock"
   refresh_interval = "30s"
@@ -82,6 +83,12 @@ discovery.docker "containers" {
 
 discovery.relabel "logs" {
   targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_oneoff"]
+    regex         = "True"
+    action        = "drop"
+  }
 
   rule {
     source_labels = ["__meta_docker_container_name"]
@@ -99,7 +106,19 @@ loki.source.docker "containers" {
   host          = "unix:///var/run/docker.sock"
   targets       = discovery.docker.containers.targets
   relabel_rules = discovery.relabel.logs.rules
-  forward_to    = [otelcol.receiver.loki.logs.receiver]
+  forward_to    = [loki.process.errors.receiver]
+}
+
+// Only these lines leave the server: a line with error, fatal or panic (the error panel and alert),
+// and the backup's "completed successfully" line (the backup alert). Request logs and other output
+// can hold customer data and keys, so they stay on the server.
+loki.process "errors" {
+  stage.match {
+    selector = `{container=~".+"} !~ "(?i)\\b(error|fatal|panic)\\b|backup command end: completed successfully"`
+    action   = "drop"
+  }
+
+  forward_to = [otelcol.receiver.loki.logs.receiver]
 }
 
 otelcol.receiver.loki "logs" {

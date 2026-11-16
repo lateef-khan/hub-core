@@ -307,8 +307,8 @@ The `monitoring` app watches the server and tells you when something goes wrong,
 to log in and look. It is off until the company picks it. It runs two containers on the server:
 
 - Grafana Alloy (`grafana/alloy`). Each minute it reads the host (CPU, memory, disk space, disk
-  reads and writes, network), every container (running or not, restarts, CPU, memory) and every
-  line each container writes, and sends them to the company's Grafana Cloud over OTLP.
+  reads and writes, network), every container (running or not, restarts, CPU, memory) and the
+  error lines the containers write, and sends them to the company's Grafana Cloud over OTLP.
 - The SMART exporter (`prometheuscommunity/smartctl-exporter`). It reads each drive's own health
   report (SMART) for Alloy. On a virtual server whose disks have no SMART data, turn it off with
   `MONITORING_SMART=false`.
@@ -381,6 +381,11 @@ change where the alerts go. You can change a rule in Grafana, but the next run p
 Each stack has its own rules, so several stacks can share one Grafana Cloud. Without the API key,
 import `hub/monitoring/dashboards/server.json` by hand (Dashboards > New > Import); the alerts need
 the loader.
+
+Only two kinds of log line leave the server: a line with `error`, `fatal` or `panic` (any case),
+and the backup's line "backup command end: completed successfully". A container from `docker compose
+run` sends none, because a run such as Open WebUI's setup prints API keys. All other lines, such as
+request logs, stay on the server: read them with the app's `prod-logs`.
 
 Each series carries the label `stack=<stack>`, and each log line the labels
 `service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of

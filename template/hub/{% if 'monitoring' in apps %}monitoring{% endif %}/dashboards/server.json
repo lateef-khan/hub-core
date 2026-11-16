@@ -1263,7 +1263,7 @@
       "id": 25,
       "type": "logs",
       "title": "Database backups",
-      "description": "The backup container's output. Each day ends with \"backup command end: completed successfully\".",
+      "description": "The backup container's error lines and the line \"backup command end: completed successfully\" that ends each day's backup. Only these lines are sent.",
       "datasource": {
         "type": "loki",
         "uid": "${logs}"
