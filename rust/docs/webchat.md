@@ -3,7 +3,7 @@
 | Setting | Meaning |
 |---|---|
 | `OPENWEBUI_WEBCHAT_MODEL` | The Open WebUI model that answers visitors (required) |
-| `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in |
+| `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in. In the ops kit, set `OPENWEBUI_DESK_WEBSITE_INBOX` in `secrets/<env>.env` instead (`just chatwoot setup` writes it); compose passes that one value here, and a value set under this name in the secrets file is ignored |
 | `OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |

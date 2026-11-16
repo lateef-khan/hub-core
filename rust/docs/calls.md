@@ -2,7 +2,7 @@
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_CALLS_PHONE_INBOX_ID` | The Chatwoot inbox that holds the phone calls (required) |
+| `OPENWEBUI_CALLS_PHONE_INBOX_ID` | The Chatwoot inbox that holds the phone calls (required). In the ops kit, set `OPENWEBUI_DESK_PHONE_INBOX` in `secrets/<env>.env` instead (`just chatwoot setup` writes it); compose passes that one value here, and a value set under this name in the secrets file is ignored |
 | `OPENWEBUI_CALLS_ENABLED` | `true` turns the call log on: ended calls are copied into Chatwoot. `false` by default, so a test setup never copies real calls. Only one program may run the call log at a time |
 | `OPENWEBUI_CALLS_WEBHOOK_SECRET` | A long random value in the webhook path `/goto/webhook/<secret>`. Without it every post is refused with 404 |
 | `OPENWEBUI_CALLS_PUBLIC_URL` | This feature's public https address, which must end in `/calls`, such as `https://hub.example.test/calls`. Any other path turns the feature off, and `/health` names this variable. With the secret and the nickname it turns the channel job on |
