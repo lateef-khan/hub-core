@@ -70,7 +70,8 @@ when it is saved: rename, order or hide them on the Fulfillment Point (see [Fulf
 A tab staff change in Desk stays as they left it. The Ship Stage filter in the list's filter bar does the same for any
 stage of the whole order.
 
-**Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
+**Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. A company app may
+ask a question first, such as who picked the orders (see [Ask first](company-hooks.md#ask-first)). For each
 order still in Ready it makes one draft Delivery Note of its reserved stock on the tab's point, with ERPNext's own
 `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse (bin) its stock is reserved in. The note
 lists its lines in bin order (by warehouse name; a line with no warehouse, such as a service, last), so the picker
