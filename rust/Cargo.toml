@@ -15,6 +15,7 @@ goto = { path = "crates/goto" }
 hub-host = { path = "crates/host" }
 hub-settings = { path = "crates/settings" }
 open-webui = { path = "crates/open-webui" }
+staff-note = { path = "crates/staff-note" }
 
 async-trait = "0.1"
 base64 = "0.22"

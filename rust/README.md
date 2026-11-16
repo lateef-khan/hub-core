@@ -13,6 +13,7 @@ settings.
 | `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
+| `staff-note` | The private note a hand-off leaves in Chatwoot. Web chat and phone post it the same way: the model's words as written, the hidden pair `hub_core_note: transfer`, and a blank note refused |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
 | `webchat` | Feature: answers the visitors of a Chatwoot website chat with an Open WebUI model, and hands them to staff |
 | `clock` | Feature: the clock tool. `POST /clock/open_now` takes a weekly schedule and says, from the real clock, whether it is open now and when it opens next |
@@ -119,6 +120,17 @@ webchat also needs `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB
 file, `http://hub-agents:8801/webchat`). The Open WebUI tool posts `{ chat_id, name, args }` to
 `POST /webchat/tool`. Both are for the private network only.
 
+### The web chat hand-off
+
+`request_human(summary, team_id, contact_fields)` hands the chat to a person. The model writes the whole private
+note, from a template in its documents, and passes it as `summary` (the name stays, so a company's Open WebUI tool
+keeps working). The program posts it as the private note of the conversation just as it is: no heading or other
+word is added. The note carries the hidden pair `hub_core_note: transfer`, the same as a phone transfer note.
+A blank note is refused before anything changes: no team, no contact field, no status change and no note, and the
+model is told to write the note and call again. Otherwise the program sets the team (when one is given), saves the
+contact fields that exist, opens the conversation, then posts the note, so the Desk sounds for it. A team, field or
+note that Chatwoot refuses is logged and skipped; opening the conversation is the one step that must work.
+
 ## kb settings
 
 | Setting | Meaning |
@@ -203,7 +215,7 @@ to five digits when not set), so a phone number outside the office is refused wh
 and the model is told so. The model writes the whole note, from a template in its documents, and the
 program posts it as the private note of the call's conversation just as it is: no wording is added.
 A blank note is refused like a wrong extension: nobody is put through, nothing is posted, and the model is
-told to write the note and ask again.
+told to write the note and ask again. Web chat's `request_human` posts its note the same way (the `staff-note` crate).
 When `team` is given and Chatwoot has a team of that name (the case does not matter), the program sets it on
 the conversation; with no team or no such team the conversation has none, and the call goes on. The note
 carries the hidden pair `hub_core_note: transfer`, which `POST /phone/handoff-note` finds it by, so the

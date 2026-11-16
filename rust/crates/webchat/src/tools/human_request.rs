@@ -13,7 +13,8 @@ pub struct HumanRequest {
     pub team_id: Option<u64>,
     /// Contact field values the chat already gave, by key.
     pub contact_fields: BTreeMap<String, String>,
-    /// The summary staff read before they reply.
+    /// The whole private note staff read before they reply, as the model wrote it from its
+    /// documents' template.
     pub summary: String,
 }
 

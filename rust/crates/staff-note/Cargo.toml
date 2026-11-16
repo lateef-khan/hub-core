@@ -1,0 +1,18 @@
+[package]
+name = "staff-note"
+description = "The private note a hand-off to staff leaves in Chatwoot: posted as the model wrote it, with the hidden pair it is found by, never blank"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chatwoot.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

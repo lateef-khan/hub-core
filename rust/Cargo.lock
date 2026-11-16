@@ -2115,6 +2115,7 @@ dependencies = [
  "serde_json",
  "serde_norway",
  "serde_with",
+ "staff-note",
  "standardwebhooks",
  "thiserror 2.0.21",
  "tokio",
@@ -3210,6 +3211,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "staff-note"
+version = "0.0.0"
+dependencies = [
+ "chatwoot",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "standardwebhooks"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3929,6 +3939,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with",
+ "staff-note",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",

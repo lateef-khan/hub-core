@@ -44,7 +44,7 @@ mod tests {
         let rows = messages(json!([
             row(1, 0, "Hi, my console is dark.", false),
             row(2, 1, "Is it plugged in?", false),
-            row(3, 1, "Handoff — web chat", true),
+            row(3, 1, "Wants a technician visit", true),
             row(4, 2, "Conversation was assigned", false),
             row(5, 0, "   ", false),
         ]));
