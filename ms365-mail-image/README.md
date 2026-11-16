@@ -47,7 +47,7 @@ PowerShell ([Microsoft: RBAC for Applications](https://learn.microsoft.com/en-us
 New-ServicePrincipal -AppId <client id> -ObjectId <enterprise application object id> -DisplayName "Hub mail"
 
 # A filter that matches only the chosen mailbox(es), for example a CustomAttribute set on them.
-New-ManagementScope -Name "Hub mail mailboxes" -RecipientRestrictionFilter "CustomAttribute1 -eq 'hub-mail'"
+New-ManagementScope -Name "Hub mail mailboxes" -RecipientRestrictionFilter "CustomAttribute1 -eq 'hub-ms365-mail'"
 
 New-ManagementRoleAssignment -Role "Application Mail.ReadWrite" -App <client id> -CustomResourceScope "Hub mail mailboxes"
 
