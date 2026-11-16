@@ -52,7 +52,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 ## Getting data
 
 Every Hub Core screen asks the server through one module, `hub_erp/public/js/data/`: the Desk form and list scripts, the Desk
-pages, the Item Explorer and Contractor Explorer grids, the shop's scripts and the frappe-ui pages. A page has one TanStack Query
+pages, the Item Explorer and Contractor Explorer grids, the tree picker, the shop's scripts and the frappe-ui pages. A page has one TanStack Query
 store (`QueryClient`), shared by every tool on it, so two tools that read the same thing make one call and show one answer.
 
 | Where | How it gets the module |
