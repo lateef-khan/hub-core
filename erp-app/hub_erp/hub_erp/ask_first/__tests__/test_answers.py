@@ -106,9 +106,11 @@ def test_a_required_question_with_no_answer_stops_the_action(site, given):
 def test_a_select_answer_not_in_the_options_stops_the_action(site):
 	site["hooks"]["hub_erp_ask_first"] = {"make_pick_sheets": [packer_question()]}
 
-	with pytest.raises(Refused, match="EMP-9 is not a choice for Picked By."):
-		with module.asking("make_pick_sheets", {"packer": "EMP-9"}):
-			pytest.fail("the action ran")
+	with (
+		pytest.raises(Refused, match="EMP-9 is not a choice for Picked By."),
+		module.asking("make_pick_sheets", {"packer": "EMP-9"}),
+	):
+		pytest.fail("the action ran")
 
 
 def test_a_select_with_its_own_options_checks_against_them(site):
@@ -149,9 +151,11 @@ def test_a_link_answer_must_be_in_the_filtered_list(site):
 
 	with module.asking("make_pick_sheets", {"packer": "EMP-1"}) as answers:
 		assert answers == {"packer": "EMP-1"}
-	with pytest.raises(Refused, match="EMP-9 is not a choice for Picked By."):
-		with module.asking("make_pick_sheets", {"packer": "EMP-9"}):
-			pytest.fail("the action ran")
+	with (
+		pytest.raises(Refused, match="EMP-9 is not a choice for Picked By."),
+		module.asking("make_pick_sheets", {"packer": "EMP-9"}),
+	):
+		pytest.fail("the action ran")
 
 
 def test_an_action_with_no_questions_runs_with_no_answers(site):
