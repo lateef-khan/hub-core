@@ -579,7 +579,7 @@ HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev
 : > "$log"
 HUB_CORE_LOCAL=1 fake just chatwoot _build dev
 [ "$(count '^build ')" = 1 ] || fail "the Chatwoot build is one docker build: $(cat "$log")"
-for part in '--build-context brand=../brand' '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_DESK_SOURCE=local' '--tag ghcr.io/acme/acme-chatwoot:local .'; do
+for part in '--build-context brand=../brand' '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_CHATWOOT_SOURCE=local' '--tag ghcr.io/acme/acme-chatwoot:local .'; do
     [[ "$(cat "$log")" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $(cat "$log")"
 done
 [ -z "$(logins)" ] || fail "HUB_CORE_LOCAL=1 must log in nowhere: $(cat "$log")"
@@ -600,7 +600,7 @@ hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ci-token
 : > "$log"
 fake just chatwoot _build dev
 [ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the build's logins: $(cat "$log")"
-[[ "$(cat "$log")" == *"--build-arg HUB_DESK_SOURCE=registry"* ]] || fail "the registry build: $(cat "$log")"
+[[ "$(cat "$log")" == *"--build-arg HUB_CHATWOOT_SOURCE=registry"* ]] || fail "the registry build: $(cat "$log")"
 
 # Each command logs in to the one host it names, with that host's keys, and out again.
 : > "$log"
@@ -864,17 +864,17 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just image
 # those local copies and pushes: never both logins at once.
 [ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
     || fail "images-release logins: $(cat "$log")"
-desk_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-desk:0.0.1$')"
+chatwoot_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-chatwoot:0.0.1$')"
 erp_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-erp:0.0.1$')"
 company_login="$(line_of '^login ghcr.io --username ci-user ')"
 first_build="$(line_of '^build ')"
 first_push="$(line_of '^push ')"
-{ [ -n "$desk_pull" ] && [ -n "$erp_pull" ] && [ -n "$company_login" ] && [ -n "$first_build" ] && [ -n "$first_push" ] \
-    && [ "$desk_pull" -lt "$company_login" ] && [ "$erp_pull" -lt "$company_login" ] \
+{ [ -n "$chatwoot_pull" ] && [ -n "$erp_pull" ] && [ -n "$company_login" ] && [ -n "$first_build" ] && [ -n "$first_push" ] \
+    && [ "$chatwoot_pull" -lt "$company_login" ] && [ "$erp_pull" -lt "$company_login" ] \
     && [ "$company_login" -lt "$first_build" ] && [ "$first_build" -lt "$first_push" ]; } \
-    || fail "images-release must pull hub-desk and hub-erp with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
-[ "$(count '^pull ghcr.io/lateef-khan/')" = 2 ] || fail "images-release pulls exactly hub-desk and hub-erp: $(cat "$log")"
-grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-desk:0.0.1" "$log" || fail "the pulled hub-desk image is not removed from the machine: $(cat "$log")"
+    || fail "images-release must pull hub-chatwoot and hub-erp with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
+[ "$(count '^pull ghcr.io/lateef-khan/')" = 2 ] || fail "images-release pulls exactly hub-chatwoot and hub-erp: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-chatwoot:0.0.1" "$log" || fail "the pulled hub-chatwoot image is not removed from the machine: $(cat "$log")"
 [ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERPNext base, ERPNext and the worker: $(cat "$log")"
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"

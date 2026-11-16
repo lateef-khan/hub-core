@@ -27,15 +27,15 @@ for label in ${label_list[@]+"${label_list[@]}"}; do
 done
 
 # brand is the repo's brand/ folder: the Dockerfile copies logos/ and reads brand.env from it.
-# hub-core is Hub Core's desk-image folder, read only when HUB_DESK_SOURCE is local
+# hub-core is Hub Core's chatwoot-image folder, read only when HUB_CHATWOOT_SOURCE is local
 # (HUB_CORE_LOCAL=1). Otherwise the Dockerfile never reads it; `.` is a path that always exists,
 # because docker fails on a context path that does not.
 docker build \
     ${labels[@]+"${labels[@]}"} \
     --build-context brand=../brand \
-    --build-context "hub-core=${HUB_CORE_DESK_DIR:-.}" \
+    --build-context "hub-core=${HUB_CORE_CHATWOOT_DIR:-.}" \
     --build-arg "HUB_CORE_VERSION=${HUB_CORE_VERSION:-unset}" \
-    --build-arg "HUB_DESK_SOURCE=${HUB_CORE_SOURCE:-registry}" \
+    --build-arg "HUB_CHATWOOT_SOURCE=${HUB_CORE_SOURCE:-registry}" \
     --provenance=false \
     --sbom=false \
     --tag "$HUB_APP_IMAGE" \

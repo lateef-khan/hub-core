@@ -5,7 +5,7 @@
 .github
 .ruff_cache
 .venv-polish
-desk-image
+chatwoot-image
 docs
 erp-app
 tests

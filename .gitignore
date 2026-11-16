@@ -1,6 +1,6 @@
 
 bin/
-!desk-image/bin/
+!chatwoot-image/bin/
 !terminal-image/bin/
 !ms365-mail-image/bin/
 !rust/crates/phone/src/bin/

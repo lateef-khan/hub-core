@@ -15,7 +15,7 @@ Rails.application.config.to_prepare do
 
   unless controller.private_method_defined?(:permitted_params)
     raise 'Hub contact guard: Public::Api::V1::Inboxes::ContactsController#permitted_params ' \
-          'is gone. Chatwoot changed. Fix desk-image/initializers/hub_public_contact_guard.rb.'
+          'is gone. Chatwoot changed. Fix chatwoot-image/initializers/hub_public_contact_guard.rb.'
   end
 
   controller.class_eval do

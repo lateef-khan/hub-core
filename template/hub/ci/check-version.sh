@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails when any part of the stack takes Hub Core at another version than _commit in
-# .copier-answers.yml, the one pin. It checks for a hub-desk, hub-erp or hub-postgres image with a
+# .copier-answers.yml, the one pin. It checks for a hub-chatwoot, hub-erp or hub-postgres image with a
 # fixed tag, and a HUB_CORE_VERSION build arg fixed to a version. The image builds take the pin itself
 # (HUB_CORE_VERSION, hub/just/hub-files.just). `just hub-core-bump` moves it.
 #

@@ -41,7 +41,7 @@ jobs:
   #
   # Two logins, one after the other. First the repo secrets HUB_CORE_PACKAGES_USER and
   # HUB_CORE_PACKAGES_TOKEN, the company's read-only key to Hub Core's packages (the same key the
-  # server has), pull the Hub Core images the builds start from (hub-desk, hub-erp, and hub-postgres
+  # server has), pull the Hub Core images the builds start from (hub-chatwoot, hub-erp, and hub-postgres
   # when the company has postgres/Dockerfile). Then the company's login builds on those local copies
   # and pushes, labels and removes old versions of the company's own images. On ghcr.io that login is
   # GITHUB_TOKEN, which may write the repo's packages, and needs no secret. A company registry on

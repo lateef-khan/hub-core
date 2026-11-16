@@ -4,38 +4,38 @@
 # Build (log in to ghcr.io first; see README.md):
 #   docker build --build-arg HUB_CORE_VERSION=0.6.1 --build-context brand=./brand .
 # Local Hub Core checkout instead of the registry image:
-#   docker build --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core/desk-image \
+#   docker build --build-arg HUB_CHATWOOT_SOURCE=local --build-context hub-core=../hub-core/chatwoot-image \
 #     --build-context brand=./brand .
 
-# Which Hub Core release to take (for tag v0.6.1, 0.6.1; set it to a release that has a hub-desk
+# Which Hub Core release to take (for tag v0.6.1, 0.6.1; set it to a release that has a hub-chatwoot
 # image). Hub Core is private, so pulling the image needs a login.
 ARG HUB_CORE_VERSION=unset
 # registry (default) or local
-ARG HUB_DESK_SOURCE=registry
+ARG HUB_CHATWOOT_SOURCE=registry
 
 # Both sources give the same files: /initializers and /bin/brand-icons.
-FROM ghcr.io/lateef-khan/hub-desk:${HUB_CORE_VERSION} AS hub-desk-registry
+FROM ghcr.io/lateef-khan/hub-chatwoot:${HUB_CORE_VERSION} AS hub-chatwoot-registry
 
-FROM scratch AS hub-desk-local
+FROM scratch AS hub-chatwoot-local
 COPY --from=hub-core initializers /initializers
 COPY --from=hub-core bin /bin
 
-FROM hub-desk-${HUB_DESK_SOURCE} AS hub-desk
+FROM hub-chatwoot-${HUB_CHATWOOT_SOURCE} AS hub-chatwoot
 
 # The -ce tag is the MIT community edition, without the separately licensed enterprise folder.
 # Put small patches below the FROM line only when config and the API cannot do the job.
 FROM chatwoot/chatwoot:v4.18.0-ce
 
 # Required: closes a hole in Chatwoot's public contact API. See README.md.
-COPY --from=hub-desk /initializers/hub_public_contact_guard.rb /app/config/initializers/
+COPY --from=hub-chatwoot /initializers/hub_public_contact_guard.rb /app/config/initializers/
 
 # Optional: lets the Hub frame Desk, sends anyone not signed in to the Hub, and adds /hub/sign-out.
 # Needs HUB_ORIGIN and HUB_LOGIN_URL in the container's environment.
-COPY --from=hub-desk /initializers/hub_glue.rb /app/config/initializers/
+COPY --from=hub-chatwoot /initializers/hub_glue.rb /app/config/initializers/
 
 # The company's logos (brand/logos/ and brand/brand.env), then the browser tab icons made from the
 # logo that BRAND_LOGO_FILE names.
 COPY --from=brand logos/ /app/public/brand-assets/
-RUN --mount=type=bind,from=hub-desk,source=/bin,target=/hub-desk/bin \
+RUN --mount=type=bind,from=hub-chatwoot,source=/bin,target=/hub-chatwoot/bin \
     --mount=type=bind,from=brand,target=/brand \
-    /hub-desk/bin/brand-icons /brand
+    /hub-chatwoot/bin/brand-icons /brand

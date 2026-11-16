@@ -1,5 +1,5 @@
 # What an app that uses a Hub Core image or Hub Core's files needs: the Chatwoot image copies them from
-# ghcr.io/lateef-khan/hub-desk, the ERPNext image from ghcr.io/lateef-khan/hub-erp. Both are
+# ghcr.io/lateef-khan/hub-chatwoot, the ERPNext image from ghcr.io/lateef-khan/hub-erp. Both are
 # files-only images, and both are tagged with the Hub Core release. The company's Dockerfile takes
 # the version and the source as build arguments, which Hub Core's compose files pass in. The Postgres app
 # runs ghcr.io/lateef-khan/hub-postgres at the same release.
@@ -11,5 +11,5 @@ export HUB_CORE_VERSION := shell('sed -n "s/^_commit: v//p" "$1"', module_direct
 # repo (HUB_CORE_ROOT names another one) and needs no login.
 export HUB_CORE_SOURCE := if env("HUB_CORE_LOCAL", "") == "" { "registry" } else { "local" }
 hub_core_root := env("HUB_CORE_ROOT", module_directory() / "../../hub-core")
-export HUB_CORE_DESK_DIR := if HUB_CORE_SOURCE == "local" { hub_core_root / "desk-image" } else { "" }
+export HUB_CORE_CHATWOOT_DIR := if HUB_CORE_SOURCE == "local" { hub_core_root / "chatwoot-image" } else { "" }
 export HUB_CORE_ERP_DIR := if HUB_CORE_SOURCE == "local" { hub_core_root / "erp-app" } else { "" }
