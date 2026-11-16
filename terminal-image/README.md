@@ -40,7 +40,7 @@ folder stays).
   folder is a volume, so a file that was only in the image would never replace an older one: the start
   writes it again.
 - **No skills.** The recipes for Excel files and charts are the skill `excel-and-charts`, and it is not
-  in the terminal: every skill is kept in Open WebUI (`rust/README.md`, "Skills and pinned parts"), and
+  in the terminal: every skill is kept in Open WebUI (`rust/docs/setup.md`, "Skills and pinned parts"), and
   Hub Core ships this one with its Open WebUI files (`skills/excel-and-charts/`). The agent that has
   `terminal: true` lists it under `skills` in `agents.yaml`, which also turns on Open WebUI's skills
   tool for that agent; Open WebUI shows a terminal's own skills only to a model that has the tool on,
