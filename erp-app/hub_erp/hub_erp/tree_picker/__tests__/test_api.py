@@ -118,7 +118,6 @@ def frappe():
 		frappe.scrub.side_effect = lambda name: name.lower().replace(" ", "_")
 		frappe.parse_json.side_effect = lambda value: value
 		frappe.get_list.side_effect = _get_list
-		frappe.db.count.return_value = len(TABLE)
 		frappe.throw.side_effect = ValueError
 		frappe.get_hooks.return_value = {"frappe.desk.search.search_widget": [ROUTER]}
 		frappe.get_attr.return_value = mock.Mock(side_effect=_search_widget)
@@ -129,44 +128,27 @@ def _rows(answer):
 	return [(r["name"], r["parent"], r["has_children"], r["pickable"]) for r in answer["rows"]]
 
 
-def test_a_small_tree_comes_whole_in_tree_order_with_disabled_rows_left_out(frappe):
+def test_opening_the_box_reads_only_the_top_level_of_any_tree(frappe):
 	answer = module.rows("Warehouse")
 
-	assert answer["complete"] is True
-	assert _rows(answer) == [
-		("All Warehouses", None, True, True),
-		("Stores", "All Warehouses", True, True),
-		("Bin 1", "Stores", False, True),
-		("Transit", "All Warehouses", True, True),
-		("Truck 1", "Transit", False, True),
-		("Returns", "All Warehouses", False, True),
+	assert _rows(answer) == [("All Warehouses", None, True, True)]
+	assert answer["next"] is None
+
+
+def test_filters_as_a_list_of_conditions_choose_the_rows_a_person_can_pick(frappe):
+	under = module.rows("Warehouse", [["Warehouse", "company", "=", "Test Company"]], parent="All Warehouses")
+
+	assert [(r["name"], r["pickable"]) for r in under["rows"]] == [
+		("Stores", True),
+		("Transit", False),
+		("Returns", True),
 	]
 
 
-def test_the_fields_filters_choose_the_rows_and_the_groups_above_them_come_too_but_cannot_be_picked(frappe):
-	answer = module.rows("Warehouse", {"company": "Test Company"})
+def test_each_row_carries_the_doctypes_title_and_disabled_rows_are_left_out(frappe):
+	under = module.rows("Warehouse", parent="Stores")
 
-	assert _rows(answer) == [
-		("All Warehouses", None, True, False),
-		("Stores", "All Warehouses", True, True),
-		("Bin 1", "Stores", False, True),
-		("Returns", "All Warehouses", False, True),
-	]
-
-
-def test_filters_as_a_list_of_conditions_work_the_same(frappe):
-	answer = module.rows("Warehouse", [["Warehouse", "company", "=", "Test Company"]])
-
-	assert [r["name"] for r in answer["rows"] if r["pickable"]] == ["Stores", "Bin 1", "Returns"]
-
-
-def test_each_row_carries_the_doctypes_title(frappe):
-	answer = module.rows("Warehouse")
-
-	assert {r["name"]: r["title"] for r in answer["rows"] if r["title"]} == {
-		"Bin 1": "Loading Dock",
-		"Truck 1": "Van of the north route",
-	}
+	assert [(r["name"], r["title"]) for r in under["rows"]] == [("Bin 1", "Loading Dock")]
 
 
 def test_a_search_finds_what_the_link_boxs_own_search_finds_with_the_groups_above_and_marks_the_matches(
@@ -204,21 +186,14 @@ def test_with_no_app_replacing_it_a_search_asks_frappes_own(frappe):
 	frappe.get_attr.assert_called_once_with("frappe.desk.search.search_widget")
 
 
-def test_a_big_tree_sends_one_level_at_a_time(frappe):
-	frappe.db.count.return_value = module.LOAD_WHOLE_LIMIT + 1
-
-	top = module.rows("Warehouse")
+def test_opening_a_group_reads_the_rows_right_under_it(frappe):
 	under = module.rows("Warehouse", parent="All Warehouses")
 
-	assert top["complete"] is False
-	assert _rows(top) == [("All Warehouses", None, True, True)]
 	assert [r["name"] for r in under["rows"]] == ["Stores", "Transit", "Returns"]
 	assert under["next"] is None
 
 
-def test_a_big_trees_level_keeps_its_groups_for_the_way_down_and_drops_end_rows_the_filters_leave_out(frappe):
-	frappe.db.count.return_value = module.LOAD_WHOLE_LIMIT + 1
-
+def test_a_level_keeps_its_groups_for_the_way_down_and_drops_end_rows_the_filters_leave_out(frappe):
 	under = module.rows("Warehouse", {"company": "Other Company"}, parent="All Warehouses")
 
 	assert _rows(under) == [
@@ -227,9 +202,7 @@ def test_a_big_trees_level_keeps_its_groups_for_the_way_down_and_drops_end_rows_
 	]
 
 
-def test_a_big_trees_level_comes_in_pages_and_says_when_there_is_more(frappe):
-	frappe.db.count.return_value = module.LOAD_WHOLE_LIMIT + 1
-
+def test_a_level_comes_in_pages_and_says_when_there_is_more(frappe):
 	with mock.patch.object(module, "PAGE_LENGTH", 2):
 		first = module.rows("Warehouse", parent="All Warehouses")
 		second = module.rows("Warehouse", parent="All Warehouses", start=2)
@@ -238,9 +211,7 @@ def test_a_big_trees_level_comes_in_pages_and_says_when_there_is_more(frappe):
 	assert ([r["name"] for r in second["rows"]], second["next"]) == (["Returns"], None)
 
 
-def test_a_big_trees_next_page_starts_after_the_rows_read_not_the_rows_the_filters_kept(frappe):
-	frappe.db.count.return_value = module.LOAD_WHOLE_LIMIT + 1
-
+def test_the_next_page_starts_after_the_rows_read_not_the_rows_the_filters_kept(frappe):
 	# Under Stores: Bin 1 (Test Company), then Bin 2 (Other Company, disabled). The filters keep neither.
 	with mock.patch.object(module, "PAGE_LENGTH", 1):
 		first = module.rows("Warehouse", {"company": "Other Company"}, parent="Stores")

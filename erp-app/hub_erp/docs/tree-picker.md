@@ -11,8 +11,8 @@ There is no setting and no off switch.
 
 ## What a person sees
 
-- The list opens when the box gets the focus, and opens at the field's value: the groups above it are open, and the value has
-  a check.
+- The list opens when the box gets the focus, at the top level of the tree. The field's value has a check when its row is on
+  screen.
 - A tree with one top row ("All Item Groups") starts with that row open.
 - A row shows its DocType's title after its name when the name does not hold it (a Task's subject after `TASK-2026-00002`).
 - The list ends with Frappe's own rows, in Frappe's order: "Create a new <DocType>" (when the person may create one and the
@@ -37,20 +37,29 @@ These keep Frappe's flat list:
 - A filter box of a list view and the Filter pop-up: they are not part of a form.
 - Every field that is not a Link (Dynamic Link, Table MultiSelect).
 
-## Small and big trees
+## Loading and search
 
-One whitelisted call, `hub_erp.tree_picker.api.rows`, gives three answers:
+Every tree loads the same way, whatever its size. One whitelisted call, `hub_erp.tree_picker.api.rows`, gives two answers:
 
-| Tree | The first open | A search |
-| --- | --- | --- |
-| Up to 5,000 rows (`LOAD_WHOLE_LIMIT`) | The whole tree, in one call | In the page, with no call: the rows whose name or title holds the text |
-| Bigger | One level at a time, 40 rows a page (`PAGE_LENGTH`), with a "Show more" row; a group's rows load when it opens | On the server: the first 50 rows (`SEARCH_LIMIT`) that the Link box's own search finds (Frappe's `search_widget`, or the app's that replaces it, Hub Core's search router: see [Search](search.md#one-door)), and the groups above them (the parent column, walked up). 150 ms after the last key; a search that a newer one replaces is cancelled |
+- **A level.** Opening the box reads the top level; opening a group reads the rows right under it. A page is 40 rows
+  (`PAGE_LENGTH`) and ends with a "Show more" row while the server has more. The server says where the next page starts
+  (`next`): after the rows it read, not the rows it sent, as the field's filters may leave some out.
+- **A search.** Typed text always goes to the server, 150 ms after the last key; a search that a newer one replaces is stopped.
+  The server asks the search engine, the same search as the Link box's own list (Frappe's `search_widget`, or the app's that
+  replaces it, Hub Core's search router: see [Search](search.md#one-door)), for its first 50 rows (`SEARCH_LIMIT`), and sends
+  them with the groups above them (the parent column, walked up). The groups open; the matches are marked.
 
-The page keeps a whole tree for one minute per field and filter set (`source.js`). "Create a new ..." forgets it, so a new row
-shows on the next open.
+Every call goes through the shared data module (`public/js/data/`, see [Getting data](frappe-ui-pages.md#getting-data)), with
+the tree's DocType as the first part of its key:
 
-The list draws only the rows on screen (TanStack Virtual, through the shared `public/js/virtual_list/VirtualList.vue`), so a
-tree of any size puts about 20 rows in the page.
+- The answers are kept in the page's one store. A page of a level is trusted for one minute (`PAGE_KEEP_MS`), so a form with
+  three Warehouse fields with the same filters reads the top level once.
+- A save of the tree's DocType anywhere (Frappe's `list_update`) clears its answers, and so does "Create a new ..." from the list,
+  so the next open shows the change. Each open reads the top level again from the store.
+- The calls are silent: a failure shows in the list ("Could not load the list"), not in a Frappe dialog, and the next call that
+  works clears it.
+
+The list draws only the rows on screen (TanStack Virtual, through the shared `public/js/virtual_list/VirtualList.vue`).
 
 ## Filters and rights
 
@@ -67,13 +76,13 @@ tree of any size puts about 20 rows in the page.
 | File | Does |
 | --- | --- |
 | `tree_picker/boot.py` | The boot list `hub_tree_doctypes` (`boot_session` hook) |
-| `tree_picker/api.py` | `rows`: the whole tree, one level, or a search, with the field's filters |
+| `tree_picker/api.py` | `rows`: one level or a search, with the field's filters |
 | `public/js/tree_picker.bundle.js` | Puts the control in place on every Desk page (`app_include_js`) |
 | `public/js/tree_picker/control.js` | Wraps `frappe.ui.form.make_control` (as `phone_control.js` does) and subclasses Frappe's `ControlLink` |
 | `public/js/tree_picker/panel.js` | The list's state: what a click or a key does |
 | `public/js/tree_picker/TreePanel.vue` | The list: rows drawn in the look of frappe-ui's Tree, in Desk's colors |
-| `public/js/tree_picker/tree.js` | The rows with no page: index, flatten, search, the keys |
-| `public/js/tree_picker/source.js` | The calls: the one-minute keep, the 150 ms wait, the cancel |
+| `public/js/tree_picker/tree.js` | The rows with no page: index, flatten, a search's answer, the keys |
+| `public/js/tree_picker/source.js` | The calls, through the shared data module, and the 150 ms wait before a search |
 
 ## Built-ins checked
 

@@ -1,69 +1,64 @@
 // License: MIT
-// Where the tree picker's rows come from. `call(params, signal)` asks the server (tree_picker/api.py `rows`) and
-// resolves to its answer; `args` are the field's: `{doctype, filters, reference_doctype}`.
+// Where the tree picker's rows come from: the server's `hub_erp.tree_picker.api.rows`, through the shared data module
+// (public/js/data/, docs/frappe-ui-pages.md "Getting data"). `field` is the field's `{doctype, filters, reference_doctype}`.
 //
-// A small tree comes whole on the first ask (`complete`), and the page keeps it for a minute for every field with the
-// same list and filters, so a form with three Warehouse fields reads it once. A big tree comes one level at a time, and
-// its search runs on the server.
+// Every answer is kept in the page's one store under a key whose first part is the tree's DocType, so a save of that
+// DocType anywhere (Frappe's `list_update`, or "Create a new ...") clears it, and two fields with the same filters share it.
+// The calls are silent: a failure shows in the list ("Could not load the list"), not in a Frappe dialog.
+import { keyOf, read, sharedClient } from "../data/index.js";
 
-// How long a whole tree is kept. A row someone adds in that time shows on the next read; "Create a new ..." from the
-// picker forgets the tree at once (`forget`).
-const KEEP_MS = 60 * 1000;
+export const METHOD = "hub_erp.tree_picker.api.rows";
+// How long a page of a level is trusted with no new call. A change to the tree clears it at once.
+export const PAGE_KEEP_MS = 60 * 1000;
 // The wait after the last letter before a search is sent, so typing "warehouse" sends one search, not nine.
 export const SEARCH_DELAY_MS = 150;
 
-const kept = new Map();
-
-const keyOf = (args) => JSON.stringify([args.doctype, args.filters ?? null, args.reference_doctype ?? null]);
-
-export function createSource(call, args) {
-	const key = keyOf(args);
+export function createSource(field) {
+	const ask = (args, options = {}) => read(field.doctype, METHOD, { ...field, ...args }, { silent: true, ...options });
 
 	return {
-		// The top of the tree: the whole tree when it is small.
-		async start() {
-			const hit = kept.get(key);
-			if (hit && Date.now() - hit.at < KEEP_MS) return hit.answer;
-
-			const answer = await call({ ...args });
-			if (answer.complete) kept.set(key, { at: Date.now(), answer });
-			return answer;
-		},
-		// One page of a group's rows: `{rows, next}`.
-		children: (parent, start = 0) => call({ ...args, parent, start }),
-		// The matches of `text` and the groups above them.
-		search: (text, signal) => call({ ...args, txt: text }, signal).then((answer) => answer.rows),
-		forget: () => kept.delete(key),
+		// One page of a level (`parent` "": the top level): `{rows, next}`.
+		page: (parent, start = 0) => ask({ parent: parent ?? "", start }, { staleTime: PAGE_KEEP_MS }),
+		// The rows the search engine finds for `text`, and the groups above them.
+		search: (text) => ask({ txt: text }).then((answer) => answer.rows),
+		// Stops the call of the search for `text`, if it is still on its way (its promise rejects).
+		stopSearch: (text) =>
+			sharedClient().cancelQueries({ queryKey: keyOf(field.doctype, METHOD, { ...field, txt: text }), exact: true }),
 	};
 }
 
-// Runs `run(text, signal)` for the last text only: after `delay` ms with no new text, and with the search before it
-// cancelled (its `signal` aborts), so an older answer that arrives late is never shown. `onResult(text, rows)` gets the
-// answer, `onError(error)` a failure.
-export function createSearcher({ run, onResult, onError = () => {}, delay = SEARCH_DELAY_MS }) {
+// Runs `run(text)` for the last text only, `delay` ms after the last letter. A search still on its way when a newer one
+// starts is stopped (`cancel(text)`), and its answer is never shown. `onResult(text, rows)` gets the answer, `onError(error)`
+// a failure.
+export function createSearcher({ run, cancel, onResult, onError = () => {}, delay = SEARCH_DELAY_MS }) {
 	let timer = null;
-	let controller = null;
+	let asked = null;
 
 	const stop = () => {
 		clearTimeout(timer);
 		timer = null;
-		controller?.abort();
-		controller = null;
+		if (asked !== null) cancel(asked);
+		asked = null;
 	};
 
 	return {
 		search(text) {
 			stop();
 			timer = setTimeout(() => {
-				const mine = new AbortController();
-				controller = mine;
-				run(text, mine.signal).then(
+				asked = text;
+				run(text).then(
 					(rows) => {
-						if (!mine.signal.aborted) onResult(text, rows);
+						if (asked !== text) return;
+
+						asked = null;
+						onResult(text, rows);
 					},
 					(error) => {
-						if (!mine.signal.aborted) onError(error);
-					},
+						if (asked !== text) return;
+
+						asked = null;
+						onError(error);
+					}
 				);
 			}, delay);
 		},

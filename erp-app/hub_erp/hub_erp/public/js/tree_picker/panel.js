@@ -1,26 +1,16 @@
 // License: MIT
 // The list under a tree Link field's box: what it shows, and what a click or a key does. `makePanel(control)` is what
-// control.js calls once per field, on the first open. The rows' logic is tree.js; the drawing is TreePanel.vue.
+// control.js calls once per field, on the first open. The rows' logic is tree.js; the drawing is TreePanel.vue; the calls
+// are source.js.
+//
+// Every tree loads the same way: an open shows the top level (one page, with Show more), a group's rows load when it
+// opens, and typed text always goes to the server's search. Each open reads the top level from the page's shared store,
+// so it is new after any change to the tree.
 import { createApp, markRaw, reactive } from "vue";
+import { clear } from "../data/index.js";
 import TreePanel from "./TreePanel.vue";
 import { createSearcher, createSource } from "./source.js";
-import { addChildren, flatten, indexRows, moveFocus, searchIndex, searchResult } from "./tree.js";
-
-const API = "/api/method/hub_erp.tree_picker.api.rows";
-
-// A POST with no Desk dialog on a failure: the list says it could not load, and the box still takes typed text.
-async function call(params, signal) {
-	const response = await fetch(API, {
-		method: "POST",
-		headers: { Accept: "application/json", "Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token || "" },
-		credentials: "same-origin",
-		body: JSON.stringify(params),
-		signal,
-	});
-	if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-	return (await response.json()).message;
-}
+import { addChildren, flatten, indexRows, moveFocus, searchResult } from "./tree.js";
 
 export function makePanel(control) {
 	const state = reactive({
@@ -38,9 +28,9 @@ export function makePanel(control) {
 	});
 
 	let source = null;
-	let sourceKey = null;
+	// Counts the opens, so the answer of an earlier open is dropped.
+	let opened = 0;
 	let tree = null;
-	let complete = false;
 	const treeOpen = new Set();
 	const loading = new Set();
 	// The search on screen: `{index, open, matches}`, or null for the tree.
@@ -50,7 +40,7 @@ export function makePanel(control) {
 	const view = () => (found ? { index: found.index, open: found.open } : { index: tree, open: treeOpen });
 
 	function refresh() {
-		if (!tree) {
+		if (!tree && !found) {
 			state.entries = [];
 			keys = state.actions.map((action) => action.key);
 			return;
@@ -74,56 +64,49 @@ export function makePanel(control) {
 
 	function start() {
 		const args = control.get_search_args("");
-		const params = { doctype: args.doctype, filters: args.filters ?? null, reference_doctype: args.reference_doctype || null };
-		const key = JSON.stringify(params);
+		const mine = ++opened;
 
-		// The same field may get other filters later (set_query reads the form): then the tree is read again.
-		if (key === sourceKey && tree) {
-			state.status = "ready";
-			return Promise.resolve();
-		}
-
-		sourceKey = key;
-		source = createSource(call, params);
+		// The field's filters are read on each open: set_query may read the form, which may have changed.
+		source = createSource({
+			doctype: args.doctype,
+			filters: args.filters ?? null,
+			reference_doctype: args.reference_doctype || null,
+		});
 		tree = null;
 		found = null;
 		treeOpen.clear();
 		state.status = "loading";
 		refresh();
 
-		return source.start().then((answer) => {
-			if (key !== sourceKey) return;
+		return source.page("", 0).then(
+			(answer) => {
+				if (mine !== opened) return;
 
-			complete = answer.complete;
-			tree = indexRows(answer.rows, complete);
-			tree.next = answer.next ?? null;
-			state.status = "ready";
+				tree = indexRows([]);
+				addChildren(tree, null, answer.rows, answer.next ?? null);
+				state.status = "ready";
 
-			// A lone top row is only the tree's name ("All Item Groups"), so it starts open.
-			if (tree.roots.length === 1) toggle(tree.roots[0]);
-			reveal(state.selected);
-			if (state.text) setText(state.text, true);
-			else refresh();
-		}, failed);
-	}
-
-	// Opens the groups above the field's value, so the list opens where the value is.
-	function reveal(name) {
-		const node = name && tree.nodes.get(name);
-		if (!node) return;
-
-		for (let parent = node.parent && tree.nodes.get(node.parent); parent; parent = parent.parent && tree.nodes.get(parent.parent)) {
-			treeOpen.add(parent.name);
-		}
-		state.focus = name;
+				// A lone top row is only the tree's name ("All Item Groups"), so it starts open. Opened in the tree itself:
+				// a search may be on screen already.
+				const lone = tree.roots.length === 1 && tree.nodes.get(tree.roots[0]);
+				if (lone?.has_children) {
+					treeOpen.add(lone.name);
+					loadPage(tree, lone.name, 0, true);
+				}
+				if (!state.focus && tree.nodes.has(state.selected)) state.focus = state.selected;
+				refresh();
+			},
+			() => mine === opened && failed()
+		);
 	}
 
 	const searcher = createSearcher({
-		run: (text, signal) => source.search(text, signal),
+		run: (text) => source.search(text),
+		cancel: (text) => source.stopSearch(text),
 		onResult: (text, rows) => {
 			if (text !== state.text) return;
 
-			if (tree) state.status = "ready";
+			state.status = "ready";
 			showFound(searchResult(rows));
 			state.searching = false;
 		},
@@ -139,8 +122,8 @@ export function makePanel(control) {
 		state.focus = first ? first.name : null;
 	}
 
-	function setText(text, force = false) {
-		if (text === state.text && !force) return;
+	function setText(text) {
+		if (text === state.text) return;
 		state.text = text;
 
 		if (!text.trim()) {
@@ -150,13 +133,8 @@ export function makePanel(control) {
 			refresh();
 			return;
 		}
-		if (!tree) return;
+		if (!source) return;
 
-		// A whole tree is searched here; a big one on the server.
-		if (complete) {
-			showFound(searchIndex(tree, text));
-			return;
-		}
 		state.searching = true;
 		searcher.search(text);
 	}
@@ -179,7 +157,7 @@ export function makePanel(control) {
 	function loadPage(index, parent, from, showLoading) {
 		if (showLoading) loading.add(parent);
 
-		source.children(parent ?? "", from).then(
+		source.page(parent ?? "", from).then(
 			(answer) => {
 				addChildren(index, parent, answer.rows, answer.next ?? null);
 				loading.delete(parent);
@@ -216,10 +194,8 @@ export function makePanel(control) {
 		const action = state.actions.find((one) => one.key === key);
 		if (!action) return;
 
-		if (key === "create") {
-			source?.forget();
-			sourceKey = null;
-		}
+		// The new row shows on the next open, here and in every other field of this tree.
+		if (key === "create") clear(state.doctype);
 		close();
 		action.run();
 	}
@@ -315,12 +291,7 @@ export function makePanel(control) {
 				state.actions = markRaw(control.tree_actions());
 				const args = control.get_search_args("");
 				control.tree_filter_note(args.filters).then((note) => (state.note = note));
-				start().then(() => {
-					if (!tree) return;
-
-					reveal(state.selected);
-					refresh();
-				});
+				start();
 			}
 			setText(text);
 			refresh();

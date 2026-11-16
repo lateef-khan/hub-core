@@ -2,11 +2,10 @@
 """The rows of the tree picker (public/js/tree_picker/, docs/tree-picker.md): the list under every Link field of a Desk
 form whose list is a tree.
 
-One call, three answers:
-- a small tree (up to `LOAD_WHOLE_LIMIT` rows) comes whole, and the page searches it itself;
-- a big tree comes one level at a time (`parent`), `PAGE_LENGTH` rows a page;
-- a search (`txt`) of a big tree sends the first `SEARCH_LIMIT` rows the Link box's own search finds, and the groups above
-  them.
+One call, two answers, the same for every tree:
+- one level (`parent`; none for the top level), `PAGE_LENGTH` rows a page, and the `start` of the next page;
+- a search (`txt`): the first `SEARCH_LIMIT` rows the Link box's own search finds (the search engine, docs/search.md), and
+  the groups above them.
 
 A row is `{name, parent, title, has_children, pickable}` (and `match` in a search), in the tree's own order (`lft`). `title`
 is the DocType's title field (an Employee's name), or None. The field's `set_query` filters choose the rows a person can
@@ -20,9 +19,6 @@ import copy
 import frappe
 from frappe import _
 
-# Above this many rows a tree loads one level at a time. Warehouse, the biggest tree on the company's site, has about
-# 2,000 rows, which the server reads in 2 ms and the page searches in a few ms.
-LOAD_WHOLE_LIMIT = 5000
 PAGE_LENGTH = 40
 SEARCH_LIMIT = 50
 
@@ -39,13 +35,10 @@ def rows(
 	tree = _Tree(doctype, frappe.parse_json(filters) if filters else None, reference_doctype)
 
 	if txt:
-		return {"rows": tree.search(txt), "complete": False}
-
-	if parent is None and frappe.db.count(doctype) <= LOAD_WHOLE_LIMIT:
-		return {"rows": tree.whole(), "complete": True}
+		return {"rows": tree.search(txt)}
 
 	page, next_start = tree.level(parent or "", int(start or 0))
-	return {"rows": page, "complete": False, "next": next_start}
+	return {"rows": page, "next": next_start}
 
 
 class _Tree:
@@ -66,9 +59,6 @@ class _Tree:
 		self.filters = _conditions(filters)
 		if meta.has_field("disabled") and not include_disabled:
 			self.filters.append(["disabled", "!=", 1])
-
-	def whole(self) -> list[dict]:
-		return self._with_groups_above(self._get(self.filters, limit_page_length=0))
 
 	def search(self, txt: str) -> list[dict]:
 		"""What the Link box's own list would find (its search fields, title and rules too), placed in the tree."""

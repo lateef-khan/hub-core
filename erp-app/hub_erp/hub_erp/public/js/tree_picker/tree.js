@@ -1,5 +1,5 @@
 // License: MIT
-// The tree picker's rows, with no page and no Vue: which rows a tree has, which are on screen, what a search keeps, and
+// The tree picker's rows, with no page and no Vue: which rows a tree has, which are on screen, what a search shows, and
 // where the arrow keys go. A row from the server (tree_picker/api.py) is `{name, parent, title, has_children, pickable}`,
 // in the tree's own order; `title` is the DocType's title field (an Employee's name), or null.
 //
@@ -8,11 +8,11 @@
 // page of them. `next` is the server's `start` of the group's next page, or null when there is no more. The index's own
 // `next` says the same of the top level.
 
-export function indexRows(rows, complete) {
+export function indexRows(rows) {
 	const nodes = new Map();
 	const roots = [];
 
-	for (const row of rows) nodes.set(row.name, { ...row, children: [], loaded: complete, next: null });
+	for (const row of rows) nodes.set(row.name, { ...row, children: [], loaded: false, next: null });
 
 	// A row whose parent is not in the rows (the user may not see that parent) is shown at the top.
 	for (const node of nodes.values()) {
@@ -20,9 +20,6 @@ export function indexRows(rows, complete) {
 		if (parent) parent.children.push(node.name);
 		else roots.push(node.name);
 	}
-
-	// In a whole tree, a group has the rows that came under it: the filters may have left them all out.
-	if (complete) for (const node of nodes.values()) node.has_children = node.children.length > 0;
 
 	return { nodes, roots, next: null };
 }
@@ -76,47 +73,10 @@ export function flatten(index, open, loading = new Set()) {
 	return entries;
 }
 
-// A search of a tree the page holds whole: the rows whose name or title holds `text`, and the groups above them, which
-// open for the search. A matched group keeps all its rows, closed, so a person can open it and pick inside.
-export function searchIndex(index, text) {
-	const matches = [];
-	const wanted = text.trim().toLowerCase();
-	const isMatch = (node) => [node.name, node.title].some((value) => value?.toLowerCase().includes(wanted));
-	const nodes = new Map();
-	const open = new Set();
-
-	const keep = (name, parent) => {
-		const node = index.nodes.get(name);
-		const matched = isMatch(node);
-		if (matched) matches.push(name);
-
-		const kept = node.children.filter((child) => keep(child, name));
-		if (!matched && !kept.length) return false;
-
-		if (kept.length) open.add(name);
-		nodes.set(name, { ...node, parent, children: kept.length ? kept : node.children });
-
-		// A matched group's own rows stay in the index, so it can be opened.
-		if (!kept.length) copyBelow(index, node, nodes);
-		return true;
-	};
-
-	const roots = index.roots.filter((name) => keep(name, null));
-	return { index: { nodes, roots, next: null }, open, matches };
-}
-
-function copyBelow(index, node, nodes) {
-	for (const child of node.children) {
-		const childNode = index.nodes.get(child);
-		nodes.set(child, childNode);
-		copyBelow(index, childNode, nodes);
-	}
-}
-
 // The server's answer to a search: its matches (`match`, what the Link box's own search finds) and the groups above
 // them. Those groups open; a matched group stays closed, and loads its rows when a person opens it.
 export function searchResult(rows) {
-	const index = indexRows(rows, false);
+	const index = indexRows(rows);
 	const open = new Set();
 	const matches = [];
 
