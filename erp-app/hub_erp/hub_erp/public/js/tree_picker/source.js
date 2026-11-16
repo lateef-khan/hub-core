@@ -29,7 +29,7 @@ export function createSource(call, args) {
 			if (answer.complete) kept.set(key, { at: Date.now(), answer });
 			return answer;
 		},
-		// One page of a group's rows: `{rows, more}`.
+		// One page of a group's rows: `{rows, next}`.
 		children: (parent, start = 0) => call({ ...args, parent, start }),
 		// The matches of `text` and the groups above them.
 		search: (text, signal) => call({ ...args, txt: text }, signal).then((answer) => answer.rows),

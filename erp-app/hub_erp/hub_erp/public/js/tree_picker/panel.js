@@ -123,6 +123,7 @@ export function makePanel(control) {
 		onResult: (text, rows) => {
 			if (text !== state.text) return;
 
+			if (tree) state.status = "ready";
 			showFound(searchResult(rows));
 			state.searching = false;
 		},
@@ -182,6 +183,7 @@ export function makePanel(control) {
 			(answer) => {
 				addChildren(index, parent, answer.rows, answer.next ?? null);
 				loading.delete(parent);
+				if (tree) state.status = "ready";
 				refresh();
 			},
 			() => {
