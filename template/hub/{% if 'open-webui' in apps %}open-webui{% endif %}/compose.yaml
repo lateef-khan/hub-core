@@ -12,7 +12,7 @@
 # in an S3 bucket instead (compose.prod.yaml).
 #
 # Names of the settings: Open WebUI v0.13.3's own (backend/open_webui/env.py and config.py, tag
-# v0.13.3). The Hub's are in rust/README.md.
+# v0.13.3). The Hub's are in rust/README.md and rust/docs/.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 

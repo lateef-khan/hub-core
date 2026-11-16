@@ -1,5 +1,5 @@
 # The knowledge search (the kb program): where the knowledge cards are and how to read them.
-# A key that is not listed in rust/README.md is refused, and so is a store or provider kind that is
+# A key that is not listed in rust/docs/kb.md is refused, and so is a store or provider kind that is
 # not built. A company that does not use Qdrant leaves kb off (a blank OPENWEBUI_KB_CONFIG, set in
 # compose.override.yaml) and connects its own MCP search server in agents.yaml `servers:`, or uses
 # Open WebUI's own Knowledge.
@@ -14,7 +14,7 @@ store:
   collection: cards
   vector: dense
   # Optional keyword (BM25) search beside the dense one. Turn it on only when every card carries
-  # the sparse vector; rust/README.md says how it works.
+  # the sparse vector; rust/docs/kb.md says how it works.
   # sparse: { vector: bm25, model: qdrant/bm25 }
 # Who makes the vector of a question. `kind` names the provider; `openai` is the only one built.
 provider:
