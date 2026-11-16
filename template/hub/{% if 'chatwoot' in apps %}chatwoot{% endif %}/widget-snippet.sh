@@ -24,10 +24,10 @@ if [ ! -f "$secrets_file" ]; then
     exit 1
 fi
 
-base="$(read_secret Chatwoot__BaseUrl)"
-website_token="$(read_secret Desk__WebsiteToken)"
-: "${base:?set Chatwoot__BaseUrl in secrets/$env.env}"
-: "${website_token:?Desk__WebsiteToken is empty in secrets/$env.env. Run: just chatwoot setup $env}"
+base="$(read_secret CHATWOOT_URL)"
+website_token="$(read_secret CHATWOOT_WEBSITE_TOKEN)"
+: "${base:?set CHATWOOT_URL in secrets/$env.env}"
+: "${website_token:?CHATWOOT_WEBSITE_TOKEN is empty in secrets/$env.env. Turn web chat on (OPENWEBUI_WEBCHAT_BOT_URL), then run: just chatwoot setup $env}"
 
 cat <<SNIPPET
 <style>

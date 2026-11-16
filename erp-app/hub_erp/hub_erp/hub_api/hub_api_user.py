@@ -1,9 +1,9 @@
 # License: MIT
 """The Hub's API user and its key.
 
-The Hub calls ERPNext with the user's key and secret (`Auth__Erp__ApiKey` and `Auth__Erp__ApiSecret`
-in the Hub's settings). When the pair setup is given is not the user's, this makes a new pair; any old
-pair stops working.
+The hub program's desk feature reads users with the user's key and secret (`OPENWEBUI_DESK_ERP_API_KEY`
+and `OPENWEBUI_DESK_ERP_API_SECRET` in the Hub's settings). When the pair setup is given is not the
+user's, this makes a new pair; any old pair stops working.
 """
 
 from collections.abc import Mapping

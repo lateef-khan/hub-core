@@ -42,7 +42,7 @@ hub_erp_role_choices = ["acme_custom.access.role_choices.role_choices"]
 | Key | Kind | Used by | What it is |
 | --- | --- | --- | --- |
 | `hub_erp_roles` | list | `setup.apply` | The roles that may sign in to the Hub: the OAuth Client's allowed roles. `apply` makes each one the site lacks, with desk access. A role that is there, such as ERPNext's own `Support Team`, is left as it is |
-| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name.  |
+| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name |
 | `hub_erp_client_name` | one value | `setup.apply` | The OAuth Client's app name: the Hub's name |
 | `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
 | `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed. Two more may be left out: `fiscal_year_start`, the month-day the fiscal year starts on (such as `04-01` for April to March; default `01-01`, a calendar year), and `chart_of_accounts`, an ERPNext chart name (default `Standard`) |

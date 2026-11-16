@@ -18,8 +18,8 @@ import '../just/hub-files.just'
 export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/build.sh`
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
-dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + override + " --env-file .secrets.env"
-prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env && docker compose --project-directory . --file ../hub/erpnext/compose.yaml --file ../hub/erpnext/compose.prod.yaml" + override + " --env-file .secrets.env"
+dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + override + " --env-file .secrets.env"
+prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET && docker compose --project-directory . --file ../hub/erpnext/compose.yaml --file ../hub/erpnext/compose.prod.yaml" + override + " --env-file .secrets.env"
 
 # The one site. compose.yaml sends every request to it.
 site := "erp"
@@ -114,7 +114,7 @@ bench +args:
 # OPENWEBUI_PUBLIC_URL; on dev an empty one is http://localhost:<OPENWEBUI_HOST_PORT or 3080>, Open
 # WebUI's own default), and the one for the desk program once OPENWEBUI_DESK_PUBLIC_URL and
 # OPENWEBUI_DESK_CLIENT_SECRET are set (at OPENWEBUI_DESK_PUBLIC_URL, the address desk sends).
-# Reads those keys and Auth__Erp__ClientSecret from secrets/<env>.env. The secret reaches the
+# Reads those keys and ERPNEXT_HUB_CLIENT_SECRET from secrets/<env>.env. The secret reaches the
 # container as an environment variable, never on a command line.
 front-door-setup:
     #!/usr/bin/env bash
@@ -127,12 +127,12 @@ front-door-setup:
         [ -n "$(value "$1")" ] || { echo "$1 must be set in secrets/{{target}}.env." >&2; exit 1; }
     }
     need ERPNEXT_HOST_NAME
-    need Auth__Erp__ClientSecret
+    need ERPNEXT_HUB_CLIENT_SECRET
     need ERPNEXT_HUB_URL
     need CHATWOOT_FRONTEND_URL
     export FD_ERP_URL FD_CLIENT_SECRET FD_HUB_URL FD_DESK_URL
     FD_ERP_URL="$(value ERPNEXT_HOST_NAME)"
-    FD_CLIENT_SECRET="$(value Auth__Erp__ClientSecret)"
+    FD_CLIENT_SECRET="$(value ERPNEXT_HUB_CLIENT_SECRET)"
     FD_HUB_URL="$(value ERPNEXT_HUB_URL)"
     FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
     kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
