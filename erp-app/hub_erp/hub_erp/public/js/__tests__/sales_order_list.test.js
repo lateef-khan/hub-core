@@ -55,6 +55,22 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		expect(url.searchParams.has("format")).toBe(false);
 	});
 
+	it("asks the company's questions of Print pick sheets first, and does nothing more when the box is closed", async () => {
+		const { actions, hub_erp, msgprint, listview } = loadList({});
+		hub_erp.data.askFirst.mockResolvedValue(undefined);
+
+		actions["Print pick sheets"]();
+		await settle();
+
+		expect(hub_erp.data.askFirst.mock.calls[0].slice(0, 3)).toEqual([
+			"make_pick_sheets",
+			"hub_erp.shipping.actions.make_pick_sheets",
+			{ orders: ["SO-1", "SO-2"], point: null },
+		]);
+		expect(msgprint).not.toHaveBeenCalled();
+		expect(listview.refresh).not.toHaveBeenCalled();
+	});
+
 	it("says which back orders it could not fill", async () => {
 		const { actions, msgprint } = loadList({
 			"hub_erp.shipping.actions.reserve_stock": {

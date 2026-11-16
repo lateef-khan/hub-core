@@ -58,13 +58,22 @@
 	function print_pick_sheets(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
+		// A company app may ask questions first (`hub_erp_ask_first`, docs/company-hooks.md); closing that box makes nothing.
 		hub_erp.data
-			.act(
+			.askFirst(
+				"make_pick_sheets",
 				"hub_erp.shipping.actions.make_pick_sheets",
 				{ orders, point: tab_point(listview) },
-				{ clears: SHIPPING_CHANGES, freeze: true, freeze_message: __("Making pick sheets...") }
+				{
+					clears: SHIPPING_CHANGES,
+					freeze: true,
+					freeze_message: __("Making pick sheets..."),
+					title: "Print pick sheets",
+				}
 			)
 			.then((message) => {
+				if (!message) return;
+
 				listview.refresh();
 				const notes = message.delivery_notes;
 				const lines = [
