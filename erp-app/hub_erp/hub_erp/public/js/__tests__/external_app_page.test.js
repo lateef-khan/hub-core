@@ -44,7 +44,10 @@ function load() {
 		ui: { make_app_page: vi.fn(() => page) },
 		get_route: () => ["external-app", "desk"],
 		set_route: vi.fn(),
-		call: vi.fn((opts) => calls.push(opts)),
+	};
+	// The one door to the server (data/): each read waits until the test answers it (`answer` or `refuse` below).
+	sandbox.hub_erp = {
+		data: { read: vi.fn((first, method, args, options) => new Promise((resolve, reject) => calls.push({ method, args, options, resolve, reject }))) },
 	};
 	vm.createContext(sandbox);
 	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
@@ -55,12 +58,22 @@ function load() {
 	return { frappe: sandbox.frappe, window: sandbox.window, page, calls };
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+const answer = async (calls, app) => {
+	calls[0].resolve(app);
+	await settle();
+};
+const refuse = async (calls) => {
+	calls[0].reject(new Error("403"));
+	await settle();
+};
+
 const home_of = (page) => page.$title_area.find(".es-breadcrumbs__item button");
 
 describe("the external app page", () => {
-	it("shows only the app's icon at the top left, named by its alt text, aria-label and the tab title", () => {
+	it("shows only the app's icon at the top left, named by its alt text, aria-label and the tab title", async () => {
 		const { page, calls } = load();
-		calls[0].callback({ message: DESK });
+		await answer(calls, DESK);
 
 		const $home = home_of(page);
 		const $icon = $home.find("img");
@@ -71,18 +84,18 @@ describe("the external app page", () => {
 		expect(document.title).toBe("Desk");
 	});
 
-	it("goes Home when the icon is clicked", () => {
+	it("goes Home when the icon is clicked", async () => {
 		const { frappe, page, calls } = load();
-		calls[0].callback({ message: DESK });
+		await answer(calls, DESK);
 
 		home_of(page).trigger("click");
 
 		expect(frappe.set_route).toHaveBeenCalledWith("/desk");
 	});
 
-	it("puts no Home or Open in new tab button in the head, and opens the app in a new tab from the menu", () => {
+	it("puts no Home or Open in new tab button in the head, and opens the app in a new tab from the menu", async () => {
 		const { window, page, calls } = load();
-		calls[0].callback({ message: DESK });
+		await answer(calls, DESK);
 
 		expect(page.$actions.find("button")).toHaveLength(0);
 		expect(page.$title_area.find("button")).toHaveLength(1);
@@ -93,9 +106,9 @@ describe("the external app page", () => {
 		expect(window.open).toHaveBeenCalledWith(DESK.url, "_blank");
 	});
 
-	it("shows the app's title as a Home button when the app has no icon", () => {
+	it("shows the app's title as a Home button when the app has no icon", async () => {
 		const { frappe, page, calls } = load();
-		calls[0].callback({ message: { ...DESK, logo: "" } });
+		await answer(calls, { ...DESK, logo: "" });
 
 		const $home = home_of(page);
 		expect($home.text()).toBe("Desk");
@@ -104,9 +117,9 @@ describe("the external app page", () => {
 		expect(frappe.set_route).toHaveBeenCalledWith("/desk");
 	});
 
-	it("shows the app's title in place of an icon that does not load, and still goes Home", () => {
+	it("shows the app's title in place of an icon that does not load, and still goes Home", async () => {
 		const { frappe, page, calls } = load();
-		calls[0].callback({ message: DESK });
+		await answer(calls, DESK);
 
 		home_of(page).find("img").trigger("error");
 
@@ -118,9 +131,11 @@ describe("the external app page", () => {
 		expect(frappe.set_route).toHaveBeenCalledWith("/desk");
 	});
 
-	it("says No access when the server refuses, with no menu item and a Home button in the page", () => {
+	it("says No access when the server refuses, with no menu item and a Home button in the page", async () => {
 		const { frappe, page, calls } = load();
-		calls[0].error();
+		await refuse(calls);
+		// The page says it in place: the call opens no Frappe dialog.
+		expect(calls[0].options).toEqual({ silent: true });
 
 		expect(page.$title_area.text()).toBe("No access");
 		expect(page.menu).toEqual([]);

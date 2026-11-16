@@ -1,11 +1,14 @@
 // License: MIT
 // The cache keys of the grid's queries. TanStack Query keeps an answer by its key, so the same filters and sort
-// must give the same key, and any change must give another.
+// must give the same key, and any change must give another. The keys follow the page's one key rule (data/keys.js): the
+// rows are Items, then the method that reads them.
 
+import { keyOf } from "../data/keys.js";
 import { cleanTexts } from "../explorer_grid/column_filters.js";
 import { sortArgs } from "../explorer_grid/sorting.js";
 
-export const ROOT = "item-explorer";
+export const PAGE_METHOD = "hub_erp.item_explorer.api.get_page";
+export const CHILDREN_METHOD = "hub_erp.item_explorer.api.get_children";
 
 // The filters that change what a call answers, with the blank ones left out: no Item Group, an empty Item Group and
 // no Item filters are the same question. Order does not matter (TanStack hashes object keys in order). `columns` is
@@ -35,7 +38,7 @@ export function cleanFilters(filters) {
 // A compare comes in its own order, so the sort is not part of its key.
 export function pageKey(filters, sorting, pageSize) {
 	const clean = cleanFilters(filters);
-	return [ROOT, "page", clean, clean.compare_with ? {} : sortArgs(sorting), pageSize];
+	return keyOf("Item", PAGE_METHOD, clean, clean.compare_with ? {} : sortArgs(sorting), pageSize);
 }
 
 // Whether a `pageKey` is a compare's.
@@ -53,5 +56,5 @@ export function childFilters(filters) {
 // The rows under one row: they do not depend on the sort, only on the row, its BOM, whether its BOM is open in the
 // page already (`alternatives_only`) and `childFilters`.
 export function childrenKey(row, filters) {
-	return [ROOT, "children", row.key, row.bom || "", !!row.alternatives_only, childFilters(filters)];
+	return keyOf("Item", CHILDREN_METHOD, row.key, row.bom || "", !!row.alternatives_only, childFilters(filters));
 }

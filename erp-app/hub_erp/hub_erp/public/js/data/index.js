@@ -1,0 +1,6 @@
+// License: MIT
+// The shared data module (docs/frappe-ui-pages.md, "Getting data"). A bundle and a frappe-ui page import it from here; a
+// classic Desk or website script uses the same functions as `hub_erp.data` (hub_data.bundle.js).
+export { CallError, call, serverMessages, serverReason } from "./call.js";
+export { doctypeOf, keyOf } from "./keys.js";
+export { act, clear, read, readOptions, sharedClient } from "./store.js";

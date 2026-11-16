@@ -46,12 +46,14 @@ has_tool() {
 python=()
 shell=()
 rust=false
+frontend=false
 
 for file in "${changed[@]}"; do
 	[ -f "$file" ] || continue
 
 	case "$file" in
 		erp-app/hub_erp/*.py) python+=("${file#erp-app/hub_erp/}") ;;
+		erp-app/hub_erp/*.js | erp-app/hub_erp/*.mjs | erp-app/hub_erp/*.vue | erp-app/hub_erp/*.html) frontend=true ;;
 		rust/*) rust=true ;;
 	esac
 
@@ -65,6 +67,11 @@ done
 if ((${#python[@]})) && has_tool ruff "Ruff"; then
 	run "ruff format" env -C erp-app/hub_erp ruff format --check -- "${python[@]}"
 	run "ruff check" env -C erp-app/hub_erp ruff check -- "${python[@]}"
+fi
+
+# CI's erp-app job: "JavaScript lint and tests", the guard of the one door to the server (lint/data_calls.mjs).
+if $frontend && has_tool node "the data call guard"; then
+	run "data calls" env -C erp-app/hub_erp node lint/data_calls.mjs
 fi
 
 # CI's rust job: rustfmt and clippy for the whole workspace, two build jobs (little free memory).

@@ -16,8 +16,9 @@ are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. Its s
 list `public/js/virtual_list/VirtualList.vue` (see [the frappe-ui pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
 which Field Service uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
-part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
-row seen before asks the server nothing (Refresh forgets them). A column header sorts on the server, for the Item's own
+part with alternatives) with `get_children`, and keeps the answers it has read in the page's one data store (see
+[Getting data](frappe-ui-pages.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
+the server nothing. Refresh forgets them, and a saved change to an Item marks them old, so the rows on screen are read again. A column header sorts on the server, for the Item's own
 columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
 does not use Frappe UI.
 
@@ -75,7 +76,7 @@ does not use Frappe UI.
   JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest). The test that mounts the grid itself is
   `frontend/src/desk/item_explorer_grid.test.js`, because the `frontend` package has Vue: `npm ci` here, then `npm test`
   in `frontend`.
-- **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual` and `@tanstack/vue-query`, pinned in
+- **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual`, `@tanstack/vue-query` and `@tanstack/query-core` (the shared store), pinned in
   `package.json` and `package-lock.json`. Vue is Frappe's own copy (`frappe/node_modules`, 3.3.x), so `package.json`
   does not list it, and `.npmrc` stops npm from installing a second one as a peer. TanStack Query's build uses
   `for await`, which Frappe's default es2017 target can not compile, so hub_erp is built with `ESBUILD_TARGET=es2020`

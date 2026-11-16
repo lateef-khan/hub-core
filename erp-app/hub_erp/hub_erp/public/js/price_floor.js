@@ -16,7 +16,7 @@ hub_erp.price_floor.pick = async function (frm, cdt, cdn) {
 	if (!row.quick_price_list || !row.item_code) return;
 
 	const price_list = row.quick_price_list;
-	const rate = await frappe.xcall(hub_erp.price_floor.METHOD, {
+	const rate = await hub_erp.data.read("Item Price", hub_erp.price_floor.METHOD, {
 		doc: JSON.stringify(frm.doc),
 		child_name: cdn,
 		price_list,

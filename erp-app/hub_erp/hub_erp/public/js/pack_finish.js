@@ -108,17 +108,14 @@
 		// (the user may only read the note) leaves it there, with no message.
 		function place_cursor(frm) {
 			const { name } = frm.doc;
-			frappe.call({
-				method: STILL_SHORT,
-				args: args({ name }),
-				silent: true,
-				callback: ({ message }) => {
-					if (frm.doc.name === name && !message.short.length && !frm.doc[plug.number_field]) {
+			hub_erp.data.read(frm.doctype, STILL_SHORT, args({ name }), { silent: true }).then(
+				(answer) => {
+					if (frm.doc.name === name && !answer.short.length && !frm.doc[plug.number_field]) {
 						focus(frm, plug.tracking_field);
 					}
 				},
-				error: () => {},
-			});
+				() => {}
+			);
 		}
 
 		function show_carrier(frm) {

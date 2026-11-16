@@ -59,7 +59,7 @@
 		// Frappe's Data control runs `onchange` once typing pauses; the search box keeps only the newest answer.
 		const searching = hub_erp.search.box({
 			text: () => box.get_value(),
-			ask: (query) => frappe.xcall(FIND, { query }),
+			ask: (query) => hub_erp.data.read("Customer", FIND, { query }),
 			show: (rows) => {
 				const found = rows && [...new Set(rows.map((row) => row.customer))];
 				customers = found && (found.length ? found : [""]);

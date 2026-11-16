@@ -5,7 +5,7 @@ import { runDeskScript } from "./desk_script.js";
 // boxes, and the list's own filters (here one: Customer Group is Retail).
 function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 	const erpnext_onload = vi.fn();
-	const xcall = vi.fn((method, args) => Promise.resolve(typeof answers === "function" ? answers(args) : answers[args.query] || []));
+	const server = vi.fn((method, args) => Promise.resolve(typeof answers === "function" ? answers(args) : answers[args.query] || []));
 	// The page's window: framed, its `top` is another window and `parent` is Chatwoot's; not framed, its `top` is itself.
 	const parent = { postMessage: vi.fn() };
 	const window = { open: vi.fn(), parent, top: parent };
@@ -19,8 +19,8 @@ function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 			boot: { hub_desk_origin: desk_origin },
 			listview_settings: { Customer: { onload: erpnext_onload } },
 			utils: { debounce: (fn) => fn },
-			xcall,
 		},
+		server,
 	});
 	const box = {
 		wrapper: { name: "search box" },
@@ -47,7 +47,7 @@ function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 		box.df.onchange();
 		await settle();
 	};
-	return { ...loaded, box, row, page, listview, filter_area, original_clear, xcall, erpnext_onload, type, window, parent, listeners, open_list, receive };
+	return { ...loaded, box, row, page, listview, filter_area, original_clear, server, erpnext_onload, type, window, parent, listeners, open_list, receive };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -66,9 +66,9 @@ describe("the search box of the Customer list", () => {
 	});
 
 	it("narrows the list to the customers that the Customer 360 search finds, each once, next to the list's other filters", async () => {
-		const { type, xcall, listview, filter_area } = loadList({ answers: MATCH });
+		const { type, server, listview, filter_area } = loadList({ answers: MATCH });
 		await type("Jane");
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "Jane" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "Jane" });
 		expect(listview.get_filters_for_args()).toEqual([
 			["Customer", "customer_group", "=", "Retail"],
 			["Customer", "name", "in", ["Jane Alvarez", "Peak Fitness Gym"]],
@@ -92,18 +92,18 @@ describe("the search box of the Customer list", () => {
 	});
 
 	it("does not ask the server for one letter, and keeps the normal list", async () => {
-		const { type, xcall, listview } = loadList();
+		const { type, server, listview } = loadList();
 		await type("J");
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 		expect(listview.get_filters_for_args()).toEqual([["Customer", "customer_group", "=", "Retail"]]);
 	});
 
 	it("drops the answer of a search the person has typed past", async () => {
 		let release;
 		const slow = new Promise((resolve) => (release = resolve));
-		const { type, listview, box, xcall } = loadList();
-		xcall.mockImplementationOnce(() => slow);
-		xcall.mockImplementationOnce(() => Promise.resolve([{ customer: "Marcus Lee" }]));
+		const { type, listview, box, server } = loadList();
+		server.mockImplementationOnce(() => slow);
+		server.mockImplementationOnce(() => Promise.resolve([{ customer: "Marcus Lee" }]));
 		await type("Jane");
 		await type("Marcus");
 		release([{ customer: "Jane Alvarez" }]);
@@ -132,10 +132,10 @@ describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 	const framed = () => loadList({ framed: true, desk_origin: DESK, answers: PHONE_MATCH });
 
 	it("searches the number of the conversation's contact as Chatwoot sends it, and leaves the form of it to the server", async () => {
-		const { receive, box, xcall, listview } = framed();
+		const { receive, box, server, listview } = framed();
 		await receive(app_context({ conversation: conversation_of("+15125550142"), contact: {} }));
 		expect(box.value).toBe("+15125550142");
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "+15125550142" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "+15125550142" });
 		expect(listview.get_filters_for_args()).toContainEqual(["Customer", "name", "in", ["Jane Alvarez"]]);
 	});
 
@@ -155,10 +155,10 @@ describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 		["a window that is not the frame's parent", { source: {} }],
 		["another origin", { origin: "https://evil.example.com" }],
 	])("ignores a message from %s", async (_name, from) => {
-		const { receive, box, xcall } = framed();
+		const { receive, box, server } = framed();
 		await receive(app_context({ conversation: conversation_of("+15125550142") }), from);
 		expect(box.value).toBe("");
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -168,10 +168,10 @@ describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 		["a context with no data", { event: "appContext" }],
 		["a context with no number", app_context({ conversation: conversation_of(null), contact: {} })],
 	])("leaves the list as it is for %s", async (_name, message) => {
-		const { receive, box, xcall, listview } = framed();
+		const { receive, box, server, listview } = framed();
 		await receive(message);
 		expect(box.value).toBe("");
-		expect(xcall).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 		expect(listview.get_filters_for_args()).toEqual([["Customer", "customer_group", "=", "Retail"]]);
 	});
 

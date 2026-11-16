@@ -7,7 +7,8 @@ hub_erp.service.add_make_rma_button = function (frm) {
 	frm.add_custom_button(
 		__("RMA"),
 		() =>
-			frappe.xcall("hub_erp.service.rma.actions.make_rma", { source_doctype: frm.doctype, source_name: frm.doc.name }).then((doc) => {
+			// A draft the user saves in its form: nothing is changed yet, so nothing is cleared.
+			hub_erp.data.call("hub_erp.service.rma.actions.make_rma", { source_doctype: frm.doctype, source_name: frm.doc.name }).then((doc) => {
 				frappe.model.sync(doc);
 				frappe.set_route("Form", doc.doctype, doc.name);
 			}),

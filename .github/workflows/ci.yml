@@ -226,9 +226,10 @@ jobs:
           jq -r '.generalDiagnostics[] | select(.message | test("is unknown import symbol|is not a known attribute of module \"(frappe|erpnext)")) | "\(.file):\(.range.start.line + 1): \(.message | split("\n")[0])"' "$RUNNER_TEMP/pyright.json" | tee "$RUNNER_TEMP/names.txt"
           test ! -s "$RUNNER_TEMP/names.txt"
 
-      - name: JavaScript tests
+      # `npm run lint` is the guard of the one door to the server (lint/data_calls.mjs): no direct server call and no store of its own.
+      - name: JavaScript lint and tests
         working-directory: erp-app/hub_erp
-        run: npm ci --ignore-scripts && npm test
+        run: npm ci --ignore-scripts && npm run lint && npm test
 
       # The frappe-ui pages (frontend/, one folder for each page in src/pages/) have their own packages and tests.
       - name: Frappe-ui page tests

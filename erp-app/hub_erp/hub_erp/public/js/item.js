@@ -7,7 +7,7 @@ frappe.ui.form.on("Item", {
 		if (frm.is_new()) return;
 		// A form refreshes often and the answer is slow: only the latest refresh adds the button.
 		const ticket = (frm.__see_on_drawing = (frm.__see_on_drawing || 0) + 1);
-		frappe.xcall("hub_erp.exploded_view.api.drawings_for_part", { item_code: frm.doc.name }).then((drawings) => {
+		hub_erp.data.read("Exploded View", "hub_erp.exploded_view.api.drawings_for_part", { item_code: frm.doc.name }).then((drawings) => {
 			if (ticket !== frm.__see_on_drawing || !drawings.length) return;
 			const label = __("See it on the drawing");
 			const open = (drawing) => {

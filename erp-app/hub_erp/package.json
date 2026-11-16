@@ -4,10 +4,12 @@
   "description": "The packages hub_erp's Desk bundles import (public/js/*.bundle.js). Vue is Frappe's own copy, so it is not listed here. `build` is what Frappe's `bench build` runs after its own bundles: it builds the frappe-ui pages of frontend/ (one folder for each page).",
   "scripts": {
     "test": "vitest run",
+    "lint": "node lint/data_calls.mjs",
     "build": "npm --prefix frontend ci --include=dev --no-audit --no-fund && npm --prefix frontend run build",
     "check:shop": "node browser-check/shop_finished_good_filter.check.mjs"
   },
   "dependencies": {
+    "@tanstack/query-core": "5.104.5",
     "@tanstack/vue-query": "5.104.5",
     "@tanstack/vue-table": "9.3.1",
     "@tanstack/vue-virtual": "3.13.47",

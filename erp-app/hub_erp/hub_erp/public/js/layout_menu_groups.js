@@ -33,7 +33,7 @@
 
 	// A failed call leaves the menu flat, as Frappe builds it.
 	function menu_groups(doctype) {
-		return frappe.xcall("hub_erp.layout_menu.groups.layout_menu_groups", { doctype }).catch(() => []);
+		return hub_erp.data.read("List View Settings", "hub_erp.layout_menu.groups.layout_menu_groups", { doctype }).catch(() => []);
 	}
 
 	// The Global Layouts rows with each group's layouts moved into one submenu row, which sits where the group's first layout was.

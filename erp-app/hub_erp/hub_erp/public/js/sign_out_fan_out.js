@@ -37,10 +37,8 @@ $(document).on("startup", function () {
 			this.logged_out = true;
 			return hub_erp
 				.fan_out_sign_out(urls)
-				.then(() => frappe.call({ method: "logout" }))
-				.then((r) => {
-					if (!r?.exc) this.redirect_to_login();
-				});
+				.then(() => hub_erp.data.act("logout", {}, { clears: [] }))
+				.then(() => this.redirect_to_login());
 		});
 	};
 });

@@ -22,11 +22,12 @@ function load({ boot = { enable_address_autocompletion: 1 }, answer = ANSWER } =
 		}
 	}
 
-	const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ message: answer }) }));
+	const server = vi.fn(async () => answer);
 	const mount = vi.fn();
-	const { frappe, sandbox } = runDeskScript(["address_autocomplete.js"], {
-		frappe: { ui: { form: { ControlData } }, boot, csrf_token: "token", meta: { get_docfield: vi.fn() }, model: { set_value: vi.fn() } },
-		globals: { document, fetch, URLSearchParams, getComputedStyle, hub_erp: { address_suggestions: { mount } } },
+	const { frappe, sandbox, hub_erp } = runDeskScript(["address_autocomplete.js"], {
+		frappe: { ui: { form: { ControlData } }, boot, meta: { get_docfield: vi.fn() }, model: { set_value: vi.fn() } },
+		globals: { document, URLSearchParams, getComputedStyle, hub_erp: { address_suggestions: { mount } } },
+		server,
 	});
 
 	function box(df, opts = {}) {
@@ -35,7 +36,7 @@ function load({ boot = { enable_address_autocompletion: 1 }, answer = ANSWER } =
 		return control;
 	}
 
-	return { frappe, sandbox, fetch, mount, box };
+	return { frappe, sandbox, server, data: hub_erp.data, mount, box };
 }
 
 // The browser loads the list's script and style; jsdom loads nothing, so the test says they are loaded.
@@ -62,7 +63,7 @@ afterEach(() => {
 
 describe("address_autocomplete", () => {
 	it("asks Hub Core for the first text typed in a form's Address Line 1, then loads the list of this build and mounts it with that answer", async () => {
-		const { box, fetch, mount } = load();
+		const { box, server, data, mount } = load();
 		const control = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
 
 		await type(control.input, "1313 Broad");
@@ -70,7 +71,9 @@ describe("address_autocomplete", () => {
 		loadThePart();
 		await vi.waitFor(() => expect(mount).toHaveBeenCalled());
 
-		expect(fetch.mock.calls[0][0]).toBe("/api/method/hub_erp.geolocation.autocomplete.api.suggest?text=1313+Broad");
+		expect(server).toHaveBeenCalledWith("hub_erp.geolocation.autocomplete.api.suggest", { text: "1313 Broad" });
+		// A GET with no Desk dialog on a failure.
+		expect(data.read.mock.calls[0][3]).toEqual({ type: "GET", silent: true });
 		expect(document.head.querySelector("script").getAttribute("src")).toBe("/assets/hub_erp/frontend/address_suggestions/address_suggestions.js?v=1700000000.5");
 		const [host, props] = mount.mock.calls[0];
 		expect(props).toEqual({ input: control.input, first: { text: "1313 Broad", answer: ANSWER } });
@@ -78,7 +81,7 @@ describe("address_autocomplete", () => {
 	});
 
 	it("leaves the box plain when the list fails to load, asks no more as the person types on, and loads it again for the next box", async () => {
-		const { box, fetch, mount } = load();
+		const { box, server, mount } = load();
 		const control = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
 
 		await type(control.input, "1313 Broad");
@@ -87,7 +90,7 @@ describe("address_autocomplete", () => {
 		await type(control.input, "1313 Broadw");
 		await type(control.input, "1313 Broadwa");
 
-		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(server).toHaveBeenCalledTimes(1);
 		expect(mount).not.toHaveBeenCalled();
 
 		document.head.innerHTML = "";
@@ -104,60 +107,60 @@ describe("address_autocomplete", () => {
 		["Address Line 2", { fieldname: "address_line2" }, false],
 		["a Link field named address_line1", { fieldname: "address_line1", fieldtype: "Link" }, false],
 	])("gives the list to %s: %s", async (_name, df, gets) => {
-		const { box, fetch } = load();
+		const { box, server } = load();
 		const control = box(df, { frm: form([df.fieldname]) });
 
 		await type(control.input, "1313 Broad");
 
-		expect(fetch.mock.calls.length).toBe(gets ? 1 : 0);
+		expect(server.mock.calls.length).toBe(gets ? 1 : 0);
 	});
 
 	it("gives the list to a dialog's box, as Frappe's quick entry and Webshop's New Address pop-up are dialogs", async () => {
-		const { box, fetch } = load();
+		const { box, server } = load();
 		const layout = { fields_dict: { address_line1: {} }, set_value: vi.fn() };
 		const control = box({ fieldname: "address_line1" }, { layout });
 
 		await type(control.input, "1313 Broad");
 
-		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(server).toHaveBeenCalledTimes(1);
 	});
 
 	it("leaves a box outside a form or dialog alone, such as a list's filter", async () => {
-		const { box, fetch } = load();
+		const { box, server } = load();
 		const control = box({ fieldname: "address_line1" });
 
 		await type(control.input, "1313 Broad");
 
-		expect(fetch).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("asks nothing on the Desk when Enable Address Autocompletion is off", async () => {
-		const { box, fetch } = load({ boot: { enable_address_autocompletion: 0 } });
+		const { box, server } = load({ boot: { enable_address_autocompletion: 0 } });
 		const control = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
 
 		await type(control.input, "1313 Broad");
 
-		expect(fetch).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("asks nothing for the browser's autofill, which sets the box with no inputType", async () => {
-		const { box, fetch } = load();
+		const { box, server } = load();
 		const control = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
 
 		await type(control.input, "1313 Broadway", "");
 
-		expect(fetch).not.toHaveBeenCalled();
+		expect(server).not.toHaveBeenCalled();
 	});
 
 	it("stops asking on a shop page once the first answer says autocompletion is off", async () => {
-		const { box, fetch, mount } = load({ boot: {}, answer: { enabled: false } });
+		const { box, server, mount } = load({ boot: {}, answer: { enabled: false } });
 		const first = box({ fieldname: "address_line1" }, { layout: { fields_dict: {} } });
 		const second = box({ fieldname: "address_line1" }, { layout: { fields_dict: {} } });
 
 		await type(first.input, "1313 Broad");
 		await type(second.input, "1313 Broad");
 
-		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(server).toHaveBeenCalledTimes(1);
 		expect(mount).not.toHaveBeenCalled();
 	});
 

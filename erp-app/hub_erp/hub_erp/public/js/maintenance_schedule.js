@@ -31,14 +31,11 @@ hub_erp.service.pick_schedule_row = function (frm, pending) {
 		primary_action(values) {
 			const row = pending.find((candidate) => label(candidate) === values.row);
 			dialog.hide();
-			frappe.call({
-				method: "hub_erp.service.visits.make_task_from_schedule",
-				args: { source_name: frm.doc.name, row: row.name },
-				callback(r) {
-					if (!r.message) return;
-					frappe.model.sync(r.message);
-					frappe.set_route("Form", r.message.doctype, r.message.name);
-				},
+			// A draft the user saves in its form: nothing is changed yet, so nothing is cleared.
+			hub_erp.data.call("hub_erp.service.visits.make_task_from_schedule", { source_name: frm.doc.name, row: row.name }).then((draft) => {
+				if (!draft) return;
+				frappe.model.sync(draft);
+				frappe.set_route("Form", draft.doctype, draft.name);
 			});
 		},
 	});

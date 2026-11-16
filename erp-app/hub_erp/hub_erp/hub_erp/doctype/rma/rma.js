@@ -4,6 +4,8 @@
 // picked in the grid are the ones it acts on, and with none picked it acts on every line it fits. A line that
 // cannot do what the button says is told so by the server.
 const ACTIONS = "hub_erp.service.rma.actions.";
+// What a button may change: the RMA, and the drafts and records it makes.
+const RMA_CHANGES = ["RMA", "Sales Invoice", "Sales Order", "Warranty Claim", "Serial No", "Stock Entry", "Purchase Receipt"];
 
 // The buttons, in the order a unit meets them. `fits` says which lines a button is for.
 const BUTTONS = [
@@ -35,7 +37,7 @@ function show_made(made) {
 }
 
 function run(frm, method, args) {
-	return frappe.xcall(ACTIONS + method, { name: frm.doc.name, rows: picked_rows(frm), ...args }).then((made) => {
+	return hub_erp.data.act(ACTIONS + method, { name: frm.doc.name, rows: picked_rows(frm), ...args }, { clears: RMA_CHANGES }).then((made) => {
 		if (made?.length) {
 			show_made(made);
 		} else {
@@ -66,7 +68,7 @@ const ASK = {
 	make_warranty_claim: (frm) => {
 		const fits = BUTTONS.find((button) => button.method === "make_warranty_claim").fits;
 		const row = picked_rows(frm)[0] || frm.doc.items.find(fits).name;
-		frappe.xcall(ACTIONS + "make_warranty_claim", { name: frm.doc.name, row }).then(show_made);
+		hub_erp.data.act(ACTIONS + "make_warranty_claim", { name: frm.doc.name, row }, { clears: RMA_CHANGES }).then(show_made);
 	},
 };
 

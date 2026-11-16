@@ -128,13 +128,14 @@ describe("the Register dialog's unit area and coverage view", () => {
 			dialog.config = config;
 			return dialog;
 		});
-		const xcall = vi.fn((method) => Promise.resolve(answers[method.split(".").pop()]));
+		const server = vi.fn((method) => Promise.resolve(answers[method.split(".").pop()]));
 		const { hub_erp } = runDeskScript(["service_coverage.js", "register_serial.js"], {
-			frappe: { ui: { Dialog }, xcall, require: vi.fn(() => Promise.resolve()), datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
+			server,
+			frappe: { ui: { Dialog }, require: vi.fn(() => Promise.resolve()), datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
 		});
 		hub_erp.coverage_list = { mount: vi.fn(() => ({ destroy: vi.fn() })) };
 		hub_erp.service.register_serial({ customer: "Jane Alvarez" });
-		return { dialog, values, xcall, place, service: hub_erp.service, list: hub_erp.coverage_list };
+		return { dialog, values, server, place, service: hub_erp.service, list: hub_erp.coverage_list };
 	}
 	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
@@ -169,7 +170,7 @@ describe("the Register dialog's unit area and coverage view", () => {
 			],
 			warnings: [],
 		};
-		const { dialog, values, xcall } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], unit_notes: notes });
+		const { dialog, values, server } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], unit_notes: notes });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
 		values.serial_no = "SR-1";
 		dialog.set_value("serial_no", "SR-1");
@@ -181,13 +182,13 @@ describe("the Register dialog's unit area and coverage view", () => {
 					"</div>"
 			)
 		);
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-10-01" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-10-01" });
 		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
 	});
 
 	it("asks for the unit notes again when Bought on changes, so the warning follows the day", async () => {
 		const warning = "Bought on is before the day this unit shipped, 03-02-2026. Check the date.";
-		const { dialog, values, xcall } = open({ extra_fields: [], unit_notes: { facts: [], warnings: [warning] } });
+		const { dialog, values, server } = open({ extra_fields: [], unit_notes: { facts: [], warnings: [warning] } });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
 		values.serial_no = "SR-1";
 		dialog.set_value("bought_on", "2026-02-01");
@@ -196,14 +197,14 @@ describe("the Register dialog's unit area and coverage view", () => {
 				`<div class="hub-unit-facts"><div class="alert alert-warning hub-unit-warning">${warning}</div></div>`
 			)
 		);
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-02-01" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-02-01" });
 	});
 
 	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {
-		const { dialog, xcall } = open({ extra_fields: [] });
+		const { dialog, server } = open({ extra_fields: [] });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
 		let answer_for_a;
-		xcall.mockImplementation((method, args) => {
+		server.mockImplementation((method, args) => {
 			const name = method.split(".").pop();
 			if (name === "uses_of") return Promise.resolve(args.item_code === "A" ? ["Home"] : ["Home", "Business"]);
 			if (name === "preview") return new Promise((resolve) => (answer_for_a = resolve));

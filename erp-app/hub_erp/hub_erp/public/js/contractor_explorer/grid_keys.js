@@ -1,10 +1,12 @@
 // License: MIT
 // The Contractor Explorer's columns and the cache keys of its calls. No Vue here, so it can be tested without a browser.
+// The keys follow the page's one key rule (data/keys.js): the rows are Suppliers, then the method that reads them.
 
+import { keyOf } from "../data/keys.js";
 import { cleanTexts } from "../explorer_grid/column_filters.js";
 import { sortArgs } from "../explorer_grid/sorting.js";
 
-export const ROOT = "contractor-explorer";
+export const FIND_METHOD = "hub_erp.service.contractors.api.find_contractors";
 
 const NUMBER_TYPES = new Set(["Float", "Int", "Currency", "Percent"]);
 
@@ -41,5 +43,5 @@ export function cleanFilters(filters) {
 
 // One list: the filters, the sort and the page size.
 export function pageKey(filters, sorting, pageSize) {
-	return [ROOT, cleanFilters(filters), sortArgs(sorting), pageSize];
+	return keyOf("Supplier", FIND_METHOD, cleanFilters(filters), sortArgs(sorting), pageSize);
 }

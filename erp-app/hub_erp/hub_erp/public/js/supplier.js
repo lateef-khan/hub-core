@@ -7,7 +7,7 @@ hub_erp.service.show_contractor_section = function (frm) {
 	const group = frm.doc.supplier_group || "";
 	frm.toggle_display("contractor_section", false);
 	if (!group) return;
-	frappe.xcall("hub_erp.service.contractors.api.is_contractor_group", { group }).then((yes) => {
+	hub_erp.data.read("Supplier Group", "hub_erp.service.contractors.api.is_contractor_group", { group }).then((yes) => {
 		if (yes && frm.doc.supplier_group === group) frm.toggle_display("contractor_section", true);
 	});
 };

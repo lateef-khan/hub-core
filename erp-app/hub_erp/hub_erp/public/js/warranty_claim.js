@@ -38,7 +38,7 @@ function show_billing(frm) {
 	if (wrapper) wrapper.empty();
 	if (frm.is_new() || frm.doc.status === "Cancelled") return;
 	const name = frm.doc.name;
-	frappe.xcall("hub_erp.service.billing.billing_summary", { source_name: name }).then((summary) => {
+	hub_erp.data.read("Warranty Claim", "hub_erp.service.billing.billing_summary", { source_name: name }).then((summary) => {
 		if (frm.doc.name !== name) return;
 		const money = (value) => format_currency(value, summary.currency);
 		if (wrapper) {
@@ -63,8 +63,8 @@ function show_billing(frm) {
 		}
 		if (summary.can_invoice) make(__("Make Sales Invoice"), "make_sales_invoice", __("Create"));
 		const call = (method, args) =>
-			frappe
-				.xcall(`hub_erp.service.billing.${method}`, { source_name: name, ...args })
+			hub_erp.data
+				.act(`hub_erp.service.billing.${method}`, { source_name: name, ...args }, { clears: ["Warranty Claim", "Stock Entry"] })
 				.then((made) => frappe.set_route("Form", made[0].doctype, made[0].name));
 		if (summary.to_receive) {
 			frm.add_custom_button(__("Receive removed parts"), () => call("receive_removed_parts"), __("Create"));
@@ -101,8 +101,8 @@ frappe.ui.form.on("Warranty Claim Part", {
 	item_code(frm, cdt, cdn) {
 		const item_code = locals[cdt][cdn].item_code;
 		if (!item_code) return;
-		return frappe
-			.xcall("hub_erp.service.warranty_gate.line_covered", {
+		return hub_erp.data
+			.read("Warranty Coverage", "hub_erp.service.warranty_gate.line_covered", {
 				serial_no: frm.doc.serial_no,
 				item_code,
 				on_date: frm.doc.complaint_date,

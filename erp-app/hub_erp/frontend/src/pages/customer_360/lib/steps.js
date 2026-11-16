@@ -11,7 +11,7 @@ export function stepRequest(step, serialNo) {
 	throw new Error(`Unknown step: ${step.action}`);
 }
 
-// Asks for the draft and hands it to `open`. `call` is `frappe.xcall`.
+// Asks for the draft and hands it to `open`. `call` is the host's `xcall` (the one door to the server).
 export function takeStep(step, serialNo, { call, open }) {
 	const { method, args } = stepRequest(step, serialNo);
 	return call(method, args).then(open);

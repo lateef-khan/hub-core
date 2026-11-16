@@ -25,11 +25,11 @@ beforeAll(async () => {
 	window.L = L;
 	addLeafletPlugins();
 	window.__ = (text) => text;
-	window.hub_erp = {};
+	// The one door to the server (hub_data.bundle.js), which Desk loads before this bundle.
+	window.hub_erp = { data: { read: vi.fn(async () => POINTS) } };
 	window.frappe = {
 		provide: (name) => name.split(".").reduce((parent, key) => (parent[key] = parent[key] || {}), window),
 		listview_settings: {},
-		xcall: vi.fn(async () => POINTS),
 		utils: { escape_html: (text) => text, get_form_link: (doctype, name) => `<a>${name}</a>` },
 	};
 	await import("../../../hub_erp/public/js/address_map_view.bundle.js");
@@ -51,7 +51,7 @@ it("draws the visits on the page at the points of their Addresses, with a Heat b
 	frappe.listview_settings.Task.refresh(listview);
 	await flushPromises();
 
-	expect(frappe.xcall).toHaveBeenCalledWith("hub_erp.maps.map_view.get_points", { doctype: "Task", names: ["TASK-1", "TASK-2"] });
+	expect(hub_erp.data.read).toHaveBeenCalledWith("Task", "hub_erp.maps.map_view.get_points", { doctype: "Task", names: ["TASK-1", "TASK-2"] });
 	const titles = [...host.querySelectorAll(".leaflet-marker-icon")].map((pin) => pin.getAttribute("aria-label")).sort();
 	expect(titles).toEqual(["COSI", "Ohio Stadium"]);
 	expect(host.querySelector(".leaflet-control-layers-overlays").textContent.trim()).toBe("Heat");

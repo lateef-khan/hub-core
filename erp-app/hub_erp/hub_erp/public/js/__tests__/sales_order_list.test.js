@@ -5,16 +5,16 @@ import { runDeskScript } from "./desk_script.js";
 function loadList(answers, filters = [], globals = {}) {
 	const erpnext_onload = vi.fn();
 	const actions = {};
-	const call = vi.fn(({ method }) => Promise.resolve({ message: answers[method] }));
+	const server = vi.fn((method) => Promise.resolve(answers[method]));
 	const msgprint = vi.fn();
 	const loaded = runDeskScript("sales_order_list.js", {
 		globals: { URLSearchParams, ...globals },
 		frappe: {
 			listview_settings: { "Sales Order": { onload: erpnext_onload } },
 			model: { can_create: () => true, can_write: () => true, can_submit: () => true },
-			call,
 			msgprint,
 		},
+		server,
 	});
 	const listview = {
 		page: { add_action_item: (label, action) => (actions[label] = action) },
@@ -23,7 +23,7 @@ function loadList(answers, filters = [], globals = {}) {
 		refresh: vi.fn(),
 	};
 	loaded.frappe.listview_settings["Sales Order"].onload(listview);
-	return { ...loaded, actions, call, msgprint, erpnext_onload, listview };
+	return { ...loaded, actions, msgprint, erpnext_onload, listview };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -35,7 +35,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 	});
 
 	it("prints the pick sheets it made as one PDF in the Delivery Note\u2019s default print format", async () => {
-		const { actions, call, msgprint, sandbox } = loadList({
+		const { actions, server, msgprint, sandbox } = loadList({
 			"hub_erp.shipping.actions.make_pick_sheets": {
 				delivery_notes: ["DN-1"],
 				skipped: [{ order: "SO-2", stage: "Back ordered", reason: "" }],
@@ -44,7 +44,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		});
 		actions["Print pick sheets"]();
 		await settle();
-		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"], point: null });
+		expect(server.mock.calls[0][1]).toEqual({ orders: ["SO-1", "SO-2"], point: null });
 		const dialog = msgprint.mock.calls[0][0];
 		expect(dialog.message).toBe("{0} pick sheets made.<br>SO-2: not in Ready (Back ordered)");
 		dialog.primary_action.action();
@@ -71,7 +71,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 	});
 
 	it("hands over the pick sheets of the orders in Ready for pickup and says which it left", async () => {
-		const { actions, call, msgprint } = loadList(
+		const { actions, server, msgprint } = loadList(
 			{
 				"hub_erp.shipping.actions.hand_over": {
 					handed_over: [{ order: "SO-1", stage: "Collected", delivery_notes: ["DN-1"] }],
@@ -83,7 +83,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		);
 		actions["Hand over"]();
 		await settle();
-		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"], point: "Counter" });
+		expect(server.mock.calls[0][1]).toEqual({ orders: ["SO-1", "SO-2"], point: "Counter" });
 		expect(msgprint.mock.calls[0][0].message).toBe("{0} orders handed over.<br>SO-2: not in Ready for pickup (Picking)");
 	});
 
@@ -109,7 +109,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 
 	it("in a fulfillment point's tab, works on that point's lines only", async () => {
 		const answer = { delivery_notes: [], reserved: [], skipped: [], failed: [] };
-		const { actions, call } = loadList(
+		const { actions, server } = loadList(
 			{
 				"hub_erp.shipping.actions.make_pick_sheets": answer,
 				"hub_erp.shipping.actions.reserve_stock": answer,
@@ -122,7 +122,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		actions["Print pick sheets"]();
 		actions["Reserve stock"]();
 		await settle();
-		expect(call.mock.calls.map((args) => args[0].args.point)).toEqual(["Partner ships", "Partner ships"]);
+		expect(server.mock.calls.map(([, args]) => args.point)).toEqual(["Partner ships", "Partner ships"]);
 	});
 
 	it("shows the stage as a coloured pill", () => {

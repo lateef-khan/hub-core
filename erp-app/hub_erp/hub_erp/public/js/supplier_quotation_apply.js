@@ -12,16 +12,16 @@ frappe.ui.form.on("Supplier Quotation", {
 // Apply reads the saved PI, so a change not yet saved is saved first.
 function apply_pi(frm) {
 	const apply = () =>
-		frappe.call({
-			method: "hub_erp.purchasing.pi_apply.apply_pi",
-			args: { supplier_quotation: frm.doc.name },
-			freeze: true,
-			freeze_message: __("Applying the PI..."),
-			callback: ({ message }) => {
-				frappe.show_alert({ message: summary(message), indicator: message.open.length ? "orange" : "green" });
+		hub_erp.data
+			.act(
+				"hub_erp.purchasing.pi_apply.apply_pi",
+				{ supplier_quotation: frm.doc.name },
+				{ clears: ["Supplier Quotation", "Purchase Order", "Item Price"], freeze: true, freeze_message: __("Applying the PI...") }
+			)
+			.then((applied) => {
+				frappe.show_alert({ message: summary(applied), indicator: applied.open.length ? "orange" : "green" });
 				frm.reload_doc();
-			},
-		});
+			});
 	return frm.is_dirty() ? frm.save().then(apply) : apply();
 }
 

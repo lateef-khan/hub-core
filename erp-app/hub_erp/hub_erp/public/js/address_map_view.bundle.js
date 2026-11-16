@@ -38,7 +38,8 @@ async function draw_points(listview, doctype) {
 
 	const [L, points] = await Promise.all([
 		loadLeaflet(),
-		frappe.xcall("hub_erp.maps.map_view.get_points", { doctype, names }),
+		// `hub_erp.data` (hub_data.bundle.js) loads before this bundle, and an import would put a second store's code in it.
+		hub_erp.data.read(doctype, "hub_erp.maps.map_view.get_points", { doctype, names }),
 	]);
 	// The page may have moved on while the points were read.
 	if (listview.data.length !== names.length || listview.data[0].name !== names[0]) {

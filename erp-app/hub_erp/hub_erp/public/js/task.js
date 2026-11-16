@@ -24,7 +24,7 @@ frappe.ui.form.on("Task", {
 	},
 
 	onload(frm) {
-		frappe.xcall(`${CONTRACTORS_API}.contractor_group`).then((group) => (frm.contractor_group = group));
+		hub_erp.data.read("Supplier Group", `${CONTRACTORS_API}.contractor_group`).then((group) => (frm.contractor_group = group));
 	},
 
 	refresh(frm) {
@@ -55,7 +55,7 @@ hub_erp.service.waits_for_review = (doc) =>
 function review(frm, method, args, message) {
 	const saved = frm.is_dirty() || frm.is_new() ? frm.save() : Promise.resolve();
 	return saved
-		.then(() => frappe.xcall(`${REVIEW_API}.${method}`, { task: frm.doc.name, ...args }))
+		.then(() => hub_erp.data.act(`${REVIEW_API}.${method}`, { task: frm.doc.name, ...args }, { clears: ["Task", "Purchase Order"] }))
 		.then(() => {
 			frm.reload_doc();
 			if (message) frappe.show_alert({ message, indicator: "green" });
@@ -92,7 +92,7 @@ hub_erp.service.undo_approval = (frm) =>
 hub_erp.service.make_purchase_invoice = (frm) => {
 	const saved = frm.is_dirty() || frm.is_new() ? frm.save() : Promise.resolve();
 	return saved
-		.then(() => frappe.xcall(`${INVOICE_API}.make_purchase_invoice`, { task: frm.doc.name }))
+		.then(() => hub_erp.data.act(`${INVOICE_API}.make_purchase_invoice`, { task: frm.doc.name }, { clears: ["Task", "Purchase Invoice"] }))
 		.then(({ purchase_invoice, made }) => {
 			if (made) frappe.show_alert({ message: __("A draft Purchase Invoice is made. Check it, then submit it."), indicator: "green" });
 			frappe.set_route("Form", "Purchase Invoice", purchase_invoice);
@@ -105,7 +105,7 @@ hub_erp.service.book_visit = function (frm) {
 	saved
 		.then(() =>
 			Promise.all([
-				frappe.xcall(`${CONTRACTORS_API}.picker_filters`, { task: frm.doc.name }),
+				hub_erp.data.read("Task", `${CONTRACTORS_API}.picker_filters`, { task: frm.doc.name }),
 				frappe.require("contractor_explorer.bundle.js"),
 			])
 		)
@@ -127,7 +127,7 @@ hub_erp.service.book_visit = function (frm) {
 };
 
 function book(frm, dialog, args) {
-	return frappe.xcall(`${CONTRACTORS_API}.book_visit`, { task: frm.doc.name, ...args }).then((booked) => {
+	return hub_erp.data.act(`${CONTRACTORS_API}.book_visit`, { task: frm.doc.name, ...args }, { clears: ["Task", "Assignment Offer"] }).then((booked) => {
 		dialog.hide();
 		frm.reload_doc();
 		const message = booked.contractor

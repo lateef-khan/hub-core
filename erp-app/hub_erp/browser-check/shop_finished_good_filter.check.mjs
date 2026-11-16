@@ -34,9 +34,10 @@ const read = (...parts) => readFileSync(join(...parts), "utf8");
 const webshopJs = (name) => read(webshopDir, "webshop/public/js/product_ui", name);
 const jquery = read(dirname(createRequire(import.meta.url).resolve("jquery")), "jquery.min.js");
 
-// The scrolling list's bundle, built as Frappe's `bench build` builds public/js/shop_grid.bundle.js (a classic script with Vue in it).
-// Vite and the Vue plugin are the frappe-ui pages' (frontend/, `npm ci` there first).
-async function buildGridBundle() {
+// A bundle of public/js, built as Frappe's `bench build` builds it (a classic script): the scrolling list (with Vue in it), and the one
+// door to the server (hub_data.bundle.js), which the filter's calls go through. Vite and the Vue plugin are the frappe-ui pages'
+// (frontend/, `npm ci` there first).
+async function buildBundle(entry, name) {
 	const frontend = join(app, "frontend");
 	const modules = join(frontend, "node_modules");
 	const { build } = await import(pathToFileURL(join(modules, "vite/dist/node/index.js")));
@@ -48,11 +49,12 @@ async function buildGridBundle() {
 		plugins: [vue()],
 		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
 		define: { "process.env.NODE_ENV": '"production"', __VUE_OPTIONS_API__: "true", __VUE_PROD_DEVTOOLS__: "false" },
-		build: { write: false, minify: true, lib: { entry: join(app, "hub_erp/public/js/shop_grid.bundle.js"), formats: ["iife"], name: "hubErpShopGrid" } },
+		build: { write: false, minify: true, lib: { entry: join(app, "hub_erp/public/js", entry), formats: ["iife"], name } },
 	});
 	return [built].flat()[0].output[0].code;
 }
-const gridBundle = await buildGridBundle();
+const gridBundle = await buildBundle("shop_grid.bundle.js", "hubErpShopGrid");
+const dataBundle = await buildBundle("hub_data.bundle.js", "hubErpData");
 
 // --- What the server would answer --------------------------------------------------------------------------------
 
@@ -181,6 +183,13 @@ const prelude = `
 			return answer;
 		},
 	};
+	// A website page has no Desk \`frappe.call\` of its own: Hub Core's calls go out with \`fetch\` (data/call.js), to the same stand-in.
+	window.fetch = async (url, init = {}) => {
+		const [path, query] = String(url).split("?");
+		const args = init.body ? JSON.parse(init.body) : Object.fromEntries(new URLSearchParams(query || ""));
+		const message = await window.__serverCall(path.split("/api/method/").pop(), args);
+		return { ok: true, status: 200, json: async () => ({ message }) };
+	};
 	window.webshop = { webshop: { shopping_cart: { bind_add_to_cart_action() {} }, wishlist: { bind_wishlist_action() {} } } };
 `;
 
@@ -198,6 +207,7 @@ function pageHtml(kind, cardHeight) {
 	const scripts = [
 		jquery,
 		prelude,
+		dataBundle,
 		// The shop opens its list as a grid: Webshop shows a list when the browser has stored no view.
 		read(app, "hub_erp/public/js/shop_grid_view.js"),
 		...["views.js", "grid.js", "list.js", "search.js"].map(webshopJs),

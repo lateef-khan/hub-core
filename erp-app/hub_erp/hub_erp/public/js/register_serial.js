@@ -52,7 +52,7 @@ hub_erp.service.item_for_serial = function (current, filled, found) {
 // Opens the dialog for `customer` (it can be changed), with `serial_no` typed when the caller has it. `onDone(registered, customer)` runs after it saved, with the answer of the
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
 hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
-	frappe.xcall(`${REGISTRATION}.extra_fields`).then((extra) => {
+	hub_erp.data.read("Serial No", `${REGISTRATION}.extra_fields`).then((extra) => {
 		let token = 0;
 		const preview = () => {
 			const values = dialog.get_values(true) || {};
@@ -64,8 +64,8 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 			};
 			if (!values.item_code || !values.bought_on) return clear();
 			if (uses.length > 1 && !values.use) return clear();
-			frappe
-				.xcall(`${REGISTRATION}.preview`, {
+			hub_erp.data
+				.read("Warranty Coverage", `${REGISTRATION}.preview`, {
 					item_code: values.item_code,
 					bought_on: values.bought_on,
 					serial_no: values.serial_no,
@@ -84,8 +84,8 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 			const serial_no = (dialog.get_value("serial_no") || "").trim();
 			const mine = ++unit_token;
 			if (!serial_no) return hub_erp.service.show_unit(dialog, {});
-			frappe
-				.xcall(`${REGISTRATION}.unit_notes`, { serial_no, bought_on: dialog.get_value("bought_on") })
+			hub_erp.data
+				.read("Serial No", `${REGISTRATION}.unit_notes`, { serial_no, bought_on: dialog.get_value("bought_on") })
 				.then((notes) => {
 					if (mine === unit_token) hub_erp.service.show_unit(dialog, notes);
 				});
@@ -95,7 +95,7 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 		// runs the field's own change, which draws the line.
 		const load_uses = () => {
 			const item_code = dialog.get_value("item_code") || "";
-			const loaded = item_code ? frappe.xcall(`${REGISTRATION}.uses_of`, { item_code }) : Promise.resolve([]);
+			const loaded = item_code ? hub_erp.data.read("Item", `${REGISTRATION}.uses_of`, { item_code }) : Promise.resolve([]);
 			loaded.then((found) => {
 				if ((dialog.get_value("item_code") || "") !== item_code) return;
 				uses = found || [];
@@ -111,7 +111,7 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 		const fill_item = () => {
 			load_unit();
 			const serial_no = (dialog.get_value("serial_no") || "").trim();
-			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
+			const found = serial_no ? hub_erp.data.read("Serial No", `${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
 			found.then((item_code) => {
 				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
 				const current = dialog.get_value("item_code") || "";
@@ -171,11 +171,15 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 			],
 			primary_action_label: __("Register"),
 			primary_action(values) {
-				frappe.xcall(`${REGISTRATION}.register_serial`, hub_erp.service.register_args(values, extra)).then((registered) => {
-					dialog.hide();
-					frappe.show_alert({ message: __("{0} is registered to {1}.", [registered.serial_no, values.customer]), indicator: "green" });
-					if (onDone) onDone(registered, values.customer);
-				});
+				hub_erp.data
+					.act(`${REGISTRATION}.register_serial`, hub_erp.service.register_args(values, extra), {
+						clears: ["Serial No", "Warranty Coverage", "Customer"],
+					})
+					.then((registered) => {
+						dialog.hide();
+						frappe.show_alert({ message: __("{0} is registered to {1}.", [registered.serial_no, values.customer]), indicator: "green" });
+						if (onDone) onDone(registered, values.customer);
+					});
 			},
 		});
 		dialog.show();

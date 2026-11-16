@@ -29,9 +29,9 @@ function show_summary(frm) {
 		frm.hub_summary = {
 			host,
 			app: hub_erp.customer_360.mount(host, customer, {
-				call: (method, args) => frappe.xcall(`${API}.${method}`, args),
+				call: (method, args) => hub_erp.data.read("Customer", `${API}.${method}`, args),
 				// A step asks any whitelisted method for a draft, and the draft opens in its form. The summary saves nothing.
-				xcall: frappe.xcall,
+				xcall: (method, args) => hub_erp.data.call(method, args),
 				openDraft: (doc) => {
 					frappe.model.sync(doc);
 					frappe.set_route("Form", doc.doctype, doc.name);

@@ -12,16 +12,10 @@ function refreshed(items) {
 // A Pickup point's pick sheet waits for hand-over: the button submits it through the server (shipping/actions.py).
 describe("the Hand over button of a pick sheet that waits for hand-over", () => {
 	function open_note(doc, { dirty = false } = {}) {
-		const calls = [];
 		const button = { addClass: vi.fn() };
-		const frappe = {
-			call: vi.fn((args) => {
-				calls.push(args);
-				return Promise.resolve({ message: {} });
-			}),
-			show_alert: vi.fn(),
-		};
-		const { form_handlers } = runDeskScript("delivery_note.js", { frappe, globals: { hub_erp: {} } });
+		const frappe = { show_alert: vi.fn() };
+		const server = vi.fn(() => Promise.resolve({}));
+		const { form_handlers } = runDeskScript("delivery_note.js", { frappe, server, globals: { hub_erp: {} } });
 		const frm = {
 			doc: { name: "MAT-DN-1", docstatus: 0, items: [], ...doc },
 			is_new: () => false,
@@ -31,15 +25,15 @@ describe("the Hand over button of a pick sheet that waits for hand-over", () => 
 			add_custom_button: vi.fn(() => button),
 		};
 		form_handlers["Delivery Note"].refresh(frm);
-		return { frm, calls, frappe };
+		return { frm, server, frappe };
 	}
 
 	it("is on a draft that waits for hand-over and submits that note", async () => {
-		const { frm, calls, frappe } = open_note({ ship_queue_hand_over: 1 });
+		const { frm, server, frappe } = open_note({ ship_queue_hand_over: 1 });
 		const [label, click] = frm.add_custom_button.mock.calls[0];
 		expect(label).toBe("Hand over");
 		await click();
-		expect(calls[0]).toMatchObject({ method: "hub_erp.shipping.actions.hand_over_note", args: { name: "MAT-DN-1" } });
+		expect(server).toHaveBeenCalledWith("hub_erp.shipping.actions.hand_over_note", { name: "MAT-DN-1" });
 		expect(frappe.show_alert).toHaveBeenCalledWith({ message: "Handed over.", indicator: "green" });
 		expect(frm.reload_doc).toHaveBeenCalled();
 	});

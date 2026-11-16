@@ -18,12 +18,11 @@ function hand_over(frm) {
 
 	return saved
 		.then(() =>
-			frappe.call({
-				method: "hub_erp.shipping.actions.hand_over_note",
-				args: { name: frm.doc.name },
-				freeze: true,
-				freeze_message: __("Handing over..."),
-			})
+			hub_erp.data.act(
+				"hub_erp.shipping.actions.hand_over_note",
+				{ name: frm.doc.name },
+				{ clears: ["Delivery Note", "Sales Order"], freeze: true, freeze_message: __("Handing over...") }
+			)
 		)
 		.then(() => {
 			frappe.show_alert({ message: __("Handed over."), indicator: "green" });

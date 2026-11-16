@@ -85,7 +85,7 @@ hub_erp.service.show_coverage = function (frm, date, { collapsed = false } = {})
 	hub_erp.service.clear_coverage(frm);
 	if (!frm.doc.serial_no) return Promise.resolve();
 	const serial_no = frm.doc.serial_no;
-	return frappe.xcall("hub_erp.service.claims.coverage_of", { serial_no, on_date: date }).then((answer) => {
+	return hub_erp.data.read("Serial No", "hub_erp.service.claims.coverage_of", { serial_no, on_date: date }).then((answer) => {
 		// A slow answer for a Serial No that has since been changed is dropped.
 		if (frm.doc.serial_no !== serial_no) return;
 		hub_erp.service.show_coverage_view(frm, answer.view, { collapsed });

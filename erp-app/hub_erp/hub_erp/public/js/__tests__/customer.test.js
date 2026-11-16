@@ -15,7 +15,6 @@ function load({ held = false } = {}) {
 	const bundle = held ? new Promise((resolve) => (release = resolve)) : Promise.resolve();
 	const frappe = {
 		require: vi.fn(() => bundle),
-		xcall: vi.fn().mockResolvedValue("answer"),
 		set_route: vi.fn(),
 		new_doc: vi.fn(),
 		model: { sync: vi.fn() },
@@ -30,9 +29,10 @@ function load({ held = false } = {}) {
 	};
 	const loaded = runDeskScript(["form_section.js", "customer.js"], {
 		frappe,
+		server: vi.fn().mockResolvedValue("answer"),
 		globals: { $, hub_erp: { customer_360: { mount } } },
 	});
-	return { handlers: loaded.form_handlers.Customer, frappe: loaded.frappe, apps, sections, mount, release: () => release() };
+	return { handlers: loaded.form_handlers.Customer, frappe: loaded.frappe, server: loaded.server, apps, sections, mount, release: () => release() };
 }
 
 // A Customer form has tabs; the summary goes above them, at the top of the form's layout. `find(...).remove()` takes out the
@@ -124,14 +124,15 @@ describe("the Customer form", () => {
 	});
 
 	it("gives the app the call of the summary, the way to open a draft, and a new case for the customer or for one unit", async () => {
-		const { handlers, frappe, apps, sections } = load();
+		const { handlers, frappe, server, apps, sections } = load();
 		handlers.refresh(form(sections));
 		await settle();
 		const options = apps[0].options;
 
-		await options.call("get", { customer: "Jane Alvarez" });
-		expect(frappe.xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.get", { customer: "Jane Alvarez" });
-		expect(options.xcall).toBe(frappe.xcall);
+		await expect(options.call("get", { customer: "Jane Alvarez" })).resolves.toBe("answer");
+		expect(server).toHaveBeenCalledWith("hub_erp.service.customer_360.get", { customer: "Jane Alvarez" });
+		await options.xcall("hub_erp.service.claims.make_warranty_claim", { source_name: "ISS-1" });
+		expect(server).toHaveBeenLastCalledWith("hub_erp.service.claims.make_warranty_claim", { source_name: "ISS-1" });
 
 		const draft = { doctype: "RMA", name: "new-rma-1" };
 		options.openDraft(draft);

@@ -31,16 +31,18 @@ export function short_lines(lines) {
 		.map((l) => l.name);
 }
 
-function call(lines) {
-	return ({ method, args, callback, error }) => {
+// The fake behind `hub_erp.data` (desk_script.js): a refusal rejects as data/call.js does, with Frappe's answer in `answer`.
+function serverOf(lines) {
+	return (method, args) => {
 		server.calls.push({ method, args });
 		const answer = server.override[method] || defaults(lines)[method];
 		return Promise.resolve()
 			.then(() => answer(args))
-			.then(
-				(message) => callback({ message }),
-				(refusal) => error({ _server_messages: JSON.stringify([JSON.stringify({ message: refusal.message })]) })
-			);
+			.catch((refusal) => {
+				throw Object.assign(new Error(refusal.message), {
+					answer: { _server_messages: JSON.stringify([JSON.stringify({ message: refusal.message })]) },
+				});
+			});
 	};
 }
 
@@ -97,12 +99,12 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 			flt: (value) => Number(value || 0),
 			__: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]),
 		},
+		server: serverOf(lines),
 		frappe: {
 			flags: {},
 			model: { set_value },
 			set_route,
 			show_alert,
-			call: vi.fn(call(lines)),
 			prompt: vi.fn((_field, callback) => callback({ value: prompted })),
 		},
 	});

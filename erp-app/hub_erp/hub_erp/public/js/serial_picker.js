@@ -71,7 +71,7 @@ hub_erp.service.pick_serial = function (frm) {
 		const list = dialog.fields_dict.list.$wrapper;
 		if (!customer) return list.html(`<div class="text-muted">${__("Pick a customer first.")}</div>`);
 		const mine = ++token;
-		frappe.xcall("hub_erp.service.customer_summary.get", { customer }).then((summary) => {
+		hub_erp.data.read("Customer", "hub_erp.service.customer_summary.get", { customer }).then((summary) => {
 			if (mine === token) list.html(hub_erp.service.serial_rows(summary.units, frm.doc.serial_no));
 		});
 	};
@@ -99,7 +99,7 @@ hub_erp.service.pick_serial = function (frm) {
 
 		// One question for every row found. Only the newest search may show the answer.
 		const serial_nos = found.map((row) => row.value);
-		return frappe.xcall("hub_erp.service.registration.can_take_over_many", { serial_nos }).then((takeable) => {
+		return hub_erp.data.read("Serial No", "hub_erp.service.registration.can_take_over_many", { serial_nos }).then((takeable) => {
 			if (shown.is_newest(ticket)) draw(takeable || []);
 		});
 	};
@@ -148,7 +148,7 @@ hub_erp.service.pick_serial = function (frm) {
 	dialog.fields_dict.search.$input.on("input", () => dialog.get_primary_btn().hide());
 	hub_erp.search.box({
 		input: dialog.fields_dict.search.$input,
-		ask: (typed) => frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }),
+		ask: (typed) => hub_erp.data.read("Serial No", "frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 }),
 		show,
 		min_chars: hub_erp.search.min_chars("Serial No"),
 	});

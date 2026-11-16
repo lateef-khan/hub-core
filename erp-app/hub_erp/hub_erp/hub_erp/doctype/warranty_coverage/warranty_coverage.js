@@ -8,7 +8,7 @@ frappe.ui.form.on("Warranty Coverage", {
 		hub_erp.service.clear_coverage(frm);
 		if (frm.is_new()) return;
 		const name = frm.doc.name;
-		frappe.xcall("hub_erp.service.coverage.coverage_view", { name }).then((view) => {
+		hub_erp.data.read("Warranty Coverage", "hub_erp.service.coverage.coverage_view", { name }).then((view) => {
 			if (frm.doc.name !== name) return;
 			hub_erp.service.show_coverage_view(frm, view);
 		});
@@ -26,13 +26,12 @@ frappe.ui.form.on("Warranty Coverage", {
 				primary_action(values) {
 					answered = true;
 					dialog.hide();
-					frappe
-						.xcall("frappe.client.set_value", {
-							doctype: frm.doctype,
-							name: frm.docname,
-							fieldname: "void_reason",
-							value: values.reason,
-						})
+					hub_erp.data
+						.act(
+							"frappe.client.set_value",
+							{ doctype: frm.doctype, name: frm.docname, fieldname: "void_reason", value: values.reason },
+							{ clears: [frm.doctype] }
+						)
 						.then(() => resolve());
 				},
 			});

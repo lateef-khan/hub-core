@@ -333,7 +333,9 @@ import { traySpace } from "../explorer_grid/picks.js";
 import { lineText } from "./picker.js";
 import VirtualList from "../virtual_list/VirtualList.vue";
 import { nextPageParam } from "../virtual_list/paging.js";
-import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
+import { call } from "../data/call.js";
+import { read } from "../data/store.js";
+import { CHILDREN_METHOD, PAGE_METHOD, childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
 
@@ -393,7 +395,7 @@ async function openFiles(row, url = "") {
 	viewer.value = openState(row, url);
 	let files = [];
 	try {
-		files = await frappe.xcall(`${API}.get_files`, { item_code: row.item_code });
+		files = await read("Item", `${API}.get_files`, { item_code: row.item_code });
 	} catch {
 		// The row's few files stay on show.
 	}
@@ -429,9 +431,9 @@ let generation = 0;
 const query = useInfiniteQuery({
 	queryKey: computed(() => pageKey(filters.value, sorting.value, props.store.pageSize)),
 	initialPageParam: 0,
-	queryFn: ({ queryKey, pageParam }) => {
+	queryFn: ({ queryKey, pageParam, signal }) => {
 		const [, , filters, sort, pageSize] = queryKey;
-		return frappe.xcall(`${API}.get_page`, { filters, start: pageParam, page_length: pageSize, ...sort });
+		return call(PAGE_METHOD, { filters, start: pageParam, page_length: pageSize, ...sort }, { signal });
 	},
 	getNextPageParam: nextPageParam,
 	staleTime: FRESH_MS,
@@ -595,12 +597,12 @@ async function toggle(row) {
 	try {
 		const found = await queryClient.fetchQuery({
 			queryKey: childrenKey(row, props.store.filters),
-			queryFn: () =>
-				frappe.xcall(`${API}.get_children`, {
-					node: nodeOf(row),
-					filters: childFilters(props.store.filters),
-					alternatives_only: row.alternatives_only ? 1 : 0,
-				}),
+			queryFn: ({ signal }) =>
+				call(
+					CHILDREN_METHOD,
+					{ node: nodeOf(row), filters: childFilters(props.store.filters), alternatives_only: row.alternatives_only ? 1 : 0 },
+					{ signal }
+				),
 			staleTime: FRESH_MS,
 		});
 		if (started !== generation) return;

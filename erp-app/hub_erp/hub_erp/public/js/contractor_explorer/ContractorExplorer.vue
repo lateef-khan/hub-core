@@ -197,7 +197,8 @@ import VirtualList from "../virtual_list/VirtualList.vue";
 import { nextPageParam } from "../virtual_list/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
-import { pageKey } from "./grid_keys.js";
+import { call } from "../data/call.js";
+import { FIND_METHOD, pageKey } from "./grid_keys.js";
 import { loadPrefs, savePrefs } from "./layout_prefs.js";
 
 // `store` is shared with the page or the dialog that mounted the grid: their filter controls write `filters`, and the
@@ -211,7 +212,6 @@ const props = defineProps({
 });
 
 const __ = window.__;
-const API = "hub_erp.service.contractors.api";
 const ROW_HEIGHT = 33;
 const SELECT = "select";
 const SELECT_WIDTH = 36;
@@ -317,9 +317,9 @@ const sorting = ref([]);
 const query = useInfiniteQuery({
 	queryKey: computed(() => pageKey(filters.value, sorting.value, props.store.pageSize)),
 	initialPageParam: 0,
-	queryFn: ({ queryKey, pageParam }) => {
-		const [, chosen, sort, pageSize] = queryKey;
-		return frappe.xcall(`${API}.find_contractors`, { filters: chosen, start: pageParam, page_length: pageSize, ...sort });
+	queryFn: ({ queryKey, pageParam, signal }) => {
+		const [, , chosen, sort, pageSize] = queryKey;
+		return call(FIND_METHOD, { filters: chosen, start: pageParam, page_length: pageSize, ...sort }, { signal });
 	},
 	getNextPageParam: nextPageParam,
 	staleTime: FRESH_MS,

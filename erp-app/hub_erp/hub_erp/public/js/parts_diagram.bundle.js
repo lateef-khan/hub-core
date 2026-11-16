@@ -9,7 +9,8 @@ frappe.ready(() => {
 	const data = document.getElementById("parts-diagram-view");
 	if (!host || !data) return;
 	const viewer = mountShopPage(host, JSON.parse(data.textContent), {
-		call: (method, args) => frappe.call({ method, args }).then((r) => r.message),
+		// The shop page only reads (the offers of its parts). `hub_erp.data` (hub_data.bundle.js) loads first on a website page.
+		call: (method, args) => hub_erp.data.read("Item", method, args),
 		updateCart: (opts) => webshop.webshop.shopping_cart.update_cart(opts),
 		translate: __,
 		locale: frappe.boot?.lang,

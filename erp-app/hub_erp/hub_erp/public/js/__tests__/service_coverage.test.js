@@ -167,12 +167,12 @@ describe("the coverage of a form", () => {
 
 	it("draws the view of the form's unit as a section of the form, above the others, and its list in it", async () => {
 		const view = { status: "covered", covered: 1, total: 1, rows: [ROWS[0]] };
-		const xcall = vi.fn().mockResolvedValue({ covered: 1, view });
-		const hub_erp = loadForm({ frappe: { xcall, require: vi.fn(() => Promise.resolve()) } });
+		const server = vi.fn().mockResolvedValue({ covered: 1, view });
+		const hub_erp = loadForm({ server, frappe: { require: vi.fn(() => Promise.resolve()) } });
 		const { frm, prependTo } = formWith({ serial_no: "T85-JA-0001" });
 		await hub_erp.service.show_coverage(frm, "2026-10-29", { collapsed: true });
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.claims.coverage_of", { serial_no: "T85-JA-0001", on_date: "2026-10-29" });
+		expect(server).toHaveBeenCalledWith("hub_erp.service.claims.coverage_of", { serial_no: "T85-JA-0001", on_date: "2026-10-29" });
 		expect(frm.dashboard.add_section).toHaveBeenCalledWith(
 			hub_erp.service.coverage_view_html(view, { collapsed: true }),
 			"",

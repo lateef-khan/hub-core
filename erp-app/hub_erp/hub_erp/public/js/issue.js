@@ -16,10 +16,12 @@ hub_erp.service.chat_url = function (url) {
 // does the same on save (`claims.fill_customer_from_unit`); this shows it before.
 hub_erp.service.fill_customer_from_unit = function (frm) {
 	if (!frm.doc.serial_no || frm.doc.customer) return;
-	return frappe.db.get_value("Serial No", frm.doc.serial_no, "customer").then((r) => {
-		const customer = r?.message?.customer;
-		if (customer && !frm.doc.customer) frm.set_value("customer", customer);
-	});
+	return hub_erp.data
+		.read("Serial No", "frappe.client.get_value", { doctype: "Serial No", filters: frm.doc.serial_no, fieldname: "customer" }, { type: "GET" })
+		.then((found) => {
+			const customer = found?.customer;
+			if (customer && !frm.doc.customer) frm.set_value("customer", customer);
+		});
 };
 
 // "Send items": the Item Explorer in a dialog, on the model of the case's serial. "Create claim and order" makes the case's
@@ -37,11 +39,12 @@ hub_erp.service.send_items = function (frm) {
 				quote_args: { issue: frm.doc.name },
 				primary_label: __("Create claim and order"),
 				onDone: (picks, dialog) =>
-					frappe
-						.xcall("hub_erp.service.send_items.send", {
-							issue: frm.doc.name,
-							items: picks.map(({ item_code, qty }) => ({ item_code, qty })),
-						})
+					hub_erp.data
+						.act(
+							"hub_erp.service.send_items.send",
+							{ issue: frm.doc.name, items: picks.map(({ item_code, qty }) => ({ item_code, qty })) },
+							{ clears: ["Issue", "Warranty Claim", "Sales Order"] }
+						)
 						.then((made) => {
 							dialog.hide();
 							frappe.show_alert({ message: __("{0} and {1} are made.", [made.claim, made.sales_order]), indicator: "green" });

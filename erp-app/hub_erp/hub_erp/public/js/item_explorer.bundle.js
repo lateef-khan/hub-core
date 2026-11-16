@@ -3,7 +3,9 @@
 // the item picker of a case and of a Warranty Claim mounts in a dialog (`pick`).
 // Vue is Frappe's own copy, found by the bundle build (see package.json).
 import { createApp, reactive, watch } from "vue";
-import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { VueQueryPlugin } from "@tanstack/vue-query";
+import { keyOf, read } from "./data/index.js";
+import { vueClient } from "./data/vue.js";
 import "./explorer_grid/grid.css";
 import { showBusy } from "./explorer_grid/busy_button.js";
 import ItemExplorer from "./item_explorer/ItemExplorer.vue";
@@ -13,14 +15,11 @@ import { pageSizeFor } from "./explorer_grid/paging.js";
 import { SHEET_START_PX } from "./explorer_grid/picks.js";
 import { debounce } from "./explorer_grid/column_filters.js";
 import { invalidPicks } from "./item_explorer/picks.js";
+import { CHILDREN_METHOD, PAGE_METHOD } from "./item_explorer/query_keys.js";
 import { VIEW_DRAWING, VIEW_LIST, linesOf, quotable, quoteOf, startView, totalsText } from "./item_explorer/picker.js";
 import { bomField, showBomChoices } from "./item_explorer/bom_choice.js";
 import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
 import { drawingControl, showDrawingHint, viewToOpen } from "./item_explorer/drawing_button.js";
-
-// Rows and rows-under-a-row are kept for this long after the grid stops showing them, so going back to a filter or
-// a sort seen before costs no call.
-const KEEP_MS = 30 * 60 * 1000;
 
 const API = "hub_erp.item_explorer.api";
 const DRAWING_API = "hub_erp.exploded_view.api";
@@ -67,9 +66,8 @@ function mount(host, options) {
 		// its drawing.
 		onOpenDrawing: null,
 	});
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },
-	});
+	// The page's one store (data/store.js): the grid's rows are kept with every other answer of the page.
+	const queryClient = vueClient();
 	const app = createApp(ItemExplorer, { store, columns: toColumns(options.columns) });
 	app.use(VueQueryPlugin, { queryClient });
 	app.mount(host);
@@ -79,10 +77,10 @@ function mount(host, options) {
 		picked,
 		// Calls `callback` when what `getter(store)` returns changes. Returns the function that stops it.
 		watch: (getter, callback) => watch(() => getter(store), callback),
-		// Forget what is cached and read the first page again (the stock changed).
+		// Forget the grid's kept rows and read the first page again (the stock changed).
 		refresh: () => {
 			store.refreshes++;
-			return queryClient.resetQueries({ queryKey: ["item-explorer"] });
+			return Promise.all([PAGE_METHOD, CHILDREN_METHOD].map((method) => queryClient.resetQueries({ queryKey: keyOf("Item", method) })));
 		},
 		destroy: () => {
 			stopSpinning();
@@ -128,7 +126,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		openView = name;
 		drawingHost.hidden = false;
 		Promise.all([
-			frappe.xcall(`${DRAWING_API}.get_view`, { name }),
+			read("Exploded View", `${DRAWING_API}.get_view`, { name }),
 			frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"]),
 		]).then(
 			([view]) => {
@@ -138,7 +136,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 					view,
 					onClose: () => dialog.set_value("view", VIEW_LIST),
 					mountViewer: hub_erp.exploded_view.mount,
-					partInfo: (item_codes) => frappe.xcall(`${DRAWING_API}.get_part_info`, { item_codes }),
+					partInfo: (item_codes) => read("Item", `${DRAWING_API}.get_part_info`, { item_codes }),
 					translate: __,
 					locale: frappe.boot.lang,
 				});
@@ -170,7 +168,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		views = [];
 		showViewControls();
 		if (!bom) return;
-		frappe.xcall(`${DRAWING_API}.drawings_for_bom`, { bom }).then(
+		read("Exploded View", `${DRAWING_API}.drawings_for_bom`, { bom }).then(
 			(found) => {
 				if (token !== viewsToken) return;
 				views = found;
@@ -201,7 +199,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 			dialog.fields_dict.totals.$wrapper.empty();
 			return;
 		}
-		frappe.xcall(`${PICKER_API}.quote`, { ...quote_args, items: linesOf(picks), serial_no, customer }).then((answer) => {
+		read("Item", `${PICKER_API}.quote`, { ...quote_args, items: linesOf(picks), serial_no, customer }).then((answer) => {
 			if (token !== quoteToken || !grid) return;
 			const money = (amount) => format_currency(amount, answer.currency);
 			grid.store.quote = quoteOf(answer);
@@ -252,8 +250,8 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 	};
 	dialog.show();
 	Promise.all([
-		frappe.xcall(`${PICKER_API}.picker_filters`, { serial_no }),
-		frappe.xcall(`${API}.get_columns`),
+		read("Serial No", `${PICKER_API}.picker_filters`, { serial_no }),
+		read("Item", `${API}.get_columns`),
 		frappe.model.user_settings.get(SETTINGS),
 	]).then(([found, columns, saved]) => {
 		if (closed) return;

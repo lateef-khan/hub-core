@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // `path` is what the Case path call answers: nothing for a case with no claim.
-function load({ frappe, path } = {}) {
+function load({ frappe, path, server } = {}) {
 	const service = {
 		show_coverage: vi.fn(),
 		show_case_path: vi.fn().mockResolvedValue(path),
 		solve_remotely: vi.fn(),
 	};
-	const loaded = runDeskScript("issue.js", { globals: { hub_erp: { service } }, frappe });
+	const loaded = runDeskScript("issue.js", { globals: { hub_erp: { service } }, frappe, server });
 	return { ...loaded, service, handlers: loaded.form_handlers.Issue };
 }
 
@@ -31,11 +31,11 @@ const buttons = (frm) => frm.add_custom_button.mock.calls.map(([label, , group])
 
 describe("a case made from a unit", () => {
 	it("takes the unit's owner as its customer", async () => {
-		const get_value = vi.fn().mockResolvedValue({ message: { customer: "Jane Alvarez" } });
-		const { handlers } = load({ frappe: { db: { get_value } } });
+		const server = vi.fn().mockResolvedValue({ customer: "Jane Alvarez" });
+		const { handlers } = load({ server });
 		const frm = form({ serial_no: "T85-JA-0001", customer: null }, { is_new: true });
 		await handlers.onload(frm);
-		expect(get_value).toHaveBeenCalledWith("Serial No", "T85-JA-0001", "customer");
+		expect(server).toHaveBeenCalledWith("frappe.client.get_value", { doctype: "Serial No", filters: "T85-JA-0001", fieldname: "customer" });
 		expect(frm.set_value).toHaveBeenCalledWith("customer", "Jane Alvarez");
 	});
 });
@@ -126,14 +126,15 @@ describe("the buttons of a case", () => {
 describe("Send items", () => {
 	function open(doc, { dirty = false } = {}) {
 		const pick = vi.fn();
-		const xcall = vi.fn().mockResolvedValue({ claim: "SER-WRN-1", sales_order: "SAL-ORD-1" });
+		const server = vi.fn().mockResolvedValue({ claim: "SER-WRN-1", sales_order: "SAL-ORD-1" });
 		const set_route = vi.fn();
 		const { hub_erp } = runDeskScript("issue.js", {
 			globals: { __: fill, hub_erp: { service: {}, item_explorer: { pick } } },
-			frappe: { require: vi.fn().mockResolvedValue(), xcall, set_route, show_alert: vi.fn() },
+			server,
+			frappe: { require: vi.fn().mockResolvedValue(), set_route, show_alert: vi.fn() },
 		});
 		const frm = { doc, is_dirty: () => dirty, save: vi.fn().mockResolvedValue() };
-		return { pick, xcall, set_route, frm, send_items: () => hub_erp.service.send_items(frm) };
+		return { pick, server, set_route, frm, send_items: () => hub_erp.service.send_items(frm) };
 	}
 
 	it("opens the item picker on the serial and customer of the case", async () => {
@@ -157,12 +158,12 @@ describe("Send items", () => {
 	});
 
 	it("makes the claim and the order from the picks, then opens the order", async () => {
-		const { pick, xcall, set_route, send_items } = open({ name: "ISS-1" });
+		const { pick, server, set_route, send_items } = open({ name: "ISS-1" });
 		await send_items();
 		const { onDone } = pick.mock.calls[0][0];
 		const dialog = { hide: vi.fn() };
 		await onDone([{ item_code: "P-BELT", item_name: "Running belt T85", qty: 2, stock_uom: "Nos" }], dialog);
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.send_items.send", {
+		expect(server).toHaveBeenCalledWith("hub_erp.service.send_items.send", {
 			issue: "ISS-1",
 			items: [{ item_code: "P-BELT", qty: 2 }],
 		});
