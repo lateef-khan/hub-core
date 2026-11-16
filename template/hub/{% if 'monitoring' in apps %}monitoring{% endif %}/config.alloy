@@ -81,14 +81,18 @@ discovery.docker "containers" {
   refresh_interval = "30s"
 }
 
-discovery.relabel "logs" {
-  targets = []
+discovery.relabel "not_oneoff" {
+  targets = discovery.docker.containers.targets
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_oneoff"]
     regex         = "True"
     action        = "drop"
   }
+}
+
+discovery.relabel "logs" {
+  targets = []
 
   rule {
     source_labels = ["__meta_docker_container_name"]
@@ -104,7 +108,7 @@ discovery.relabel "logs" {
 
 loki.source.docker "containers" {
   host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.containers.targets
+  targets       = discovery.relabel.not_oneoff.output
   relabel_rules = discovery.relabel.logs.rules
   forward_to    = [loki.process.errors.receiver]
 }
