@@ -26,6 +26,7 @@ url.workspace = true
 
 [dev-dependencies]
 figment = { workspace = true, features = ["test"] }
+tempfile.workspace = true
 tower = { workspace = true, features = ["util"] }
 wiremock.workspace = true
 

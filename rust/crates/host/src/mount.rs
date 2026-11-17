@@ -1,6 +1,6 @@
 use axum::Router;
 
-use crate::{ChatRule, Job};
+use crate::{ChatRule, FeatureNote, Job};
 
 /// What a feature that started gives the host.
 #[derive(Debug, Default)]
@@ -14,6 +14,5 @@ pub struct Mount {
     /// The chats of this feature that the one chat sweep deletes when idle.
     pub chat_rules: Vec<ChatRule>,
     /// A line `/health` shows beside the running feature, such as which optional setting is on.
-    /// It holds variable names, never a secret value.
-    pub note: Option<String>,
+    pub note: FeatureNote,
 }

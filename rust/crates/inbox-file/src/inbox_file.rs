@@ -60,18 +60,19 @@ impl InboxFile {
         chatwoot: &ChatwootClient,
         wanted: impl Fn(&AnsweredBy) -> bool,
     ) -> Result<FoundInboxes, StartError> {
-        let found = self.find(chatwoot, wanted).await?;
-
-        refuse_unusable(found).map_err(StartError::failed)
+        self.find(chatwoot, wanted)
+            .await
+            .and_then(refuse_unusable)
+            .map_err(StartError::failed)
     }
 
-    /// Looks every listed inbox up in Chatwoot, by name. A name Chatwoot does not have, or has
-    /// more than once, is left out and named in the answer, for a feature that runs without it.
-    /// Only a Chatwoot that cannot be asked fails the start.
+    /// Looks every listed inbox up in Chatwoot, by name, for a feature that runs without them. A
+    /// name Chatwoot does not have, or has more than once, is left out and named in the answer;
+    /// a Chatwoot that cannot be asked is an error for the feature to show, not a failed start.
     pub async fn look_up_every(
         &self,
         chatwoot: &ChatwootClient,
-    ) -> Result<FoundInboxes, StartError> {
+    ) -> Result<FoundInboxes, InboxFileError> {
         self.find(chatwoot, |_| true).await
     }
 
@@ -79,7 +80,7 @@ impl InboxFile {
         &self,
         chatwoot: &ChatwootClient,
         wanted: impl Fn(&AnsweredBy) -> bool,
-    ) -> Result<FoundInboxes, StartError> {
+    ) -> Result<FoundInboxes, InboxFileError> {
         let listed: Vec<&ListedInbox> = self
             .inboxes
             .iter()
@@ -93,11 +94,7 @@ impl InboxFile {
             });
         }
 
-        let known = chatwoot
-            .inboxes()
-            .list()
-            .await
-            .map_err(|error| StartError::failed(InboxFileError::from(error)))?;
+        let known = chatwoot.inboxes().list().await?;
 
         let found = match_names(&listed, &known);
 

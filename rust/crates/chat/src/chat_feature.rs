@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
-use hub_host::{ChatRule, HostContext, Mount, StartError};
+use hub_host::{ChatRule, FeatureNote, HostContext, Mount, StartError};
 use inbox_file::{AnsweredBy, InboxFile};
 use open_webui::OpenWebUiClient;
 
@@ -81,7 +81,7 @@ impl ChatFeature {
                 prefix: TITLE_PREFIX,
                 idle: Duration::from_secs(settings.chat_idle_minutes * 60),
             }],
-            note: found.note(),
+            note: FeatureNote::new(found.note()),
             ..Mount::default()
         })
     }

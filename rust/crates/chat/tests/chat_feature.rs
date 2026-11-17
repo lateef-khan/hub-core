@@ -95,12 +95,10 @@ fn an_inbox_file_with_no_chat_turns_the_feature_off() {
 fn a_chat_inbox_chatwoot_does_not_have_yet_is_named_in_health() {
     let mount = start(&format!("{ONE_CHAT}WhatsApp\texisting\tchat guest\n"), &[]).unwrap();
 
+    let note = mount.note.get();
     assert!(
-        mount
-            .note
-            .as_deref()
+        note.as_deref()
             .is_some_and(|note| note.contains("'WhatsApp'")),
-        "{:?}",
-        mount.note
+        "{note:?}"
     );
 }

@@ -242,31 +242,59 @@ fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not()
     });
 }
 
+/// Asks for the desk's sign-in until it sends the browser on, for up to five seconds.
+async fn desk_signs_in(hub: &Hub) -> bool {
+    let open = || Request::get("/desk/open").body(Body::empty()).unwrap();
+    for _ in 0..100 {
+        let response = tower::ServiceExt::oneshot(hub.public(), open())
+            .await
+            .unwrap();
+        if response.status() == StatusCode::FOUND {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    false
+}
+
 #[test]
 fn the_desk_starts_when_chatwoot_has_none_of_the_listed_inboxes_and_health_names_them() {
     let chatwoot = FakeChatwoot::with_inbox_file("WhatsApp\texisting\tstaff\n");
     with_env(&desk_env(&chatwoot), || async {
         let (hub, _ctx) = start_hub();
-        let open = || Request::get("/desk/open").body(Body::empty()).unwrap();
 
-        let mut signed_in = false;
-        for _ in 0..100 {
-            let response = tower::ServiceExt::oneshot(hub.public(), open())
-                .await
-                .unwrap();
-            if response.status() == StatusCode::FOUND {
-                signed_in = true;
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        assert!(signed_in, "the desk sign-in answers in five seconds");
+        assert!(
+            desk_signs_in(&hub).await,
+            "the desk sign-in answers in five seconds"
+        );
 
         let (_, health) = get(&hub.private(), "/health").await;
         let desk = &health["features"]["desk"];
         assert_eq!(desk["state"], "running");
         let note = desk["note"].as_str().unwrap();
         assert!(note.contains("no inbox named 'WhatsApp'"), "{note}");
+    });
+}
+
+#[test]
+fn the_desk_starts_when_chatwoot_cannot_list_its_inboxes_and_health_names_the_error() {
+    let chatwoot = FakeChatwoot::with_failing_inbox_list();
+    with_env(&desk_env(&chatwoot), || async {
+        let (hub, _ctx) = start_hub();
+
+        assert!(
+            desk_signs_in(&hub).await,
+            "the desk sign-in answers in five seconds"
+        );
+
+        let (_, health) = get(&hub.private(), "/health").await;
+        let desk = &health["features"]["desk"];
+        assert_eq!(desk["state"], "running");
+        let note = desk["note"].as_str().unwrap();
+        assert!(
+            note.contains("could not list the Chatwoot inboxes"),
+            "{note}"
+        );
     });
 }
 

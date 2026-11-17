@@ -29,12 +29,24 @@ impl FakeChatwoot {
 
     /// The same Chatwoot, with an inbox file that lists `inbox_file`.
     pub fn with_inbox_file(inbox_file: &str) -> Self {
+        Self::new(
+            inbox_file,
+            ResponseTemplate::new(200).set_body_raw(INBOXES, "application/json"),
+        )
+    }
+
+    /// A Chatwoot whose inbox list fails, with the usual inbox file.
+    pub fn with_failing_inbox_list() -> Self {
+        Self::new(INBOX_FILE, ResponseTemplate::new(403))
+    }
+
+    fn new(inbox_file: &str, inbox_list: ResponseTemplate) -> Self {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let server = runtime.block_on(async {
             let server = MockServer::start().await;
             Mock::given(method("GET"))
                 .and(path("/api/v1/accounts/1/inboxes"))
-                .respond_with(ResponseTemplate::new(200).set_body_raw(INBOXES, "application/json"))
+                .respond_with(inbox_list)
                 .mount(&server)
                 .await;
             server

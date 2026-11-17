@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use chatwoot::ChatwootClient;
 use goto::GoToClient;
-use hub_host::{ChatRule, HostContext, Mount, StartError};
+use hub_host::{ChatRule, FeatureNote, HostContext, Mount, StartError};
 use inbox_file::InboxFile;
 use open_webui::OpenWebUiClient;
 use secrecy::{ExposeSecret, SecretString};
@@ -106,7 +106,7 @@ impl PhoneFeature {
                 prefix: TITLE_PREFIX,
                 idle: Duration::from_secs(phone.call_chat_idle_minutes * 60),
             }],
-            note: Some(fallbacks),
+            note: FeatureNote::new(Some(fallbacks)),
             ..Mount::default()
         })
     }
