@@ -17,7 +17,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md).
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
-files-only images `hub-desk` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
+files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
 `hub_erp` Frappe app for its ERPNext image), `hub-terminal`, `hub-ms365-mail` and `hub-postgres`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
@@ -40,18 +40,18 @@ and ERPNext image builds then copy the Hub files from the checkout, with no pack
 ### From the private feeds
 
 The images live on GHCR under the `lateef-khan` account. Reading them needs a classic personal access
-token with `read:packages`. One such token reads every Hub Core artifact: the `hub-desk` and `hub-erp`
-files images (see [The Desk image](#the-desk-image) and [The ERP app](#the-erp-app)).
+token with `read:packages`. One such token reads every Hub Core artifact: the `hub-chatwoot` and `hub-erp`
+files images (see [The Chatwoot image](#the-chatwoot-image) and [The ERP app](#the-erp-app)).
 A consuming repository can keep it as a secret, so nobody has to grant that repository access to each
 package by hand. (A workflow's built-in `GITHUB_TOKEN` also works, but only after the owner gives the
 repository access to each package.) Keep the token in an environment variable, never in the file.
 
-## The Desk image
+## The Chatwoot image
 
 Hub Core talks to the company's own Chatwoot. The company builds that image from stock Chatwoot and
-copies the Hub files into it from `ghcr.io/lateef-khan/hub-desk:<version>`, a files-only image (no
+copies the Hub files into it from `ghcr.io/lateef-khan/hub-chatwoot:<version>`, a files-only image (no
 Chatwoot inside) that each release pushes. The same `read:packages` token logs in to it. See
-[desk-image/README.md](desk-image/README.md); the contact guard is required.
+[chatwoot-image/README.md](chatwoot-image/README.md); the contact guard is required.
 
 ## The ERP app
 

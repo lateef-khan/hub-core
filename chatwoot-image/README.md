@@ -1,9 +1,9 @@
-# Desk image files
+# Chatwoot image files
 
 Hub Core talks to a company's own Chatwoot (the Desk). The company builds that Chatwoot image
 itself, from the stock `chatwoot/chatwoot:<tag>-ce` image. Hub Core does not build or run
 the image. It ships the files for it as a small files-only image on GitHub's image registry (GHCR),
-`ghcr.io/lateef-khan/hub-desk:<version>`, one tag for each release. The company's Dockerfile copies
+`ghcr.io/lateef-khan/hub-chatwoot:<version>`, one tag for each release. The company's Dockerfile copies
 the files out of it at build time. No copy of these files lives in the company's repository.
 `Dockerfile.example` is the model.
 
@@ -15,7 +15,7 @@ the files out of it at build time. No copy of these files lives in the company's
 
 ## The files image
 
-`<version>` is the release tag without the leading `v`: tag `v0.3.0` makes `hub-desk:0.3.0`. The
+`<version>` is the release tag without the leading `v`: tag `v0.3.0` makes `hub-chatwoot:0.3.0`. The
 image is `FROM scratch`. It holds these three files and nothing else: no Chatwoot, no operating
 system, nothing to run. It is not a base image. The company's Chatwoot still starts from stock
 Chatwoot, and the build copies these files in. The layout is fixed:
@@ -27,8 +27,8 @@ Chatwoot, and the build copies these files in. The layout is fixed:
 ```
 
 A later release may add files. The three above keep their paths, so a Dockerfile that copies them by
-name keeps working. `desk-image/Dockerfile` builds it; the release workflow pushes it and CI builds
-it on every pull request that changes `desk-image/`.
+name keeps working. `chatwoot-image/Dockerfile` builds it; the release workflow pushes it and CI builds
+it on every pull request that changes `chatwoot-image/`.
 
 ## Pulling it
 
@@ -51,12 +51,12 @@ The image's history holds only the paths and the version, never the token.
 ## Local development
 
 To try a change to these files before there is a release, build from a checkout of Hub Core at
-`../hub-core`. The example reads its `desk-image` folder as a second build context instead of
+`../hub-core`. The example reads its `chatwoot-image` folder as a second build context instead of
 pulling the image, and needs no login:
 
 ```sh
 if [ -n "${HUB_CORE_LOCAL:-}" ]; then
-  set -- --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core/desk-image
+  set -- --build-arg HUB_CHATWOOT_SOURCE=local --build-context hub-core=../hub-core/chatwoot-image
 else
   set -- --build-arg HUB_CORE_VERSION=0.6.1
 fi
@@ -64,7 +64,7 @@ docker build "$@" --build-context brand=./brand .
 ```
 
 Run it with `HUB_CORE_LOCAL=1` for the checkout. In Docker Compose, give the `build` section
-`additional_contexts: { hub-core: ../hub-core/desk-image }` and `args: { HUB_DESK_SOURCE: local }` in
+`additional_contexts: { hub-core: ../hub-core/chatwoot-image }` and `args: { HUB_CHATWOOT_SOURCE: local }` in
 an override file that only local development uses, because Compose fails on a context path that does
 not exist.
 
@@ -87,7 +87,7 @@ The home-screen and tile icons (`apple-icon-*`, `ms-icon-*`, the other `android-
 Chatwoot's, to match the Chatwoot name in its `manifest.json`. A missing `BRAND_LOGO_FILE`, or a
 logo that is not in `logos/`, stops the script with a message, so the build fails.
 
-CI builds `Dockerfile.example` against the test logo in `desk-image/test/brand/` and checks the
+CI builds `Dockerfile.example` against the test logo in `chatwoot-image/test/brand/` and checks the
 result.
 
 ## The contact guard (required)
@@ -120,39 +120,42 @@ routes, for example `https://chat.example.com`). That route makes the Person's D
 visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's web container does not start. Also set Chatwoot's own
 `LOGOUT_REDIRECT_LINK` to the same address as `HUB_LOGIN_URL`.
 
-## What the company creates in its Chatwoot
+## What the company sets up in its Chatwoot
 
-Hub Core finds these through the API. It does not create them.
+Hub Core does not make inboxes, agent bots or teams. The company sets up its Chatwoot the way it
+wants. A Hub feature needs something in Chatwoot only when that feature is on. Each feature's
+settings are on its own page in [rust/docs/](../rust/README.md#pages).
 
-- **Two API inboxes: Chat and Phone.** Hub Core posts into them. Keep each one's webhook URL
-  empty and its out-of-office message empty. The Hub is told the Chat inbox's public identifier and
-  numeric id (`Desk:InboxIdentifier`, `Desk:InboxId`) and the Phone inbox's numeric id
-  (`Desk:PhoneInboxId`) in the Hub's own settings; they are not Chatwoot SDK options. Turn off
-  auto-assignment on both, so a handed-off conversation stays unassigned for any member to take.
-- **An agent bot**, connected to both inboxes, with no outgoing URL. A new conversation then starts
-  `pending`, which is the AI's. Its access token is the `ApiAccessToken` of one Chatwoot client
-  identity.
-- Staff who should get a ring mention, or the conversation of a call they answer, must be
-  administrators or members of the Phone inbox; staff who should take a chat must be members of the
-  Chat inbox. The Hub adds the Desk users it makes to both, and at every start it adds each Desk user a
-  Person holds through a ready Desk link to both, so staff linked before there were two inboxes join
-  the Chat inbox too. Administrators and staff no Person holds are left alone: add them by hand.
-- No label and no custom attribute are needed. A team whose name is a phone department's key (for
-  example `sales`) is set on a conversation the AI transfers to that department's extension; turn off the team's
-  auto-assignment too.
+- **Web chat** ([`webchat`](../rust/docs/webchat.md)) answers one inbox, whose id is
+  `OPENWEBUI_WEBCHAT_WEBSITE_INBOX`. Connect an agent bot to that inbox, and set the bot's outgoing
+  URL to the program's `POST /webchat/chatwoot` route on the private port. With a bot in the inbox,
+  Chatwoot starts each new conversation `pending`. Web chat answers only a `pending` conversation in
+  its inbox, so a conversation a person took over is left to them.
+- **Phone** ([`phone`](../rust/docs/phone.md)) writes each call into one inbox,
+  `chatwoot.phone_inbox` in the company's `voice/phone.yaml`. It finds or makes the caller's contact
+  and conversation there.
+- **Call log** ([`calls`](../rust/docs/calls.md)) copies ended calls into one inbox,
+  `OPENWEBUI_CALLS_PHONE_INBOX_ID`. It can be the phone's inbox.
+- **Staff sign-in** ([`desk`](../rust/docs/desk.md)) puts each person it links into the
+  inboxes `OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Both are optional; a blank
+  one is skipped. Add other staff to inboxes by hand.
+
+The kind and number of inboxes, auto-assignment, and who is in each inbox are the company's choice.
+Chatwoot shows a member of staff who is not an administrator only the conversations of the inboxes
+they are in. Teams and contact custom attributes are optional too: a transfer sets a team only when
+Chatwoot has one of that name or id, and web chat saves only the contact fields Chatwoot defines.
+
+The ops kit's `just chatwoot setup` makes one such setup: a Phone API inbox, a Web chat Website
+inbox (Chatwoot's stock widget), and one agent bot connected to both, with auto-assignment off.
 
 ## How the Hub reaches Chatwoot
 
-`Chatwoot:BaseUrl` and `Chatwoot:AccountId` are shared. Each Chatwoot identity is one keyed client
-(`AddChatwootClient(serviceKey, ...)`) whose token lives in its own section and nowhere else; a token
-in the shared `Chatwoot` section belongs to no identity.
+Every feature that talks to Chatwoot reads `CHATWOOT_URL` and `CHATWOOT_ACCOUNT_ID`, and two of the
+three tokens below. A feature whose token is not set stays off, and the log and `/health` name the
+setting; the other features still start.
 
-| Identity | Setting | What the Hub does as it |
-|---|---|---|
-| Agent bot | `Chatwoot:Bot:ApiAccessToken` | posts the Agent's lines and notes, hands a chat to staff |
-| Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Desk linking) |
-| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links and, to turn on their handoff alerts, their access tokens (Desk linking) |
-
-The `PlatformToken` is set per identity section, like the other tokens: only `Chatwoot:Platform`
-holds it, and that identity needs no `ApiAccessToken`. A missing token stops the Hub at startup with
-a message naming its setting, such as `Chatwoot:Platform:PlatformToken is required.`
+| Setting | Whose token | What the Hub does with it | Features |
+|---|---|---|---|
+| `CHATWOOT_ADMIN_TOKEN` | An administrator's access token | Reads conversations, contacts and teams; makes a caller's contact and conversation; saves contact fields; finds the member of staff behind a phone line; lists the account's members and puts users in inboxes | `webchat`, `phone`, `calls`, `desk` |
+| `CHATWOOT_BOT_TOKEN` | The agent bot's access token | Posts the answers, a call's lines and the notes; sets the team; opens a conversation or gives it to a member of staff. Chatwoot shows the bot as the sender | `webchat`, `phone`, `calls` |
+| `CHATWOOT_PLATFORM_TOKEN` | A Platform App's token | Makes Chatwoot users, puts them in the account, marks them linked, and asks for their sign-in links and, to turn on their hand-off alerts, their access tokens | `desk` |

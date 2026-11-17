@@ -196,7 +196,7 @@ Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which r
 
 It logs in twice, one after the other, because Docker keeps one login per host. First
 `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`, the company's read-only key to Hub Core's
-packages, pull Hub Core's `hub-desk` and `hub-erp` images at the pin (and `hub-postgres` for a
+packages, pull Hub Core's `hub-chatwoot` and `hub-erp` images at the pin (and `hub-postgres` for a
 company Postgres layer). Then `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN` (a token that writes and deletes the company's packages) build on those local
 copies, push, and clean up. The keys come from the environment: `deploy.yml` takes the Hub Core key
@@ -275,7 +275,7 @@ host, `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. T
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, and both hosts can be `ghcr.io`, so each
 command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, and
-the builds' `hub-desk` and `hub-erp`) uses Hub Core's host (`--hub-core-only`), and whatever pulls or
+the builds' `hub-chatwoot` and `hub-erp`) uses Hub Core's host (`--hub-core-only`), and whatever pulls or
 pushes the company's images uses the company's host (`--company-only`). A key missing from
 `secrets/<env>.env` is read from the environment, which is how CI passes them.
 

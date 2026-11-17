@@ -22,7 +22,7 @@ jobs:
   changes:
     runs-on: [self-hosted, hubcore-lab]
     outputs:
-      desk-image: ${{ steps.areas.outputs.desk-image }}
+      chatwoot-image: ${{ steps.areas.outputs.chatwoot-image }}
       erp-app: ${{ steps.areas.outputs.erp-app }}
       rust: ${{ steps.areas.outputs.rust }}
       agents-image: ${{ steps.areas.outputs.agents-image }}
@@ -32,7 +32,7 @@ jobs:
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the desk-image job).
+      # Shared runner: tool state stays in the job temp folder (see the chatwoot-image job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -54,7 +54,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           declare -A patterns=(
-            [desk-image]='^desk-image/'
+            [chatwoot-image]='^chatwoot-image/'
             [erp-app]='^erp-app/'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
@@ -77,9 +77,9 @@ jobs:
           done
           cat "$GITHUB_OUTPUT"
 
-  desk-image:
+  chatwoot-image:
     needs: changes
-    if: needs.changes.outputs.desk-image == 'true'
+    if: needs.changes.outputs.chatwoot-image == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -95,15 +95,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Shellcheck
-        run: shellcheck desk-image/bin/brand-icons
+        run: shellcheck chatwoot-image/bin/brand-icons
 
-      # The release job pushes this image. Its files and their paths are the contract in desk-image/README.md.
+      # The release job pushes this image. Its files and their paths are the contract in chatwoot-image/README.md.
       - name: Build the files image
-        run: docker build -f desk-image/Dockerfile -t ghcr.io/lateef-khan/hub-desk:ci desk-image
+        run: docker build -f chatwoot-image/Dockerfile -t ghcr.io/lateef-khan/hub-chatwoot:ci chatwoot-image
 
       - name: The files image holds the three files
         run: |
-          docker build -f desk-image/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" desk-image
+          docker build -f chatwoot-image/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" chatwoot-image
           (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
             | diff - <(printf '%s\n' ./bin/brand-icons ./initializers/hub_glue.rb ./initializers/hub_public_contact_guard.rb)
           test -x "$RUNNER_TEMP/files/bin/brand-icons"
@@ -113,22 +113,22 @@ jobs:
       # from the image built above (the tag stands in for ghcr.io), then again from a checkout.
       - name: Build the example image from the files image
         run: >
-          docker build -f desk-image/Dockerfile.example -t hub-desk-example
+          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example
           --build-arg HUB_CORE_VERSION=ci
-          --build-context brand=desk-image/test/brand
-          desk-image
+          --build-context brand=chatwoot-image/test/brand
+          chatwoot-image
 
       - name: Build the example image from a checkout
         run: >
-          docker build -f desk-image/Dockerfile.example -t hub-desk-example-local
-          --build-arg HUB_DESK_SOURCE=local
-          --build-context hub-core=desk-image
-          --build-context brand=desk-image/test/brand
-          desk-image
+          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example-local
+          --build-arg HUB_CHATWOOT_SOURCE=local
+          --build-context hub-core=chatwoot-image
+          --build-context brand=chatwoot-image/test/brand
+          chatwoot-image
 
       - name: The images have the Hub files and the tab icons
         run: |
-          for image in hub-desk-example hub-desk-example-local; do
+          for image in hub-chatwoot-example hub-chatwoot-example-local; do
             docker run --rm --entrypoint sh "$image" -c '
               set -eu
               test -f /app/config/initializers/hub_public_contact_guard.rb
@@ -145,7 +145,7 @@ jobs:
       # The runner is shared: remove the images this job built, and nothing else.
       - name: Remove this job's images
         if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-desk:ci hub-desk-example hub-desk-example-local || true
+        run: docker rmi -f ghcr.io/lateef-khan/hub-chatwoot:ci hub-chatwoot-example hub-chatwoot-example-local || true
 
   erp-app:
     needs: changes

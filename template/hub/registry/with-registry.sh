@@ -4,7 +4,7 @@
 #
 #   - --hub-core-only: Hub Core's, ghcr.io, with HUB_CORE_PACKAGES_USER and HUB_CORE_PACKAGES_TOKEN,
 #     the company's one read-only key to Hub Core's packages. The Chatwoot and ERPNext image builds
-#     copy Hub Core's files from the files-only images ghcr.io/lateef-khan/hub-desk and hub-erp at
+#     copy Hub Core's files from the files-only images ghcr.io/lateef-khan/hub-chatwoot and hub-erp at
 #     HUB_CORE_VERSION, `just open-webui prod-up` and `prod-update` pull the private hub-agents
 #     image, and `just postgres` pulls hub-postgres. With HUB_CORE_LOCAL=1 the builds read the Hub
 #     Core checkout instead, so there is no login.

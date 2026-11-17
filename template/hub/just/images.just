@@ -32,14 +32,14 @@ images-release version:
         exit 1
     fi
 
-    # The Hub Core images the builds start from: hub-desk for Chatwoot, hub-erp for ERPNext, and
+    # The Hub Core images the builds start from: hub-chatwoot for Chatwoot, hub-erp for ERPNext, and
     # hub-postgres for the company's Postgres layer.
     hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
     image_apps="$(just _image-apps)"
     hub_core_images=()
     for app in $image_apps; do
         case "$app" in
-            chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-desk:$hub_core_version") ;;
+            chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-chatwoot:$hub_core_version") ;;
             erpnext) hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version") ;;
             postgres) hub_core_images+=("ghcr.io/lateef-khan/hub-postgres:$hub_core_version") ;;
         esac
