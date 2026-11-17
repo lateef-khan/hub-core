@@ -145,8 +145,9 @@ Chatwoot shows a member of staff who is not an administrator only the conversati
 they are in. Teams and contact custom attributes are optional too: a transfer sets a team only when
 Chatwoot has one of that name or id, and web chat saves only the contact fields Chatwoot defines.
 
-The ops kit's `just chatwoot setup` makes one such setup: a Phone API inbox, a Web chat Website
-inbox (Chatwoot's stock widget), and one agent bot connected to both, with auto-assignment off.
+The ops kit's `just chatwoot setup` makes no inbox. The company makes its own inboxes and sets
+`OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Setup makes the agent bot for the
+features that are on and connects it to those inboxes.
 
 ## How the Hub reaches Chatwoot
 
