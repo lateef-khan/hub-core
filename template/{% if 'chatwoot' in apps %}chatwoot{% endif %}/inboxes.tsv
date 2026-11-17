@@ -16,7 +16,9 @@
 #   chat <model>  the AI answers here with that Open WebUI model (from agents.yaml), until it hands
 #                 the conversation to staff. Any channel works.
 # New staff who sign in are put in every inbox listed here. After a change, run `just chatwoot setup`,
-# then `just open-webui up`. For example:
+# then restart the hub program so it reads this file again (`just open-webui up` does not):
+# `docker restart <STACK_NAME>-open-webui-hub-agents-1`, or on a server
+# `docker restart <STACK_NAME>-open-webui-prod-hub-agents-1`. For example:
 # Phone	api	phone
 # Website	website	chat guest	https://www.example.com
 # WhatsApp	existing	chat guest

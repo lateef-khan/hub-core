@@ -164,12 +164,12 @@ ensure_inbox() {
         api)
             if [ -z "$id" ]; then
                 id="$(call POST /inboxes "$(jq -n --arg name "$name" \
-                    '{name: $name, channel: {type: "api", webhook_url: ""}}')" | jq '.id')"
+                    '{name: $name, channel: {type: "api", webhook_url: ""}}')" | jq -e '.id | numbers')" || exit 1
                 echo "Made the API inbox '$name' (id $id)." >&2
             else
                 echo "Found the API inbox '$name' (id $id)." >&2
             fi
-            call PATCH "/inboxes/$id" '{"enable_auto_assignment": false}' >/dev/null
+            call PATCH "/inboxes/$id" '{"enable_auto_assignment": false}' >/dev/null || exit 1
             echo "Turned auto-assignment off on '$name'." >&2
             ;;
         website)
@@ -178,13 +178,13 @@ ensure_inbox() {
                 '{website_url: $url} + (if $color == "" then {} else {widget_color: $color} end)')"
             if [ -z "$id" ]; then
                 id="$(call POST /inboxes "$(jq -n --arg name "$name" --argjson fields "$fields" \
-                    '{name: $name, channel: ({type: "web_widget"} + $fields)}')" | jq '.id')"
+                    '{name: $name, channel: ({type: "web_widget"} + $fields)}')" | jq -e '.id | numbers')" || exit 1
                 echo "Made the Website inbox '$name' (id $id)." >&2
             else
                 echo "Found the Website inbox '$name' (id $id)." >&2
             fi
             call PATCH "/inboxes/$id" "$(jq -n --argjson fields "$fields" \
-                '{out_of_office_message: "", enable_auto_assignment: false, channel: $fields}')" >/dev/null
+                '{out_of_office_message: "", enable_auto_assignment: false, channel: $fields}')" >/dev/null || exit 1
             echo "Set the site and colour of '$name' and turned its auto-assignment off." >&2
             ;;
     esac
@@ -274,7 +274,7 @@ if [ "$uses_phone_inbox" = true ] || [ -n "$chat_url" ]; then
         # The bot stays connected to the inboxes, so a new conversation starts pending, the AI's, and
         # a resolved one comes back pending when the visitor writes again.
         bot_id="$(call POST /agent_bots "$(jq -n --arg name "$bot_name" \
-            '{name: $name, description: "Posts the \($name) answers into the Hub inboxes."}')" | jq '.id')"
+            '{name: $name, description: "Posts the \($name) answers into the Hub inboxes."}')" | jq -e '.id | numbers')"
         echo "Made the agent bot '$bot_name' (id $bot_id)." >&2
     else
         echo "Found the agent bot '$bot_name' (id $bot_id)." >&2
@@ -353,7 +353,7 @@ while IFS=$'\t' read -r team_name team_description; do
         echo "Found the team '$team_name'." >&2
     else
         team_id="$(call POST /teams "$(jq -n --arg name "$team_name" --arg description "$team_description" \
-            '{name: $name, description: $description, allow_auto_assign: false}')" | jq '.id')"
+            '{name: $name, description: $description, allow_auto_assign: false}')" | jq -e '.id | numbers')"
         echo "Made the team '$team_name'." >&2
     fi
     call PATCH "/teams/$team_id" '{"allow_auto_assign": false}' >/dev/null

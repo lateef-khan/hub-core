@@ -300,7 +300,8 @@ hub/secrets/set.sh dev CHATWOOT_URL https://desk.example.test
 step "just chatwoot setup makes the company's inboxes, and the bot only for a turned-on feature"
 # A fake Chatwoot: curl writes each call (method, path, body) to a log and answers as Chatwoot's
 # account API does. Its inboxes are FAKE_CHATWOOT_INBOXES (Chatwoot's inbox list); an inbox it makes
-# is 30, 31, ...; every inbox has the member 4; there is no bot yet, and the bot it makes is 5. The
+# is 30, 31, ...; every inbox has the member 4; there is no bot yet, and the bot it makes is 5. It
+# refuses the call FAKE_CHATWOOT_REFUSE ("<method> <path>") as curl --fail-with-body does. The
 # compose command stands in for the Rails runner that prints the Platform App's token.
 chatwoot_bin="$work/chatwoot-bin"
 mkdir -p "$chatwoot_bin"
@@ -318,6 +319,10 @@ done
 path="${1#"$FAKE_CHATWOOT_URL/api/v1/accounts/1"}"
 made="$(grep -c '^POST /inboxes ' "$FAKE_CHATWOOT_LOG" || true)"
 printf '%s %s %s\n' "$method" "$path" "$(printf '%s' "$body" | jq -c . 2>/dev/null)" >> "$FAKE_CHATWOOT_LOG"
+if [ "$method $path" = "${FAKE_CHATWOOT_REFUSE:-}" ]; then
+    printf '{"message":"refused"}'
+    exit 22
+fi
 answer='{}'
 case "$method $path" in
     "GET /agent_bots"|"GET /teams") answer='[]' ;;
@@ -391,6 +396,11 @@ run_setup "" "" "" "$(printf '%s\n' "# inboxes" "Website	website	chat	https://ww
 grep -q 'line 2 of chatwoot/inboxes.tsv' "$work/chatwoot.out" \
     || fail "setup did not name the line with no model: $(cat "$work/chatwoot.out")"
 grep -q -E '^(POST|PATCH)' "$chatwoot_log" && fail "setup changed Chatwoot before it read the whole inbox file: $(cat "$chatwoot_log")"
+# Chatwoot refusing to make an inbox stops setup there, with an error.
+FAKE_CHATWOOT_REFUSE="POST /inboxes" run_setup "" "" "" "$company_inboxes" \
+    && fail "setup went on after Chatwoot refused to make an inbox: $(cat "$chatwoot_log")"
+[ "$(tail -n 1 "$chatwoot_log" | cut -d' ' -f1-2)" = "POST /inboxes" ] \
+    || fail "setup called Chatwoot after it refused to make an inbox: $(cat "$chatwoot_log")"
 # widget-snippet takes the token of the one Website inbox of the file, found in Chatwoot by name.
 printf '%s\n' "$company_inboxes" > chatwoot/inboxes.tsv
 snippet="$(PATH="$chatwoot_bin:$PATH" FAKE_CHATWOOT_URL=https://desk.example.test FAKE_CHATWOOT_LOG="$chatwoot_log" \

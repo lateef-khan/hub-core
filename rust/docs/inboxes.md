@@ -62,7 +62,10 @@ Each feature reads the file when it starts and asks Chatwoot for its inboxes by 
 
 The program looks the names up when it starts, not setup: so the file is the only place the company
 writes an inbox, and nothing setup writes can go stale when the file or Chatwoot changes. After a change to
-the file, run `just chatwoot setup`, then `just open-webui up` (or restart `hub-agents`).
+the file, run `just chatwoot setup`, then restart the program so it reads the file again:
+`docker restart <STACK_NAME>-open-webui-hub-agents-1` (on a server,
+`docker restart <STACK_NAME>-open-webui-prod-hub-agents-1`). `just open-webui up` is not enough: it starts a
+container again only when its settings changed, and the file is not one of them.
 
 A feature runs with the listed inboxes Chatwoot has. One that Chatwoot does not have yet is named in the
 log and in `/health`, and is used from the next start. When Chatwoot has none of a feature's inboxes, or
