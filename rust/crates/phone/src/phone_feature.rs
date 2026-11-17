@@ -4,6 +4,7 @@ use std::time::Duration;
 use chatwoot::ChatwootClient;
 use goto::GoToClient;
 use hub_host::{ChatRule, HostContext, Mount, StartError};
+use inbox_file::InboxFile;
 use open_webui::OpenWebUiClient;
 use secrecy::{ExposeSecret, SecretString};
 
@@ -37,6 +38,7 @@ impl PhoneFeature {
         let settings = Settings::load()?;
         let chatwoot = ChatwootSettings::load()?;
         let phone = PhoneFile::read(&settings.file).map_err(StartError::failed)?;
+        let inboxes = InboxFile::load()?;
 
         // GoTo's keys are needed only when the program itself transfers the calls.
         let phone_system: Option<Arc<dyn PhoneSystem>> = match phone.transfer.mode {
@@ -71,8 +73,8 @@ impl PhoneFeature {
                 None,
             )
         };
-        let handoff_note =
-            handoff_note::router(client(&chatwoot.admin_token), phone.chatwoot.phone_inbox);
+        let phone_inbox = inboxes.phone_inbox(&client(&chatwoot.admin_token)).await?;
+        let handoff_note = handoff_note::router(client(&chatwoot.admin_token), phone_inbox);
         let app = App::new(
             assistant,
             voice,
@@ -81,6 +83,7 @@ impl PhoneFeature {
             AppOptions {
                 bot: client(&chatwoot.bot_token),
                 phone: phone.clone(),
+                phone_inbox,
                 instructions: std::fs::read_to_string(&settings.instructions_file)
                     .map_err(StartError::failed)?,
                 greeting: std::fs::read_to_string(&settings.greeting_file)

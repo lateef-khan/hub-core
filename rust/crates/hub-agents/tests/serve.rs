@@ -11,7 +11,7 @@ use hub_agents::serve::Serve;
 use hub_agents::settings::HubSettings;
 use hub_host::HostContext;
 use serde_json::json;
-use support::{get, once_started, with_env};
+use support::{FakeChatwoot, get, once_started, with_env};
 use tokio::net::TcpListener;
 
 async fn listener() -> (TcpListener, u16) {
@@ -63,7 +63,7 @@ fn health_lists_features_with_no_settings_as_off() {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["status"], "degraded");
-        let reasons: Vec<_> = ["webchat", "phone", "kb", "calls", "desk"]
+        let reasons: Vec<_> = ["chat", "phone", "kb", "calls", "desk"]
             .map(|feature| {
                 let feature = &body["features"][feature];
                 assert_eq!(feature["state"], "off");
@@ -76,7 +76,7 @@ fn health_lists_features_with_no_settings_as_off() {
                 "OPENWEBUI_HUB_URL is not set",
                 "OPENWEBUI_HUB_URL is not set",
                 "OPENWEBUI_KB_CONFIG is not set",
-                "OPENWEBUI_CALLS_PHONE_INBOX_ID is not set",
+                "CHATWOOT_URL is not set",
                 "OPENWEBUI_DESK_ERP_URL is not set",
             ]
         );
@@ -191,7 +191,7 @@ fn a_feature_with_missing_settings_is_off_and_the_others_answer() {
     });
 }
 
-const DESK_ENV: [(&str, &str); 11] = [
+const DESK_ENV: [(&str, &str); 8] = [
     ("OPENWEBUI_DESK_ERP_URL", "https://erp.example.test"),
     ("OPENWEBUI_DESK_CLIENT_ID", "desk"),
     ("OPENWEBUI_DESK_CLIENT_SECRET", "s3cret"),
@@ -199,15 +199,20 @@ const DESK_ENV: [(&str, &str); 11] = [
     ("OPENWEBUI_DESK_PUBLIC_URL", "https://desk.example.test"),
     ("OPENWEBUI_DESK_ERP_API_KEY", "key"),
     ("OPENWEBUI_DESK_ERP_API_SECRET", "secret"),
-    ("CHATWOOT_URL", "http://chatwoot.invalid"),
-    ("CHATWOOT_ACCOUNT_ID", "1"),
-    ("CHATWOOT_ADMIN_TOKEN", "admin"),
     ("CHATWOOT_PLATFORM_TOKEN", "platform"),
 ];
 
+/// The desk's settings, and a Chatwoot that has the inboxes of the inbox file.
+fn desk_env(chatwoot: &FakeChatwoot) -> Vec<(&str, &str)> {
+    let mut vars = chatwoot.env();
+    vars.extend(DESK_ENV);
+    vars
+}
+
 #[test]
 fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not() {
-    with_env(&DESK_ENV, || async {
+    let chatwoot = FakeChatwoot::start();
+    with_env(&desk_env(&chatwoot), || async {
         let (hub, _ctx) = start_hub();
         let open = || Request::get("/desk/open").body(Body::empty()).unwrap();
 
@@ -237,13 +242,8 @@ fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not()
     });
 }
 
-const CALLS_ENV: [(&str, &str); 10] = [
-    ("OPENWEBUI_CALLS_PHONE_INBOX_ID", "2"),
+const CALLS_ENV: [(&str, &str); 5] = [
     ("OPENWEBUI_CALLS_WEBHOOK_SECRET", "a-long-secret"),
-    ("CHATWOOT_URL", "http://chatwoot.invalid"),
-    ("CHATWOOT_ACCOUNT_ID", "1"),
-    ("CHATWOOT_ADMIN_TOKEN", "admin"),
-    ("CHATWOOT_BOT_TOKEN", "bot"),
     ("GOTO_CLIENT_ID", "id"),
     ("GOTO_CLIENT_SECRET", "secret"),
     ("GOTO_PERSONAL_ACCESS_TOKEN", "pat"),
@@ -258,7 +258,10 @@ fn goto_check(secret: &str) -> Request<Body> {
 
 #[test]
 fn the_public_port_serves_the_goto_webhook_and_the_private_port_does_not() {
-    with_env(&CALLS_ENV, || async {
+    let chatwoot = FakeChatwoot::start();
+    let mut vars = chatwoot.env();
+    vars.extend(CALLS_ENV);
+    with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
 
         let mut right = StatusCode::NOT_FOUND;
@@ -288,18 +291,9 @@ fn hub_account(url: &str) -> Vec<(&str, &str)> {
     ]
 }
 
-const WEBCHAT_ENV: [(&str, &str); 6] = [
-    ("OPENWEBUI_WEBCHAT_MODEL", "guest"),
-    ("OPENWEBUI_WEBCHAT_WEBSITE_INBOX", "5"),
-    ("CHATWOOT_URL", "http://chatwoot.invalid"),
-    ("CHATWOOT_ACCOUNT_ID", "1"),
-    ("CHATWOOT_ADMIN_TOKEN", "admin"),
-    ("CHATWOOT_BOT_TOKEN", "bot"),
-];
-
 fn bot_event() -> Request<Body> {
-    // An event of an inbox that is not the Web chat: webchat takes it in and answers 200.
-    Request::post("/webchat/chatwoot")
+    // An event of an inbox that is not a chat: the chat feature takes it in and answers 200.
+    Request::post("/chat/chatwoot")
         .header("content-type", "application/json")
         .body(Body::from(
             json!({ "event": "message_created", "inbox": { "id": 9 } }).to_string(),
@@ -308,10 +302,11 @@ fn bot_event() -> Request<Body> {
 }
 
 #[test]
-fn the_private_port_serves_the_webchat_route_and_the_public_port_does_not() {
+fn the_private_port_serves_the_chat_route_and_the_public_port_does_not() {
     let (_open_webui, url) = support::open_webui();
+    let chatwoot = FakeChatwoot::start();
     let mut vars = hub_account(&url);
-    vars.extend(WEBCHAT_ENV);
+    vars.extend(chatwoot.env());
     with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
 
@@ -324,26 +319,28 @@ fn the_private_port_serves_the_webchat_route_and_the_public_port_does_not() {
 }
 
 #[test]
-fn without_the_hub_account_webchat_is_off_and_names_the_variable() {
-    with_env(&WEBCHAT_ENV, || async {
+fn without_the_hub_account_the_chat_is_off_and_names_the_variable() {
+    let chatwoot = FakeChatwoot::start();
+    with_env(&chatwoot.env(), || async {
         let (hub, _ctx) = start_hub();
         tokio::time::sleep(Duration::from_millis(200)).await;
 
         let (_, health) = get(&hub.private(), "/health").await;
 
         assert_eq!(
-            health["features"]["webchat"],
+            health["features"]["chat"],
             json!({ "state": "off", "reason": "OPENWEBUI_HUB_URL is not set" })
         );
     });
 }
 
 #[test]
-fn without_the_hub_password_webchat_is_off_and_names_the_variable() {
+fn without_the_hub_password_the_chat_is_off_and_names_the_variable() {
     let (_open_webui, url) = support::open_webui();
+    let chatwoot = FakeChatwoot::start();
     let mut vars = hub_account(&url);
     vars.retain(|(name, _)| *name != "OPENWEBUI_HUB_PASSWORD");
-    vars.extend(WEBCHAT_ENV);
+    vars.extend(chatwoot.env());
     with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -351,7 +348,7 @@ fn without_the_hub_password_webchat_is_off_and_names_the_variable() {
         let (_, health) = get(&hub.private(), "/health").await;
 
         assert_eq!(
-            health["features"]["webchat"],
+            health["features"]["chat"],
             json!({ "state": "off", "reason": "OPENWEBUI_HUB_PASSWORD is not set" })
         );
     });
@@ -360,20 +357,21 @@ fn without_the_hub_password_webchat_is_off_and_names_the_variable() {
 // Open WebUI takes a connection with any token and sends it nothing, so a wrong password would
 // show only as answers that never come. The feature must not run, and /health must say why.
 #[test]
-fn a_wrong_hub_password_keeps_webchat_from_starting_and_health_names_the_variable() {
+fn a_wrong_hub_password_keeps_the_chat_from_starting_and_health_names_the_variable() {
     let (_open_webui, url) = support::open_webui();
+    let chatwoot = FakeChatwoot::start();
     let mut vars = hub_account(&url);
     vars.retain(|(name, _)| *name != "OPENWEBUI_HUB_PASSWORD");
     vars.push(("OPENWEBUI_HUB_PASSWORD", "not-the-password"));
-    vars.extend(WEBCHAT_ENV);
+    vars.extend(chatwoot.env());
     with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
         tokio::time::sleep(Duration::from_millis(500)).await;
 
         let (_, health) = get(&hub.private(), "/health").await;
 
-        assert_ne!(health["features"]["webchat"]["state"], "running");
-        let reason = health["features"]["webchat"]["reason"].as_str().unwrap();
+        assert_ne!(health["features"]["chat"]["state"], "running");
+        let reason = health["features"]["chat"]["reason"].as_str().unwrap();
         assert!(reason.contains("OPENWEBUI_HUB_PASSWORD"), "{reason}");
     });
 }
@@ -405,16 +403,14 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
         std::fs::write(&path, text).unwrap();
         path.to_str().unwrap().to_owned()
     };
-    let phone = write(
-        "phone.yaml",
-        "chatwoot: { phone_inbox: 2 }\ntransfer: { mode: sip-refer }\n",
-    );
+    let phone = write("phone.yaml", "transfer: { mode: sip-refer }\n");
     let instructions = write("instructions.md", "You answer the phone.");
     let greeting = write("greeting.txt", "Thanks for calling.");
 
     let (_open_webui, url) = support::open_webui();
+    let chatwoot = FakeChatwoot::start();
     let mut vars = hub_account(&url);
-    vars.extend(WEBCHAT_ENV);
+    vars.extend(chatwoot.env());
     vars.extend(PHONE_ENV);
     vars.push(("OPENWEBUI_PHONE_FILE", phone.as_str()));
     vars.push(("OPENWEBUI_PHONE_INSTRUCTIONS_FILE", instructions.as_str()));
@@ -441,7 +437,7 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
         assert_eq!(private_webhook, StatusCode::NOT_FOUND);
 
         // The tools have no password, so the public port must never answer them.
-        for path in ["/phone/tool", "/webchat/tool", "/webchat/chatwoot"] {
+        for path in ["/phone/tool", "/chat/tool", "/chat/chatwoot"] {
             let (status, _) = support::send(&hub.public(), tool_call(path)).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{path} on the public port");
         }
@@ -540,7 +536,8 @@ fn live_work_that_outlasts_the_drain_is_cut() {
 
 #[test]
 fn the_public_port_serves_the_sign_out_page_as_html() {
-    with_env(&DESK_ENV, || async {
+    let chatwoot = FakeChatwoot::start();
+    with_env(&desk_env(&chatwoot), || async {
         let (hub, _ctx) = start_hub();
         let page = || {
             Request::get("/desk/sign-out-chat")

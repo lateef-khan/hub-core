@@ -1,4 +1,4 @@
-//! The one sweep of the chats the features leave in Open WebUI. Web chat and phone ask as the
+//! The one sweep of the chats the features leave in Open WebUI. The chats and phone ask as the
 //! same account, so the titles keep their chats apart: `chatwoot:<conversation>` and
 //! `call:<key>`. Each running feature gives a rule, and the sweep deletes the chats of a rule
 //! that were idle longer than the rule says.

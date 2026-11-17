@@ -56,6 +56,7 @@ impl World {
             AppOptions {
                 bot: chatwoot(),
                 phone,
+                phone_inbox: support::PHONE_INBOX,
                 instructions: String::new(),
                 greeting: String::new(),
                 fallback_number: "+12015550100".into(),

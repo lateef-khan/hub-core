@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
+use inbox_file::InboxFile;
 use open_webui::{OpenWebUiClient, Users};
 use phone::app::{App, AppOptions, new_key};
 use phone::assistant::OpenWebUiAssistant;
@@ -107,6 +108,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             None,
         )
     };
+    // The calls are written in the company's phone inbox, as a real call's are.
+    let phone_inbox = InboxFile::load()?
+        .phone_inbox(&client(&chatwoot.admin_token))
+        .await?;
     let app = App::new(
         assistant,
         Arc::new(OpenAiVoice::new(openai.api_key)),
@@ -115,6 +120,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         AppOptions {
             bot: client(&chatwoot.bot_token),
             phone,
+            phone_inbox,
             instructions,
             greeting: std::fs::read_to_string(&settings.greeting_file)?
                 .trim()

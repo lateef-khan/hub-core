@@ -92,6 +92,7 @@ impl World {
             AppOptions {
                 bot,
                 phone: support::departments("sip-refer"),
+                phone_inbox: support::PHONE_INBOX,
                 instructions: "You answer the phone.".into(),
                 greeting: "Thanks for calling.".into(),
                 fallback_number: "+12015550100".into(),
@@ -511,6 +512,7 @@ async fn goto_mode_needs_a_phone_system() {
                 None,
             ),
             phone: support::departments("goto"),
+            phone_inbox: support::PHONE_INBOX,
             instructions: String::new(),
             greeting: String::new(),
             fallback_number: "+12015550100".into(),

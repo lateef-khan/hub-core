@@ -11,14 +11,11 @@ use hub_settings::SettingsError;
 use super::{GoToSettings, Settings};
 
 #[test]
-fn only_the_required_setting_leaves_the_rest_at_their_defaults() {
-    Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
-
+fn with_nothing_set_every_setting_is_its_default() {
+    Jail::expect_with(|_jail| {
         let settings = Settings::load().unwrap();
         let options = settings.call_log_options();
 
-        assert_eq!(settings.phone_inbox_id, 1);
         assert!(!settings.enabled);
         assert_eq!(options.catch_up_every, Duration::from_secs(600));
         assert_eq!(options.catch_up_window, Duration::from_secs(7200));
@@ -37,24 +34,8 @@ fn only_the_required_setting_leaves_the_rest_at_their_defaults() {
 }
 
 #[test]
-fn a_missing_inbox_stops_the_program_and_names_the_variable() {
-    Jail::expect_with(|_jail| {
-        let error = Settings::load().unwrap_err();
-
-        assert_eq!(
-            error,
-            SettingsError::Missing {
-                name: "OPENWEBUI_CALLS_PHONE_INBOX_ID".into()
-            }
-        );
-        Ok(())
-    });
-}
-
-#[test]
 fn times_waits_and_the_zone_are_read_with_their_units() {
     Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env("OPENWEBUI_CALLS_CATCH_UP_EVERY", "5m");
         jail.set_env("OPENWEBUI_CALLS_CATCH_UP_WINDOW", "90m");
         jail.set_env("OPENWEBUI_CALLS_CATCH_UP_FROM", "2026-09-01T00:00:00Z");
@@ -83,7 +64,6 @@ fn times_waits_and_the_zone_are_read_with_their_units() {
 #[test]
 fn a_blank_value_means_not_set() {
     Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env("OPENWEBUI_CALLS_FALLBACK_TEAM_ID", "");
         jail.set_env("OPENWEBUI_CALLS_CATCH_UP_FROM", "");
         jail.set_env("OPENWEBUI_CALLS_TIME_ZONE", "");
@@ -102,7 +82,6 @@ fn a_blank_value_means_not_set() {
 #[test]
 fn a_time_without_a_unit_is_refused_with_the_variable_named() {
     Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env("OPENWEBUI_CALLS_CATCH_UP_EVERY", "600");
 
         let error = Settings::load().unwrap_err();
@@ -118,7 +97,6 @@ fn a_time_without_a_unit_is_refused_with_the_variable_named() {
 #[test]
 fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
     Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env(
             "OPENWEBUI_CALLS_PUBLIC_URL",
             "https://hub.example.test/calls",
@@ -142,7 +120,6 @@ fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
 #[test]
 fn a_public_address_without_calls_on_the_end_is_refused_with_the_variable_named() {
     Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env("OPENWEBUI_CALLS_PUBLIC_URL", "https://hub.example.test");
 
         let error = Settings::load().unwrap_err();

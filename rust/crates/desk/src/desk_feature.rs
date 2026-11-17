@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use chatwoot::ChatwootClient;
 use hub_host::{HostContext, Job, Mount, StartError};
+use inbox_file::InboxFile;
 
 use crate::members::Members;
 use crate::settings::{ChatwootSettings, Settings};
@@ -17,10 +18,12 @@ pub struct DeskFeature;
 
 impl DeskFeature {
     /// The sign-in routes and the sign-out page are public: staff reach them from their browsers, and
-    /// ERPNext sends them back. The sweep that takes out those who lost access is a job.
+    /// ERPNext sends them back. The sweep that takes out those who lost access is a job. New staff
+    /// are put in every inbox of the company's inbox file that Chatwoot has when it starts.
     pub async fn start(_ctx: &HostContext) -> Result<Mount, StartError> {
         let settings = Settings::load()?;
         let chatwoot_settings = ChatwootSettings::load()?;
+        let inbox_file = InboxFile::load()?;
 
         let chatwoot = ChatwootClient::new(
             chatwoot_settings.url.clone(),
@@ -28,7 +31,8 @@ impl DeskFeature {
             chatwoot_settings.admin_token.clone(),
             Some(chatwoot_settings.platform_token),
         );
-        let members = Members::new(chatwoot.clone(), settings.inbox_ids());
+        let inboxes = inbox_file.look_up(&chatwoot, |_| true).await?;
+        let members = Members::new(chatwoot.clone(), inboxes.ids());
         let alerts = Alerts::new(chatwoot);
 
         let erp = ErpClient::new(
@@ -56,6 +60,7 @@ impl DeskFeature {
                 let sweep = sweep.clone();
                 async move { sweep.run_every(every).await }
             })],
+            note: inboxes.note(),
             ..Mount::default()
         })
     }

@@ -35,6 +35,7 @@ async fn start(assistant: FakeAssistant) -> (Harness, Router) {
         AppOptions {
             bot: chatwoot(),
             phone: support::departments("sip-refer"),
+            phone_inbox: support::PHONE_INBOX,
             instructions: String::new(),
             greeting: String::new(),
             fallback_number: "+12015550100".into(),

@@ -1,7 +1,7 @@
-//! The company's `voice/phone.yaml`: which Chatwoot inboxes the calls use, how a call is put
-//! through to staff and to which extensions, and how long a leftover call chat lives.
+//! The company's `voice/phone.yaml`: how a call is put through to staff and to which extensions,
+//! and how long a leftover call chat lives. The inbox the calls are written in is in the
+//! company's inbox file.
 
-mod chatwoot_inboxes;
 mod extension_pattern;
 mod phone_file_error;
 mod transfer_line;
@@ -14,7 +14,6 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-pub use chatwoot_inboxes::ChatwootInboxes;
 pub use extension_pattern::ExtensionPattern;
 pub use phone_file_error::PhoneFileError;
 pub use transfer_line::TransferLine;
@@ -29,7 +28,6 @@ const FALLBACK_DEPARTMENT: &str = "operator";
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PhoneFile {
-    pub chatwoot: ChatwootInboxes,
     pub transfer: TransferSettings,
     /// Optional names for extensions, `name: extension`. Each is checked against the phone system
     /// at start, and `operator` is where a call goes when the model cannot answer and there is

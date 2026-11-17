@@ -341,6 +341,7 @@ dependencies = [
  "hub-host",
  "hub-settings",
  "humantime",
+ "inbox-file",
  "percent-encoding",
  "phonenumber",
  "secrecy",
@@ -390,6 +391,31 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "chat"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "chatwoot",
+ "figment",
+ "hub-host",
+ "hub-settings",
+ "inbox-file",
+ "open-webui",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "staff-note",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "url",
+ "wiremock",
 ]
 
 [[package]]
@@ -770,6 +796,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hub-host",
  "hub-settings",
+ "inbox-file",
  "oauth2",
  "reqwest",
  "secrecy",
@@ -1217,6 +1244,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "calls",
+ "chat",
  "clap",
  "clock",
  "desk",
@@ -1244,7 +1272,6 @@ dependencies = [
  "tracing",
  "tracing-panic",
  "url",
- "webchat",
  "wiremock",
 ]
 
@@ -1508,6 +1535,18 @@ checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+]
+
+[[package]]
+name = "inbox-file"
+version = "0.0.0"
+dependencies = [
+ "chatwoot",
+ "hub-host",
+ "hub-settings",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -2106,6 +2145,7 @@ dependencies = [
  "goto",
  "hub-host",
  "hub-settings",
+ "inbox-file",
  "open-webui",
  "regex",
  "reqwest",
@@ -3923,30 +3963,6 @@ checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "webchat"
-version = "0.0.0"
-dependencies = [
- "axum",
- "chatwoot",
- "figment",
- "hub-host",
- "hub-settings",
- "open-webui",
- "secrecy",
- "serde",
- "serde_json",
- "serde_with",
- "staff-note",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tower",
- "tracing",
- "url",
- "wiremock",
 ]
 
 [[package]]

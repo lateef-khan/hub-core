@@ -2,7 +2,8 @@
 //!
 //! `OPENWEBUI_CALLS_*` belong to this feature. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
 //! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_BOT_TOKEN`, and `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`,
-//! `GOTO_PERSONAL_ACCESS_TOKEN` and `GOTO_ACCOUNT_KEY`, are shared names.
+//! `GOTO_PERSONAL_ACCESS_TOKEN` and `GOTO_ACCOUNT_KEY`, are shared names, and so is
+//! `OPENWEBUI_HUB_INBOX_FILE`: the calls go to the inbox it says `phone` for.
 
 mod chatwoot_settings;
 mod goto_settings;
@@ -27,8 +28,6 @@ use utils::durations::{duration, durations};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// The Chatwoot inbox that holds the phone calls.
-    pub phone_inbox_id: u64,
     /// The team a ring note mentions when nobody's own line rings and the conversation has no
     /// team.
     #[serde(default, deserialize_with = "blank_as_none")]

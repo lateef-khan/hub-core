@@ -11,6 +11,8 @@ pub struct AppOptions {
     pub bot: ChatwootClient,
     /// The company's `voice/phone.yaml`.
     pub phone: PhoneFile,
+    /// The Chatwoot inbox the calls are written in: the one the inbox file says `phone` for.
+    pub phone_inbox: u64,
     /// What the voice is told to be.
     pub instructions: String,
     /// What the voice says first.

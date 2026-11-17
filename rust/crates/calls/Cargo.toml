@@ -15,6 +15,7 @@ chrono-tz = { workspace = true, features = ["serde"] }
 goto = { path = "../goto" }
 hub-host.workspace = true
 hub-settings.workspace = true
+inbox-file.workspace = true
 humantime = "2"
 percent-encoding = "2"
 phonenumber = "0.3"

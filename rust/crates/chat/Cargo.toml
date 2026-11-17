@@ -1,0 +1,35 @@
+[package]
+name = "chat"
+description = "Chat feature: answers the people who write in the Chatwoot inboxes the company lists, each with its own Open WebUI model, and hands them to staff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+chatwoot.workspace = true
+hub-host.workspace = true
+hub-settings.workspace = true
+inbox-file.workspace = true
+open-webui.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+staff-note.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
+tokio = { workspace = true, features = ["test-util"] }
+tower = { workspace = true, features = ["util"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true

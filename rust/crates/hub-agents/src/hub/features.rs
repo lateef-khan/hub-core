@@ -1,6 +1,7 @@
 //! Where each feature is put in the routes and started.
 
 use calls::CallsFeature;
+use chat::ChatFeature;
 use clock::ClockFeature;
 use desk::DeskFeature;
 use hub_host::{HostContext, StartError};
@@ -8,7 +9,6 @@ use hub_settings::SettingsError;
 use kb::KbFeature;
 use open_webui::OpenWebUiClient;
 use phone::PhoneFeature;
-use webchat::WebchatFeature;
 
 use super::wiring::Wiring;
 
@@ -66,28 +66,28 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     });
 }
 
-/// Web chat: Chatwoot's agent bot and the Open WebUI tool, at `/webchat` on the private port. It
+/// The chats: Chatwoot's agent bot and the Open WebUI tool, at `/chat` on the private port. It
 /// asks Open WebUI as the hub's one account, so it is off without that account's address and
 /// key.
-pub(super) fn webchat(
+pub(super) fn chat(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
 ) {
-    let slot = wiring.private_under("webchat", "/webchat");
+    let slot = wiring.private_under("chat", "/chat");
     let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
-    wiring.host.start("webchat", None, Some(slot), move || {
+    wiring.host.start("chat", None, Some(slot), move || {
         let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
         async move {
             let client = open_webui.map_err(StartError::from)?;
             signed_in(&client).await?;
-            WebchatFeature::start(&ctx, &client).await
+            ChatFeature::start(&ctx, &client).await
         }
     });
 }
 
 /// The phone call: OpenAI's webhook on the public port, and the model's tools on the private port,
-/// both at `/phone`. Like web chat, it asks Open WebUI as the hub's one account.
+/// both at `/phone`. Like the chats, it asks Open WebUI as the hub's one account.
 pub(super) fn phone(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,

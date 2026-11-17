@@ -1,7 +1,8 @@
 //! The program's settings, read from the environment.
 //!
 //! `OPENWEBUI_DESK_*` belong to this feature. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
-//! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_PLATFORM_TOKEN` are shared names.
+//! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_PLATFORM_TOKEN` are shared names, and so is
+//! `OPENWEBUI_HUB_INBOX_FILE`: new staff are put in every inbox it lists.
 
 mod blank_as_none;
 mod chatwoot_settings;
@@ -36,11 +37,6 @@ pub struct Settings {
     /// The key and secret of the ERPNext API user the sweep reads users with.
     pub erp_api_key: String,
     pub erp_api_secret: SecretString,
-    /// The inboxes new staff are put in; one left unset is skipped.
-    #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
-    pub phone_inbox: Option<u64>,
-    #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
-    pub website_inbox: Option<u64>,
     /// Minutes between two sweeps. The first runs at start.
     #[serde(default = "default_sweep_every")]
     pub sweep_every: u64,
@@ -62,14 +58,6 @@ impl Settings {
         }
 
         Ok(settings)
-    }
-
-    /// The inboxes to put new staff in, in a fixed order, those that are set.
-    pub fn inbox_ids(&self) -> Vec<u64> {
-        [self.phone_inbox, self.website_inbox]
-            .into_iter()
-            .flatten()
-            .collect()
     }
 }
 

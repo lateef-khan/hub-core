@@ -2,7 +2,7 @@ use clap::Subcommand;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum Command {
-    /// Run the features: web chat, phone, knowledge search, the call log and staff sign-in.
+    /// Run the features: the chats, phone, knowledge search, the call log and staff sign-in.
     Serve,
     /// Make Open WebUI match the company's agents file, and print the new API keys as KEY=value.
     Setup,

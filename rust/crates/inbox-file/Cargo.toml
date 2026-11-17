@@ -1,0 +1,19 @@
+[package]
+name = "inbox-file"
+description = "The company's Chatwoot inboxes: the file that lists them by name, and their ids looked up in Chatwoot"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chatwoot.workspace = true
+hub-host.workspace = true
+hub-settings.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

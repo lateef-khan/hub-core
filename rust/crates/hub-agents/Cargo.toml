@@ -1,6 +1,6 @@
 [package]
 name = "hub-agents"
-description = "The Hub's one program: serves web chat, phone, knowledge search, the call log and staff sign-in side by side, and sets Open WebUI up"
+description = "The Hub's one program: serves the chats, phone, knowledge search, the call log and staff sign-in side by side, and sets Open WebUI up"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -33,7 +33,7 @@ tower-http = { workspace = true, features = ["catch-panic"] }
 tracing.workspace = true
 tracing-panic = "0.1"
 url.workspace = true
-webchat = { path = "../webchat" }
+chat = { path = "../chat" }
 
 [dev-dependencies]
 rustls-pki-types = { version = "1", features = ["std"] }

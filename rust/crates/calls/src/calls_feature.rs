@@ -3,6 +3,7 @@ use std::sync::Arc;
 use chatwoot::ChatwootClient;
 use goto::GoToClient;
 use hub_host::{HostContext, Job, Mount, StartError};
+use inbox_file::InboxFile;
 use tokio::sync::oneshot;
 
 use crate::call_log::{CallLog, CallLogCatchUp, CallLogCopier, CallLogQueue};
@@ -28,6 +29,7 @@ impl CallsFeature {
         let settings = Settings::load()?;
         let chatwoot = ChatwootSettings::load()?;
         let goto_settings = GoToSettings::load()?;
+        let inboxes = InboxFile::load()?;
 
         let goto = GoToClient::new(goto_settings.credentials());
         let client = |token: &secrecy::SecretString| {
@@ -39,11 +41,8 @@ impl CallsFeature {
             )
         };
         let service = client(&chatwoot.admin_token);
-        let desk = PhoneDesk::new(
-            service.clone(),
-            client(&chatwoot.bot_token),
-            settings.phone_inbox_id,
-        );
+        let phone_inbox = inboxes.phone_inbox(&service).await?;
+        let desk = PhoneDesk::new(service.clone(), client(&chatwoot.bot_token), phone_inbox);
         let staff = Arc::new(Staff::new(goto.clone(), service));
 
         let events = Arc::new(EventQueue::new(EventQueue::CAPACITY));

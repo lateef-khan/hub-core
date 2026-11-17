@@ -3,8 +3,10 @@
 // figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
+mod fake_chatwoot;
 mod fake_open_webui;
 
+pub use fake_chatwoot::FakeChatwoot;
 pub use fake_open_webui::{FakeOpenWebUi, PASSWORD};
 
 use std::future::Future;
