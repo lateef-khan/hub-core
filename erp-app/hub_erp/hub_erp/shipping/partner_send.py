@@ -229,12 +229,22 @@ def request_lines(name: str, reference: str) -> list:
 	return [row for row in order_lines(name) if row.get(REQUEST_FIELD) == reference]
 
 
-def locked_status(name: str, reference: str) -> str | None:
-	"""Where the request stands, read with its lines locked, so a job and a person never change it at once."""
+def request_status(name: str, reference: str) -> str | None:
+	"""Where the request stands, as its lines say."""
 	return frappe.db.get_value(
 		SALES_ORDER_ITEM,
 		{"parent": name, "parenttype": SALES_ORDER, REQUEST_FIELD: reference},
 		PARTNER_STATUS_FIELD,
+	)
+
+
+def lock_calls(name: str, reference: str) -> None:
+	"""Locks the request's calls, so a person waits for a job making one of them. The lock is on the calls, not on the
+	order's lines, so the order is not held while the partner answers."""
+	frappe.db.get_values(
+		INTEGRATION_REQUEST,
+		{"request_id": reference, "reference_doctype": SALES_ORDER, "reference_docname": name},
+		"name",
 		for_update=True,
 	)
 
@@ -253,14 +263,13 @@ def run_call(name: str, notes: list[str]) -> None:
 	"""Makes the call (a send or a cancel) when it waits, or failed and its next try is due; anything else is left. The
 	merged job's work for one Integration Request, and what `retry_due` asks for. A send waits, with no try counted,
 	while the order does not send (`order_sends`)."""
-	call = frappe.db.get_value(INTEGRATION_REQUEST, name, CALL_FIELDS, as_dict=True)
+	call = frappe.db.get_value(INTEGRATION_REQUEST, name, CALL_FIELDS, as_dict=True, for_update=True)
 	if not call or call.integration_request_service not in SERVICES:
 		return
 
 	hook, waiting, done, refused, failure = SERVICES[call.integration_request_service]
 	order_name, reference = call.reference_docname, call.request_id
-	status = locked_status(order_name, reference)
-	call = frappe.db.get_value(INTEGRATION_REQUEST, name, CALL_FIELDS, as_dict=True, for_update=True)
+	status = request_status(order_name, reference)
 	due = call.status == CALL_QUEUED or (call.status == CALL_FAILED and call.get(NEXT_TRY_FIELD))
 	if status not in (waiting, failure) or not due:
 		return
@@ -351,9 +360,10 @@ def retry_due() -> None:
 
 
 def person_status(sales_order: str, request_id: str) -> str:
-	"""Where the order's request stands, locked, for a person who may change the order."""
+	"""Where the order's request stands, with its calls locked, for a person who may change the order."""
 	frappe.has_permission(SALES_ORDER, "write", doc=sales_order, throw=True)
-	status = locked_status(sales_order, request_id)
+	lock_calls(sales_order, request_id)
+	status = request_status(sales_order, request_id)
 	if not status:
 		frappe.throw(
 			_("Sales Order {0} has no partner request {1}.").format(sales_order, request_id),
@@ -434,6 +444,7 @@ def cancel_at_partner(sales_order: str, request_id: str) -> str:
 	if status not in MAY_HOLD:
 		frappe.throw(_("A request that is {0} cannot be cancelled.").format(_(status)))
 
+	call_off_sends(sales_order, request_id)
 	queue_call(CANCEL_SERVICE, sales_order, request_id, CANCELLING)
 	return CANCELLING
 
@@ -450,6 +461,12 @@ def retry(request) -> str:
 def cancel_here(sales_order: str, reference: str, note: str) -> None:
 	"""Cancels a request the partner never took: its send call is called off, with no call to the partner."""
 	set_status(sales_order, reference, CANCELLED)
+	call_off_sends(sales_order, reference)
+	frappe.get_doc(SALES_ORDER, sales_order).add_comment("Info", f"{reference}: {note}")
+
+
+def call_off_sends(sales_order: str, reference: str) -> None:
+	"""Calls off the request's send call that waits or failed, so it is not tried again and shows no Retry."""
 	for call in frappe.get_all(
 		INTEGRATION_REQUEST,
 		filters={
@@ -463,8 +480,6 @@ def cancel_here(sales_order: str, reference: str, note: str) -> None:
 	):
 		frappe.db.set_value(INTEGRATION_REQUEST, call, {"status": CALL_OFF, NEXT_TRY_FIELD: None})
 
-	frappe.get_doc(SALES_ORDER, sales_order).add_comment("Info", f"{reference}: {note}")
-
 
 def check_order_cancel(doc, method=None) -> None:
 	"""Sales Order `before_cancel`. The partner decides first: an order with a request the partner may hold is refused
@@ -473,7 +488,8 @@ def check_order_cancel(doc, method=None) -> None:
 	references = sorted({row.get(REQUEST_FIELD) for row in doc.get("items") or [] if row.get(REQUEST_FIELD)})
 	statuses = {}
 	for reference in references:
-		status = locked_status(doc.name, reference)
+		lock_calls(doc.name, reference)
+		status = request_status(doc.name, reference)
 		if status in NEVER_TAKEN:
 			cancel_here(doc.name, reference, _("Cancelled with the order."))
 			status = CANCELLED

@@ -545,6 +545,17 @@ def test_a_failed_cancel_is_tried_again(site):
 	assert site.call("PREQ-00001", "Partner cancel").next_try_at == datetime(2026, 11, 11, 9, 10)
 
 
+def test_cancel_at_partner_after_a_failed_send_calls_the_send_off(site):
+	site.send_answer = ConnectionError("partner is down")
+	module.send_order("SO-1", [])
+	module.cancel_at_partner("SO-1", "PREQ-00001")
+	site.run_soon.reset_mock()
+	module.now_datetime.return_value = NOW + timedelta(minutes=10)
+	module.retry_due()
+	assert jobs(site, module.CALL_JOB) == [[]]
+	assert (site.call("PREQ-00001").status, site.call("PREQ-00001").next_try_at) == ("Cancelled", None)
+
+
 def test_a_request_the_partner_refused_is_cancelled_at_once_without_a_call(site):
 	site.send_answer = PartnerRefused("Bad address")
 	module.send_order("SO-1", [])
