@@ -240,7 +240,8 @@ def request_status(name: str, reference: str) -> str | None:
 
 def lock_calls(name: str, reference: str) -> None:
 	"""Locks the request's calls, so a person waits for a job making one of them. The lock is on the calls, not on the
-	order's lines, so the order is not held while the partner answers."""
+	order's lines, so the order is not held while the partner answers. Integration Request's index on `request_id`
+	(`integration_request/custom_fields.py`) keeps it to this request's calls, not the whole table."""
 	frappe.db.get_values(
 		INTEGRATION_REQUEST,
 		{"request_id": reference, "reference_doctype": SALES_ORDER, "reference_docname": name},

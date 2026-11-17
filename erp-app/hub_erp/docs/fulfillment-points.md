@@ -255,7 +255,8 @@ another, because its lines would keep the stages of its type.
 - **Integration Request** is Frappe's log of one call to another system, and each send and cancel is one: its service,
   Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the order as its
   reference document, with no DocType of Hub Core's. It gets the two custom fields it lacks, **Tries** and **Next Try
-  At** (`integration_request/custom_fields.py`), and a **Retry** button for a failed call
+  At** (`integration_request/custom_fields.py`), the one database index it lacks, on Request ID, so locking a
+  request's calls takes only those rows, and a **Retry** button for a failed call
   (`integration_request/retry.py`; a service names its retry in the `hub_erp_integration_retry` hook, so a later
   integration plugs in its own). Frappe clears it after 90 days and it has no line table, so what must last is on the
   **Sales Order Item**: the reference and where the request stands (two custom fields, as no ERPNext field says that a
