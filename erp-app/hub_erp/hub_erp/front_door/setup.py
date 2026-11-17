@@ -10,7 +10,7 @@ record that already holds its value.
 again with the new one, so the issuer and `host_name` follow.
 
 `hub_url` (and `desk_url`) are the two site config keys the front end reads. The OAuth client's secret
-is the Hub's `Auth__Erp__ClientSecret`.
+is `ERPNEXT_HUB_CLIENT_SECRET` in the ops kit's `secrets/<env>.env`.
 
 With `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
 `open-webui`, and with `desk_program_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in

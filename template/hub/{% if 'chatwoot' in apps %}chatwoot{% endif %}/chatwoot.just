@@ -11,9 +11,11 @@ import '../just/app-image.just'
 import '../just/hub-files.just'
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
-# The admin token is only for `setup`, never the container's.
-dev := "../hub/secrets/export.sh dev CHATWOOT_ .secrets.env CHATWOOT_ADMIN_TOKEN && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml" + override + " --env-file .secrets.env"
-prod := "../hub/secrets/export.sh prod CHATWOOT_ .secrets.env CHATWOOT_ADMIN_TOKEN && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml --file ../hub/chatwoot/compose.prod.yaml" + override + " --env-file .secrets.env"
+# The Hub's own CHATWOOT_ keys (its names for Chatwoot, and the admin token that only `setup` uses)
+# are never the container's.
+hub_keys := "CHATWOOT_ADMIN_TOKEN CHATWOOT_URL CHATWOOT_ACCOUNT_ID CHATWOOT_BOT_TOKEN CHATWOOT_PLATFORM_TOKEN"
+dev := "../hub/secrets/export.sh dev CHATWOOT_ .secrets.env " + hub_keys + " && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml" + override + " --env-file .secrets.env"
+prod := "../hub/secrets/export.sh prod CHATWOOT_ .secrets.env " + hub_keys + " && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml --file ../hub/chatwoot/compose.prod.yaml" + override + " --env-file .secrets.env"
 
 # Local dev: start the shared database server, then Chatwoot, and wait.
 up: _edge (_build "dev")
@@ -36,9 +38,10 @@ logs:
 console:
     {{dev}} exec web bundle exec rails console
 
-# Writes their ids and tokens into secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the brand
-# (hub/chatwoot/branding.sh). Safe to run again.
-# Make or update the Phone and Web chat inboxes, agent bot, teams, and the Hub's Platform App.
+# Make or update the teams, the Hub's Platform App, and the agent bot that the turned-on features
+# need, connected to the inboxes the company set. It makes no inbox. Writes the tokens into
+# secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the brand (hub/chatwoot/branding.sh).
+# Safe to run again.
 setup env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -50,13 +53,13 @@ setup env="dev":
     ../hub/chatwoot/desk-setup.sh {{env}} "$compose"
     ../hub/chatwoot/branding.sh "$compose"
 
-# Reads the base URL and the website token from secrets/<env>.env, written by `setup`.
 # Print the embed code of the Web chat widget, with the Lucide message-circle icon on the bubble.
+# The website token is read from Chatwoot, from the inbox in OPENWEBUI_DESK_WEBSITE_INBOX.
 widget-snippet env="dev":
     ../hub/chatwoot/widget-snippet.sh {{env}}
 
 # Makes one throwaway contact. The public contact routes belong to API inboxes, so the inbox identifier
-# is the Phone inbox's (Chatwoot > Settings > Inboxes > Phone > Configuration).
+# is the calls inbox's (Chatwoot > Settings > Inboxes > the inbox > Configuration).
 # Prove the public contact routes drop email and phone (Hub Core's hub_public_contact_guard.rb).
 check-contact-guard inbox_identifier url="http://localhost:53000":
     #!/usr/bin/env bash
@@ -76,7 +79,7 @@ check-contact-guard inbox_identifier url="http://localhost:53000":
     done
     echo "OK: the public contact routes dropped email and phone."
 
-# A signed-out visit must leave for the login URL (the Hub's /v1/hub/desk/open), and sign-out must
+# A signed-out visit must leave for the login URL (the hub program's /desk/open), and sign-out must
 # tell the frame's parent (Hub Core's hub_glue.rb). Run after every version change.
 # Prove the hub origin (ERPNext) can frame Desk.
 check-hub desk_url hub_origin login_url:

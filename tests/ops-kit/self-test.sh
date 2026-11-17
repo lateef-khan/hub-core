@@ -6,7 +6,8 @@
 #   2. every script passes `bash -n` and shellcheck;
 #   3. every compose file, dev and prod with the company's override, passes `docker compose config`
 #      with sample secrets from `just secrets init`, also before the AI programs' keys are set, and
-#      every Docker name carries STACK_NAME;
+#      every Docker name carries STACK_NAME; `just chatwoot setup` makes no inbox, and makes the bot
+#      only for a turned-on feature, connected to the inboxes the company set (a fake Chatwoot);
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
 #      `just images-release` builds, labels and pushes a release, for Hub Core's apps and for a
@@ -143,7 +144,7 @@ step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
 for env in dev prod; do
-    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY ERPNEXT_HUB_CLIENT_SECRET OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY; do
         grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
     done
     [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
@@ -204,9 +205,8 @@ for env in dev prod; do
     for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_HUB_PASSWORD OPENWEBUI_PHONE_WEBHOOK_SECRET \
         OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
         OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
-        Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
-        Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
-        Auth__Erp__ApiKey Auth__Erp__ApiSecret; do
+        CHATWOOT_URL CHATWOOT_ACCOUNT_ID CHATWOOT_ADMIN_TOKEN CHATWOOT_BOT_TOKEN CHATWOOT_PLATFORM_TOKEN \
+        OPENWEBUI_DESK_PHONE_INBOX OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_SECRET; do
         hub/secrets/set.sh "$env" "$key" sample
     done
 done
@@ -284,17 +284,95 @@ hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_ENABLED ""
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.
 printf '\n_programs:\n    {{dev}} config --format json | jq -r %s\n' \
-    "'[.services.\"hub-agents\".environment.CHATWOOT_URL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_TOKEN, .services.\"hub-agents\".environment.OPENWEBUI_WEBCHAT_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.\"hub-agents\".environment.GOTO_CLIENT_ID, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_URL, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
-hub/secrets/set.sh dev Chatwoot__BaseUrl http://localhost:53000
-hub/secrets/set.sh dev Desk__WebsiteInboxId 7
-hub/secrets/set.sh dev Desk__PhoneInboxId 8
+    "'[.services.\"hub-agents\".environment.CHATWOOT_URL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_TOKEN, .services.\"hub-agents\".environment.OPENWEBUI_WEBCHAT_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.\"hub-agents\".environment.GOTO_CLIENT_ID, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_URL, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_API_KEY, .services.\"hub-agents\".environment.OPENWEBUI_DESK_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_DESK_PHONE_INBOX, .services.\"hub-agents\".environment.CHATWOOT_BOT_TOKEN] | join(\" \")'" >> open-webui/justfile
+hub/secrets/set.sh dev CHATWOOT_URL http://localhost:53000
+hub/secrets/set.sh dev OPENWEBUI_DESK_WEBSITE_INBOX 7
+hub/secrets/set.sh dev OPENWEBUI_DESK_PHONE_INBOX 8
 hub/secrets/set.sh dev ERPNEXT_HOST_NAME http://erp.acme.localhost:53002
-[ "$(just open-webui _programs)" = "http://chatwoot:3000 sample 7 8 sample http://erp.acme.localhost:53002 sample" ] \
+[ "$(just open-webui _programs)" = "http://chatwoot:3000 sample 7 8 sample http://erp.acme.localhost:53002 sample 7 8 sample" ] \
     || fail "the programs' settings: $(just open-webui _programs)"
 hub/secrets/set.sh dev OPENWEBUI_ERP_INTERNAL_URL http://erpnext:8080
-hub/secrets/set.sh dev Chatwoot__BaseUrl https://desk.example.test
-[ "$(just open-webui _programs)" = "https://desk.example.test sample 7 8 sample http://erpnext:8080 sample" ] \
+hub/secrets/set.sh dev CHATWOOT_URL https://desk.example.test
+[ "$(just open-webui _programs)" = "https://desk.example.test sample 7 8 sample http://erpnext:8080 sample 7 8 sample" ] \
     || fail "the programs' settings with a public Chatwoot and an internal ERPNext address: $(just open-webui _programs)"
+
+step "just chatwoot setup makes no inbox, and the bot only for a turned-on feature"
+# A fake Chatwoot: curl writes each call (method, path, body) to a log and answers as Chatwoot's
+# account API does, with no bot there yet: the bot it makes is 5. The compose command stands in for
+# the Rails runner that prints the Platform App's token.
+chatwoot_bin="$work/chatwoot-bin"
+mkdir -p "$chatwoot_bin"
+cat > "$chatwoot_bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+method=GET body=""
+while [ "$#" -gt 1 ]; do
+    case "$1" in
+        --request) method="$2"; shift ;;
+        --data) body="$2"; shift ;;
+        --header|--form) shift ;;
+    esac
+    shift
+done
+path="${1#"$FAKE_CHATWOOT_URL/api/v1/accounts/1"}"
+printf '%s %s %s\n' "$method" "$path" "$(printf '%s' "$body" | jq -c . 2>/dev/null)" >> "$FAKE_CHATWOOT_LOG"
+answer='{}'
+case "$method $path" in
+    "GET /agent_bots"|"GET /teams") answer='[]' ;;
+    "POST /agent_bots") answer='{"id":5}' ;;
+    "GET /agent_bots/5") answer='{"id":5,"access_token":"bot-sample-token","bot_config":{}}' ;;
+esac
+printf '%s' "$answer"
+FAKE
+cat > "$chatwoot_bin/compose" <<'FAKE'
+#!/usr/bin/env bash
+cat >/dev/null
+echo HUB_PLATFORM_TOKEN=platform-sample-token
+FAKE
+chmod +x "$chatwoot_bin/curl" "$chatwoot_bin/compose"
+chatwoot_log="$work/chatwoot.log"
+hub/secrets/set.sh dev CHATWOOT_URL https://desk.example.test
+hub/secrets/set.sh dev CHATWOOT_ACCOUNT_ID 1
+# setup <phone webhook secret> <call log on> <web chat address> <calls inbox> <Web chat inbox>: runs
+# desk-setup.sh against the fake with those settings, and prints every call it made that touches an
+# inbox or a bot, in order.
+setup() {
+    hub/secrets/set.sh dev OPENWEBUI_PHONE_WEBHOOK_SECRET "$1"
+    hub/secrets/set.sh dev OPENWEBUI_CALLS_ENABLED "$2"
+    hub/secrets/set.sh dev OPENWEBUI_WEBCHAT_BOT_URL "$3"
+    hub/secrets/set.sh dev OPENWEBUI_DESK_PHONE_INBOX "$4"
+    hub/secrets/set.sh dev OPENWEBUI_DESK_WEBSITE_INBOX "$5"
+    : > "$chatwoot_log"
+    PATH="$chatwoot_bin:$PATH" FAKE_CHATWOOT_URL=https://desk.example.test FAKE_CHATWOOT_LOG="$chatwoot_log" \
+        hub/chatwoot/desk-setup.sh dev "$chatwoot_bin/compose" 2>"$work/chatwoot.out" \
+        || fail "desk-setup.sh: $(cat "$work/chatwoot.out")"
+    { grep -E '^(POST|PATCH|PUT|DELETE) /(inbox|agent_bots)' "$chatwoot_log" || true; } \
+        | sed -E 's/^(POST \/agent_bots|POST \/inboxes\/[0-9]+\/set_agent_bot) .*/\1/' \
+        | tr '\n' ';'
+}
+secret() { grep -m1 "^$1=" secrets/dev.env | cut -d= -f2-; }
+# With no feature on: no bot, even with inbox ids set.
+[ "$(setup "" "" "" 21 22)" = "" ] || fail "setup with every feature off made: $(cat "$chatwoot_log")"
+[ "$(secret CHATWOOT_PLATFORM_TOKEN)" = "platform-sample-token" ] \
+    || fail "the Platform App token setup wrote: $(secret CHATWOOT_PLATFORM_TOKEN)"
+# The phone with no inbox set: the bot, joined to no inbox, and setup says which key is empty.
+[ "$(setup sample "" "" "" "")" = "POST /agent_bots;" ] || fail "setup with the phone on and no inbox set made: $(cat "$chatwoot_log")"
+grep -q 'OPENWEBUI_DESK_PHONE_INBOX is empty' "$work/chatwoot.out" \
+    || fail "setup did not name the empty OPENWEBUI_DESK_PHONE_INBOX: $(cat "$work/chatwoot.out")"
+[ "$(secret CHATWOOT_BOT_TOKEN)" = "bot-sample-token" ] || fail "the bot token setup wrote: $(secret CHATWOOT_BOT_TOKEN)"
+# The phone with both inboxes set: the bot joins only the calls inbox, as web chat is off.
+[ "$(setup sample "" "" 21 22)" = "POST /agent_bots;POST /inboxes/21/set_agent_bot;" ] \
+    || fail "setup with the phone on made: $(cat "$chatwoot_log")"
+# The call log and web chat: the bot joins both inboxes, and its webhook is the web chat's.
+[ "$(setup "" true http://hub-agents:8801/webchat 21 22)" = "POST /agent_bots;POST /inboxes/21/set_agent_bot;POST /inboxes/22/set_agent_bot;PATCH /agent_bots/5 {\"outgoing_url\":\"http://hub-agents:8801/webchat/chatwoot\"};" ] \
+    || fail "setup with the call log and web chat on made: $(cat "$chatwoot_log")"
+[ "$(secret OPENWEBUI_DESK_PHONE_INBOX) $(secret OPENWEBUI_DESK_WEBSITE_INBOX)" = "21 22" ] \
+    || fail "setup changed the inbox ids: $(secret OPENWEBUI_DESK_PHONE_INBOX) $(secret OPENWEBUI_DESK_WEBSITE_INBOX)"
+hub/secrets/set.sh dev OPENWEBUI_DESK_PHONE_INBOX 8
+hub/secrets/set.sh dev OPENWEBUI_DESK_WEBSITE_INBOX 7
+hub/secrets/set.sh dev OPENWEBUI_PHONE_WEBHOOK_SECRET sample
+hub/secrets/set.sh dev OPENWEBUI_CALLS_ENABLED ""
+hub/secrets/set.sh dev OPENWEBUI_WEBCHAT_BOT_URL ""
+
 # Chatwoot's worker sends the agent bot's webhooks, so it is on the shared network with hub-agents.
 printf '\n_worker:\n    {{prod}} config --format json | jq -r %s\n' "'.services.worker.networks | keys | join(\" \")'" >> chatwoot/justfile
 [ "$(just chatwoot _worker)" = "db default edge" ] || fail "the Chatwoot worker's networks: $(just chatwoot _worker)"

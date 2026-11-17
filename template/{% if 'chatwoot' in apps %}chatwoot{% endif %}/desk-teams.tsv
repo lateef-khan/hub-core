@@ -1,4 +1,4 @@
 # The Desk's teams, one per line: the name and a description, separated by a tab. `just chatwoot
 # setup` makes each one. The AI picks the team of a chat handoff by its description, and a phone
-# transfer sets the team whose name is the department's (PhoneTransfer:Departments). For example:
+# transfer sets the team that the model names in transfer_to_staff, when one has that name. For example:
 # sales	Buying something new: prices, quotes and orders.

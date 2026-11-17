@@ -2,8 +2,8 @@
 # Writes the open-webui app's .secrets.env from secrets/<env>.env. Compose reads it for every
 # command. It holds:
 #   - the app's own keys, OPENWEBUI_ taken off (OPENWEBUI_HUB_TOKEN becomes HUB_TOKEN);
-#   - the keys of other apps that the programs read under their shared names (CHATWOOT_URL from
-#     Chatwoot__BaseUrl, and so on), and the shared keys that are the same in both files;
+#   - the keys of other apps that the programs read under their shared names (CHATWOOT_URL,
+#     CHATWOOT_BOT_TOKEN, and so on), which are the same in both files;
 #   - the programs' settings that have no default, under the names the programs read
 #     (OPENWEBUI_HUB_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
 #   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
@@ -47,7 +47,7 @@ share() {
 # In a container, localhost is the container itself. A Chatwoot on this machine is the stack's own,
 # which the programs reach on the edge network as http://chatwoot:3000 (the alias of its web
 # service). Empty in dev means that one too.
-chatwoot_url="$(read_secret Chatwoot__BaseUrl)"
+chatwoot_url="$(read_secret CHATWOOT_URL)"
 if [[ "$chatwoot_url" =~ ^https?://(localhost|127\.0\.0\.1|[^/]*\.localhost)(:[0-9]+)?(/|$) ]] \
     || { [ -z "$chatwoot_url" ] && [ "$env" = dev ]; }; then
     chatwoot_url=http://chatwoot:3000
@@ -55,15 +55,10 @@ fi
 if [ -n "$chatwoot_url" ]; then
     printf 'CHATWOOT_URL=%s\n' "$chatwoot_url" >> "$out"
 fi
-share CHATWOOT_ACCOUNT_ID Chatwoot__AccountId
-share CHATWOOT_ADMIN_TOKEN Chatwoot__Admin__ApiAccessToken
-share CHATWOOT_BOT_TOKEN Chatwoot__Bot__ApiAccessToken
-share CHATWOOT_PLATFORM_TOKEN Chatwoot__Platform__PlatformToken
-share DESK_PHONE_INBOX_ID Desk__PhoneInboxId
-share DESK_WEBSITE_INBOX_ID Desk__WebsiteInboxId
 share ERP_URL ERPNEXT_HOST_NAME
 share DESK_FRONTEND_URL CHATWOOT_FRONTEND_URL
-for key in OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY; do
+for key in CHATWOOT_ACCOUNT_ID CHATWOOT_ADMIN_TOKEN CHATWOOT_BOT_TOKEN CHATWOOT_PLATFORM_TOKEN \
+    OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY; do
     share "$key" "$key"
 done
 
@@ -71,18 +66,13 @@ done
 # start and names it.
 for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_HUB_PASSWORD OPENWEBUI_PHONE_WEBHOOK_SECRET \
     OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
-    OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_SETUP_TOKEN; do
+    OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_SECRET OPENWEBUI_SETUP_TOKEN; do
     share "$key" "$key"
 done
-# The web chat answers only the Web chat inbox.
-share OPENWEBUI_WEBCHAT_WEBSITE_INBOX Desk__WebsiteInboxId
-share OPENWEBUI_CALLS_PHONE_INBOX_ID OPENWEBUI_CALLS_PHONE_INBOX_ID Desk__PhoneInboxId
 # desk calls ERPNext from its container, so the internal address comes first.
 share OPENWEBUI_DESK_ERP_URL OPENWEBUI_ERP_INTERNAL_URL ERPNEXT_HOST_NAME
 # The browser's sign-in page is always the public address.
 share OPENWEBUI_DESK_ERP_PUBLIC_URL ERPNEXT_HOST_NAME
-share OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_KEY Auth__Erp__ApiKey
-share OPENWEBUI_DESK_ERP_API_SECRET OPENWEBUI_DESK_ERP_API_SECRET Auth__Erp__ApiSecret
 
 # Setup gives an agent the terminal only while the terminal is on.
 if [ "$(read_secret OPENWEBUI_TERMINAL_ENABLED)" = true ]; then

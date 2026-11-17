@@ -60,15 +60,15 @@ BRAND_LOGO_FILE="$("$hub/brand/value.sh" BRAND_LOGO_FILE)"
 brand_logo="../brand/logos/$BRAND_LOGO_FILE"
 [ -f "$brand_logo" ] || { echo "$brand_logo is missing (BRAND_LOGO_FILE in brand/brand.env)." >&2; exit 1; }
 
-# The Hub's API user: the Hub calls ERPNext with this key and secret (Auth__Erp__ApiKey,
-# Auth__Erp__ApiSecret in secrets/<env>.env). When the pair is not the user's, hub_erp makes a new
-# pair and prints it; any old pair stops working.
+# The Hub's API user: the hub program's desk feature reads users with this key and secret
+# (OPENWEBUI_DESK_ERP_API_KEY, OPENWEBUI_DESK_ERP_API_SECRET in secrets/<env>.env). When the pair is
+# not the user's, hub_erp makes a new pair and prints it; any old pair stops working.
 secret_of() {
     grep -m1 "^$1=" "../secrets/$env.env" | cut -d= -f2- || true
 }
 export HUB_API_KEY HUB_API_SECRET
-HUB_API_KEY="$(secret_of Auth__Erp__ApiKey)"
-HUB_API_SECRET="$(secret_of Auth__Erp__ApiSecret)"
+HUB_API_KEY="$(secret_of OPENWEBUI_DESK_ERP_API_KEY)"
+HUB_API_SECRET="$(secret_of OPENWEBUI_DESK_ERP_API_SECRET)"
 
 # The AI reader user: the company's AI tools read ERPNext with this key and secret
 # (ERPNEXT_AI_READER_AUTH="token <key>:<secret>" in secrets/<env>.env, in quotes because of the space).
@@ -136,12 +136,12 @@ if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
     HUB_API_SECRET="${new_pair#* }"
 fi
-"$hub/secrets/set.sh" "$env" Auth__Erp__ApiKey "$HUB_API_KEY"
-"$hub/secrets/set.sh" "$env" Auth__Erp__ApiSecret "$HUB_API_SECRET"
+"$hub/secrets/set.sh" "$env" OPENWEBUI_DESK_ERP_API_KEY "$HUB_API_KEY"
+"$hub/secrets/set.sh" "$env" OPENWEBUI_DESK_ERP_API_SECRET "$HUB_API_SECRET"
 if [ -n "$new_pair" ]; then
-    echo "Hub API user hub-api@erp.invalid: wrote its new key to Auth__Erp__ApiKey and Auth__Erp__ApiSecret in secrets/$env.env."
+    echo "Hub API user hub-api@erp.invalid: wrote its new key to OPENWEBUI_DESK_ERP_API_KEY and OPENWEBUI_DESK_ERP_API_SECRET in secrets/$env.env."
 else
-    echo "Hub API user hub-api@erp.invalid: its key is Auth__Erp__ApiKey in secrets/$env.env."
+    echo "Hub API user hub-api@erp.invalid: its key is OPENWEBUI_DESK_ERP_API_KEY in secrets/$env.env."
 fi
 
 # A kept pair is not written again: the line in secrets/<env>.env stays as it is. Never echo the pair.

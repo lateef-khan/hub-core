@@ -115,8 +115,8 @@ the guard patches. Fix the guard before you update the image.
 Both environment variables are required when the glue is in the image: `HUB_ORIGIN` (the origin of
 the page that frames Desk, which is the ERP's origin, for example
 `https://erp.example.com`) and `HUB_LOGIN_URL` (where a signed-out Desk sends the visitor to sign in
-again: `<server>/v1/hub/desk/open`, where `<server>` is the origin of the host that maps the Hub Core
-routes, for example `https://chat.example.com`). That route makes the Person's Desk user on the first
+again: `<OPENWEBUI_DESK_PUBLIC_URL>/desk/open`, the hub program's desk route, for example
+`https://desk.example.com/desk/open`). That route makes the Person's Desk user on the first
 visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's web container does not start. Also set Chatwoot's own
 `LOGOUT_REDIRECT_LINK` to the same address as `HUB_LOGIN_URL`.
 
@@ -145,8 +145,9 @@ Chatwoot shows a member of staff who is not an administrator only the conversati
 they are in. Teams and contact custom attributes are optional too: a transfer sets a team only when
 Chatwoot has one of that name or id, and web chat saves only the contact fields Chatwoot defines.
 
-The ops kit's `just chatwoot setup` makes one such setup: a Phone API inbox, a Web chat Website
-inbox (Chatwoot's stock widget), and one agent bot connected to both, with auto-assignment off.
+The ops kit's `just chatwoot setup` makes no inbox. The company makes its own inboxes and sets
+`OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Setup makes the agent bot for the
+features that are on and connects it to those inboxes.
 
 ## How the Hub reaches Chatwoot
 

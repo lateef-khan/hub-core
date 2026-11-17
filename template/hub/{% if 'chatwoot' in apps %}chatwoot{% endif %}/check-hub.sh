@@ -5,7 +5,7 @@
 #
 #   hub/chatwoot/check-hub.sh <desk-url> <hub-origin> <login-url>
 #
-# hub-origin is the site that frames Desk (ERPNext), login-url the Hub's Desk open route
+# hub-origin is the site that frames Desk (ERPNext), login-url the hub program's /desk/open
 # (CHATWOOT_HUB_LOGIN_URL).
 set -euo pipefail
 

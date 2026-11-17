@@ -5,7 +5,8 @@
 # has no setting for the icon). The open widget's close X is left alone.
 # The icon is Lucide's (https://lucide.dev), ISC licence: Copyright (c) for Lucide Contributors,
 # permission to use, copy, modify and distribute is granted if this notice stays.
-# The base URL and the website token come from secrets/<env>.env, written by desk-setup.sh.
+# The base URL comes from secrets/<env>.env, and the website token from Chatwoot: it is the token of
+# the Web chat inbox that the company made and set as OPENWEBUI_DESK_WEBSITE_INBOX.
 #
 #   hub/chatwoot/widget-snippet.sh <dev|prod>
 set -euo pipefail
@@ -24,10 +25,21 @@ if [ ! -f "$secrets_file" ]; then
     exit 1
 fi
 
-base="$(read_secret Chatwoot__BaseUrl)"
-website_token="$(read_secret Desk__WebsiteToken)"
-: "${base:?set Chatwoot__BaseUrl in secrets/$env.env}"
-: "${website_token:?Desk__WebsiteToken is empty in secrets/$env.env. Run: just chatwoot setup $env}"
+base="$(read_secret CHATWOOT_URL)"
+account_id="$(read_secret CHATWOOT_ACCOUNT_ID)"
+admin_token="$(read_secret CHATWOOT_ADMIN_TOKEN)"
+website_inbox_id="$(read_secret OPENWEBUI_DESK_WEBSITE_INBOX)"
+: "${base:?set CHATWOOT_URL in secrets/$env.env}"
+: "${account_id:?set CHATWOOT_ACCOUNT_ID in secrets/$env.env}"
+: "${admin_token:?set CHATWOOT_ADMIN_TOKEN in secrets/$env.env}"
+: "${website_inbox_id:?OPENWEBUI_DESK_WEBSITE_INBOX is empty in secrets/$env.env. Make a Website inbox in Chatwoot and set its id there}"
+
+website_token="$(curl --silent --show-error --fail-with-body --header "api_access_token: $admin_token" \
+    "$base/api/v1/accounts/$account_id/inboxes/$website_inbox_id" | jq -r '.website_token // empty')"
+if [ -z "$website_token" ]; then
+    echo "The inbox $website_inbox_id (OPENWEBUI_DESK_WEBSITE_INBOX) has no website token: it is not a Website inbox." >&2
+    exit 1
+fi
 
 cat <<SNIPPET
 <style>

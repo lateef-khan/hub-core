@@ -25,7 +25,7 @@ x-chatwoot: &chatwoot
     FORCE_SSL: ${FORCE_SSL:-false}
     # Hub Core's hub_glue.rb: the Hub's origin, and where a signed-out visit to /app/login goes.
     HUB_ORIGIN: ${HUB_ORIGIN:-http://erp.${STACK_NAME}.localhost:53002}
-    HUB_LOGIN_URL: ${HUB_LOGIN_URL:-http://localhost:5299/v1/hub/desk/open}
+    HUB_LOGIN_URL: ${HUB_LOGIN_URL:-http://localhost:8800/desk/open}
     # Chatwoot's own setting: where it sends a visitor after they sign out of the dashboard.
     LOGOUT_REDIRECT_LINK: ${LOGOUT_REDIRECT_LINK:-http://erp.${STACK_NAME}.localhost:53002/desk}
     ENABLE_ACCOUNT_SIGNUP: ${ENABLE_ACCOUNT_SIGNUP:-false}

@@ -41,8 +41,8 @@ init env="dev":
     generate OPENWEBUI_CALLS_WEBHOOK_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_TERMINAL_API_KEY "$(openssl rand -hex 32)"
     generate OPENWEBUI_MS365_MAIL_API_KEY "$(openssl rand -hex 32)"
-    # The ERP's ID tokens are signed with this one; `just erpnext front-door-setup` gives it to the OAuth Client.
-    generate Auth__Erp__ClientSecret "$(openssl rand -hex 24)"
+    # The secret of the ERPNext OAuth Client at ERPNEXT_HUB_URL; `just erpnext front-door-setup` gives it to the client.
+    generate ERPNEXT_HUB_CLIENT_SECRET "$(openssl rand -hex 24)"
     if [ "{{env}}" = "prod" ]; then
         generate POSTGRES_SERVER_SUPERUSER_PASSWORD "$(openssl rand -hex 24)"
         generate POSTGRES_SERVER_BACKUP_CIPHER_PASS "$(openssl rand -base64 48)"

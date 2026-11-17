@@ -1,6 +1,6 @@
 # The phone program's settings that belong to the company.
 chatwoot:
-  phone_inbox: 1    # the Chatwoot inbox that holds the calls (Desk__PhoneInboxId)
+  phone_inbox: 1    # the Chatwoot inbox that holds the calls (OPENWEBUI_DESK_PHONE_INBOX in secrets/<env>.env)
 transfer:
   mode: goto        # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""   # while set, every transfer goes to this extension
