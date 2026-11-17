@@ -32,7 +32,7 @@ every user, which Frappe lets only a System Manager change.
 
 | Field | What it does |
 | --- | --- |
-| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". Rename it from its title in Desk (Frappe's own rename): every line, order default, Shipping Rule and Partner Request that holds it follows, and so do its tabs (see **Renaming a point** below). A point cannot be merged into another |
+| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". Rename it from its title in Desk (Frappe's own rename): every line, order default and Shipping Rule that holds it follows, and so do its tabs (see **Renaming a point** below). A point cannot be merged into another |
 | Fulfillment Type | Ship, Pickup or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
 | Partner | The Supplier who does the work, on a Partner point. The company hooks `hub_erp_partner_send` and `hub_erp_partner_cancel` get the point with it, so the company's integration knows whom to send the work to (see **Sending work to a partner** below) |
 | Warehouse | Where the point's stock is picked from, optional. When set, a draft Sales Order's stock lines on this point take it as their warehouse (see **A point's warehouse** below) |
@@ -138,11 +138,12 @@ from hub_erp.shipping.types.partner_refused import PartnerRefused
 
 
 def send(request, sales_order, point):
-	"""request: the Partner Request, with its lines (Sales Order Item, item, qty, UOM). point.partner is the
-	Supplier who does the work. Returns True when it sent the request, None when the partner is not ours."""
+	"""request: the call's Integration Request. json.loads(request.data)["lines"] holds the lines (sales_order_item,
+	item_code, qty, uom). point.partner is the Supplier who does the work. Returns True when it sent the request,
+	None when the partner is not ours."""
 	if point.partner != "Acme 3PL":
 		return None
-	# Give the partner request.name as the order's reference: a retry then is the same order there.
+	# Give the partner request.request_id as the order's reference: a retry then is the same order there.
 	...
 	return True
 
@@ -151,22 +152,28 @@ def cancel(request, sales_order, point):
 	"""The same shape. Raise PartnerRefused("Already shipped") when the partner will not cancel."""
 ```
 
-Each send is a **Partner Request** (Stock > Partner Request, read only), as Shopify keeps a fulfillment order per
-request: the order, the point, the partner, the lines it holds, its status, its tries and the last error. Each order
-line links to its request (**Partner Request**, `fulfillment_partner_request`).
+A **partner request** is some lines of one order on one Partner point under one reference (`PREQ-00001`), as Shopify
+keeps a fulfillment order per request. Where it stands lasts on its lines, as long as the order: **Partner Request**
+(`fulfillment_partner_request`, the reference) and **Partner Status** (`fulfillment_partner_status`) on each Sales
+Order Item. Each call to the partner, a send or a cancel, is a Frappe **Integration Request**: service "Partner send" or
+"Partner cancel", the reference as its Request ID, the order as its reference document, the point, partner and lines in
+its Request Data, and the call's status (Queued, Completed, Failed, Cancelled), its tries, its next try and its error. A
+function may keep the partner's answer in its Output. The order's **Partner** menu has **Send again** and **Cancel at
+partner** for each request, and **Partner log** (the order's Integration Requests) for a user who may read them; a
+failed call has **Retry** there, which does the same as Send again or Cancel at partner.
 
 **What a person sees**
 
-| Status | Means | What happens next |
-| --- | --- | --- |
-| Queued | Made, about to be sent | The job sends it |
-| Sent | A send function took it | The partner ships; the integration makes and submits the Delivery Note with the tracking number, so the stock leaves then and the work moves to Shipped |
-| Send failed | A try failed (the partner was down) | Tried again by itself; after the last try, **Send again** |
-| Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason in Last Error and on the order's timeline | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
-| Cancelling | A person asked the partner to cancel | The job asks the partner |
-| Cancelled | The partner confirmed the cancel (or it never took the request) | The order can be cancelled; a line moved to another Partner point goes there in a new request; **Send again** puts the lines it held that are still on its point in a new request, with the quantities the order has now |
-| Cancel failed | A cancel try failed | Tried again by itself; after the last try, **Cancel at partner** again |
-| Cancel refused | The partner will not cancel (it has shipped) | The order stays; the integration's Delivery Note comes as usual, and a return goes the ERPNext way |
+| Partner Status | Means | Integration Request | What happens next |
+| --- | --- | --- | --- |
+| Queued | Made, about to be sent | Partner send: Queued | The job sends it |
+| Sent | A send function took it | Partner send: Completed | The partner ships; the integration makes and submits the Delivery Note with the tracking number, so the stock leaves then and the work moves to Shipped |
+| Send failed | A try failed (the partner was down) | Partner send: Failed, with its next try | Tried again by itself; after the last try, **Send again** |
+| Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason on the order's timeline | Partner send: Failed, its Error the reason, no next try | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
+| Cancelling | A person asked the partner to cancel | Partner cancel: Queued | The job asks the partner |
+| Cancelled | The partner confirmed the cancel (or it never took the request) | Partner cancel: Completed (or Partner send: Cancelled, with no call) | The order can be cancelled; a line moved to another Partner point goes there in a new request; **Send again** puts the lines it held that are still on its point in a new request, with the quantities the order has now |
+| Cancel failed | A cancel try failed | Partner cancel: Failed, with its next try | Tried again by itself; after the last try, **Cancel at partner** again |
+| Cancel refused | The partner will not cancel (it has shipped) | Partner cancel: Failed, its Error the reason | The order stays; the integration's Delivery Note comes as usual, and a return goes the ERPNext way |
 
 - **When a line is sent.** Its work is **With partner** (the order is submitted and paid, not on hold), and the line's
   own stock is all reserved: a stock line, not drop shipped, with something left to ship. With "Allow part shipments",
@@ -174,18 +181,21 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
   asked to ship stock we have not set aside, as the Ship queue's pick sheet takes only reserved stock. A Ship or Pickup
   point's lines are never sent, and one request holds only one point's lines.
 - **How.** The stage refresh (`orders.refresh_works`) asks for a merged job for the order (`shared/merged_jobs.py`).
-  The job makes the request, links the lines, saves that, then calls the send functions in install order; the first
-  that returns True has sent it. The save never waits for the partner, and a function that fails never blocks or rolls
-  back the order: its own writes are undone, and the request records the failure.
-- **Sent once.** A line linked to a request that is not cancelled is never put in a new one, so a re-save or a later
-  stage refresh (a payment, a hold and resume, stock reserved again) sends nothing twice. A request keeps its name
-  across tries, so a try whose answer was lost and a retry are one order at the partner, when the integration gives it
-  the request's name.
+  The job gives the lines a reference, makes the send's Integration Request, saves that, then calls the send functions
+  in install order; the first that returns True has sent it. The save never waits for the partner, and a function that
+  fails never blocks or rolls back the order: its own writes are undone, and the Integration Request records the
+  failure.
+- **Sent once.** A line with a reference is never put in a new request, so a re-save or a later stage refresh (a
+  payment, a hold and resume, stock reserved again) sends nothing twice. A save keeps the reference and status stored
+  on its lines, even from a form opened before the send. A request keeps its reference across tries and on its
+  cancel, so a try whose answer was lost and a retry are one order at the partner, when the integration gives it the
+  Request ID. A line of a cancelled request waits for Send again; one moved to another point leaves the request and
+  goes to its new point's partner.
 - **Retry.** Each failed try goes to the **Error Log**, with the order as its reference. The request is tried again
   10, 20, 40, 80 and 160 minutes later (a scheduled job every 10 minutes): 6 tries in all, about 5 hours, as Saleor's
-  webhooks and OCA's queue_job stop after 5 retries. Then it waits for a person. The same job picks up a request left
-  Queued or Cancelling for 10 minutes, whose job was lost. **Send again** (on the request) sends
-  it now, with fresh tries. While the order is On Hold, Closed or not submitted, nothing is sent: a send waits, with
+  webhooks and OCA's queue_job stop after 5 retries. Then it waits for a person. The same job picks up a call left
+  Queued for 10 minutes, whose job was lost. **Send again** (on the order) or **Retry** (on the Integration Request)
+  sends it now, under the same reference, with fresh tries. While the order is On Hold, Closed or not submitted, nothing is sent: a send waits, with
   no try counted, and goes when the order is back (a cancel still goes).
 - **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order whose work the
   partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERPNext says to use **Cancel
@@ -197,6 +207,10 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
   Medusa provider implements `cancelFulfillment`. A partner that cannot answer by system gets a cancel function the
   company writes, for example one that emails the partner and returns True. After a refusal the order stays and the
   goods come back as a return. Closing an order does not tell the partner.
+- **After 90 days.** Frappe's log clean-up (Log Settings) deletes Integration Requests after 90 days. Nothing needs an
+  old one: the reference and status are on the lines, so an open order is still not sent twice, still waits for the
+  partner before it cancels, and still ships. Send again or Cancel at partner on a request whose call was cleared makes
+  a new Integration Request under the same reference.
 - **Not in the hooks:** changes to a sent request (quantities, address). Cancel it at the partner, change the order,
   and use Send again: the lines go in a new request as the order has them now.
 
@@ -217,7 +231,7 @@ stays a plain row. Hub Core lists Sales Order in the `layout_menu_groups` hook, 
 ## Renaming a point
 
 Rename a point from its title in Desk. Frappe moves every Link to it (`rename_doc`: the Sales Order lines, the orders'
-Set Fulfillment Point, the Shipping Rules, the Partner Requests). `after_rename` then moves the tabs
+Set Fulfillment Point, the Shipping Rules). `after_rename` then moves the tabs
 (`layouts.rename_tabs`): their filters name the new point, and a tab name that starts with "<old>: " starts with
 "<new>: ", in the Tabs table and on the layout. A tab name staff chose stays. The default flag and the "made once" mark
 need nothing: the first is on the record, and the second holds no name, so the renamed default point is not made again
@@ -238,10 +252,15 @@ another, because its lines would keep the stages of its type.
   hold and reservation clean-up apply unchanged.
 - **Supplier** is the partner. The send is a company hook, as the point choice is, because ERPNext has no outbound
   fulfillment API to a third party: its only partner flow is drop ship, where the supplier ships its own stock.
-- **Partner Request** is a DocType of Hub Core's, because a request has a state of its own (sent, refused, cancelled)
-  that no ERPNext record holds. Frappe's **Integration Request** (a log of one outgoing call) was checked: Frappe's log
-  clean-up deletes it after 90 days, while an order can stay open longer, and it has no line table. **Error Log** holds
-  each failed try, as for Hub Core's other background jobs, and the **scheduler** tries it again.
+- **Integration Request** is Frappe's log of one call to another system, and each send and cancel is one: its service,
+  Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the order as its
+  reference document, with no DocType of Hub Core's. It gets the two custom fields it lacks, **Tries** and **Next Try
+  At** (`integration_request/custom_fields.py`), and a **Retry** button for a failed call
+  (`integration_request/retry.py`; a service names its retry in the `hub_erp_integration_retry` hook, so a later
+  integration plugs in its own). Frappe clears it after 90 days and it has no line table, so what must last is on the
+  **Sales Order Item**: the reference and where the request stands (two custom fields, as no ERPNext field says that a
+  partner holds the line). The line's stage (With partner, Shipped) stays the ship queue's. **Error Log** holds each
+  failed try, as for Hub Core's other background jobs, and the **scheduler** tries it again.
 - **Drop ship** (`delivered_by_supplier`) stays as ERPNext has it: the supplier ships its own stock, so it is not a point.
 - **Delivery Note**, **List Filter** and **Sales Order Item** carry the work, the queue and the stage: no Hub Core record
   per order and point is needed.

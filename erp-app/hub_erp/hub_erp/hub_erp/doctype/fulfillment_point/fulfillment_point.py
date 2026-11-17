@@ -19,7 +19,7 @@ class FulfillmentPoint(Document):
 	Only a System Manager may change it, because Frappe lets only a System Manager change the layouts every user sees.
 
 	It can be renamed in Desk with Frappe's own rename: Frappe moves every Link to it (the lines, the orders' Set
-	Fulfillment Point, the Shipping Rules, the Partner Requests), and `after_rename` moves its tabs."""
+	Fulfillment Point, the Shipping Rules), and `after_rename` moves its tabs."""
 
 	def validate(self):
 		before = self.get_doc_before_save()

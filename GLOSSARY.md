@@ -78,6 +78,10 @@ _Avoid_: tax category (ERPNext's own record), product tax code
 A background job that many requests share; requests that come while it waits or runs join it.
 _Avoid_: queue, batch job, debounced job
 
+**Integration Request**:
+Frappe's own record of one call to another system: its service, Request ID, data, status, error and the document it is for. Frappe clears it after 90 days, so it is a log: what must last lives on the business document. A failed one whose service has a retry shows Retry, which calls again under the same Request ID.
+_Avoid_: request log, sync log, a log DocType of our own
+
 ### Selling
 
 **Price floor**:
@@ -87,6 +91,12 @@ _Avoid_: minimum price, price limit
 **Quick Price**:
 The drop-down on a Sales Order or Quotation line that picks a price list and fills the line's Rate with the item's price on it.
 _Avoid_: price tier, price level
+
+### Shipping
+
+**Partner request**:
+Some lines of one Sales Order that go to a Partner point's partner under one reference (`PREQ-00001`), which the partner keeps as its order's reference. Where it stands (Sent, Refused, Cancelled and the rest) is on its lines; each send or cancel of it is an Integration Request.
+_Avoid_: fulfillment order, shipment, Partner Request record
 
 ### Field service
 
