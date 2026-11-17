@@ -115,8 +115,8 @@ the guard patches. Fix the guard before you update the image.
 Both environment variables are required when the glue is in the image: `HUB_ORIGIN` (the origin of
 the page that frames Desk, which is the ERP's origin, for example
 `https://erp.example.com`) and `HUB_LOGIN_URL` (where a signed-out Desk sends the visitor to sign in
-again: `<server>/v1/hub/desk/open`, where `<server>` is the origin of the host that maps the Hub Core
-routes, for example `https://chat.example.com`). That route makes the Person's Desk user on the first
+again: `<OPENWEBUI_DESK_PUBLIC_URL>/desk/open`, the hub program's desk route, for example
+`https://desk.example.com/desk/open`). That route makes the Person's Desk user on the first
 visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's web container does not start. Also set Chatwoot's own
 `LOGOUT_REDIRECT_LINK` to the same address as `HUB_LOGIN_URL`.
 
