@@ -44,18 +44,20 @@ def line(name, item, point, stage, reserved=2, qty=2):
 	)
 
 
+FILTER_CHECKS = {
+	"=": lambda value, target: value == target,
+	"in": lambda value, target: value in target,
+	"<=": lambda value, target: value is not None and value <= target,
+	"<": lambda value, target: value is not None and value < target,
+}
+
+
 def matches(row, filters) -> bool:
 	"""Frappe's filters as the module writes them: a value, or ("in", values), ("<=", value) or ("<", value)."""
 	for field, wanted in filters.items():
-		value = row.get(field)
-		if not isinstance(wanted, tuple):
-			if value != wanted:
-				return False
-		elif wanted[0] == "in" and value not in wanted[1]:
-			return False
-		elif wanted[0] in ("<=", "<") and (
-			value is None or value > wanted[1] or wanted[0] == "<" and value == wanted[1]
-		):
+		operator, target = wanted if isinstance(wanted, tuple) else ("=", wanted)
+
+		if not FILTER_CHECKS[operator](row.get(field), target):
 			return False
 
 	return True

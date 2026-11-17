@@ -50,7 +50,7 @@ def site():
 
 
 def test_retry_runs_the_retry_of_the_service_that_made_the_request(site):
-	requests, retried = site
+	_, retried = site
 	assert module.retry("IR-1") == "PREQ-00001"
 	assert retried == ["IR-1"]
 
