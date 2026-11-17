@@ -92,6 +92,10 @@ _Avoid_: minimum price, price limit
 The drop-down on a Sales Order or Quotation line that picks a price list and fills the line's Rate with the item's price on it.
 _Avoid_: price tier, price level
 
+**State code**:
+What an address keeps in its State field: the part of the ISO 3166-2 code after the country (`TX` for `US-TX`). The drop-down shows the name (Texas) and keeps the code.
+_Avoid_: state abbreviation, region
+
 ### Shipping
 
 **Partner request**:

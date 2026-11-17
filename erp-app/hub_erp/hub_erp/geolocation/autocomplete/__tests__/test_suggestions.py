@@ -16,6 +16,7 @@ import time_machine
 from hub_erp.geolocation import outages, places, registry, settings
 from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.autocomplete import frappe_search, suggestions
+from hub_erp.state_list import lookup
 from hub_erp.geolocation.service import AddressService
 from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
@@ -103,8 +104,11 @@ def site():
 	frappe.db.get_value.side_effect = lambda doctype, filters, field, cache=False: (
 		"United States" if filters == {"code": "us"} else None
 	)
+	# Hub Core's list of states and provinces, with the real ISO 3166-2 row of the state the services answer with.
+	frappe.get_all.side_effect = lambda doctype, **kwargs: [("US-WA", "Washington")]
 	with (
 		mock.patch.object(settings, "frappe", frappe),
+		mock.patch.object(lookup, "frappe", frappe),
 		mock.patch.object(settings, "get_url", return_value="https://erp.example.com"),
 		mock.patch.object(registry, "frappe", frappe),
 		mock.patch.object(outages, "frappe", frappe),

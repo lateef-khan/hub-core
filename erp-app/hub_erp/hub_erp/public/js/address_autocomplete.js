@@ -18,13 +18,15 @@
 (() => {
 	const LINE_1 = ["address_line1", "address_line_1"];
 	// The one name list: each field a picked address gives (Address's names), and the names the same field has on other screens.
+	// The country comes before the state: the state box lists the states of the country (state_control.js), and a country that
+	// is set after the state would clear it.
 	const FIELDS = {
 		address_line1: LINE_1,
 		city: ["city"],
 		county: ["county"],
+		country: ["country"],
 		state: ["state"],
 		pincode: ["pincode", "zip", "zip_code", "pin", "postal_code"],
-		country: ["country"],
 	};
 	const API = "hub_erp.geolocation.autocomplete.api.";
 	const PART = "/assets/hub_erp/frontend/address_suggestions/address_suggestions";

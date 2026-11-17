@@ -90,12 +90,22 @@
 		return $group;
 	}
 
+	// The State / Province box: a drop-down of the country's states by name, holding the code (state_select.js).
+	function stateField(prefix) {
+		const $group = $('<div class="form-group mb-2"></div>');
+		$("<label class='small mb-1'></label>").text(__("State / Province")).appendTo($group);
+		$("<select class='form-control'></select>")
+			.attr({ name: prefix + "_state", autocomplete: prefix + " address-level1" })
+			.appendTo($group);
+		return $group;
+	}
+
 	function placeFields(prefix, countries, country) {
 		const $box = $("<div></div>").attr("data-place", prefix);
 		$box.append(field(prefix + "_line1", __("Address Line 1"), "text", { autocomplete: prefix + " address-line1" }));
 		$box.append(field(prefix + "_line2", __("Address Line 2"), "text", { autocomplete: prefix + " address-line2" }));
 		$box.append(field(prefix + "_city", __("City/Town"), "text", { autocomplete: prefix + " address-level2" }));
-		$box.append(field(prefix + "_state", __("State"), "text", { autocomplete: prefix + " address-level1" }));
+		$box.append(stateField(prefix));
 		$box.append(field(prefix + "_pincode", __("Postal Code"), "text", { autocomplete: prefix + " postal-code" }));
 		const $country = $("<select class='form-control' name='" + prefix + "_country'></select>");
 		countries.forEach((name) => $("<option></option>").val(name).text(name).appendTo($country));
@@ -105,15 +115,16 @@
 			.append($country)
 			.appendTo($box);
 
-		suggestAddresses($box, prefix);
+		const state = hub_erp.state_select.attach($box.find("[name='" + prefix + "_state']"), $country);
+		suggestAddresses($box, prefix, state);
 		return $box;
 	}
 
 	// Address Line 1 gets the shared address suggestions (address_autocomplete.js); a pick fills this group's boxes, which have
-	// the Address field names after the group's prefix. A country the list does not offer is left as it is.
+	// the Address field names after the group's prefix. A country the list does not offer is left as it is. The state is the code.
 	const GUEST_NAMES = { address_line1: "line1", city: "city", state: "state", pincode: "pincode", country: "country" };
 
-	function suggestAddresses($box, prefix) {
+	function suggestAddresses($box, prefix, state) {
 		const suggestions = window.hub_erp && hub_erp.address_autocomplete;
 		if (!suggestions) return;
 
@@ -121,9 +132,13 @@
 		suggestions.attach($field("address_line1").get(0), {
 			has: (fieldname) => fieldname in GUEST_NAMES,
 			set: (fieldname, value) => {
+				// The state waits for its country's list (state_select.js); a country change reads that list.
+				if (fieldname === "state") return state.set(value);
+
 				const $input = $field(fieldname);
 				if ($input.is("select") && !$input.find("option").filter((_i, option) => option.value === value).length) return;
 				$input.val(value);
+				if (fieldname === "country") $input.trigger("change");
 			},
 		});
 	}
