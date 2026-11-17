@@ -21,8 +21,8 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     (`chatwoot-dashboard-app:fetch-info`) once it is ready.
   - One match stays on the list as one row; click it to open the Customer. No match shows Frappe's empty list and its own **New Customer** button.
     The agent can clear the box and search by name as usual.
-  - **One step by hand, once, on prod:** in Chatwoot, **Settings > Integrations > Dashboard Apps**, add an app with a name (for example
-    `Customer`) and the site's `/desk/selling/customer` address as its endpoint. Staging is not for this: its Cloudflare Access page refuses frames.
+  - **One step by hand, once, on the live site:** in Chatwoot, **Settings > Integrations > Dashboard Apps**, add an app with a name (for example
+    `Customer`) and the site's `/desk/selling/customer` address as its endpoint. Use it only on a site whose `desk_url` is set: a site behind a sign-in page that refuses frames cannot show it.
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
@@ -79,7 +79,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **One source.** `customer_360.get(customer)` reads the customer's contact and units as the summary the serial picker reads does (`customer_summary.contact_of`,
   `units_of`, with their per-DocType rights and the `hidden` list), so the coverage of a unit has one source, and adds `machines`, `now`, `orders` and `chat_url`. A part the caller may not read is empty (a count is 0) and named in `hidden`, and the summary says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
-- **The index.** ERPNext has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (467,519 rows on a big shop: about 2.5 seconds for the
+- **The index.** ERPNext has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (about 470,000 rows on a big shop: a few seconds for the
   summary and for the search). `search/indexes.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
   A site whose Customize Form already has a Property Setter for it, on or off, keeps it.
 - **Look and build.** A frappe-ui app, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into

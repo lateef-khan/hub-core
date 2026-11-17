@@ -31,7 +31,7 @@ run changes nothing a user set.
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
 a table with no row. A Stock Entry Type the site lacks waits for the next run (`bench migrate` or site setup).
 
-**Six months of usage.** A company that wants six months of usage sets 183 days for the window, the cover and
+**Example: six months of usage.** A company that wants six months of usage can set 183 days for the window, the cover and
 the Safety Days, with Add Lead Time Demand off. The level is then the quantity (plus the Item's Safety Stock). The
 Item's Safety Stock is added to the level only, so an item with a Safety Stock above 0 has a level above its
 quantity. An item with no usage and a Safety Stock above 0 gets level = qty = Safety Stock, so the ordering job can

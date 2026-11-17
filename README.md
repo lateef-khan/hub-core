@@ -72,7 +72,7 @@ release pushes, with the same `read:packages` token. See
 
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
 `template/`): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
-ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
+ERPNext, Open WebUI and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
 branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
 build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), the server
 monitoring (`monitoring`, see `template/hub/README.md`), and two CI checks.
@@ -102,7 +102,8 @@ What it writes:
 - **The starter files are the company's.** Copier writes each one only when it is missing, then never
   touches it again: the root `justfile`, `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
   `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile` and
-  `desk-teams.tsv`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
+  `desk-teams.tsv`, `open-webui/agents.yaml`, `open-webui/kb.yaml`, `open-webui/prompts/*`,
+  `open-webui/skills/*` and `open-webui/voice/*`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
 
 Each app's justfile imports Hub Core's recipes and can replace any of them; every app has the same
 names (`up`, `down`, `logs` for local dev, `prod-up`, `prod-update`, `prod-down`, `prod-status`,

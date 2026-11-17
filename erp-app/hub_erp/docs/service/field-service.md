@@ -90,8 +90,8 @@ access at the person's next request.
   covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. A finished job waits for the
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
-  is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
-  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; the contractor reads it on ERPNext's
+  is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from an earlier release needs a one-time
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md)), not from a Timesheet; the contractor reads it on ERPNext's
   Purchase Orders row ([Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)). The job screen keeps hiding the customer once the job is finished.
 - **Offers** (`service/contractors/offer_portal.py`). The first tab, for a contractor user only (`?tab=offers`; anyone else's address opens Today). It lists the open offers
   of the person's companies, the soonest reply first (`my_offers`; Offered and before the reply time, so an answered, expired or withdrawn offer leaves the tab). Each shows the job

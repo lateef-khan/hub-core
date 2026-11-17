@@ -56,7 +56,7 @@ Sales Order and Warranty Claim):
 
 - A return Delivery Note, a return Sales Invoice that updates stock, or a Stock Entry that was the line's receipt sets `received_qty` and `received_on` when it is submitted.
 - A return Sales Invoice sets `credit_note`: the one a button made, or the one ERPNext made when the return Delivery Note was submitted. A credit note that takes
-  no unit back also **voids the unit's coverage**, as a return that takes it back does (`sales.py`; the refund voids the coverage, Q7 of the design).
+  no unit back also **voids the unit's coverage**, as a return that takes it back does (`sales.py`; the refund voids the coverage).
 - A Delivery Note that delivers the order row made for a line (its `so_detail`) sets `returned_on`, `replacement_serial_no` and `delivery_note` and calls `coverage.move`: the new unit **keeps the old unit's end dates**, the
   old coverage is voided with "Replaced under RMA-…". This runs before the sale's own, so the new unit does not also get a second standard coverage; a replacement of a unit that had no
   coverage gets the Item's standard coverage as any delivery does.
@@ -84,7 +84,7 @@ Issue's **Connections** list its RMAs.
 
 **Left for the other parts of the service side.** A free replacement line is marked `given_under_warranty` and its rate is 0; the Delivery Note and the Sales Invoice post its cost to the Company's
 `warranty_expense_account` (see [Service: parts and billing](parts-and-billing.md#service-parts-and-billing)). A company app adds its own RMA Types and Workflow states. Permissions: RMA and RMA Type may be read by Stock User, Sales User, Support Team and Maintenance User; RMA may
-be created and changed by them (Stock User, Sales User, Maintenance User), and submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
+be created and changed by them (Stock User, Sales User, Support Team, Maintenance User), and submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
 
 **Checking it on a site.** `service/rma/__tests__/test_live.py` runs every outcome from request to done with ERPNext's own documents: start a test site
 (`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then `bench --site erp run-tests --module hub_erp.service.rma.__tests__.test_live`.

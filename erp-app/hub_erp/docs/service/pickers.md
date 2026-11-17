@@ -11,7 +11,7 @@ dialog has two ways to a serial, and neither is limited to the customer on the c
 - **Find a serial** searches every serial by the start of its number, as you type (Frappe's link search of Serial No,
   `frappe.desk.search.search_link`, so a person sees what their rights allow), in one call for each pause in typing. Each hit shows its
   model and its customer, and a **Pick** button. The serial that is exactly what was typed comes first. A serial's customer is who bought it from the company, often a dealer, while the caller on a
-  case is often a gym or an end customer, so the search never filters by the case's customer.
+  case is often a business or an end customer, so the search never filters by the case's customer.
 - Under it, the customer's registered serials, each with the model and its coverage pills, and a **Pick** button. The list is
   `hub_erp.service.customer_summary.get`, so there is no new call. The customer can be changed in the dialog.
 
@@ -22,7 +22,7 @@ case and spaces do not count), for a brand-new unit. It opens the Register dialo
 
 A row the search found has its own **Register** button, next to **Pick**, when a customer can take that serial over: the unit is out of stock
 (it has no warehouse) and its owner is empty or a dealer, the same rule `register_serial` applies (`registration.py`, one helper for both).
-A unit that came from the Sage feed has no owner, so it can be registered here. A unit another customer owns, or that is still in stock,
+A unit that came from another system has no owner, so it can be registered here. A unit another customer owns, or that is still in stock,
 shows only **Pick**. The row's **Register** opens the Register dialog with that row's serial.
 
 Staff never hand-type an existing serial: they search, find it in the list, and Register from there. The Pick window asks the server once
@@ -33,13 +33,13 @@ The **Serial No** box of the Issue form is not filtered either: it lists every s
 one first, and each one shows its model and customer under the number. Every Serial No box on the site now matches the serial number
 from its start, the exact match first, and no longer matches item or customer text. Every Serial No link box and "Pick a serial" use one search,
 the Serial No search rule (`link_query` and `search/rules.py`, see [Search](../search.md)), which Hub Core's search router gives to Serial No. It matches the number only,
-from its start (`name LIKE 'text%'`, which reads the primary key and answers in milliseconds on a table of 470,000 serials), and
+from its start (`name LIKE 'text%'`, which reads the primary key and answers in milliseconds on a table of hundreds of thousands of serials), and
 keeps the caller's filters, page and rights (`get_list`). It searches a DocType with a rule only, and it skips User Permissions only for a link
 field marked "Ignore User Permissions", the same check Frappe's link search makes. Frappe's own search matches the text anywhere in the number, the model, the
-model name and the customer, which reads the whole table (about 4.8 seconds a call). The model and the customer are shown, not
+model name and the customer, which reads the whole table (several seconds a call on a big table). The model and the customer are shown, not
 searched: a customer's name or the middle of a number finds nothing here (the Customer list's search box finds a customer by serial).
 The columns shown are the Serial No search fields, to which `service/desk/serial_search.py` adds `item_code`, `item_name` and `customer`
-(a Property Setter, once on each migrate; a field a company took out in Customize Form stays out). A typed `%`, `_` or `\` is
+(a Property Setter, made once; a field a company took out in Customize Form stays out). A typed `%`, `_` or `\` is
 matched as typed. The Warranty Claim form's Serial No box has no filter.
 
 **Register a serial** opens the Register dialog. It is also on the Customer form, with no case (see [Customer 360](customer-360.md)).
@@ -108,6 +108,3 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 **Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
 through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the unit's coverage on
 the claim's Issue Date covers its Item, and the tray prices them the same way. A Closed or Cancelled claim takes none.
-
-Map, Registered-serial list on the Customer form's summary and the Serial No list, and the Case path bar and the other next-step buttons are not part of
-this.

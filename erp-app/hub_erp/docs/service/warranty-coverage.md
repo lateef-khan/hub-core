@@ -30,7 +30,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | Item, Sales tab, after `max_discount` | `is_warranty_plan` (Check) | An extended warranty plan, sold on a Sales Invoice. Its coverage is its own Warranty Terms: component by component, days or lifetime, per use, as **totals from the start of the unit's warranty**, not extra days. A plan with no terms gives no coverage |
 | Sales Invoice Item, after `item_name` | `covers_serial_no` (Link Serial No), and a hidden `is_warranty_plan` | The unit a plan line covers |
 | Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
-| Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
+| Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. |
 | Serial No, after `customer` | `installed_at` (Link Address), `installation_date` (Date), `installation_note` (Link Installation Note, read-only) | Where and when the unit was installed (see [Service: installed base](installed-base.md#service-installed-base)) |
 | | `dealer` (Link Customer, label "Sold Through"), `shipped_on` (Date) | The dealer the unit was sold through, and the day it left the company (see [Service: dealers](dealers.md#service-dealers)) |
 | Support Settings, section "Warranty and Service" | `unlisted_parts_component`, `free_replacement_component` (Link Warranty Component) | **Component for Unlisted Parts**: covers a claim part whose Item is in no component (empty: not covered, the approver's override applies). **Component for Free Replacement**: an RMA replacement is free while this component covers the old unit (empty: while any component covers it) |
@@ -113,7 +113,7 @@ company's data.
   sell two plans as two lines.
 - The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
 - A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
-  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids the plan coverage
+  units it takes back, standard and plan: a refund ends the coverage. A credit note for a plan line voids the plan coverage
   that line made: a credit row's `sales_invoice_item` (ERPNext fills it when the credit note is made from the invoice) is the
   coverage's `source_detail`. A credit row with no `sales_invoice_item` (a credit note typed by hand) refunds **every** plan of
   that Item on the invoice, whatever unit it covers.

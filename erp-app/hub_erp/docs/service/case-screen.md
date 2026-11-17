@@ -10,13 +10,13 @@ tells the truth. No ERPNext field is hidden or changed.
   | Key | Is |
   | --- | --- |
   | `customer` | `name`, `customer_name`, `phone`, `email`, `address`, `territory`. From the Customer's own copies, else its primary Contact and Address |
-  | `units` | Each Serial No of the customer: `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `components` (a row for each component the unit's coverage names: `component`, `covered` 0 or 1, `covered_until` ISO date or none, `lifetime` 0 or 1; "Whole unit" for a coverage with no component). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
+  | `units` | Each Serial No of the customer (up to 500): `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `components` (a row for each component the unit's coverage names: `component`, `covered` 0 or 1, `covered_until` ISO date or none, `lifetime` 0 or 1; "Whole unit" for a coverage with no component). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
   | `issues` | The open Issues (up to 20), then the latest 5 finished ones. `open` says which. `name`, `subject`, `status`, `serial_no`, `opening_date`, `modified` |
   | `claims`, `rmas`, `visits` | The customer's open Warranty Claims, RMAs and visit Tasks (up to 20 each; a visit is a Task that serves a claim) |
   | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer or Serial No in ERPNext, so it sees less; a company gives the people at the case screen the rights (see [Rights by screen](rights-by-screen.md)), for example by Stock User |
 
 - **Serial No picker.** The Issue's Serial No offers every serial that matches what is typed, with its model and customer under the number: a
-  Serial No's customer is who bought it from the company (often a dealer), while the caller is often a gym or an end customer, so the case's
+  Serial No's customer is who bought it from the company (often a dealer), while the caller is often a business or an end customer, so the case's
   customer is not a filter. The **Pick a serial** button (**Change serial** once there is one) opens a search of every serial (by the start of its number) and the customer's
   registered serials with their coverage pills (`public/js/coverage_pill.js`); Register a serial shows for a serial that is not known yet, and each row found has its own Register when a customer can take that serial over (out of stock, with no owner or a dealer as owner) (see [Service: the pickers of the case](pickers.md#service-the-pickers-of-the-case)).
 - **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the

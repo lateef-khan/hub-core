@@ -19,7 +19,7 @@ All settings are on Frappe's own **Geolocation Settings** page:
 | Address Services | The services, in the order they are asked: each row is a Service, its API Key, the Base URL of a self-hosted Nominatim, and Show Service Credit (on by default; off: the suggestion list and the maps do not name the service) |
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
-| Tile URL | The tiles of every map (see [Tiles](#tiles)). Blank: OpenStreetMap's |
+| Tile URL | The tiles of every map (see [Tiles](#tiles-mapstilespy)). Blank: OpenStreetMap's |
 | Tile Attribution | The credit line the tile provider asks for |
 
 Frappe's own Provider, API Key and Base URL fields are hidden: the Address Services table holds the services now.

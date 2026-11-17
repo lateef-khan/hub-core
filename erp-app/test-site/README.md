@@ -31,7 +31,7 @@ erp-app/test-site/test-site.sh stop mybranch
   is yours alone, such as the branch or task name. `start` stops with a message if Docker already
   has a container, volume, network or image whose name begins with it.
 - Each `app` is the folder of a Frappe app, the one that holds `<app>/hooks.py`: `erp-app/hub_erp`,
-  or SpiritAI's `erpnext/image/spirit_custom`. The apps are installed in the order given. ERPNext
+  or a company's own app folder. The apps are installed in the order given. ERPNext
   itself is always installed. Webshop and Payments are in the snapshot's code (they are in the ops kit's
   `apps.json`), and `hub_erp` installs them, since it requires `webshop`.
 - `start` builds an image from the snapshot's code plus your folders (`pip install -e`, which also installs the
@@ -70,7 +70,7 @@ The images, containers and volumes live there, and the snapshot files stay here.
 The snapshot's name holds the versions it was built from, for example
 `frappe-v16.54.0_erpnext-v16.50.0_crm-v1.87.0_f7285f01`. The pins come from Hub Core's ops kit
 (`template/`: `apps.json`, `FRAPPE_BRANCH` and the frappe_docker commit in `hub/erpnext/build.sh`,
-the S3 app commit in `erpnext/image/Dockerfile`, and the MariaDB image), plus this folder's
+the S3 app commit in the erpnext app's `image/Dockerfile` in `template/`, and the MariaDB image), plus this folder's
 `starter.Dockerfile`, `compose.build.yaml` and `neutral_setup.py`. When any of them changes,
 the name changes: `start` says there is no snapshot for the new versions, and you run `snapshot`
 once. Nothing else needs a rebuild. Build it again with `snapshot --force` only if it is damaged.

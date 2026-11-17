@@ -32,7 +32,7 @@ hub_erp_external_apps = [
 		"app_id": "desk",
 		"title": "Desk",
 		"logo": "/assets/acme_custom/images/app_drawer/desk.svg",
-		"url": "{hub_url}/signin?returnUrl=/v1/hub/desk/open",
+		"url": "{desk_url}",
 		"roles": ["Support Team"],
 	},
 ]
@@ -42,7 +42,7 @@ hub_erp_role_choices = ["acme_custom.access.role_choices.role_choices"]
 | Key | Kind | Used by | What it is |
 | --- | --- | --- | --- |
 | `hub_erp_roles` | list | `setup.apply` | The roles that may sign in to the Hub: the OAuth Client's allowed roles. `apply` makes each one the site lacks, with desk access. A role that is there, such as ERPNext's own `Support Team`, is left as it is |
-| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
+| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name.  |
 | `hub_erp_client_name` | one value | `setup.apply` | The OAuth Client's app name: the Hub's name |
 | `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
 | `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed. Two more may be left out: `fiscal_year_start`, the month-day the fiscal year starts on (such as `04-01` for April to March; default `01-01`, a calendar year), and `chart_of_accounts`, an ERPNext chart name (default `Standard`) |
@@ -58,6 +58,8 @@ hub_erp_role_choices = ["acme_custom.access.role_choices.role_choices"]
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see [Ordering](ordering.md#ordering)) |
 | `hub_erp_role_choices` | list of functions | `access` | Functions that return role choices (`hub_erp.access.types.role_choice.RoleChoice`): the roles a Hub Core screen or action uses, such as the role that opens Field Service. Each row replaces Hub Core's row for its key, and a later app's row for the same key wins. A row with a key Hub Core does not know, with no role, or with two roles for `warranty_approver` stops with an error that names the key (see [Role choices](access.md#role-choices)). None: Hub Core's defaults, the ERPNext roles it always used |
 | `hub_erp_search_rules` | list of functions | `search` | Functions that return search rules (`hub_erp.search.rule.SearchRule`) for the company's DocTypes, or for a stock or Hub Core DocType whose rule the company replaces. A later app's rule for the same DocType wins. Each DocType's Link boxes with no query of their own then use its rule, through Hub Core's search router (see [Search](search.md#one-door)); no `standard_queries` entry is needed. None: Hub Core's rules only |
+| `hub_erp_tax_providers` | dict | `tax_service` | The tax services Tax Service Settings offers: a name and the dotted path of a `TaxProvider` class (see [Tax service](tax-service.md)) |
+| `hub_erp_address_services` | dict | `geolocation` | The address services Geolocation Settings offers, for suggestions and geocoding: a name and the dotted path of each (see [Maps](maps.md)) |
 | `hub_erp_ask_first` | dict of lists | `ask_first` | The questions a person answers before a Hub Core action runs, by the action's name: Frappe dialog fields, each with an optional `options_method`. The answers go with the action, and the company's own code reads them while it runs (see [Ask first](#ask-first)). None: every action runs at once, as before |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
@@ -81,16 +83,15 @@ Frappe's own hooks follow Frappe's rules:
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
   replaces Frappe's. A company app that ships the same path replaces this app's. After a Frappe
   upgrade, compare it with Frappe's.
-- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns these
-  methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`),
-  `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`) and
-  `frappe.www.login.login_via_key` (`front_door.sign_in_link.login_via_key`). The company app must not
+- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns every method
+  in `override_whitelisted_methods` in its `hooks.py` (the search, the app drawer, the S3 file, the shop and the
+  email sign-in among them). The company app must not
   override any of them. One that does replaces this app's function, so its own must call this app's
   function itself. To add a tile to the drawer, use `hub_erp_external_apps` instead.
 
 ## Ask first
 
-A company may need a person to answer something before a Hub Core action runs. Example: Acme's packers share one login, so
+A company may need a person to answer something before a Hub Core action runs. Example: a company whose packers share one login, so
 Print pick sheets asks who picked the orders. The company names the questions in `hub_erp_ask_first`, by the action's name.
 Each question is a Frappe dialog field (a dict, as for `frappe.ui.Dialog`), plus an optional `options_method`:
 

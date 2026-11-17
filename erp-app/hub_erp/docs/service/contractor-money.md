@@ -53,7 +53,7 @@ inside ERPNext's portal frame (the portal's header, side menu and footer, with t
   asked only for invoices the person may read (it checks again whatever it is given), and the other invoices a payment pays are named only when the person may read them too. A payment made with a **Journal Entry** is not
   read, so such an invoice shows only "Paid", and the total "Paid in the last 30 days" leaves it out.
 - **Draft invoices.** ERPNext still lets a Supplier make a draft invoice from its order on ERPNext's own `/purchase-orders` page (`make_purchase_invoice_from_portal`), which a person who sees the Vue page no longer sees;
-  the guard of [the invoice](contractors.md#the-purchase-invoice) stays for a Supplier that is no contractor.
+  the guard of [the invoice](contractors.md) stays for a Supplier that is no contractor.
 - **Upgrade risk.** `get_parents_for_user` and `has_website_permission` are ERPNext internals, not a promised API, and the `page_renderer` hook and `frappe.local.path` are Frappe's: an update may rename them or change what they
   return. The calls to ERPNext are all in `money.py`, who is shown the rows is `money_viewer.py` and the renderer is one class in `money_page.py`, so a break is in three files. A renderer that Frappe cannot load is skipped with a line on the console, and the person
   gets ERPNext's own page. Each ERPNext or Frappe update needs a live test as a contractor user (open both rows, open an order and an invoice, open the PDF, see the row marked) and as a Supplier user who is no contractor, and as a desk user (the Vue pages, with ERPNext's own lists as the record of what each should show), and as a Customer (ERPNext's own pages).

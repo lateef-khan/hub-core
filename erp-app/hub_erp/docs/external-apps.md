@@ -46,7 +46,7 @@ The page and the script are files of this app, so the image runs `bench build --
 ## Moving the DocTypes from the company's own app
 
 A company whose own app already holds the DocTypes External App and External Apps Settings and the page
-`external-app` (SpiritAI's `spirit_custom` did) moves them to this app with no patch. The names of the
+`external-app` (an earlier custom app did) moves them to this app with no patch. The names of the
 DocTypes, their fields and the page are the same here, so Frappe's `bench migrate` takes them as this
 app's: it sets their module to "Hub ERP", and the record, its rows and the `/desk/external-app/<app_id>`
 routes stay as they are.
