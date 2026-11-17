@@ -12,7 +12,7 @@ they land in Chatwoot with a one-time sign-in link. Both routes are on the publi
 | `OPENWEBUI_DESK_ROLE` | The ERPNext role that gives access to Chatwoot, or several role names separated by commas; a user who holds any one of them may sign in, and the sweep checks the same list. Spaces around a name and empty items are ignored. A blank value, or one of only commas and spaces, turns `desk` off (required) |
 | `OPENWEBUI_DESK_PUBLIC_URL` | Where staff reach this program from outside, such as `https://desk.example.com`; the redirect URI is `<public url>/desk/callback` (required) |
 | `OPENWEBUI_DESK_ERP_API_KEY`, `OPENWEBUI_DESK_ERP_API_SECRET` | An ERPNext API user that may read `User`; the sweep uses it (required). A key or secret that cannot go in an HTTP header turns `desk` off, and the log names both settings |
-| `OPENWEBUI_HUB_INBOX_FILE` | Shared name; the company's inbox file. New staff are put in every inbox it lists that Chatwoot has when the feature starts ([inboxes](inboxes.md)) (required) |
+| `OPENWEBUI_HUB_INBOX_FILE` | Shared name; the company's inbox file. New staff are put in every inbox it lists that Chatwoot has; the inboxes are looked up at the start and at each sweep ([inboxes](inboxes.md)) (required) |
 | `OPENWEBUI_DESK_SWEEP_EVERY` | Minutes between two sweeps, `5` by default; the first runs at start |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to list the members and the inboxes and to put users in inboxes (required) |
