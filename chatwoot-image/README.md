@@ -122,32 +122,33 @@ visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's
 
 ## What the company sets up in its Chatwoot
 
-Hub Core does not make inboxes, agent bots or teams. The company sets up its Chatwoot the way it
-wants. A Hub feature needs something in Chatwoot only when that feature is on. Each feature's
-settings are on its own page in [rust/docs/](../rust/README.md#pages).
+The company lists its inboxes in one file, `chatwoot/inboxes.tsv`: each inbox's name, its channel, who
+answers it, and for a Website inbox the site's address ([inboxes](../rust/docs/inboxes.md)). Hub Core's
+starter file lists none, and a file that lists none gets none. Each Hub feature finds its inboxes in
+Chatwoot by the names in that file, so no inbox id goes into any setting. A Hub feature needs something
+in Chatwoot only when that feature is on. Each feature's settings are on its own page in
+[rust/docs/](../rust/README.md#pages).
 
-- **Web chat** ([`webchat`](../rust/docs/webchat.md)) answers one inbox, whose id is
-  `OPENWEBUI_WEBCHAT_WEBSITE_INBOX`. Connect an agent bot to that inbox, and set the bot's outgoing
-  URL to the program's `POST /webchat/chatwoot` route on the private port. With a bot in the inbox,
-  Chatwoot starts each new conversation `pending`. Web chat answers only a `pending` conversation in
-  its inbox, so a conversation a person took over is left to them.
-- **Phone** ([`phone`](../rust/docs/phone.md)) writes each call into one inbox,
-  `chatwoot.phone_inbox` in the company's `voice/phone.yaml`. It finds or makes the caller's contact
-  and conversation there.
-- **Call log** ([`calls`](../rust/docs/calls.md)) copies ended calls into one inbox,
-  `OPENWEBUI_CALLS_PHONE_INBOX_ID`. It can be the phone's inbox.
-- **Staff sign-in** ([`desk`](../rust/docs/desk.md)) puts each person it links into the
-  inboxes `OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Both are optional; a blank
-  one is skipped. Add other staff to inboxes by hand.
+- **The chats** ([`chat`](../rust/docs/chat.md)) answer each inbox the file says `chat <model>` for,
+  with that Open WebUI model, whatever the inbox's channel. An agent bot in the inbox posts to the
+  program's `POST /chat/chatwoot` route on the private port. With a bot in the inbox, Chatwoot starts
+  each new conversation `pending`. The chats answer only a `pending` conversation, so a conversation a
+  person took over is left to them.
+- **Phone** ([`phone`](../rust/docs/phone.md)) writes each call into the inbox the file says `phone`
+  for. It finds or makes the caller's contact and conversation there.
+- **Call log** ([`calls`](../rust/docs/calls.md)) copies ended calls into the same inbox.
+- **Staff sign-in** ([`desk`](../rust/docs/desk.md)) puts each person it links into every inbox the
+  file lists.
 
-The kind and number of inboxes, auto-assignment, and who is in each inbox are the company's choice.
-Chatwoot shows a member of staff who is not an administrator only the conversations of the inboxes
-they are in. Teams and contact custom attributes are optional too: a transfer sets a team only when
-Chatwoot has one of that name or id, and web chat saves only the contact fields Chatwoot defines.
+The kind and number of inboxes and who is in each inbox are the company's choice. Chatwoot shows a
+member of staff who is not an administrator only the conversations of the inboxes they are in. Teams
+and contact custom attributes are optional too: a transfer sets a team only when Chatwoot has one of
+that name or id, and the chats save only the contact fields Chatwoot defines.
 
-The ops kit's `just chatwoot setup` makes no inbox. The company makes its own inboxes and sets
-`OPENWEBUI_DESK_PHONE_INBOX` and `OPENWEBUI_DESK_WEBSITE_INBOX`. Setup makes the agent bot for the
-features that are on and connects it to those inboxes.
+The ops kit's `just chatwoot setup` makes or updates the API and Website inboxes the file lists. A
+channel that needs a sign-in with an outside service (WhatsApp, Facebook, email, ...) the company
+connects once by hand in Chatwoot, with the name the file gives it; setup only checks that it is
+there. Setup makes the agent bot for the features that are on and connects it to their inboxes.
 
 ## How the Hub reaches Chatwoot
 
@@ -157,6 +158,6 @@ setting; the other features still start.
 
 | Setting | Whose token | What the Hub does with it | Features |
 |---|---|---|---|
-| `CHATWOOT_ADMIN_TOKEN` | An administrator's access token | Reads conversations, contacts and teams; makes a caller's contact and conversation; saves contact fields; finds the member of staff behind a phone line; lists the account's members and puts users in inboxes | `webchat`, `phone`, `calls`, `desk` |
-| `CHATWOOT_BOT_TOKEN` | The agent bot's access token | Posts the answers, a call's lines and the notes; sets the team; opens a conversation or gives it to a member of staff. Chatwoot shows the bot as the sender | `webchat`, `phone`, `calls` |
+| `CHATWOOT_ADMIN_TOKEN` | An administrator's access token | Reads conversations, contacts and teams; makes a caller's contact and conversation; saves contact fields; finds the member of staff behind a phone line; lists the account's members and inboxes, and puts users in inboxes | `chat`, `phone`, `calls`, `desk` |
+| `CHATWOOT_BOT_TOKEN` | The agent bot's access token | Posts the answers, a call's lines and the notes; sets the team; opens a conversation or gives it to a member of staff. Chatwoot shows the bot as the sender | `chat`, `phone`, `calls` |
 | `CHATWOOT_PLATFORM_TOKEN` | A Platform App's token | Makes Chatwoot users, puts them in the account, marks them linked, and asks for their sign-in links and, to turn on their hand-off alerts, their access tokens | `desk` |

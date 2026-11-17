@@ -16,6 +16,7 @@ futures-util.workspace = true
 goto.workspace = true
 hub-host.workspace = true
 hub-settings.workspace = true
+inbox-file.workspace = true
 open-webui.workspace = true
 regex.workspace = true
 reqwest.workspace = true

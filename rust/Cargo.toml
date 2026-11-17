@@ -14,6 +14,7 @@ chatwoot = { path = "crates/chatwoot" }
 goto = { path = "crates/goto" }
 hub-host = { path = "crates/host" }
 hub-settings = { path = "crates/settings" }
+inbox-file = { path = "crates/inbox-file" }
 open-webui = { path = "crates/open-webui" }
 staff-note = { path = "crates/staff-note" }
 

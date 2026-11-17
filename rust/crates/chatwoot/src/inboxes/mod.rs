@@ -22,6 +22,15 @@ impl<'a> Inboxes<'a> {
         Self { client }
     }
 
+    /// Every inbox of the account.
+    pub async fn list(&self) -> Result<Vec<Inbox>, Error> {
+        let inboxes: Payload<Vec<Inbox>> = self
+            .client
+            .get(self.client.account_url("inboxes"), Auth::User)
+            .await?;
+        Ok(inboxes.payload)
+    }
+
     pub async fn get(&self, id: u64) -> Result<Inbox, Error> {
         self.client
             .get(

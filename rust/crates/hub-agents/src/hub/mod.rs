@@ -54,7 +54,7 @@ impl Hub {
         features::clock(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
-        features::webchat(&mut wiring, ctx, &open_webui);
+        features::chat(&mut wiring, ctx, &open_webui);
         features::phone(&mut wiring, ctx, &open_webui);
         Self {
             public: wiring.public,

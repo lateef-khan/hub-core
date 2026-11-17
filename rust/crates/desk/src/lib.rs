@@ -4,6 +4,7 @@
 
 mod alerts;
 mod desk_feature;
+mod desk_inboxes;
 mod erp;
 mod link;
 pub mod members;
@@ -15,6 +16,7 @@ pub mod sweep;
 
 pub use alerts::Alerts;
 pub use desk_feature::DeskFeature;
+pub use desk_inboxes::DeskInboxes;
 pub use erp::{ErpClient, ErpError, ErpUser};
 pub use link::{LinkPerson, Person};
 pub use open_guard::{Clock, OpenGuard};

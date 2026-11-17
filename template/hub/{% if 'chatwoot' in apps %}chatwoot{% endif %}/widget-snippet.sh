@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Prints the embed code of the Web chat widget, for the company's site to paste before </body>.
+# Prints the embed code of a Website inbox's chat widget, for the company's site to paste before
+# </body>.
 # It is Chatwoot's stock script plus a style block that swaps the bubble's white chat icon for the
 # Lucide "message-circle" icon, cut out with a CSS mask so it takes the bubble's own colour (Chatwoot
 # has no setting for the icon). The open widget's close X is left alone.
 # The icon is Lucide's (https://lucide.dev), ISC licence: Copyright (c) for Lucide Contributors,
 # permission to use, copy, modify and distribute is granted if this notice stays.
 # The base URL comes from secrets/<env>.env, and the website token from Chatwoot: it is the token of
-# the Web chat inbox that the company made and set as OPENWEBUI_DESK_WEBSITE_INBOX.
+# the Website inbox with that name. With no name, it is the one Website inbox in chatwoot/inboxes.tsv.
 #
-#   hub/chatwoot/widget-snippet.sh <dev|prod>
+#   hub/chatwoot/widget-snippet.sh <dev|prod> [inbox name]
 set -euo pipefail
 
 env="${1:-dev}"
+name="${2:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
 secrets_file="$here/../../secrets/$env.env"
+inboxes_file="$here/../../chatwoot/inboxes.tsv"
 
 # The secrets file is not sourced: its values are not shell-quoted.
 read_secret() {
@@ -28,16 +31,29 @@ fi
 base="$(read_secret CHATWOOT_URL)"
 account_id="$(read_secret CHATWOOT_ACCOUNT_ID)"
 admin_token="$(read_secret CHATWOOT_ADMIN_TOKEN)"
-website_inbox_id="$(read_secret OPENWEBUI_DESK_WEBSITE_INBOX)"
 : "${base:?set CHATWOOT_URL in secrets/$env.env}"
 : "${account_id:?set CHATWOOT_ACCOUNT_ID in secrets/$env.env}"
 : "${admin_token:?set CHATWOOT_ADMIN_TOKEN in secrets/$env.env}"
-: "${website_inbox_id:?OPENWEBUI_DESK_WEBSITE_INBOX is empty in secrets/$env.env. Make a Website inbox in Chatwoot and set its id there}"
+
+# The Website inboxes of the file: the second column is the channel.
+if [ -z "$name" ]; then
+    websites="$(if [ -f "$inboxes_file" ]; then
+        awk -F'\t' '$1 ~ /^[[:space:]]*#/ { next }
+            { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2) }
+            $2 == "website" { print $1 }' "$inboxes_file"
+    fi)"
+    if [ "$(printf '%s' "$websites" | grep -c .)" != 1 ]; then
+        echo "Name the Website inbox: just chatwoot widget-snippet $env '<inbox name>'. The Website inboxes in chatwoot/inboxes.tsv: ${websites:-none}." >&2
+        exit 1
+    fi
+    name="$websites"
+fi
 
 website_token="$(curl --silent --show-error --fail-with-body --header "api_access_token: $admin_token" \
-    "$base/api/v1/accounts/$account_id/inboxes/$website_inbox_id" | jq -r '.website_token // empty')"
+    "$base/api/v1/accounts/$account_id/inboxes" \
+    | jq -r --arg name "$name" '[.payload[] | select(.name == $name)][0].website_token // empty')"
 if [ -z "$website_token" ]; then
-    echo "The inbox $website_inbox_id (OPENWEBUI_DESK_WEBSITE_INBOX) has no website token: it is not a Website inbox." >&2
+    echo "Chatwoot has no Website inbox named '$name'. Run 'just chatwoot setup' to make the inboxes in chatwoot/inboxes.tsv." >&2
     exit 1
 fi
 

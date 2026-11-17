@@ -32,19 +32,6 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         assert!(settings.roles.allows(&["Desk Staff".to_owned()]));
         assert_eq!(settings.sweep_every, 5);
-        assert!(settings.inbox_ids().is_empty());
-        Ok(())
-    });
-}
-
-#[test]
-fn a_blank_inbox_is_skipped_and_the_others_keep_their_order() {
-    Jail::expect_with(|jail| {
-        set_required(jail);
-        jail.set_env("OPENWEBUI_DESK_PHONE_INBOX", "");
-        jail.set_env("OPENWEBUI_DESK_WEBSITE_INBOX", "5");
-
-        assert_eq!(Settings::load().unwrap().inbox_ids(), vec![5]);
         Ok(())
     });
 }

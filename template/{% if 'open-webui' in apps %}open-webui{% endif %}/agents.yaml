@@ -50,7 +50,7 @@ servers:
 #    headers: { X-Api-Key: OTHER_API_KEY }
 
 # Local accounts the Hub's program signs in as. Each gets an API key, which setup writes into
-# secrets/<env>.env as OPENWEBUI_<NAME>_TOKEN. `hub` is the one account that web chat and phone
+# secrets/<env>.env as OPENWEBUI_<NAME>_TOKEN. `hub` is the one account that the chats and phone
 # share. Setup removes an old @service.local account that is not listed here.
 service_accounts: [hub]
 

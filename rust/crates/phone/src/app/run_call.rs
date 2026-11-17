@@ -59,7 +59,7 @@ impl<A: Assistant> App<A> {
         let writer = tokio::spawn(desk::write(
             self.chatwoot.clone(),
             self.options.bot.clone(),
-            self.options.phone.chatwoot.phone_inbox,
+            self.options.phone_inbox,
             number.clone(),
             key.clone(),
             to_write,

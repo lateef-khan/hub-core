@@ -1,9 +1,7 @@
 use super::{PhoneFile, TransferLine, TransferMode, TransferRefusal};
 
-const INBOXES: &str = "chatwoot:\n  phone_inbox: 2\n";
-
 fn file(rest: &str) -> PhoneFile {
-    PhoneFile::parse(&format!("{INBOXES}{rest}")).unwrap()
+    PhoneFile::parse(rest).unwrap()
 }
 
 fn line(extension: &str) -> TransferLine {
@@ -15,28 +13,17 @@ fn line(extension: &str) -> TransferLine {
 const DEPARTMENTS: &str = "transfer:\n  mode: goto\ndepartments:\n  sales: '1101'\n  service: \"1102\"\n  operator: '1107'\n";
 
 #[test]
-fn the_inboxes_are_read_and_the_idle_time_defaults_to_an_hour() {
+fn the_idle_time_defaults_to_an_hour() {
     let file = file("transfer:\n  mode: goto\n");
 
-    assert_eq!(file.chatwoot.phone_inbox, 2);
     assert_eq!(file.call_chat_idle_minutes, 60);
 }
 
 #[test]
 fn the_idle_time_can_be_set() {
-    let file = PhoneFile::parse(
-        "chatwoot: { phone_inbox: 2 }\ntransfer: { mode: goto }\ncall_chat_idle_minutes: 30\n",
-    )
-    .unwrap();
+    let file = PhoneFile::parse("transfer: { mode: goto }\ncall_chat_idle_minutes: 30\n").unwrap();
 
     assert_eq!(file.call_chat_idle_minutes, 30);
-}
-
-#[test]
-fn a_missing_phone_inbox_is_an_error_that_names_it() {
-    let error = PhoneFile::parse("chatwoot: {}\ntransfer: { mode: goto }\n").unwrap_err();
-
-    assert!(error.contains("phone_inbox"), "{error}");
 }
 
 #[test]
@@ -55,8 +42,7 @@ fn both_transfer_modes_are_read() {
 
 #[test]
 fn an_unknown_transfer_mode_is_an_error() {
-    let error =
-        PhoneFile::parse(&format!("{INBOXES}transfer: {{ mode: carrier-pigeon }}\n")).unwrap_err();
+    let error = PhoneFile::parse("transfer: { mode: carrier-pigeon }\n").unwrap_err();
 
     assert!(error.contains("carrier-pigeon"), "{error}");
 }
@@ -115,10 +101,8 @@ fn the_phone_file_sets_which_extensions_are_allowed_and_the_pattern_must_match_a
 
 #[test]
 fn a_pattern_that_is_not_a_regular_expression_is_an_error() {
-    let error = PhoneFile::parse(&format!(
-        "{INBOXES}transfer: {{ mode: goto, extension_pattern: '[0-9' }}\n"
-    ))
-    .unwrap_err();
+    let error =
+        PhoneFile::parse("transfer: { mode: goto, extension_pattern: '[0-9' }\n").unwrap_err();
 
     assert!(error.contains("extension_pattern"), "{error}");
 }

@@ -211,6 +211,41 @@ async fn a_read_is_tried_again_after_a_server_error() {
 }
 
 #[tokio::test]
+async fn inbox_list_reads_the_payload() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/7/inboxes"))
+        .and(header("api_access_token", "user-token"))
+        .respond_with(json_reply(200, fixture("inboxes_listed")))
+        .mount(&server)
+        .await;
+
+    let inboxes = client(&server).inboxes().list().await.unwrap();
+
+    let read: Vec<_> = inboxes
+        .iter()
+        .map(|inbox| {
+            (
+                inbox.id,
+                inbox.name.as_deref(),
+                inbox.channel_type.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (1, Some("Phone"), Some("Channel::Api")),
+            (2, Some("Website"), Some("Channel::WebWidget")),
+        ]
+    );
+    assert_eq!(
+        inboxes[1].website_token.as_deref(),
+        Some("8bWUu5ZbJKZ1Zx5Q3oF9hTvA")
+    );
+}
+
+#[tokio::test]
 async fn conversation_reads_a_real_answer() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

@@ -249,8 +249,10 @@ async fn the_timed_sweep_runs_when_it_starts() {
     mount_erp_user(&erp, PAT, json_reply(200, erp_user(1, &[ROLE]))).await;
     mount_erp_user(&erp, SAM, json_reply(200, erp_user(0, &[ROLE]))).await;
     let sweep = sweep(&chatwoot, &erp);
+    let inboxes = desk_inboxes(&chatwoot, &members(&chatwoot), "");
 
-    let running = tokio::spawn(async move { sweep.run_every(Duration::from_secs(3600)).await });
+    let running =
+        tokio::spawn(async move { sweep.run_every(Duration::from_secs(3600), &inboxes).await });
 
     let mut removed = Vec::new();
     for _ in 0..200 {

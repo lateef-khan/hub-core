@@ -2,8 +2,9 @@
 //! A Chatwoot and an ERPNext that wiremock plays, and the program's parts wired to them.
 
 use chatwoot::ChatwootClient;
-use desk::Alerts;
 use desk::members::Members;
+use desk::{Alerts, DeskInboxes};
+use inbox_file::InboxFile;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use url::Url;
@@ -40,7 +41,22 @@ pub fn client(server: &MockServer) -> ChatwootClient {
 }
 
 pub fn members(server: &MockServer) -> Members {
-    Members::new(client(server), vec![WEBSITE_INBOX, PHONE_INBOX])
+    let members = Members::new(client(server));
+    members.set_inbox_ids(vec![WEBSITE_INBOX, PHONE_INBOX]);
+    members
+}
+
+/// The desk's inboxes from an inbox file that lists `inbox_file`, put in by `members`.
+pub fn desk_inboxes(server: &MockServer, members: &Members, inbox_file: &str) -> DeskInboxes {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("inboxes.tsv");
+    std::fs::write(&file, inbox_file).unwrap();
+
+    DeskInboxes::new(
+        InboxFile::read(&file).unwrap(),
+        client(server),
+        members.clone(),
+    )
 }
 
 pub fn alerts(server: &MockServer) -> Alerts {

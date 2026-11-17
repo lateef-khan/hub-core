@@ -12,8 +12,8 @@
 # checks the signature), GoTo's webhook (/calls/goto/webhook/<secret>, the path holds the secret) and
 # the staff sign-in (/desk/open, /desk/callback) and the sign-out page (/desk/sign-out-chat). The
 # routes with no password are on port 8801, which has no row and must never get one: the agent bot's
-# webhook (OPENWEBUI_WEBCHAT_BOT_URL,
-# http://hub-agents:8801/webchat, sent by Chatwoot's worker over the edge network), the model's tools and
+# webhook (OPENWEBUI_CHAT_BOT_URL,
+# http://hub-agents:8801/chat, sent by Chatwoot's worker over the edge network), the model's tools and
 # the knowledge search.
 
 import '../just/service.just'

@@ -83,7 +83,7 @@ services:
       ENABLE_MEMORY_SYSTEM_CONTEXT: "false"
       BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
       # The most tool-call rounds Open WebUI makes for one answer. v0.13.0 raised it from 256 to 1024;
-      # a phone turn or a web chat that loops on a tool could run up to four times as long, and spend up
+      # a phone turn or a chat that loops on a tool could run up to four times as long, and spend up
       # to four times as much, before it stopped. 256 is far more than any agent needs. This is one setting
       # for every model: Open WebUI has none for one agent.
       CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "256"
@@ -126,7 +126,7 @@ services:
       mail:
     restart: unless-stopped
 
-  # The Hub's one program: web chat, phone, knowledge search (kb), the call log
+  # The Hub's one program: the chats, phone, knowledge search (kb), the call log
   # (calls) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
   # the rest run; `hub-agents health` (and /health on port 8801) names each one's state.
   #
@@ -146,28 +146,29 @@ services:
     environment:
       <<: *otel
       OPENWEBUI_HUB_URL: ${HUB_URL:-http://open-webui:8080}
-      # The `hub` account's API key, which `just open-webui setup` writes. Web chat and phone are off
+      # The `hub` account's API key, which `just open-webui setup` writes. The chats and phone are off
       # without it.
       OPENWEBUI_HUB_TOKEN:
       # The same account's password, which setup writes too. The socket that carries the answers
-      # signs in with it. Web chat and phone are off without it.
+      # signs in with it. The chats and phone are off without it.
       OPENWEBUI_HUB_PASSWORD:
       OPENWEBUI_HUB_PUBLIC_PORT: "8800"
       OPENWEBUI_HUB_PRIVATE_PORT: "8801"
       OPENWEBUI_HUB_DRAIN_SECONDS: ${HUB_DRAIN_SECONDS:-50}
+      # The company's Chatwoot inboxes (chatwoot/inboxes.tsv, mounted below). The chats, the phone,
+      # the call log and staff sign-in find their inboxes in it by name.
+      OPENWEBUI_HUB_INBOX_FILE: /config/inboxes.tsv
       # Knowledge search.
       OPENWEBUI_KB_CONFIG: /config/kb.yaml
       OPENWEBUI_KB_TOKEN: ${KB_TOKEN:-}
       OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-hub-agents:8801}
       QDRANT_API_KEY:
       OPENAI_API_KEY:
-      # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/webchat/chatwoot, from Chatwoot's
-      # worker on the edge network. It answers only the Web chat inbox.
-      OPENWEBUI_WEBCHAT_MODEL: ${WEBCHAT_MODEL:-guest}
-      OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES: ${WEBCHAT_CHAT_IDLE_MINUTES:-60}
-      OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS: ${WEBCHAT_ANSWER_WAIT_SECONDS:-120}
-      # The Web chat inbox, OPENWEBUI_DESK_WEBSITE_INBOX, which the company sets.
-      OPENWEBUI_WEBCHAT_WEBSITE_INBOX: ${DESK_WEBSITE_INBOX:-}
+      # The chats. Chatwoot's agent bot posts to http://hub-agents:8801/chat/chatwoot, from Chatwoot's
+      # worker on the edge network. It answers only the inboxes the inbox file says `chat <model>`
+      # for, each with its model.
+      OPENWEBUI_CHAT_CHAT_IDLE_MINUTES: ${CHAT_CHAT_IDLE_MINUTES:-60}
+      OPENWEBUI_CHAT_ANSWER_WAIT_SECONDS: ${CHAT_ANSWER_WAIT_SECONDS:-120}
       # Phone. OpenAI's GPT-Live answers the calls.
       OPENWEBUI_PHONE_MODEL: ${PHONE_MODEL:-phone}
       OPENWEBUI_PHONE_WEBHOOK_SECRET:
@@ -184,8 +185,7 @@ services:
       GOTO_PERSONAL_ACCESS_TOKEN:
       GOTO_ACCOUNT_KEY:
       # The call log and the GoTo webhook. The call log is off until OPENWEBUI_CALLS_ENABLED is true.
-      # The calls inbox, OPENWEBUI_DESK_PHONE_INBOX, which the company sets.
-      OPENWEBUI_CALLS_PHONE_INBOX_ID: ${DESK_PHONE_INBOX:-}
+      # The calls go to the inbox the inbox file says `phone` for.
       OPENWEBUI_CALLS_ENABLED: ${CALLS_ENABLED:-false}
       OPENWEBUI_CALLS_WEBHOOK_SECRET: ${CALLS_WEBHOOK_SECRET:-}
       # https://<hub host>/calls: the tunnel sends the whole host to port 8800, and GoTo's events
@@ -206,10 +206,8 @@ services:
       # The ERPNext API user that `just erpnext setup` makes and writes.
       OPENWEBUI_DESK_ERP_API_KEY:
       OPENWEBUI_DESK_ERP_API_SECRET:
-      OPENWEBUI_DESK_PHONE_INBOX: ${DESK_PHONE_INBOX:-}
-      OPENWEBUI_DESK_WEBSITE_INBOX: ${DESK_WEBSITE_INBOX:-}
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}
-      # Shared by web chat, phone, the call log and staff sign-in.
+      # Shared by the chats, phone, the call log and staff sign-in.
       CHATWOOT_URL:
       CHATWOOT_ACCOUNT_ID:
       CHATWOOT_ADMIN_TOKEN:
@@ -218,6 +216,7 @@ services:
     volumes:
       - ./kb.yaml:/config/kb.yaml:ro
       - ./voice:/config/voice:ro
+      - ../chatwoot/inboxes.tsv:/config/inboxes.tsv:ro
     networks:
       default:
       edge:

@@ -5,6 +5,7 @@
 
 mod chat_rule;
 mod chat_rules;
+mod feature_note;
 mod feature_slot;
 mod health;
 mod host;
@@ -19,6 +20,7 @@ mod utils;
 
 pub use chat_rule::ChatRule;
 pub use chat_rules::ChatRules;
+pub use feature_note::FeatureNote;
 pub use feature_slot::FeatureSlot;
 pub use health::{
     FeatureState, FeatureStatus, Health, HealthReport, JobState, JobStatus, OverallStatus,

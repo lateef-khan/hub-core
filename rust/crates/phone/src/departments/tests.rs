@@ -27,7 +27,7 @@ impl PhoneSystem for Extensions {
 
 fn phone(departments: &str) -> PhoneFile {
     PhoneFile::parse(&format!(
-        "chatwoot: {{ phone_inbox: 2 }}\ntransfer: {{ mode: goto }}\ndepartments:\n{departments}"
+        "transfer: {{ mode: goto }}\ndepartments:\n{departments}"
     ))
     .unwrap()
 }
@@ -89,10 +89,7 @@ async fn a_phone_system_that_cannot_be_read_stops_the_start() {
 // Every failed call goes to the failure extension, so it is checked as the departments are.
 #[tokio::test]
 async fn a_failure_extension_the_phone_system_does_not_have_stops_start() {
-    let phone = PhoneFile::parse(
-        "chatwoot: { phone_inbox: 2 }\ntransfer: { mode: goto, failure_extension: '1000' }\n",
-    )
-    .unwrap();
+    let phone = PhoneFile::parse("transfer: { mode: goto, failure_extension: '1000' }\n").unwrap();
 
     let error = check(&phone, &Extensions::of(&["1001"])).await.unwrap_err();
 

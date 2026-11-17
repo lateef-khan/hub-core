@@ -123,8 +123,7 @@ impl Host {
         for job in mount.jobs {
             supervisor.spawn(job);
         }
-        self.health
-            .set_feature(feature, FeatureStatus::running_with_note(mount.note));
+        mount.note.show_on(self.health.clone(), feature);
         tracing::info!(feature, "feature is running");
     }
 }

@@ -13,6 +13,7 @@ use std::time::Duration;
 use chatwoot::Error;
 use tokio::time::{MissedTickBehavior, interval};
 
+use crate::DeskInboxes;
 use crate::erp::{ErpClient, ErpError};
 use crate::members::{Marker, Members};
 use crate::settings::Roles;
@@ -79,13 +80,16 @@ impl Sweep {
         Ok(removed)
     }
 
-    /// Sweeps at once and then every `every`, for as long as the program runs. A failed pass is
-    /// logged and never stops the program.
-    pub async fn run_every(&self, every: Duration) {
+    /// Looks the desk's inboxes up and sweeps, at once and then every `every`, for as long as the
+    /// program runs. A failed pass is logged and never stops the program.
+    pub async fn run_every(&self, every: Duration, inboxes: &DeskInboxes) {
         let mut ticker = interval(every);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             ticker.tick().await;
+
+            inboxes.refresh().await;
+
             match self.run_once().await {
                 Ok(removed) if removed.is_empty() => {}
                 Ok(removed) => tracing::info!(

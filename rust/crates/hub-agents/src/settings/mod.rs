@@ -14,13 +14,13 @@ const HUB_ACCOUNT: &str = "hub";
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct HubSettings {
-    /// Open WebUI's address. Web chat and phone are off without it.
+    /// Open WebUI's address. The chats and phone are off without it.
     url: Option<String>,
-    /// The API key of the `hub` Open WebUI account, which setup writes. Web chat and phone are
+    /// The API key of the `hub` Open WebUI account, which setup writes. The chats and phone are
     /// off without it.
     token: Option<SecretString>,
     /// The `hub` account's password, which setup writes. The socket that carries the answers
-    /// signs in with it: an API key joins no room. Web chat and phone are off without it.
+    /// signs in with it: an API key joins no room. The chats and phone are off without it.
     password: Option<SecretString>,
     /// The port the tunnel reaches.
     #[serde(default = "default_public_port")]
@@ -54,7 +54,7 @@ impl HubSettings {
         Duration::from_secs(self.drain_seconds)
     }
 
-    /// The one client web chat and phone ask Open WebUI with, as the `hub` account.
+    /// The one client the chats and phone ask Open WebUI with, as the `hub` account.
     pub fn open_webui(&self) -> Result<OpenWebUiClient, SettingsError> {
         let url = self.url.as_deref().ok_or_else(|| SettingsError::Missing {
             name: "OPENWEBUI_HUB_URL".into(),

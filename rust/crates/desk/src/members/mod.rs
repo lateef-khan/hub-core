@@ -5,6 +5,7 @@ mod marker;
 mod utils;
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use chatwoot::models::{AccountRole, Agent, AttributeValue, NewUser};
 use chatwoot::{ChatwootClient, Error};
@@ -19,15 +20,24 @@ use utils::password::random_password;
 #[derive(Debug, Clone)]
 pub struct Members {
     chatwoot: ChatwootClient,
-    inbox_ids: Vec<u64>,
+    inbox_ids: Arc<RwLock<Vec<u64>>>,
 }
 
 impl Members {
-    pub fn new(chatwoot: ChatwootClient, inbox_ids: Vec<u64>) -> Self {
+    /// Members put in no inbox until `set_inbox_ids` names some.
+    pub fn new(chatwoot: ChatwootClient) -> Self {
         Self {
             chatwoot,
-            inbox_ids,
+            inbox_ids: Arc::default(),
         }
+    }
+
+    /// The inboxes new staff are put in from now on, for every clone of these members.
+    pub fn set_inbox_ids(&self, inbox_ids: Vec<u64>) {
+        *self
+            .inbox_ids
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = inbox_ids;
     }
 
     /// The members of the account, agents and administrators.
@@ -69,10 +79,16 @@ impl Members {
 
     /// Puts the user in each inbox that is set, and keeps the inbox's other members.
     pub async fn join_inboxes(&self, user_id: u64) -> Result<(), Error> {
-        for inbox_id in &self.inbox_ids {
+        let inbox_ids = self
+            .inbox_ids
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+
+        for inbox_id in inbox_ids {
             self.chatwoot
                 .inboxes()
-                .add_members(*inbox_id, &[user_id])
+                .add_members(inbox_id, &[user_id])
                 .await?;
         }
         Ok(())

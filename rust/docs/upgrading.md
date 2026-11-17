@@ -9,8 +9,8 @@ files show the new values), then run `just open-webui setup`:
 2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
 3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
    `hub` account gets "Model not found". Also set the `url` valve of the two Python tools in Open WebUI to
-   `http://hub-agents:8801/webchat/tool` and `http://hub-agents:8801/phone/tool`.
-4. `secrets/<env>.env`: `OPENWEBUI_WEBCHAT_BOT_URL=http://hub-agents:8801/webchat`, then `just chatwoot setup`, so the
+   `http://hub-agents:8801/chat/tool` and `http://hub-agents:8801/phone/tool`.
+4. `secrets/<env>.env`: `OPENWEBUI_CHAT_BOT_URL=http://hub-agents:8801/chat`, then `just chatwoot setup`, so the
    agent bot posts to the new host.
 5. The tunnel and the callers: the Cloudflare rows go to `http://hub-agents:8800` (the whole hub host, and
    `/desk/*` on Chatwoot's host), the voice provider's webhook address ends in `/phone/webhook`, and
@@ -34,16 +34,17 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 
 | Was | Is |
 |---|---|
-| the feature `glue` | `webchat`: `/health` names it `webchat` |
+| the feature `glue` | `chat`: `/health` names it `chat` |
 | the feature `sideband` | `phone`: `/health` names it `phone` |
-| `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
+| `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_CHAT_<NAME>` (`CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
+| `OPENWEBUI_GLUE_MODEL`, `OPENWEBUI_GLUE_WEBSITE_INBOX` | a line `<inbox name>	website	chat <model>	<site address>` in `chatwoot/inboxes.tsv` ([inboxes](inboxes.md)) |
 | `OPENWEBUI_SIDEBAND_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
 | `OPENWEBUI_SIDEBAND_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
-| the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
+| the compose variables `GLUE_<NAME>` | `CHAT_<NAME>` (`CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
 | the compose variables `SIDEBAND_<NAME>` | `PHONE_<NAME>` (`MODEL`, `ANSWER_WAIT_SECONDS`) |
-| `POST /glue/chatwoot`, `POST /glue/tool` | `POST /webchat/chatwoot`, `POST /webchat/tool` |
+| `POST /glue/chatwoot`, `POST /glue/tool` | `POST /chat/chatwoot`, `POST /chat/tool` |
 | `POST /sideband/webhook`, `POST /sideband/tool` | `POST /phone/webhook`, `POST /phone/tool` |
-| the Python tool valves `http://hub-agents:8801/glue/tool`, `.../sideband/tool` | `.../webchat/tool`, `.../phone/tool` |
+| the Python tool valves `http://hub-agents:8801/glue/tool`, `.../sideband/tool` | `.../chat/tool`, `.../phone/tool` |
 | `kb.yaml` `qdrant: { url, collection, vector }` | `store: { kind: qdrant, url, collection, vector }` |
 | `kb.yaml` `embeddings: { model, dimensions }` | `provider: { kind: openai, model, dimensions }` |
 | the skill `excel-and-charts` in the terminal image | a skill of Open WebUI, shipped in `hub/open-webui/skills/`; the agent lists it |
