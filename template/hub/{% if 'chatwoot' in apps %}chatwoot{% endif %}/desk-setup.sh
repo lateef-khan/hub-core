@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # Makes or updates what the Hub needs in Chatwoot: the teams in chatwoot/desk-teams.tsv, the account
-# feature that hides "Powered by", and the Hub's Platform App; and only for a feature that is on
-# (read from secrets/<env>.env):
-#   - the Phone API inbox, for the phone (OPENWEBUI_PHONE_WEBHOOK_SECRET is set) or the call log
-#     (OPENWEBUI_CALLS_ENABLED is true);
-#   - the Web chat Website inbox (the stock widget), for web chat (OPENWEBUI_WEBCHAT_BOT_URL is set);
-#   - the agent bot, for any of the three, which all post as the bot.
-# Then writes their ids and tokens into secrets/<env>.env (the Desk keys in
-# hub/secrets/hub.example.env). Nothing is taken away: an inbox or bot of a feature that is off now
-# stays in Chatwoot, and so does its key.
+# feature that hides "Powered by", the Hub's Platform App, and the agent bot when a feature that posts
+# as the bot is on (read from secrets/<env>.env): the phone (OPENWEBUI_PHONE_WEBHOOK_SECRET is set),
+# the call log (OPENWEBUI_CALLS_ENABLED is true) or web chat (OPENWEBUI_WEBCHAT_BOT_URL is set). Then
+# writes their tokens into secrets/<env>.env (the Desk keys in hub/secrets/hub.example.env).
+# It makes no inbox: the company makes its own inboxes in Chatwoot and sets their ids
+# (OPENWEBUI_DESK_PHONE_INBOX, OPENWEBUI_DESK_WEBSITE_INBOX). The bot is connected to each inbox whose
+# id is set, for a feature that is on.
 # Safe to run again: each row is found by its name before one is made.
 #
 # The bot is "<BRAND_SHORT_NAME> AI" and the Platform App "<BRAND_SHORT_NAME> Hub" (brand/brand.env).
@@ -25,8 +23,6 @@ secrets_file="$here/../../secrets/$env.env"
 set_secret() { "$here/../secrets/set.sh" "$env" "$1" "$2"; }
 
 short_name="$("$here/../brand/value.sh" BRAND_SHORT_NAME)"
-phone_inbox_name="Phone"
-website_inbox_name="Web chat"
 bot_name="$short_name AI"
 platform_app_name="$short_name Hub"
 teams_file="$here/../../chatwoot/desk-teams.tsv"
@@ -50,35 +46,6 @@ base="$(read_secret CHATWOOT_URL)"
 : "${base:?set CHATWOOT_URL in secrets/$env.env}"
 api="$base/api/v1/accounts/$account_id"
 
-# The features that are on, by the same settings the hub program and this script go by. A stack
-# without the open-webui app has none of these keys, so it gets no inbox and no bot.
-webchat_url="$(read_secret OPENWEBUI_WEBCHAT_BOT_URL)"
-needs_phone_inbox=false
-if [ -n "$(read_secret OPENWEBUI_PHONE_WEBHOOK_SECRET)" ] || [ "$(read_secret OPENWEBUI_CALLS_ENABLED)" = true ]; then
-    needs_phone_inbox=true
-fi
-needs_website_inbox=false
-if [ -n "$webchat_url" ]; then
-    needs_website_inbox=true
-fi
-
-# The Web chat widget's colour and site. Read here, before any change: inside
-# $(ensure_website_inbox) a missing key would not stop the script. brand/brand.env is never rewritten
-# by an upgrade, so a company from before the Web chat inbox has no colour yet.
-if [ "$needs_website_inbox" = true ]; then
-    if ! primary_color="$("$here/../brand/value.sh" BRAND_PRIMARY_COLOR 2>/dev/null)"; then
-        echo "BRAND_PRIMARY_COLOR is missing in brand/brand.env. It is the Web chat widget's colour; add a line such as:" >&2
-        echo "  BRAND_PRIMARY_COLOR=oklch(0.48 0.16 255.5)" >&2
-        exit 1
-    fi
-    widget_color="$("$here/oklch-hex.sh" "$primary_color")"
-    if ! website_url="$("$here/../brand/value.sh" BRAND_WEBSITE_URL 2>/dev/null)"; then
-        echo "BRAND_WEBSITE_URL is missing in brand/brand.env. Add the company's site, such as:" >&2
-        echo "  BRAND_WEBSITE_URL=https://www.example.com" >&2
-        exit 1
-    fi
-fi
-
 call() {
     local method="$1" path="$2" body="${3:-}"
     local args=(--silent --show-error --fail-with-body --request "$method"
@@ -88,112 +55,35 @@ call() {
     curl "${args[@]}" "$api$path"
 }
 
-# The Phone API inbox holds the phone calls, with their transcript and the call data the phone
-# system gives. It has no webhook. Leave the out-of-office message empty: request_human and
-# transfer_to_staff say what to tell a person while the office is closed, and Chatwoot's message
-# would say it a second time.
-#
-# Auto-assignment is off. A handed-off conversation then stays unassigned in the inbox's
-# Unassigned list, so any member can take it. With it on, Chatwoot round-robins the conversation
-# to one online member, silently.
-#
-# Prints the inbox id. The messages go to stderr, so the caller can take the id from stdout.
-ensure_inbox() {
-    local name="$1" id updated
-    id="$(call GET /inboxes | jq --arg name "$name" \
-        '[.payload[] | select(.name == $name and .channel_type == "Channel::Api")][0].id // empty')"
-
-    if [ -z "$id" ]; then
-        id="$(call POST /inboxes "$(jq -n --arg name "$name" \
-            '{name: $name, channel: {type: "api", webhook_url: ""}}')" | jq '.id')"
-        echo "Made the API inbox '$name' (id $id)." >&2
-    else
-        echo "Found the API inbox '$name' (id $id)." >&2
-    fi
-
-    updated="$(call PATCH "/inboxes/$id" '{"enable_auto_assignment": false, "channel": {"webhook_url": ""}}')"
-    if [ "$(jq '.enable_auto_assignment' <<<"$updated")" != "false" ]; then
-        echo "Chatwoot did not turn off auto-assignment on the inbox '$name'." >&2
-        exit 1
-    fi
-    echo "Cleared the webhook URL of '$name' and turned its auto-assignment off." >&2
-
-    echo "$id"
-}
-
-phone_inbox_id=""
-if [ "$needs_phone_inbox" = true ]; then
-    phone_inbox_id="$(ensure_inbox "$phone_inbox_name")"
-else
-    echo "The phone and the call log are off: no Phone inbox." >&2
+# The features that are on, by the same settings the hub program and this script go by, and the
+# inboxes the company made for them. A stack without the open-webui app has none of these keys, so it
+# gets no bot.
+webchat_url="$(read_secret OPENWEBUI_WEBCHAT_BOT_URL)"
+phone_inbox_id="$(read_secret OPENWEBUI_DESK_PHONE_INBOX)"
+website_inbox_id="$(read_secret OPENWEBUI_DESK_WEBSITE_INBOX)"
+uses_phone_inbox=false
+if [ -n "$(read_secret OPENWEBUI_PHONE_WEBHOOK_SECRET)" ] || [ "$(read_secret OPENWEBUI_CALLS_ENABLED)" = true ]; then
+    uses_phone_inbox=true
+fi
+if [ "$uses_phone_inbox" = true ] && [ -z "$phone_inbox_id" ]; then
+    echo "The phone or the call log is on, but OPENWEBUI_DESK_PHONE_INBOX is empty: make an API inbox in Chatwoot, then set its id there and in chatwoot.phone_inbox in open-webui/voice/phone.yaml." >&2
+fi
+if [ -n "$webchat_url" ] && [ -z "$website_inbox_id" ]; then
+    echo "Web chat is on, but OPENWEBUI_DESK_WEBSITE_INBOX is empty: make a Website inbox in Chatwoot, then set its id there." >&2
 fi
 
-# The Web chat inbox is a Website inbox: Chatwoot's stock widget, which the company's site embeds
-# (just chatwoot widget-snippet). The colour is the brand's, turned from OKLCH to hex because
-# Chatwoot takes only hex. The out-of-office message stays empty for the reason given above the
-# Phone inbox, and so does auto-assignment. Chatwoot saves the colour in the case it was given, so
-# the check below compares without case.
-#
-# Prints the inbox id; the messages go to stderr.
-ensure_website_inbox() {
-    local id color="$widget_color" updated
-    id="$(call GET /inboxes | jq --arg name "$website_inbox_name" \
-        '[.payload[] | select(.name == $name and .channel_type == "Channel::WebWidget")][0].id // empty')"
-    if [ -z "$id" ]; then
-        id="$(call POST /inboxes "$(jq -n --arg name "$website_inbox_name" --arg url "$website_url" --arg color "$color" \
-            '{name: $name, channel: {type: "web_widget", website_url: $url, widget_color: $color}}')" | jq '.id')"
-        echo "Made the Website inbox '$website_inbox_name' (id $id)." >&2
-    else
-        echo "Found the Website inbox '$website_inbox_name' (id $id)." >&2
-    fi
-
-    updated="$(call PATCH "/inboxes/$id" "$(jq -n --arg url "$website_url" --arg color "$color" \
-        '{out_of_office_message: "", enable_auto_assignment: false, channel: {website_url: $url, widget_color: $color}}')")"
-    if [ "$(jq '.enable_auto_assignment' <<<"$updated")" != "false" ] \
-        || [ "$(jq -r '.widget_color | ascii_downcase' <<<"$updated")" != "$color" ]; then
-        echo "Chatwoot did not keep the colour or turn off auto-assignment on the inbox '$website_inbox_name'." >&2
-        exit 1
-    fi
-    echo "Set the colour of '$website_inbox_name' and turned its auto-assignment off." >&2
-
-    echo "$id"
-}
-
-website_inbox_id=""
-if [ "$needs_website_inbox" = true ]; then
-    # Whether the Web chat inbox is new. Only a new one needs the staff who are already in the account
-    # put into it, once; after that who is in it is the company's to decide.
-    website_inbox_is_new=true
-    if [ -n "$(call GET /inboxes | jq --arg name "$website_inbox_name" \
-        '[.payload[] | select(.name == $name and .channel_type == "Channel::WebWidget")][0].id // empty')" ]; then
-        website_inbox_is_new=false
-    fi
-    website_inbox_id="$(ensure_website_inbox)"
-    website_inbox="$(call GET "/inboxes/$website_inbox_id")"
-
-    # The staff who sign in through the desk program are in the Phone inbox. A Web chat inbox that has
-    # just been made gets them too, once, so they can take the conversations a visitor hands over.
-    # Adding a member who is already in is harmless, and a later run does not add anyone back.
-    if [ "$website_inbox_is_new" = true ] && [ -n "$phone_inbox_id" ]; then
-        staff_ids="$(call GET "/inbox_members/$phone_inbox_id" | jq -c '[.payload[].id]')"
-        if [ "$staff_ids" != "[]" ]; then
-            call POST /inbox_members "$(jq -n --argjson inbox "$website_inbox_id" --argjson users "$staff_ids" \
-                '{inbox_id: $inbox, user_ids: $users}')" >/dev/null
-            echo "Added the staff of the Phone inbox to the new Web chat inbox." >&2
-        fi
-    fi
-else
-    echo "Web chat is off (OPENWEBUI_WEBCHAT_BOT_URL is empty): no Web chat inbox." >&2
-fi
-
-# The inboxes this run made or found, for the bot.
+# The inboxes the company set for the features that are on, for the bot.
 inbox_ids=()
-[ -n "$phone_inbox_id" ] && inbox_ids+=("$phone_inbox_id")
-[ -n "$website_inbox_id" ] && inbox_ids+=("$website_inbox_id")
+if [ "$uses_phone_inbox" = true ] && [ -n "$phone_inbox_id" ]; then
+    inbox_ids+=("$phone_inbox_id")
+fi
+if [ -n "$webchat_url" ] && [ -n "$website_inbox_id" ]; then
+    inbox_ids+=("$website_inbox_id")
+fi
 
 # The phone, the call log and web chat all post as the agent bot, so it is made only for them.
 bot=""
-if [ "${#inbox_ids[@]}" -gt 0 ]; then
+if [ "$uses_phone_inbox" = true ] || [ -n "$webchat_url" ]; then
     bot_id="$(call GET /agent_bots | jq --arg name "$bot_name" \
         '[.[] | select(.name == $name and .system_bot == false)][0].id // empty')"
 
@@ -211,8 +101,8 @@ if [ "${#inbox_ids[@]}" -gt 0 ]; then
 
     for inbox_id in "${inbox_ids[@]}"; do
         call POST "/inboxes/$inbox_id/set_agent_bot" "$(jq -n --argjson bot "$bot_id" '{agent_bot: $bot}')" >/dev/null
+        echo "Connected the agent bot to the inbox $inbox_id." >&2
     done
-    echo "Connected the agent bot to the inboxes above." >&2
 
     # The Web chat inbox is answered by the web chat feature of the hub-agents program, which hears
     # the bot's webhook at <address>/chatwoot. It is not public: it is on the program's private port,
@@ -289,18 +179,6 @@ while IFS=$'\t' read -r team_name team_description; do
     echo "Turned auto-assignment off on the team '$team_name'." >&2
 done < <(if [ -f "$teams_file" ]; then grep -v -e '^#' -e '^[[:space:]]*$' "$teams_file"; fi)
 
-# The phone calls are in the Phone inbox: OPENWEBUI_DESK_PHONE_INBOX. The stock widget is on the Web
-# chat inbox (OPENWEBUI_DESK_WEBSITE_INBOX), addressed by its website token: CHATWOOT_WEBSITE_TOKEN.
-# Only what this run made or found is written; the key of a feature that is off is left as it is.
-if [ -n "$phone_inbox_id" ]; then
-    set_secret OPENWEBUI_DESK_PHONE_INBOX "$phone_inbox_id"
-    echo "Wrote OPENWEBUI_DESK_PHONE_INBOX to secrets/$env.env. Copy it to chatwoot.phone_inbox in open-webui/voice/phone.yaml too." >&2
-fi
-if [ -n "$website_inbox_id" ]; then
-    set_secret OPENWEBUI_DESK_WEBSITE_INBOX "$website_inbox_id"
-    set_secret CHATWOOT_WEBSITE_TOKEN "$(jq -r '.website_token' <<<"$website_inbox")"
-    echo "Wrote OPENWEBUI_DESK_WEBSITE_INBOX and CHATWOOT_WEBSITE_TOKEN to secrets/$env.env." >&2
-fi
 if [ -n "$bot" ]; then
     set_secret CHATWOOT_BOT_TOKEN "$(jq -r '.access_token' <<<"$bot")"
     echo "Wrote CHATWOOT_BOT_TOKEN to secrets/$env.env." >&2
