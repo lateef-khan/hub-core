@@ -1,5 +1,5 @@
 //! The Chatwoot calls the program makes about the Phone inbox: a caller's contact and its one
-//! conversation there, and the notes in it. Reads and the contact go through the service user;
+//! conversation there, and the notes in it. Reads and the contact go through the admin token;
 //! notes and assignments come from the bot.
 
 mod phone_contact;
