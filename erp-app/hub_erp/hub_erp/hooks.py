@@ -31,6 +31,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_partner_send  the functions that send a Partner point's reserved lines to its partner (shipping/partner_send.py);
 #                         none: nothing is sent
 #   hub_erp_partner_cancel  the functions that cancel a request at its partner (shipping/partner_send.py)
+#   hub_erp_integration_retry  the retry of each Integration Request Service, for the Retry button
+#                         (integration_request/retry.py); hub_erp's own are named below
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
@@ -154,6 +156,9 @@ doc_events = {
 		],
 		"on_trash": "hub_erp.shipping.partner_send.check_held_line_delete",
 	},
+	# A failed Integration Request whose service names a retry (`hub_erp_integration_retry` below) shows Retry
+	# (integration_request/retry.py).
+	"Integration Request": {"onload": "hub_erp.integration_request.retry.show_retry"},
 	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
 	# The tax service (tax_service/): a document with a row on the Tax Account gets its tax from the provider.
 	"Quotation": {
@@ -349,8 +354,10 @@ doctype_js = {
 		"public/js/form_section.js",
 		"public/js/case_path.js",
 		"public/js/sales_order.js",
+		"public/js/sales_order_partner.js",
 		"public/js/price_floor.js",
 	],
+	"Integration Request": "public/js/integration_request.js",
 	"Quotation": "public/js/price_floor.js",
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": ["public/js/rma_buttons.js", "public/js/serial_warranty.js"],
@@ -404,6 +411,7 @@ after_install = [
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.integration_request.custom_fields.apply_integration_request_fields",
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
@@ -426,6 +434,7 @@ after_migrate = [
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.integration_request.custom_fields.apply_integration_request_fields",
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
@@ -486,7 +495,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {
 	"cron": {
-		# Failed partner sends and cancels whose next try is due (shipping/partner_send.py).
+		# Failed partner sends and cancels (Integration Requests) whose next try is due (shipping/partner_send.py).
 		"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"],
 		# The keys of a merged job whose wait for their next try is over (shared/merged_jobs.py).
 		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
@@ -728,6 +737,14 @@ before_job = [
 # a Sales Invoice is committed on submit, voided on cancel, and a credit note refunded. Another app adds a provider by listing its class
 # under the same key in its own hooks.py.
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
+
+# Retry on Frappe's Integration Request (integration_request/): each service that is tried again names the function that
+# retries one of its requests. Hub Core's partner send and cancel (shipping/partner_send.py) send or cancel again under the
+# same reference. Another app adds its service under the same key in its own hooks.py.
+hub_erp_integration_retry = {
+	"Partner send": "hub_erp.shipping.partner_send.retry",
+	"Partner cancel": "hub_erp.shipping.partner_send.retry",
+}
 
 # Geolocation (geolocation/): the Address services table of Geolocation Settings lists these services in the order they are
 # asked, for the suggestions under address boxes and, with "Geocode addresses" on, for each Address's point (the Address

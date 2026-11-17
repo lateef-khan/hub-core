@@ -45,8 +45,8 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 
 Users: address points ([Maps](maps.md#geocoding-geolocationgeocoding)), automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)),
 contractor offers ([Service: contractors](service/contractors.md)), and partner requests
-([Fulfillment points](fulfillment-points.md#sending-work-to-a-partner)), whose own scheduled job also picks up a request
-left Queued or Cancelling for 10 minutes.
+([Fulfillment points](fulfillment-points.md#sending-work-to-a-partner)), whose own scheduled job also picks up a call
+(an Integration Request) left Queued for 10 minutes.
 
 A waiting key moves only while the site's scheduler runs (`bench enable-scheduler`); with it off, keys wait.
 

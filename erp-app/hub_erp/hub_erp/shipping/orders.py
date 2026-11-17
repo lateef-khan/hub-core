@@ -46,8 +46,10 @@ HAND_OVER_FIELD = "ship_queue_hand_over"
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
 LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
-# The line's current Partner Request: the request to its point's partner that holds it (`partner_send.py`).
+# The line's partner request: the reference of the request to its point's partner that holds it, and where that request
+# stands (`partner_send.py`).
 REQUEST_FIELD = "fulfillment_partner_request"
+PARTNER_STATUS_FIELD = "fulfillment_partner_status"
 # The Sales Order header values `order_state` reads.
 STATE_FIELDS = (
 	"docstatus",
@@ -84,6 +86,7 @@ def order_lines(name: str) -> list:
 			LINE_STAGE_FIELD,
 			LINE_SHIPPED_ON_FIELD,
 			REQUEST_FIELD,
+			PARTNER_STATUS_FIELD,
 		],
 	)
 
