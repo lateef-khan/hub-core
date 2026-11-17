@@ -268,7 +268,7 @@ def run_call(name: str, notes: list[str]) -> None:
 	if not call or call.integration_request_service not in SERVICES:
 		return
 
-	hook, waiting, done, refused, failure = SERVICES[call.integration_request_service]
+	hook, waiting, _done, _refused, failure = SERVICES[call.integration_request_service]
 	order_name, reference = call.reference_docname, call.request_id
 	status = request_status(order_name, reference)
 	due = call.status == CALL_QUEUED or (call.status == CALL_FAILED and call.get(NEXT_TRY_FIELD))
@@ -280,9 +280,20 @@ def run_call(name: str, notes: list[str]) -> None:
 
 	order = frappe.get_doc(SALES_ORDER, order_name)
 	point = frappe.get_doc(FULFILLMENT_POINT, request_lines(order_name, reference)[0].get(POINT_FIELD))
+	try_call(call, order, point)
+	frappe.db.commit()
+
+
+def try_call(call, order, point) -> None:
+	"""One try of the call: the partner functions run, and the call and its lines get what came of it."""
+	hook, _waiting, done, refused, failure = SERVICES[call.integration_request_service]
+	reference = call.request_id
 	tries = cint(call.get(TRIES_FIELD)) + 1
+
 	try:
-		took = call_functions(hook_functions(hook), frappe.get_doc(INTEGRATION_REQUEST, name), order, point)
+		took = call_functions(
+			hook_functions(hook), frappe.get_doc(INTEGRATION_REQUEST, call.name), order, point
+		)
 	except PartnerRefused as refusal:
 		store(call, refused, CALL_FAILED, tries, error=str(refusal))
 		order.add_comment("Info", _("{0}: the partner said no: {1}").format(reference, refusal))
@@ -294,8 +305,6 @@ def run_call(name: str, notes: list[str]) -> None:
 		else:
 			reason = _("No {0} function took partner {1}.").format(hook, point.partner or point.name)
 			fail(call, failure, tries, reason, reason)
-
-	frappe.db.commit()
 
 
 def call_functions(functions, request, order, point) -> bool:
