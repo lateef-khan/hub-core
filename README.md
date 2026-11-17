@@ -1,7 +1,7 @@
 # Hub Core
 
 Hub Core is the part of the Hub that is the same for every company: the files a company's Desk and ERP
-images copy in, the `hub-agents` program (web chat, phone, knowledge search, the call log and staff
+images copy in, the `hub-agents` program (the chats, phone, knowledge search, the call log and staff
 sign-in), and the server tooling. It is a set of private packages and images, not an app. The
 Implementation signs its Persons in, decides their access and keeps its own data. Hub Core owns no
 database.
@@ -12,7 +12,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md).
 
 | Package | What it holds |
 |---|---|
-| `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): web chat, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
+| `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): the chats, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
@@ -101,8 +101,8 @@ What it writes:
   committed, so the server deploy (`git archive`) ships it.
 - **The starter files are the company's.** Copier writes each one only when it is missing, then never
   touches it again: the root `justfile`, `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
-  `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile` and
-  `desk-teams.tsv`, `open-webui/agents.yaml`, `open-webui/kb.yaml`, `open-webui/prompts/*`,
+  `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile`,
+  `desk-teams.tsv` and `inboxes.tsv`, `open-webui/agents.yaml`, `open-webui/kb.yaml`, `open-webui/prompts/*`,
   `open-webui/skills/*` and `open-webui/voice/*`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
 
 Each app's justfile imports Hub Core's recipes and can replace any of them; every app has the same

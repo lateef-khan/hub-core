@@ -1,0 +1,22 @@
+# The company's Chatwoot inboxes, one per line, the columns separated by tabs: the inbox's name, its
+# channel, who answers it, and for a Website inbox the site's address. `just chatwoot setup` makes or
+# updates each one, and the hub program finds each one by its name, so no inbox id goes into any
+# setting. A file that lists none gets none.
+#
+# The channel:
+#   api       an API inbox, which setup makes (the phone's calls go in one).
+#   website   a Website inbox, Chatwoot's chat widget, which setup makes. Put the site's address in
+#             the fourth column. `just chatwoot widget-snippet` prints the code the site pastes.
+#   existing  any other channel (WhatsApp, Facebook, email, ...). These need a sign-in with the outside
+#             service, so connect each one once by hand in Chatwoot, with the name written here.
+#             Setup only checks that it is there.
+# Who answers it:
+#   staff         only staff.
+#   phone         the phone and the call log write the calls here. One inbox at most.
+#   chat <model>  the AI answers here with that Open WebUI model (from agents.yaml), until it hands
+#                 the conversation to staff. Any channel works.
+# New staff who sign in are put in every inbox listed here. After a change, run `just chatwoot setup`,
+# then `just open-webui up`. For example:
+# Phone	api	phone
+# Website	website	chat guest	https://www.example.com
+# WhatsApp	existing	chat guest

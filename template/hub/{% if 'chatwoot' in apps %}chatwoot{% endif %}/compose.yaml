@@ -79,8 +79,8 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # The worker sends the agent bot's webhooks, so it is on the shared network too: the web chat of
-  # hub-agents is http://hub-agents:8801/webchat there and nowhere public. No alias: chatwoot stays web's
+  # The worker sends the agent bot's webhooks, so it is on the shared network too: the chat feature of
+  # hub-agents is http://hub-agents:8801/chat there and nowhere public. No alias: chatwoot stays web's
   # alone.
   worker:
     <<: *chatwoot

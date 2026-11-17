@@ -90,25 +90,23 @@ impl InboxFile {
     /// off when the file lists none.
     pub async fn phone_inbox(&self, chatwoot: &ChatwootClient) -> Result<u64, StartError> {
         let is_phone = |answered_by: &AnsweredBy| *answered_by == AnsweredBy::Phone;
+        let none = || {
+            StartError::Off(format!(
+                "no inbox in {} is answered by `phone`",
+                self.path.display()
+            ))
+        };
         if !self
             .inboxes
             .iter()
             .any(|inbox| is_phone(&inbox.answered_by))
         {
-            return Err(StartError::Off(format!(
-                "no inbox in {} is answered by `phone`",
-                self.path.display()
-            )));
+            return Err(none());
         }
 
+        // The file lists one phone inbox at most, and look_up fails when Chatwoot does not have it.
         let found = self.look_up(chatwoot, is_phone).await?;
 
-        // The file lists one phone inbox at most, and look_up fails when Chatwoot has none.
-        found.found.first().map(|inbox| inbox.id).ok_or_else(|| {
-            StartError::Off(format!(
-                "no inbox in {} is answered by `phone`",
-                self.path.display()
-            ))
-        })
+        found.found.first().map(|inbox| inbox.id).ok_or_else(none)
     }
 }

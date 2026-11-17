@@ -1,5 +1,5 @@
 # Chatwoot, the Desk: `just chatwoot <recipe>`. The recipes are Hub Core's (hub/chatwoot/chatwoot.just);
-# the image is Dockerfile, and the teams are desk-teams.tsv.
+# the image is Dockerfile, the teams are desk-teams.tsv, and the inboxes are inboxes.tsv.
 
 set allow-duplicate-recipes
 import '../hub/chatwoot/chatwoot.just'

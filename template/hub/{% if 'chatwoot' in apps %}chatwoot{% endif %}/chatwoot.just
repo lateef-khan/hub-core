@@ -38,9 +38,10 @@ logs:
 console:
     {{dev}} exec web bundle exec rails console
 
-# Make or update the teams, the Hub's Platform App, and the agent bot that the turned-on features
-# need, connected to the inboxes the company set. It makes no inbox. Writes the tokens into
-# secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the brand (hub/chatwoot/branding.sh).
+# Make or update the inboxes in chatwoot/inboxes.tsv, the teams, the Hub's Platform App, and the
+# agent bot that the turned-on features need, connected to their inboxes. A file that lists no inbox
+# gets none. Writes the tokens into secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the
+# brand (hub/chatwoot/branding.sh).
 # Safe to run again.
 setup env="dev":
     #!/usr/bin/env bash
@@ -53,10 +54,11 @@ setup env="dev":
     ../hub/chatwoot/desk-setup.sh {{env}} "$compose"
     ../hub/chatwoot/branding.sh "$compose"
 
-# Print the embed code of the Web chat widget, with the Lucide message-circle icon on the bubble.
-# The website token is read from Chatwoot, from the inbox in OPENWEBUI_DESK_WEBSITE_INBOX.
-widget-snippet env="dev":
-    ../hub/chatwoot/widget-snippet.sh {{env}}
+# Print the embed code of a Website inbox's chat widget, with the Lucide message-circle icon on the
+# bubble. The website token is read from Chatwoot, from the Website inbox of that name; with no name,
+# from the one Website inbox in chatwoot/inboxes.tsv.
+widget-snippet env="dev" inbox="":
+    ../hub/chatwoot/widget-snippet.sh {{env}} "{{inbox}}"
 
 # Makes one throwaway contact. The public contact routes belong to API inboxes, so the inbox identifier
 # is the calls inbox's (Chatwoot > Settings > Inboxes > the inbox > Configuration).

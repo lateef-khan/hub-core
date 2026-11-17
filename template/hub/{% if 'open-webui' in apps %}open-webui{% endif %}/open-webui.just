@@ -1,4 +1,4 @@
-# Open WebUI (staff chat) and the Hub's one program, hub-agents: web chat, phone, knowledge search,
+# Open WebUI (staff chat) and the Hub's one program, hub-agents: the chats, phone, knowledge search,
 # the call log and staff sign-in side by side, and setup. open-webui/justfile imports this file:
 # `just open-webui <recipe>`.
 #
@@ -8,7 +8,7 @@
 # .copier-answers.yml (_commit).
 #
 # Order on a server: `just erpnext setup`, `just open-webui up`, `just open-webui setup`. Setup makes
-# the hub account's API key, and web chat and phone come on once it is in secrets/<env>.env. A feature
+# the hub account's API key, and the chats and phone come on once it is in secrets/<env>.env. A feature
 # whose settings are missing stays off and the others run: `up` says which and why.
 
 import '../just/app.just'

@@ -8,12 +8,12 @@ has endpoints and hosted services.
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
 | 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame) |
-| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `POST /clock/open_now`, `/kb/mcp`, `GET /health` |
+| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /chat/chatwoot` (the agent bot), `POST /chat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `POST /clock/open_now`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
 reach a route with no password: the public port does not have one.
 
-One Open WebUI account, `hub`, serves web chat and phone; its API key is `OPENWEBUI_HUB_TOKEN` and its
+One Open WebUI account, `hub`, serves the chats and phone; its API key is `OPENWEBUI_HUB_TOKEN` and its
 password `OPENWEBUI_HUB_PASSWORD`, which `hub-agents setup` writes. The key is for REST calls. The answers
 come over Open WebUI's live socket, which takes a sign-in token and not a key (it accepts a connection
 that presents a key and sends it nothing), so the program signs in with the password at every connect and
@@ -57,23 +57,24 @@ What still stops everything: the process is killed (out of memory, an image upda
 a change of any setting, which makes the container again); an abort inside the process (a panic during
 a panic, a stack overflow, a failed memory allocation); a leak in one feature using all the memory; a
 feature that blocks the async worker threads; a port that cannot be bound at start (exit code 1). If
-the `hub` key is removed, web chat and phone both fail, while the rest runs. Do updates outside
+the `hub` key is removed, the chats and phone both fail, while the rest runs. Do updates outside
 office hours.
 
 Do not run two programs with `OPENWEBUI_CALLS_ENABLED=true` (a laptop and the server).
 
 ## Shared settings
 
-A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`WEBCHAT`,
+A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`CHAT`,
 `PHONE`, `KB`, `CALLS`, `DESK`, `SETUP`). What the whole program shares is `OPENWEBUI_HUB_<NAME>`.
 A shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is read under that name. A blank value counts
 as not set.
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_HUB_URL` | Open WebUI's address. Web chat and phone are off without it, or when it is not a valid address; the other features still run |
-| `OPENWEBUI_HUB_TOKEN` | API key of the `hub` Open WebUI account, written by `setup`. Web chat and phone are off without it |
-| `OPENWEBUI_HUB_PASSWORD` | Password of the same account, written by `setup`. The socket signs in with it. Web chat and phone are off without it; with a wrong one they do not start, and `/health` names the variable |
+| `OPENWEBUI_HUB_URL` | Open WebUI's address. The chats and phone are off without it, or when it is not a valid address; the other features still run |
+| `OPENWEBUI_HUB_TOKEN` | API key of the `hub` Open WebUI account, written by `setup`. The chats and phone are off without it |
+| `OPENWEBUI_HUB_PASSWORD` | Password of the same account, written by `setup`. The socket signs in with it. The chats and phone are off without it; with a wrong one they do not start, and `/health` names the variable |
 | `OPENWEBUI_HUB_PUBLIC_PORT` | The public port, `8800` by default |
 | `OPENWEBUI_HUB_PRIVATE_PORT` | The private port, `8801` by default |
 | `OPENWEBUI_HUB_DRAIN_SECONDS` | How long a stop waits for live calls and answers, `50` by default |
+| `OPENWEBUI_HUB_INBOX_FILE` | The company's inbox file, `chatwoot/inboxes.tsv` ([inboxes](inboxes.md)). The chats, the phone, the call log and desk find their Chatwoot inboxes in it by name; each is off without it |

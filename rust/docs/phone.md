@@ -16,11 +16,11 @@
 | `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: writes the call's lines and notes, sets the team and opens the conversation, so Chatwoot shows the bot as the sender (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
-`voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and which extensions the model may put a call through to:
+The calls are written in the inbox that the company's inbox file says `phone` for (`OPENWEBUI_HUB_INBOX_FILE`,
+[inboxes](inboxes.md)), found in Chatwoot by its name; without one the phone is off. `voice/phone.yaml` names who
+puts a call through to staff, and which extensions the model may put a call through to:
 
 ```yaml
-chatwoot:
-  phone_inbox: 1   # where the calls are written
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
@@ -39,7 +39,7 @@ to five digits when not set), so a phone number outside the office is refused wh
 and the model is told so. The model writes the whole note, from a template in its documents, and the
 program posts it as the private note of the call's conversation just as it is: no wording is added.
 A blank note is refused like a wrong extension: nobody is put through, nothing is posted, and the model is
-told to write the note and ask again. Web chat's `request_human` posts its note the same way (the `staff-note` crate).
+told to write the note and ask again. The chats' `request_human` posts its note the same way (the `staff-note` crate).
 When `team` is given and Chatwoot has a team of that name (the case does not matter), the program sets it on
 the conversation; with no team or no such team the conversation has none, and the call goes on. The note
 carries the hidden pair `hub_core_note: transfer`, which `POST /phone/handoff-note` finds it by, so the
@@ -138,7 +138,7 @@ token: Open WebUI lets any of its administrators run Python and read what the co
 this program already holds the token.
 
 - `200` with `{ "note": "<text>" }`: the newest private note on the caller's conversation in the phone
-  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that carries the hidden pair
+  inbox (the `phone` inbox of the inbox file) that carries the hidden pair
   `hub_core_note: transfer`. The program puts that pair on every private note a transfer leaves
   (Chatwoot's `content_attributes`, which staff do not see), so the note is found by the pair and
   not by words the model wrote. The text is as Chatwoot holds it; the Filter decides what to keep and
