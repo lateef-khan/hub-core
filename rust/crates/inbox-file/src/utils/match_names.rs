@@ -4,15 +4,12 @@ use crate::{FoundInbox, FoundInboxes, InboxFileError, ListedInbox};
 
 /// Gives each listed inbox the id of the Chatwoot inbox with exactly its name.
 ///
-/// A name Chatwoot does not have is left out and named, so the feature runs with the rest; with
-/// none found it is an error, as the feature has nothing to work with. Two Chatwoot inboxes with
-/// one name is an error: either could be meant.
-pub(crate) fn match_names(
-    listed: &[&ListedInbox],
-    chatwoot: &[Inbox],
-) -> Result<FoundInboxes, InboxFileError> {
+/// A name Chatwoot does not have, and a name more than one Chatwoot inbox has (either could be
+/// meant), are left out and named, so the feature can run with the rest.
+pub(crate) fn match_names(listed: &[&ListedInbox], chatwoot: &[Inbox]) -> FoundInboxes {
     let mut found = Vec::new();
     let mut missing = Vec::new();
+    let mut same_name = Vec::new();
 
     for inbox in listed {
         let ids: Vec<u64> = chatwoot
@@ -27,27 +24,40 @@ pub(crate) fn match_names(
                 name: inbox.name.clone(),
                 answered_by: inbox.answered_by.clone(),
             }),
-            _ => {
-                return Err(InboxFileError::SameName {
-                    name: inbox.name.clone(),
-                    ids,
-                });
-            }
+            _ => same_name.push(inbox.name.clone()),
         }
     }
 
-    if found.is_empty() && !missing.is_empty() {
-        return Err(InboxFileError::NoneInChatwoot { names: missing });
+    FoundInboxes {
+        found,
+        missing,
+        same_name,
+    }
+}
+
+/// For a feature that cannot work without its inboxes: a name more than one Chatwoot inbox has
+/// stops it, and so does finding none of them.
+pub(crate) fn refuse_unusable(found: FoundInboxes) -> Result<FoundInboxes, InboxFileError> {
+    if !found.same_name.is_empty() {
+        return Err(InboxFileError::SameName {
+            names: found.same_name,
+        });
     }
 
-    Ok(FoundInboxes { found, missing })
+    if found.found.is_empty() && !found.missing.is_empty() {
+        return Err(InboxFileError::NoneInChatwoot {
+            names: found.missing,
+        });
+    }
+
+    Ok(found)
 }
 
 #[cfg(test)]
 mod tests {
     use chatwoot::models::Inbox;
 
-    use super::match_names;
+    use super::{match_names, refuse_unusable};
     use crate::{AnsweredBy, FoundInbox, FoundInboxes, InboxFileError, ListedInbox};
 
     fn chatwoot_inbox(id: u64, name: &str) -> Inbox {
@@ -75,9 +85,14 @@ mod tests {
     fn each_name_gets_the_id_of_its_chatwoot_inbox_and_the_others_are_named() {
         let website = listed("Website", guest());
         let whatsapp = listed("WhatsApp", AnsweredBy::Staff);
-        let chatwoot = [chatwoot_inbox(3, "Phone"), chatwoot_inbox(4, "Website")];
+        let shop = listed("Shop", AnsweredBy::Staff);
+        let chatwoot = [
+            chatwoot_inbox(3, "Shop"),
+            chatwoot_inbox(4, "Website"),
+            chatwoot_inbox(9, "Shop"),
+        ];
 
-        let found = match_names(&[&website, &whatsapp], &chatwoot).unwrap();
+        let found = match_names(&[&website, &whatsapp, &shop], &chatwoot);
 
         assert_eq!(
             found,
@@ -88,6 +103,7 @@ mod tests {
                     answered_by: guest(),
                 }],
                 missing: vec!["WhatsApp".to_owned()],
+                same_name: vec!["Shop".to_owned()],
             }
         );
     }
@@ -97,19 +113,20 @@ mod tests {
         let website = listed("Website", guest());
         let chatwoot = [chatwoot_inbox(4, "Website"), chatwoot_inbox(9, "Website")];
 
-        let error = match_names(&[&website], &chatwoot).unwrap_err();
+        let error = refuse_unusable(match_names(&[&website], &chatwoot)).unwrap_err();
 
         assert!(
-            matches!(&error, InboxFileError::SameName { name, ids } if name == "Website" && ids == &[4, 9]),
+            matches!(&error, InboxFileError::SameName { names } if names == &["Website"]),
             "{error}"
         );
     }
 
     #[test]
-    fn none_found_is_an_error_that_names_them() {
+    fn none_found_is_refused_with_their_names() {
         let phone = listed("Phone", AnsweredBy::Phone);
 
-        let error = match_names(&[&phone], &[chatwoot_inbox(4, "Website")]).unwrap_err();
+        let error =
+            refuse_unusable(match_names(&[&phone], &[chatwoot_inbox(4, "Website")])).unwrap_err();
 
         assert!(
             matches!(&error, InboxFileError::NoneInChatwoot { names } if names == &["Phone"]),

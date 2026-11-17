@@ -4,7 +4,7 @@ use chatwoot::ChatwootClient;
 use hub_host::StartError;
 
 use crate::inbox_file_settings::InboxFileSettings;
-use crate::utils::match_names::match_names;
+use crate::utils::match_names::{match_names, refuse_unusable};
 use crate::utils::parse::parse;
 use crate::{AnsweredBy, FoundInboxes, InboxFileError, ListedInbox};
 
@@ -52,9 +52,30 @@ impl InboxFile {
     }
 
     /// Looks the listed inboxes that `wanted` picks up in Chatwoot, by name. A name Chatwoot does
-    /// not have is left out and named in the answer; when Chatwoot has none of them, or cannot be
-    /// asked, the start fails and the host tries again, so an inbox made later is found then.
+    /// not have is left out and named in the answer; when Chatwoot has none of them, has one name
+    /// twice, or cannot be asked, the start fails and the host tries again, so an inbox made later
+    /// is found then.
     pub async fn look_up(
+        &self,
+        chatwoot: &ChatwootClient,
+        wanted: impl Fn(&AnsweredBy) -> bool,
+    ) -> Result<FoundInboxes, StartError> {
+        let found = self.find(chatwoot, wanted).await?;
+
+        refuse_unusable(found).map_err(StartError::failed)
+    }
+
+    /// Looks every listed inbox up in Chatwoot, by name. A name Chatwoot does not have, or has
+    /// more than once, is left out and named in the answer, for a feature that runs without it.
+    /// Only a Chatwoot that cannot be asked fails the start.
+    pub async fn look_up_every(
+        &self,
+        chatwoot: &ChatwootClient,
+    ) -> Result<FoundInboxes, StartError> {
+        self.find(chatwoot, |_| true).await
+    }
+
+    async fn find(
         &self,
         chatwoot: &ChatwootClient,
         wanted: impl Fn(&AnsweredBy) -> bool,
@@ -68,6 +89,7 @@ impl InboxFile {
             return Ok(FoundInboxes {
                 found: Vec::new(),
                 missing: Vec::new(),
+                same_name: Vec::new(),
             });
         }
 
@@ -77,7 +99,7 @@ impl InboxFile {
             .await
             .map_err(|error| StartError::failed(InboxFileError::from(error)))?;
 
-        let found = match_names(&listed, &known).map_err(StartError::failed)?;
+        let found = match_names(&listed, &known);
 
         if let Some(note) = found.note() {
             tracing::warn!("{note}");

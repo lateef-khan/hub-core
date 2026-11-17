@@ -11,10 +11,8 @@ pub enum InboxFileError {
     },
     #[error("could not list the Chatwoot inboxes: {0}")]
     Chatwoot(#[from] chatwoot::Error),
-    #[error(
-        "Chatwoot has more than one inbox named '{name}' (ids {ids:?}); rename all but one in Chatwoot"
-    )]
-    SameName { name: String, ids: Vec<u64> },
+    #[error("Chatwoot has more than one inbox named {names:?}; rename all but one in Chatwoot")]
+    SameName { names: Vec<String> },
     #[error(
         "Chatwoot has no inbox named {names:?} yet; run `just chatwoot setup`, or connect it in Chatwoot"
     )]

@@ -242,6 +242,34 @@ fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not()
     });
 }
 
+#[test]
+fn the_desk_starts_when_chatwoot_has_none_of_the_listed_inboxes_and_health_names_them() {
+    let chatwoot = FakeChatwoot::with_inbox_file("WhatsApp\texisting\tstaff\n");
+    with_env(&desk_env(&chatwoot), || async {
+        let (hub, _ctx) = start_hub();
+        let open = || Request::get("/desk/open").body(Body::empty()).unwrap();
+
+        let mut signed_in = false;
+        for _ in 0..100 {
+            let response = tower::ServiceExt::oneshot(hub.public(), open())
+                .await
+                .unwrap();
+            if response.status() == StatusCode::FOUND {
+                signed_in = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(signed_in, "the desk sign-in answers in five seconds");
+
+        let (_, health) = get(&hub.private(), "/health").await;
+        let desk = &health["features"]["desk"];
+        assert_eq!(desk["state"], "running");
+        let note = desk["note"].as_str().unwrap();
+        assert!(note.contains("no inbox named 'WhatsApp'"), "{note}");
+    });
+}
+
 const CALLS_ENV: [(&str, &str); 5] = [
     ("OPENWEBUI_CALLS_WEBHOOK_SECRET", "a-long-secret"),
     ("GOTO_CLIENT_ID", "id"),

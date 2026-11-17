@@ -69,3 +69,8 @@ log and in `/health`, and is used from the next start. When Chatwoot has none of
 cannot be asked, the start fails and the program tries again later, so an inbox made later is found then.
 The chats are off when the file lists no `chat` inbox, and the phone and the call log are off when it lists no
 `phone` inbox. Two Chatwoot inboxes with one listed name stop the feature: rename all but one in Chatwoot.
+
+The desk is the one exception: sign-in and the sweep do not need an inbox, so the desk always starts.
+It puts new staff only in the inboxes it could match to exactly one Chatwoot inbox, and names each
+inbox Chatwoot does not have, or has more than once, in the log and in `/health`. Only a Chatwoot that
+cannot be asked stops it.

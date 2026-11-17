@@ -24,6 +24,11 @@ pub struct FakeChatwoot {
 
 impl FakeChatwoot {
     pub fn start() -> Self {
+        Self::with_inbox_file(INBOX_FILE)
+    }
+
+    /// The same Chatwoot, with an inbox file that lists `inbox_file`.
+    pub fn with_inbox_file(inbox_file: &str) -> Self {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let server = runtime.block_on(async {
             let server = MockServer::start().await;
@@ -38,7 +43,7 @@ impl FakeChatwoot {
 
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("inboxes.tsv");
-        std::fs::write(&file, INBOX_FILE).unwrap();
+        std::fs::write(&file, inbox_file).unwrap();
 
         Self {
             _server: server,
