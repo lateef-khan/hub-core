@@ -1,22 +1,24 @@
 // License: MIT
 // The State / Province drop-down for a plain page (the shop's guest checkout card, guest_checkout.js): a `<select>` that shows the
-// names of the country's states and provinces and holds the code (Texas, TX), as state_control.js does in the Desk. The list is read
+// names of the country's states and provinces and holds the code (Texas, TX), as state_box.js does in the Desk. The list is read
 // again when the country box changes. A native `<select>` is kept on purpose: a phone opens its own picker, and a keyboard
 // jumps to a name by typing its first letters.
 //
-// `hub_erp.state_select.attach($state, $country)` takes the two jQuery boxes and gives `{ set(code) }`: the code a picked address
-// gives. A code that is not in the country's list leaves the box empty. Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js.
+// The one web helper, for every website place that asks for a state:
 //
-// A website page has no Autocomplete control, so a Frappe state box there (Webshop's New Address pop-up on /cart, the Address web
-// form of /addresses) gets the same `<select>` in place of its text box: a Data field named `state` (or `billing_state`) in a
-// dialog or web form with a Country field of the same prefix. The text box stays, hidden, and holds the code, so Frappe reads and
-// saves the field as before. This leans on `frappe.ui.form.ControlData.prototype.make_input`, `set_input` and `set_value`, a
-// control knowing its dialog (`layout`), and the country field's `change` or `onchange` (Frappe 16), as address_autocomplete.js does.
-// When Frappe is upgraded, open "New Address" on /cart, pick a country and check the State box lists its states by name.
+// - `hub_erp.state_select.attach($state, $country)` takes two plain jQuery boxes and gives `{ set(code) }`: the code a picked address
+//   gives. A code that is not in the country's list leaves the box empty. The guest card calls it (guest_checkout.js).
+// - `hub_erp.state_select.box(state, country)` takes a Frappe state box and its country box of a website dialog or web form. A website
+//   page has no Autocomplete control, so the state box gets the same `<select>` in place of its text box. The text box stays, hidden,
+//   and holds the code, so Frappe reads and saves the field as before. Webshop's New Address pop-up on /cart (cart_address_state.js)
+//   and the Address web form of /addresses (address_web_form.js) call it.
+//
+// Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js. `box` leans on a Frappe 16 control's `$input`, `set_input` and
+// `set_value`, and on the country field's `change` or `onchange`, which Frappe calls after its value is set. When Frappe is upgraded,
+// open "New Address" on /cart, pick a country and check the State box lists its states by name.
 (() => {
 	const METHOD = "hub_erp.state_list.api.states";
 	const KEEP_MS = 10 * 60 * 1000;
-	const STATE_FIELD = /^(?:(.+)_)?state$/;
 
 	frappe.provide("hub_erp.state_select");
 
@@ -88,10 +90,11 @@
 		};
 	}
 
-	// Puts the `<select>` in place of a Frappe state box. The dialog's controls are all made before this runs.
-	function replaceBox(control, country_name) {
-		const country = control.layout.fields_dict[country_name];
-		if (!country || !control.$input) return;
+	// Puts the `<select>` in place of a Frappe state box, which follows the Frappe country box `country`. A box that has it already is left alone.
+	function box(control, country) {
+		if (!control?.$input || !country || control.hubStateSelect) return;
+
+		control.hubStateSelect = true;
 
 		const $select = $('<select class="form-control"></select>').insertAfter(control.$input);
 		control.$input.hide();
@@ -116,29 +119,6 @@
 		picker.set(stored());
 	}
 
-	function patchDataControl() {
-		const ControlData = frappe.ui?.form?.ControlData;
-		if (!ControlData || ControlData.prototype.make_input.hubState) return;
-
-		const make_input = ControlData.prototype.make_input;
-		const patched = function (...args) {
-			const result = make_input.apply(this, args);
-			const df = this.df || {};
-			const match = df.fieldtype === "Data" && !df.options && !this.frm ? STATE_FIELD.exec(df.fieldname || "") : null;
-			if (match && this.layout?.fields_dict) {
-				const prefix = match[1] ? `${match[1]}_` : "";
-				const country_name = `${prefix}country`;
-				setTimeout(() => replaceBox(this, country_name), 0);
-			}
-
-			return result;
-		};
-		patched.hubState = true;
-		ControlData.prototype.make_input = patched;
-	}
-
 	hub_erp.state_select.attach = attach;
-	patchDataControl();
-	// A web form's page loads its own controls after this script and makes its form in `frappe.ready`; this runs first.
-	frappe.ready?.(patchDataControl);
+	hub_erp.state_select.box = box;
 })();

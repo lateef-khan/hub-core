@@ -1,7 +1,8 @@
 # License: MIT
 """The seams are the save hook `check_states`, called the way Frappe calls it on a document, and the whitelisted `states`. The
 database is a stand-in with the real ISO 3166-2 rows Hub Core ships (`data/iso_3166_2.json`) and Frappe's own Country codes
-(`us`, `ca`, `de`). Expected values are ISO's: `US-TX` Texas, `CA-ON` Ontario, `DE-BY` Bayern."""
+(`us`, `ca`, `de`). Expected values are ISO's: `US-TX` Texas, `CA-ON` Ontario, `DE-BY` Bayern. The list of state boxes is
+hub_erp's own `hub_erp_state_fields` (hooks.py), as Frappe's `get_hooks` gathers it: each field's value in a list."""
 
 import json
 from pathlib import Path
@@ -10,11 +11,16 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.state_list import api, load, lookup
+from hub_erp import hooks
+from hub_erp.state_list import api, fields, load, lookup
 from hub_erp.state_list import validate as module
 
 ROWS = [tuple(row) for row in json.loads(Path(load.DATA).read_text(encoding="utf-8"))["subdivisions"]]
 COUNTRY_CODES = {"United States": "us", "Canada": "ca", "Germany": "de", "Made-up Land": None}
+GATHERED = {
+	doctype: {field: [country] for field, country in rows.items()}
+	for doctype, rows in hooks.hub_erp_state_fields.items()
+}
 
 
 class Refused(Exception):
@@ -53,7 +59,9 @@ def site():
 		mock.patch.object(module, "frappe") as validate_frappe,
 		mock.patch.object(lookup, "frappe") as lookup_frappe,
 		mock.patch.object(api, "frappe"),
+		mock.patch.object(fields, "frappe") as fields_frappe,
 	):
+		fields_frappe.get_hooks.return_value = GATHERED
 		validate_frappe.throw.side_effect = lambda message, *_: (_ for _ in ()).throw(Refused(message))
 		validate_frappe.bold = lambda text: text
 		validate_frappe.db.get_single_value.return_value = "United States"
@@ -63,7 +71,7 @@ def site():
 		lookup_frappe.get_all.side_effect = lambda doctype, filters, fields, as_list: [
 			row for row in ROWS if row[0].startswith(filters["common_code"][1].rstrip("%"))
 		]
-		yield SimpleNamespace(validate=validate_frappe, lookup=lookup_frappe)
+		yield SimpleNamespace(validate=validate_frappe, lookup=lookup_frappe, hooks=fields_frappe)
 
 
 @pytest.mark.parametrize("typed", ["TX", "tx", "Texas", "US-TX", " texas "])
@@ -157,6 +165,30 @@ def test_a_warehouse_has_no_country_and_takes_the_sites(site):
 	module.check_states(warehouse)
 
 	assert warehouse.state == "TX"
+
+
+def test_contact_us_settings_keeps_its_state_to_the_list_of_its_country(site):
+	settings = Record("Contact Us Settings", state="Ontario", country="Canada")
+
+	module.check_states(settings)
+
+	assert settings.state == "ON"
+
+
+def test_a_row_another_app_adds_is_checked_too(site):
+	site.hooks.get_hooks.return_value = {**GATHERED, "Delivery Stop": {"state": ["country"]}}
+	stop = Record("Delivery Stop", state="Bayern", country="United States")
+
+	with pytest.raises(Refused):
+		module.check_states(stop)
+
+
+def test_a_doctype_off_the_list_is_left_alone(site):
+	doc = Record("Token Cache", state="any OAuth state")
+
+	module.check_states(doc)
+
+	assert doc.state == "any OAuth state"
 
 
 def test_the_list_for_a_country_gives_names_to_show_and_codes_to_store(site):

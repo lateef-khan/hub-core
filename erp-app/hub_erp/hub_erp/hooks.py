@@ -44,6 +44,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         named below
 #   hub_erp_ask_first      the questions a person answers before a Hub Core action runs, by the action's name: Frappe
 #                         dialog fields, each with an optional `options_method` (ask_first/, public/js/data/ask_first.js)
+#   hub_erp_state_fields   the State / Province boxes, each with where its country comes from (state_list/fields.py);
+#                         hub_erp's own are named below
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -80,6 +82,22 @@ website_redirects = [
 	},
 ]
 
+# The one list of State / Province boxes (state_list/fields.py, docs/state-province.md): each DocType's state field and where
+# its country comes from, a field of the same document (the form's, or the same table row's) or "System Settings" for the
+# site's country (a Warehouse has no country field). The Desk turns each box into the drop-down (public/js/state_forms.js),
+# and each DocType below gets the save check (`doc_events`, after it). Another app adds its own rows under the same key in its
+# own hooks.py, and the save check in its own `doc_events`; for the same DocType and field the last installed app wins, and a
+# blank country takes the row out.
+hub_erp_state_fields = {
+	"Address": {"state": "country"},
+	"Lead": {"state": "country"},
+	"Opportunity": {"state": "country"},
+	"Tax Rule": {"billing_state": "billing_country", "shipping_state": "shipping_country"},
+	"Warehouse": {"state": "System Settings"},
+	# Frappe's own settings of the Contact Us page. Its country is plain text, so the list and the check work when it names a Country.
+	"Contact Us Settings": {"state": "country"},
+}
+
 # Every user gets a Person id (front_door/person_id.py). The username rule runs before Frappe's own `validate`;
 # the module-access rule runs after Frappe copies a Role Profile's roles into the user.
 doc_events = {
@@ -103,15 +121,7 @@ doc_events = {
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
 	},
 	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
-	# A state or province is kept to the ISO 3166-2 list, as its code, on each DocType that has one (state_list/validate.py).
-	"Address": {
-		"validate": "hub_erp.state_list.validate.check_states",
-		"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode",
-	},
-	"Lead": {"validate": "hub_erp.state_list.validate.check_states"},
-	"Opportunity": {"validate": "hub_erp.state_list.validate.check_states"},
-	"Tax Rule": {"validate": "hub_erp.state_list.validate.check_states"},
-	"Warehouse": {"validate": "hub_erp.state_list.validate.check_states"},
+	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
 	# A service row that needs an API key and has none is refused (geolocation/settings_check.py).
 	"Geolocation Settings": {
@@ -319,6 +329,10 @@ doc_events = {
 		],
 	},
 }
+# A state or province is kept to the ISO 3166-2 list, as its code, on each DocType of `hub_erp_state_fields` above
+# (state_list/validate.py). The names start with `_`, so Frappe does not read them as hooks.
+for _doctype in hub_erp_state_fields:
+	doc_events.setdefault(_doctype, {})["validate"] = "hub_erp.state_list.validate.check_states"
 
 # The desk's "Cancel All" dialog of a Delivery Note or Sales Invoice leaves out the Warranty Coverage it made: a
 # coverage needs a void reason, and the document's own `on_cancel` above voids it with one.
@@ -562,11 +576,13 @@ standard_portal_menu_items = [
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
-# The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py).
+# The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py). The fourth is the list of State /
+# Province boxes, for the Desk's drop-down (state_list/fields.py).
 boot_session = [
 	"hub_erp.app_drawer.app_brands.extend_boot",
 	"hub_erp.maps.tiles.extend_boot",
 	"hub_erp.tree_picker.boot.extend_boot",
+	"hub_erp.state_list.fields.extend_boot",
 ]
 # The first website hook is the tile setting; the second adds a technician's Field Service row to the portal menu; the third
 # makes the portal menu show one row for each route.
@@ -609,10 +625,11 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
-	# The State / Province drop-down of the guest card and of every state box of a website dialog or web form (state_list/,
-	# docs/state-province.md), before the card is drawn.
+	# The State / Province drop-down of the website (state_list/, docs/state-province.md), before the scripts that call it: the
+	# guest card, and Webshop's New Address pop-up on /cart.
 	"/assets/hub_erp/js/state_select.js",
 	"/assets/hub_erp/js/guest_checkout.js",
+	"/assets/hub_erp/js/cart_address_state.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
 	"shop_grid.bundle.js",
@@ -622,6 +639,8 @@ web_include_js = [
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
 ]
+# The Address web form (`/addresses`) gets the State / Province drop-down of state_select.js (docs/state-province.md).
+webform_include_js = {"Address": "public/js/address_web_form.js"}
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
 	# Field Service (www/field_service.py): `/field-service` is the job list, `/field-service/<job>` one job.
@@ -714,8 +733,10 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
-	# The State / Province drop-down on every state box of a Desk form or dialog, filtered by its country (state_list/, docs/state-province.md).
-	"/assets/hub_erp/js/state_control.js",
+	# The State / Province drop-down (state_list/, docs/state-province.md): the one helper, then the forms and Quick Entry dialogs
+	# of every DocType of `hub_erp_state_fields`, which reach the browser in the boot.
+	"/assets/hub_erp/js/state_box.js",
+	"/assets/hub_erp/js/state_forms.js",
 	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/tree-picker.md).
 	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
