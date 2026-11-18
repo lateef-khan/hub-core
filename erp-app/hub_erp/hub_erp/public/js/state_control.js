@@ -99,6 +99,14 @@
 				this.load_states();
 			}
 
+			// Frappe keeps a form's controls when it opens another record of the same DocType, and refreshes them.
+			refresh_input() {
+				const answer = super.refresh_input();
+				if (this.country() !== this.loaded_for) this.load_states();
+
+				return answer;
+			}
+
 			get_awesomplete_settings() {
 				return { ...super.get_awesomplete_settings(), maxItems: MAX_ITEMS };
 			}

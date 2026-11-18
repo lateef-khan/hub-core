@@ -37,6 +37,10 @@ function load({ sysdefaults = { country: "United States" }, docfields = [], with
 			return { maxItems: 99 };
 		}
 
+		refresh_input() {
+			this.set_formatted_input(this.value);
+		}
+
 		set_data(data) {
 			this._data = data;
 		}
@@ -178,6 +182,21 @@ describe("state_control", () => {
 
 		expect(control._data).toEqual(LISTS.Canada);
 		expect(control.value).toBe("");
+	});
+
+	it("reads the other record's list when the form opens another record of the same DocType", async () => {
+		const { make } = load({ docfields: ADDRESS });
+		const frm = form_of("Address", { country: "United States", state: "TX" });
+		const control = make({ df: df("state"), frm });
+		await settled();
+
+		frm.doc = { country: "Canada", state: "ON" };
+		control.value = "ON";
+		control.refresh_input();
+		await settled();
+
+		expect(control._data).toEqual(LISTS.Canada);
+		expect(control.shown).toBe("Ontario");
 	});
 
 	it("keeps a state that the new country's list has", async () => {

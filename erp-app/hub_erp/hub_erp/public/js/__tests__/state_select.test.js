@@ -103,33 +103,36 @@ describe("state_select", () => {
 // Frappe's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the dialog's country
 // field calls its `onchange` after its value is set.
 describe("state_select on a website dialog", () => {
-	class ControlData {
-		constructor(opts) {
-			Object.assign(this, opts);
-			this.make_input();
-		}
+	// A new class for each test, as the script patches the class it finds.
+	const makeControlData = () =>
+		class ControlData {
+			constructor(opts) {
+				Object.assign(this, opts);
+				this.make_input();
+			}
 
-		make_input() {
-			this.$input = $("<input>").appendTo(document.body);
-		}
+			make_input() {
+				this.$input = $("<input>").appendTo(document.body);
+			}
 
-		set_input(value) {
-			this.$input.val(value || "");
-		}
+			set_input(value) {
+				this.$input.val(value || "");
+			}
 
-		set_value(value) {
-			this.set_input(value);
-			return Promise.resolve();
-		}
+			set_value(value) {
+				this.set_input(value);
+				return Promise.resolve();
+			}
 
-		get_value() {
-			return this.$input.val();
-		}
-	}
+			get_value() {
+				return this.$input.val();
+			}
+		};
 
 	function dialog(country_value, state_df = { fieldname: "state", fieldtype: "Data" }, extra = {}) {
 		document.body.innerHTML = "";
 		const server = vi.fn(async (_method, args) => LISTS[args.country]);
+		const ControlData = makeControlData();
 		runDeskScript("state_select.js", { globals: { $, document }, server, frappe: { ui: { form: { ControlData } } } });
 		const country = { df: { fieldname: "country" }, value: country_value, get_value: () => country.value };
 		const layout = { fields_dict: { country } };
@@ -194,6 +197,26 @@ describe("state_select on a website dialog", () => {
 
 		expect($select().val()).toBe("BY");
 		expect(control.get_value()).toBe("BY");
+	});
+
+	it("patches a web form's controls, loaded after this script, before the web form makes its form in frappe.ready", async () => {
+		document.body.innerHTML = "";
+		const ready = [];
+		const form = {};
+		const server = vi.fn(async (_method, args) => LISTS[args.country]);
+		runDeskScript("state_select.js", { globals: { $, document }, server, frappe: { ui: { form }, ready: (fn) => ready.push(fn) } });
+		const ControlData = makeControlData();
+		form.ControlData = ControlData;
+		const country = { df: { fieldname: "country" }, get_value: () => "Canada" };
+		ready.push(() => new ControlData({ df: { fieldname: "state", fieldtype: "Data" }, layout: { fields_dict: { country } } }));
+
+		ready.forEach((fn) => fn());
+		await settledAll();
+
+		expect(shown($select())).toEqual([
+			["", "Choose a state or province"],
+			["ON", "Ontario"],
+		]);
 	});
 
 	it.each([

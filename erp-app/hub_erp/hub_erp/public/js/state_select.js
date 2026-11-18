@@ -138,6 +138,6 @@
 
 	hub_erp.state_select.attach = attach;
 	patchDataControl();
-	// A web form's page loads its own controls after this script; they are patched once the page is ready.
-	$(patchDataControl);
+	// A web form's page loads its own controls after this script and makes its form in `frappe.ready`; this runs first.
+	frappe.ready?.(patchDataControl);
 })();
