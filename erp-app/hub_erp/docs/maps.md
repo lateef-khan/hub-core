@@ -51,7 +51,7 @@ The Integration Request holds what a message needs:
 | --- | --- | --- |
 | Integration Request Service (`integration_request_service`) | The service that went down | `Geoapify` |
 | Description (`request_description`) | Why it did not answer | `Geoapify is out of credit.` |
-| Service In Use (`standby_service`) | The service asked next; empty when none is left | `LocationIQ` |
+| Data (`data`) | The service asked next, its name only; empty when none is left | `LocationIQ` |
 | Error (`error`) | The service's own answer | `Geoapify answered HTTP 503` |
 | Status | Always `Failed` | |
 | Reference Document Type and Name | Always Geolocation Settings, which marks it as an address service outage | |
@@ -68,7 +68,7 @@ The Integration Request holds what a message needs:
 
 ```
 {{ doc.request_description }}
-{% if doc.standby_service %}{{ doc.standby_service }} is in use.{% else %}No other address service is left, so address boxes are plain text boxes for now.{% endif %}
+{% if doc.data %}{{ doc.data }} is in use.{% else %}No other address service is left, so address boxes are plain text boxes for now.{% endif %}
 {{ doc.error }}
 ```
 

@@ -127,14 +127,14 @@ def went_down(name: str, error: ServiceError, standby: str) -> None:
 
 def record_outage(service: str, trouble: str, standby: str, answer: str) -> None:
 	"""The job of `went_down`: the Integration Request a Notification of the admins fires on (insert is its "New"
-	event). Frappe's own log of a call to another system, so no new DocType: `trouble` says why, `standby` is the
-	service in use now ("" when none is left) and `answer` is the service's own answer."""
+	event). Frappe's own log of a call to another system, so no new DocType or field: `trouble` says why, its `data`
+	holds `standby`, the name of the service in use now ("" when none is left), and `answer` is the service's own answer."""
 	frappe.get_doc(
 		{
 			"doctype": INTEGRATION_REQUEST,
 			"integration_request_service": service,
 			"request_description": trouble,
-			"standby_service": standby,
+			"data": standby,
 			"error": answer,
 			"status": "Failed",
 			"reference_doctype": SETTINGS,

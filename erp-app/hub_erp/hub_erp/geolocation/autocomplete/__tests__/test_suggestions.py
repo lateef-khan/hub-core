@@ -128,7 +128,7 @@ def site():
 
 def told(site):
 	"""What each outage record says: why the service failed, and the service in use now ("" when none is left)."""
-	return [(request["request_description"], request["standby_service"]) for request in site.alerts]
+	return [(request["request_description"], request["data"]) for request in site.alerts]
 
 
 def test_typing_gives_the_first_services_cleaned_suggestions_and_its_credit_line(site):
@@ -225,7 +225,7 @@ def test_a_service_out_of_credit_hands_the_text_to_the_next_one_and_one_outage_i
 			"doctype": "Integration Request",
 			"integration_request_service": "Geoapify",
 			"request_description": "Geoapify is out of credit.",
-			"standby_service": "LocationIQ",
+			"data": "LocationIQ",
 			"error": "HTTP 402",
 			"status": "Failed",
 			"reference_doctype": "Geolocation Settings",
