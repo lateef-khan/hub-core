@@ -46,6 +46,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         dialog fields, each with an optional `options_method` (ask_first/, public/js/data/ask_first.js)
 #   hub_erp_state_fields   the State / Province boxes, each with where its country comes from (state_list/fields.py);
 #                         hub_erp's own are named below
+#   hub_erp_sign_in_page   the company's own sign-in page at /login: its `script` and `style` (front_door/sign_in_page.py);
+#                         none: Frappe's own /login
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -122,6 +124,9 @@ doc_events = {
 	},
 	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
 	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
+	# The theme's Brand Color must be a color white text reads on; one close to a status color is saved with a warning
+	# (branding/brand_fields.py).
+	"Website Settings": {"validate": "hub_erp.branding.brand_fields.validate_brand_color"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
 	# A service row that needs an API key and has none is refused (geolocation/settings_check.py).
 	"Geolocation Settings": {
@@ -442,6 +447,7 @@ after_install = [
 	"hub_erp.state_list.load.apply_state_list",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
+	"hub_erp.branding.brand_fields.apply_brand_fields",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -467,6 +473,7 @@ after_migrate = [
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.access.module_access.apply_to_all_users",
+	"hub_erp.branding.brand_fields.apply_brand_fields",
 ]
 
 # The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after ERPNext's own, so it checks the lines last.
@@ -650,8 +657,18 @@ website_route_rules = [
 # they are. For a contractor user the pages they open, and the page of one record under each, are Hub Core's Vue pages
 # (service/contractors/money_page.py). A route rule here would lose: ERPNext's rules for those addresses come first. A page renderer is
 # asked before Frappe's own, and answers only for a contractor user.
-page_renderer = ["hub_erp.service.contractors.money_page.ContractorMoneyPage"]
-web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css", "/assets/hub_erp/css/shop_grid.css"]
+# The second renderer draws a company's own sign-in page at `/login`, when its app names one in `hub_erp_sign_in_page`
+# (front_door/sign_in_page.py, docs/sign-in-page.md).
+page_renderer = [
+	"hub_erp.service.contractors.money_page.ContractorMoneyPage",
+	"hub_erp.front_door.sign_in_page.CompanySignInPage",
+]
+# The last stylesheet is the theme's frappe-ui layer, empty with no Brand Color (branding/theme.py, docs/brand.md).
+web_include_css = [
+	"/assets/hub_erp/css/shop_finished_good_filter.css",
+	"/assets/hub_erp/css/shop_grid.css",
+	"/hub_web_theme.css",
+]
 # Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
 # translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).
 
@@ -716,7 +733,9 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # signs the user out (see docs/external-apps.md). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md. The BOM box
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
-app_include_css = ["/assets/hub_erp/css/hub_page.css"]
+# The second stylesheet is the Desk theme, empty with no Brand Color, so Frappe's own look stays (branding/theme.py,
+# docs/brand.md). It is a page made for each request, not a file: it carries the site's color.
+app_include_css = ["/assets/hub_erp/css/hub_page.css", "/hub_desk_theme.css"]
 app_include_js = [
 	# The one door to the server and the one store of kept answers (docs/frappe-ui-pages.md, "Getting data"), before every
 	# script that asks the server.

@@ -11,6 +11,10 @@ After the link signs a person in, Frappe sends them to the first app's home (ERP
 home page of their role, which only its password sign-in reads. `login_via_key` (hook
 `override_whitelisted_methods`) lets Frappe do the sign-in, then sends a person whose role has a home page there,
 as the password sign-in does. Anyone else, a contractor user included, keeps Frappe's landing.
+
+A bad or expired key gets Frappe's plain "Not Permitted" message page. When `/login` is a company's sign-in page
+(sign_in_page.py), the person goes to `/login?link=expired` instead, so that page shows its "link no longer works"
+state and a way to get a new link.
 """
 
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
@@ -20,7 +24,10 @@ from frappe.utils import get_url
 from frappe.website.utils import get_home_page
 from frappe.www.login import login_via_key as frappe_login_via_key
 
+from hub_erp.front_door.sign_in_page import draws_sign_in
+
 SIGN_IN_PATH = "/signin"
+LINK_EXPIRED_PATH = "/login?link=expired"
 
 
 def short_sign_in_link(link: str | None) -> str | None:
@@ -40,9 +47,13 @@ def short_sign_in_link(link: str | None) -> str | None:
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 def login_via_key(key: str) -> None:
-	"""Frappe's `login_via_key`, with its key check and rate limit, then the role's home page for a desk user."""
+	"""Frappe's `login_via_key`, with its key check and rate limit, then the role's home page for a desk user, or the
+	company sign-in page's "link expired" state for a key that signed no one in."""
 	frappe_login_via_key(key)
 	if frappe.local.response.get("type") != "redirect" or frappe.session.user == "Guest":
+		if draws_sign_in():
+			frappe.local.response.update(type="redirect", location=get_url(LINK_EXPIRED_PATH))
+
 		return
 	if frappe.db.get_value("User", frappe.session.user, "user_type") != "System User":
 		return

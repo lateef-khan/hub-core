@@ -1,0 +1,28 @@
+{% extends "templates/base.html" %}
+{# License: MIT #}
+{# The page that holds a company's sign-in page at /login (front_door/sign_in_page.py, docs/sign-in-page.md). No navbar and no footer: the company page draws the whole screen. Its root has `hub-ui`, so the theme's frappe-ui layer (/hub_web_theme.css) reaches it. The company page reads its values from the JSON below. A script or style named as a Frappe bundle (`*.bundle.js`) is found in the build's manifest; any other path gets the build version, so a new build is not read from the cache. #}
+
+{% macro asset(path) -%}{{ path if ".bundle." in path else path ~ "?v=" ~ build_version }}{%- endmacro %}
+
+{% block title %}{{ hub_sign_in_boot.app_name }}{% endblock %}
+
+{% block style %}
+{{ super() }}
+{%- if hub_sign_in_page.style %}
+{{ include_style(asset(hub_sign_in_page.style)) }}
+{%- endif %}
+{% endblock %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<main id="hub-sign-in" class="hub-ui"></main>
+<script type="application/json" id="hub-sign-in-boot">{{ hub_sign_in_boot | tojson }}</script>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block script %}
+{{ super() }}
+{{ include_script(asset(hub_sign_in_page.script)) }}
+{% endblock %}

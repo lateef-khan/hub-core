@@ -84,19 +84,28 @@ def test_the_redirect_is_not_kept_by_browsers():
 SETUP_HOME = "https://erp.example.com/desk/home"
 
 
-def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True):
+# What Frappe 16's `login_via_key` answers a bad or expired key with: its plain message page.
+NOT_PERMITTED_PAGE = {"type": "page", "route": "message", "http_status_code": 403}
+
+
+def _sign_in(
+	user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True, company_page=False
+):
 	"""Runs `login_via_key` on a stand-in Frappe and returns where it sends the person."""
 	response = {}
 
 	def frappes_own(key):
 		if key_ok:
 			response.update(type="redirect", location=SETUP_HOME)
+		else:
+			response.update(NOT_PERMITTED_PAGE)
 
 	with (
 		mock.patch.object(sign_in_link, "frappe") as frappe,
 		mock.patch.object(sign_in_link, "frappe_login_via_key", side_effect=frappes_own),
 		mock.patch.object(sign_in_link, "get_url", side_effect=lambda path: f"https://erp.example.com{path}"),
 		mock.patch.object(sign_in_link, "get_home_page", return_value="desk/service-desk"),
+		mock.patch.object(sign_in_link, "draws_sign_in", return_value=company_page),
 	):
 		frappe.local.response = response
 		frappe.session = SimpleNamespace(user="rep@example.com" if key_ok else "Guest")
@@ -120,3 +129,7 @@ def test_a_customer_goes_where_frappe_sends_them():
 
 def test_a_bad_key_signs_no_one_in_and_sends_no_one_anywhere():
 	assert _sign_in(key_ok=False) is None
+
+
+def test_a_bad_or_expired_key_lands_on_the_company_pages_link_expired_state():
+	assert _sign_in(key_ok=False, company_page=True) == "https://erp.example.com/login?link=expired"
