@@ -16,11 +16,11 @@ import time_machine
 from hub_erp.geolocation import outages, places, registry, settings
 from hub_erp.geolocation.__tests__.frappe_cache import FrappeCache
 from hub_erp.geolocation.autocomplete import frappe_search, suggestions
-from hub_erp.state_list import lookup
 from hub_erp.geolocation.service import AddressService
 from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.service_error import ServiceError
+from hub_erp.state_list import lookup
 
 START = 1_800_000_000
 
