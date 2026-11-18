@@ -74,6 +74,21 @@
 	--border-radius-sm: 6px;
 
 	--font-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+
+	/* Part 2: color. The company color (--hub-brand)
+	 * drives every color in the Desk; status badges keep their meaning colors and are the only other colors.
+	 * The steps below take the company color's hue and set their own lightness and chroma (CSS relative color syntax). */
+	--st-tint: 0.965 0.022;
+	--st-soft: 0.925 0.045;
+	--st-strong: 0.5 0.13;
+	--st-ink: 0.42 0.11;
+	--hub-on-strong: #ffffff;
+
+	/* The company color as text: never lighter than L 0.46, so it reads on white and on its own tints. */
+	--hub-brand-text: oklch(from var(--hub-brand) min(l, 0.46) c h);
+	--hub-brand-line: var(--hub-brand);
+	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
+	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
 }
 
 [data-theme="dark"] {
@@ -136,6 +151,17 @@
 	--border-radius-sm: 6px;
 
 	--font-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+
+	--st-tint: 0.255 0.035;
+	--st-soft: 0.31 0.05;
+	--st-strong: 0.78 0.11;
+	--st-ink: 0.87 0.07;
+	--hub-on-strong: #111a25;
+
+	--hub-brand-text: oklch(from var(--hub-brand) max(l, 0.8) min(c, 0.12) h);
+	--hub-brand-line: var(--hub-brand-ink);
+	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
+	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
 }
 
 /* The few component rules tokens cannot reach. */
@@ -148,38 +174,6 @@ body {
 /* Workspace cards: 10px like dialogs, in place of Frappe's 12px. Frappe's own shadows stay. */
 .widget {
 	border-radius: var(--radius-md);
-}
-
-/* Part 2: color. The company color (--hub-brand)
- * drives every color in the Desk; status badges keep their meaning colors and are the only other colors.
- * The steps below take the company color's hue and set their own lightness and chroma (CSS relative color syntax). */
-
-:root,
-[data-theme="light"] {
-	--st-tint: 0.965 0.022;
-	--st-soft: 0.925 0.045;
-	--st-strong: 0.5 0.13;
-	--st-ink: 0.42 0.11;
-	--hub-on-strong: #ffffff;
-
-	/* The company color as text: never lighter than L 0.46, so it reads on white and on its own tints. */
-	--hub-brand-text: oklch(from var(--hub-brand) min(l, 0.46) c h);
-	--hub-brand-line: var(--hub-brand);
-	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
-	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
-}
-
-[data-theme="dark"] {
-	--st-tint: 0.255 0.035;
-	--st-soft: 0.31 0.05;
-	--st-strong: 0.78 0.11;
-	--st-ink: 0.87 0.07;
-	--hub-on-strong: #111a25;
-
-	--hub-brand-text: oklch(from var(--hub-brand) max(l, 0.8) min(c, 0.12) h);
-	--hub-brand-line: var(--hub-brand-ink);
-	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
-	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
 }
 
 /* Status colors: the same OKLCH steps for each status hue. */
