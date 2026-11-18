@@ -11,7 +11,7 @@
 // - `hub_erp.state_select.box(state, country)` takes a Frappe state box and its country box of a website dialog or web form. A website
 //   page has no Autocomplete control, so the state box gets the same `<select>` in place of its text box. The text box stays, hidden,
 //   and holds the code, so Frappe reads and saves the field as before. Webshop's New Address pop-up on /cart (cart_address_state.js)
-//   and the Address web form of /addresses (address_web_form.js) call it.
+//   and the Address web form of /address (address_web_form.js) call it.
 //
 // Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js. `box` leans on a Frappe 16 control's `$input`, `set_input` and
 // `set_value`, and on the country field's `change` or `onchange`, which Frappe calls after its value is set. When Frappe is upgraded,

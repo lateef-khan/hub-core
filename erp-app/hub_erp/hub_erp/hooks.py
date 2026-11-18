@@ -639,7 +639,7 @@ web_include_js = [
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
 ]
-# The Address web form (`/addresses`) gets the State / Province drop-down of state_select.js (docs/state-province.md).
+# The Address web form (`/address`) gets the State / Province drop-down of state_select.js (docs/state-province.md).
 webform_include_js = {"Address": "public/js/address_web_form.js"}
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},

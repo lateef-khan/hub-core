@@ -68,7 +68,7 @@ Frappe's own hooks carry the list to each place, and each place calls one shared
 | A Desk form of a listed DocType | The list reaches the browser in the boot (`boot_session`, `frappe.boot.hub_state_fields`). `public/js/state_forms.js` (`app_include_js`) registers a form script for each listed DocType with `frappe.ui.form.on`, which turns the boxes in `setup`, before the form is drawn | `hub_erp.state_box.use(layout, field, country)` (`public/js/state_box.js`) |
 | The form of a table row of a listed table DocType | The same script, in the row's `form_render` | The same |
 | A Quick Entry dialog | One override of Frappe's `QuickEntryForm.render_dialog` in `state_forms.js`: the listed boxes of the dialog's DocType, and the `state` of ERPNext's Quick Entry of a Customer, a Supplier or a Contact, whose country box is `country_address` | The same |
-| The Address web form (`/addresses`) | `webform_include_js` for Address: `public/js/address_web_form.js` | `hub_erp.state_select.box(state, country)` (`public/js/state_select.js`) |
+| The Address web form (`/address`) | `webform_include_js` for Address: `public/js/address_web_form.js` | `hub_erp.state_select.box(state, country)` (`public/js/state_select.js`) |
 | Webshop's "New Address" pop-up on `/cart` | `public/js/cart_address_state.js` (`web_include_js`), when the pop-up shows | The same |
 | The shop's guest card | `guest_checkout.js` | `hub_erp.state_select.attach($state, $country)` |
 | The save, whoever saves | `doc_events` `validate` for each listed DocType, made from the list in `hooks.py` | `state_list/validate.py` reads the same list |
@@ -130,7 +130,7 @@ It is a native select on purpose, because a phone opens its own picker and a key
 A guest may leave the state empty, as before.
 
 A website page has no Autocomplete control, so the Frappe state boxes of the website get the same `<select>` in place of their text box: Webshop's "New Address" pop-up on `/cart` and the Address web form
-(`/addresses`), each wired by name (see [How a box gets the drop-down](#how-a-box-gets-the-drop-down)). The text box stays, hidden, and holds the code, so Frappe reads and saves the field as before. A new country keeps a state its list has and clears one it lacks, as in the Desk.
+(`/address`), each wired by name (see [How a box gets the drop-down](#how-a-box-gets-the-drop-down)). The text box stays, hidden, and holds the code, so Frappe reads and saves the field as before. A new country keeps a state its list has and clears one it lacks, as in the Desk.
 
 ## What the server checks (`state_list/validate.py`)
 
@@ -163,7 +163,7 @@ by a table of its own. A state the list has no one row for is kept as the servic
 | Warehouse form | The same drop-down, on the site's country; `validate` check. |
 | Guest checkout card (`guest_checkout.js`) | A `<select>` with the code; the server's check on save (`shop/guest/details.py` saves an Address). |
 | Address suggestions (`address_autocomplete.js`, `geolocation/normalize.py`) | Fill the country first, then the state as the list's code. |
-| Webshop's "New Address" pop-up on `/cart`, the Address web form (`/addresses`) | The `<select>` of `state_select.js` in place of the text box; the server's check on save. |
+| Webshop's "New Address" pop-up on `/cart`, the Address web form (`/address`) | The `<select>` of `state_select.js` in place of the text box; the server's check on save. |
 | A table row of a listed table DocType | The same drop-down in the row's form, on the row's own country. No table of Frappe or ERPNext has a state today. |
 | Data Import, REST, the AI agent, code that saves a document | The server's check on save. |
 | Frappe's Contact Us Settings (`state`) | The same drop-down in the Desk; `validate` check. Its country is plain text, not a Link, so the list shows, and the check judges, only when that text names a Country; any other text keeps the state as typed. |
