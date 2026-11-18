@@ -2,10 +2,13 @@
 """A document becomes the request a tax service is asked: its ship-to and ship-from, its lines with their tax
 codes, and the shipping charge as a line of its own."""
 
+import json
+from pathlib import Path
 from unittest import mock
 
 import pytest
 
+from hub_erp.state_list import load, lookup
 from hub_erp.tax_service import request_builder as module
 from hub_erp.tax_service.__tests__.support import Doc, Row
 from hub_erp.tax_service.types.tax_address import TaxAddress
@@ -38,6 +41,8 @@ ADDRESSES = {
 		"country": "United States",
 	},
 }
+# The ISO 3166-2 rows Hub Core ships: `US-TX` Texas, `CA-ON` Ontario, `DE-BY` Bayern.
+ISO_ROWS = [tuple(row) for row in json.loads(Path(load.DATA).read_text(encoding="utf-8"))["subdivisions"]]
 STORED = {
 	("Address", "ADDR-SHIP"): ADDRESSES["ADDR-SHIP"],
 	("Address", "ADDR-WH"): ADDRESSES["ADDR-WH"],
@@ -50,8 +55,14 @@ STORED = {
 
 @pytest.fixture
 def site():
-	with mock.patch.object(module, "frappe") as frappe:
+	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(lookup, "frappe") as lookup_frappe:
 		frappe.db.get_value.side_effect = lambda doctype, name, *_args, **_kw: STORED.get((doctype, name))
+		lookup_frappe.db.get_value.side_effect = lambda doctype, name, *_args, **_kw: STORED.get(
+			(doctype, name)
+		)
+		lookup_frappe.get_all.side_effect = lambda doctype, filters, fields, as_list: [
+			row for row in ISO_ROWS if row[0].startswith(filters["common_code"][1].rstrip("%"))
+		]
 		yield frappe
 
 
@@ -168,8 +179,17 @@ def test_a_return_names_the_invoice_it_gives_back_and_its_date(site):
 
 
 @pytest.mark.parametrize(
-	("typed", "code"),
-	[("Washington", "WA"), ("wa", "WA"), ("District of Columbia", "DC"), ("Ontario", "Ontario"), ("", "")],
+	("typed", "country", "code"),
+	[
+		("Washington", "US", "WA"),
+		("wa", "US", "WA"),
+		("US-TX", "US", "TX"),
+		("District of Columbia", "US", "DC"),
+		("Ontario", "CA", "ON"),
+		("Ontario", "US", "Ontario"),
+		("", "US", ""),
+		("Ontario", "", "Ontario"),
+	],
 )
-def test_a_state_goes_to_the_service_as_its_two_letter_code(typed, code):
-	assert module.region_code(typed) == code
+def test_a_state_goes_to_the_service_as_its_iso_3166_2_code(site, typed, country, code):
+	assert module.region_code(typed, country) == code
