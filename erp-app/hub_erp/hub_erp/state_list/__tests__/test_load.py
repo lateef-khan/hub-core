@@ -52,12 +52,14 @@ class Tables:
 @pytest.fixture
 def tables():
 	tables = Tables()
-	with mock.patch.object(module, "frappe") as frappe:
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "now", return_value="2026-01-01 00:00:00"),
+	):
 		frappe.db = tables
 		frappe.get_all = tables.get_all
 		frappe.get_doc = tables.get_doc
 		frappe.generate_hash = mock.Mock(side_effect=lambda **_: f"h{len(tables.common_codes)}{id(object())}")
-		frappe.utils.now.return_value = "2026-01-01 00:00:00"
 		yield tables
 
 

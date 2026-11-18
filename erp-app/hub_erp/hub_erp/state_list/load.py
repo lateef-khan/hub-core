@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 import frappe
+from frappe.utils import now
 
 DATA = Path(__file__).parent / "data" / "iso_3166_2.json"
 
@@ -56,7 +57,7 @@ def add_missing_rows(subdivisions: list[list[str]]) -> int:
 	if not missing:
 		return 0
 
-	stamp = frappe.utils.now()
+	stamp = now()
 	columns = [
 		"name",
 		"owner",
