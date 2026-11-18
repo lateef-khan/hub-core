@@ -8,10 +8,12 @@ RESET_SECONDS: a person typing does not wait for it on every key, and a job does
   close on time.
 - After RESET_SECONDS one call is let through. An answer closes the breaker; no answer opens it again.
 
-When a breaker opens, the admins (the roles of the table's `outage_alerts` row, System Manager unless the company app
-names others, `access/choices.py`) get one alert in Frappe's notifications that says why (`FailureKind`),
-not one per call. It is queued at once, not after the commit, so the rollback of a failed job or request does not drop
-it, and it is logged at the ERROR level, which production keeps. The alert comes again only after the service has
+When a breaker opens, Hub Core writes one Frappe Integration Request (`record_outage`): the service, why it failed
+(`FailureKind`), the service now in use and the service's own answer. Hub Core sends no alert itself. A Notification
+that an admin makes in the Notification list fires on that new Integration Request and tells whom they choose, by the
+channel they choose (docs/maps.md says how to set it up). It is written by a job queued at once, not after the commit,
+so the rollback of a failed job or request does not drop it, and the outage is logged at the ERROR level, which
+production keeps. It is one Integration Request per outage, not one per call: the next comes only after the service has
 answered once more, or a day later if it never does.
 """
 
@@ -21,10 +23,7 @@ from datetime import UTC, datetime
 import frappe
 import pybreaker
 from frappe import _
-from frappe.utils import escape_html
-from frappe.utils.user import get_users_with_role
 
-from hub_erp.access.choices import OUTAGE_ALERTS, roles_for
 from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.service_error import ServiceError
 
@@ -34,7 +33,8 @@ ALERTED_SECONDS = 24 * 3600
 BREAKER = "hub_erp_address_service_breaker"
 ALERTED = "hub_erp_address_service_alerted"
 SETTINGS = "Geolocation Settings"
-NOTIFY = "frappe.desk.doctype.notification_log.notification_log.make_notification_logs"
+INTEGRATION_REQUEST = "Integration Request"
+RECORD = "hub_erp.geolocation.outages.record_outage"
 
 
 def ask[Answer](name: str, call: Callable[[], Answer], standby: Callable[[], str]) -> Answer:
@@ -80,7 +80,7 @@ def storage(name: str) -> pybreaker.CircuitRedisStorage:
 
 
 class Alerts(pybreaker.CircuitBreakerListener):
-	"""Tells the admins when this process opens the breaker of `name`, and forgets the alert when it closes."""
+	"""Records the outage when this process opens the breaker of `name`, and forgets it when it closes."""
 
 	def __init__(self, name: str, standby: Callable[[], str]):
 		self.name = name
@@ -102,39 +102,45 @@ class Alerts(pybreaker.CircuitBreakerListener):
 
 
 def went_down(name: str, error: ServiceError, standby: str) -> None:
-	"""Tells the admins, the first time in this outage, that `name` went down; `standby` is the service asked next."""
+	"""Records, the first time in this outage, that `name` went down; `standby` is the service asked next."""
 	# Set only when not set yet (Redis SET NX), so two processes opening the breaker at once send one alert.
 	key = f"{ALERTED}:{name}"
 	if not frappe.cache.set(frappe.cache.make_key(key), 1, ex=ALERTED_SECONDS, nx=True):
 		return
 
-	message = alert_text(name, error, standby)
 	logger = frappe.logger("hub_erp.geolocation")
-	logger.error(f"{message} ({error})")
+	logger.error(f"{alert_text(name, error, standby)} ({error})")
 	try:
 		frappe.enqueue(
-			NOTIFY,
-			doc=frappe._dict(
-				type="Alert",
-				document_type=SETTINGS,
-				document_name=SETTINGS,
-				subject=message,
-				email_content=f"{message}<br>{escape_html(str(error))}",
-			),
-			users=admins(),
+			RECORD,
+			service=name,
+			trouble=trouble_text(name, error.kind),
+			standby=standby,
+			answer=str(error),
 			enqueue_after_commit=False,
 		)
 	except Exception:
-		# The call goes on to the next service; the next outage tries the alert again.
+		# The call goes on to the next service; the next outage tries again.
 		frappe.cache.delete_value(key)
-		logger.exception(f"The alert of {name} could not be queued")
+		logger.exception(f"The outage of {name} could not be queued")
 
 
-def admins() -> list[str]:
-	"""The people of the `outage_alerts` roles, each once."""
-	return list(
-		dict.fromkeys(user for role in roles_for(OUTAGE_ALERTS) for user in get_users_with_role(role))
-	)
+def record_outage(service: str, trouble: str, standby: str, answer: str) -> None:
+	"""The job of `went_down`: the Integration Request a Notification of the admins fires on (insert is its "New"
+	event). Frappe's own log of a call to another system, so no new DocType: `trouble` says why, `standby` is the
+	service in use now ("" when none is left) and `answer` is the service's own answer."""
+	frappe.get_doc(
+		{
+			"doctype": INTEGRATION_REQUEST,
+			"integration_request_service": service,
+			"request_description": trouble,
+			"standby_service": standby,
+			"error": answer,
+			"status": "Failed",
+			"reference_doctype": SETTINGS,
+			"reference_docname": SETTINGS,
+		}
+	).insert(ignore_permissions=True)
 
 
 def answered(name: str) -> None:

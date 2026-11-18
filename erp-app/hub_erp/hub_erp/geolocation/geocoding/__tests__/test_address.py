@@ -119,7 +119,6 @@ def site():
 		mock.patch.object(settings, "get_url", return_value="https://erp.example.com"),
 		mock.patch.object(registry, "frappe", frappe),
 		mock.patch.object(outages, "frappe", frappe),
-		mock.patch.object(outages, "get_users_with_role", return_value=["admin@example.com"]),
 		mock.patch.object(address.merged_jobs, "run_soon", side_effect=run_soon),
 		# The quick retry's wait passes at once.
 		mock.patch("time.sleep"),

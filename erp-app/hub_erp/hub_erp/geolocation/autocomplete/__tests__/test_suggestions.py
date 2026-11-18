@@ -1,10 +1,11 @@
 # License: MIT
 """The seams of the suggestions: `suggest` and `pick` (the calls of the shared helper in the Desk and the shop), Frappe's own
 "New Address" search (`frappe_search.autocomplete`), and the fallback order behind them (`registry.ask_in_order`, with the
-admins' alert of outages.py).
+outage record of outages.py).
 
 The services are stand-ins that answer with places already in the one shape; the services' own answers are
-test_providers.py's. The alert text is the captain's example: "Geoapify is out of credit, LocationIQ is in use"."""
+test_providers.py's. The outage record is the captain's example: "Geoapify is out of credit, LocationIQ is in use", as the values a
+Notification of the admins reads."""
 
 import json
 from types import SimpleNamespace
@@ -114,14 +115,20 @@ def site():
 		mock.patch.object(outages, "frappe", frappe),
 		mock.patch.object(suggestions, "frappe", frappe),
 		mock.patch.object(places, "frappe", frappe),
-		mock.patch.object(outages, "get_users_with_role", return_value=["admin@example.com"]),
 		time_machine.travel(START, tick=False) as clock,
 	):
-		frappe.enqueue.side_effect = lambda method, doc, users, **kwargs: fake.alerts.append(
-			(users, doc["subject"])
+		# The worker: the queued job runs at once, and the Integration Request it makes is kept.
+		frappe.enqueue.side_effect = lambda method, enqueue_after_commit, **job: outages.record_outage(**job)
+		frappe.get_doc.side_effect = lambda values: SimpleNamespace(
+			insert=lambda **kwargs: fake.alerts.append(values)
 		)
 		fake.clock = clock
 		yield fake
+
+
+def told(site):
+	"""What each outage record says: why the service failed, and the service in use now ("" when none is left)."""
+	return [(request["request_description"], request["standby_service"]) for request in site.alerts]
 
 
 def test_typing_gives_the_first_services_cleaned_suggestions_and_its_credit_line(site):
@@ -206,14 +213,25 @@ def test_with_autocompletion_off_there_are_no_suggestions_and_the_page_is_told_t
 	assert site.calls == []
 
 
-def test_a_service_out_of_credit_hands_the_text_to_the_next_one_and_the_admins_get_one_alert(site):
+def test_a_service_out_of_credit_hands_the_text_to_the_next_one_and_one_outage_is_recorded(site):
 	site.failing["Geoapify"] = ServiceError("HTTP 402", FailureKind.OUT_OF_CREDIT)
 
 	found = suggestions.suggest("1313 Broad")
 
 	assert found["places"][0]["id"] == "LocationIQ|5194bd"
 	assert found["credit"]["text"] == "Search by LocationIQ.com"
-	assert site.alerts == [(["admin@example.com"], "Geoapify is out of credit. LocationIQ is in use.")]
+	assert site.alerts == [
+		{
+			"doctype": "Integration Request",
+			"integration_request_service": "Geoapify",
+			"request_description": "Geoapify is out of credit.",
+			"standby_service": "LocationIQ",
+			"error": "HTTP 402",
+			"status": "Failed",
+			"reference_doctype": "Geolocation Settings",
+			"reference_docname": "Geolocation Settings",
+		}
+	]
 
 
 def test_a_service_marked_down_is_passed_over_and_no_second_alert_comes(site):
@@ -259,9 +277,7 @@ def test_a_service_that_keeps_timing_out_is_passed_over_and_the_alert_says_it_di
 		suggestions.suggest("1313 Broad")
 
 	assert site.calls.count("Geoapify") == 3
-	assert site.alerts == [
-		(["admin@example.com"], "Geoapify did not answer in time. LocationIQ is in use."),
-	]
+	assert told(site) == [("Geoapify did not answer in time.", "LocationIQ")]
 
 
 def test_an_error_that_is_not_the_services_goes_to_the_caller_and_does_not_open_the_breaker(site):
@@ -289,23 +305,20 @@ def test_a_service_that_answers_again_gets_a_new_alert_at_its_next_outage(site):
 	site.failing["Geoapify"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 	suggestions.suggest("1313 Broad")
 
-	assert [subject for _users, subject in site.alerts] == [
-		"Geoapify refused its API key. LocationIQ is in use.",
-		"Geoapify refused its API key. LocationIQ is in use.",
+	assert told(site) == [
+		("Geoapify refused its API key.", "LocationIQ"),
+		("Geoapify refused its API key.", "LocationIQ"),
 	]
 
 
-def test_when_every_service_fails_the_box_is_a_plain_text_box_and_the_admins_hear_of_it(site):
+def test_when_every_service_fails_the_box_is_a_plain_text_box_and_each_outage_is_recorded(site):
 	site.failing["Geoapify"] = ServiceError("HTTP 402", FailureKind.OUT_OF_CREDIT)
 	site.failing["LocationIQ"] = ServiceError("HTTP 401", FailureKind.REFUSED_KEY)
 
 	assert suggestions.suggest("1313 Broad") == NOTHING
-	assert [subject for _users, subject in site.alerts] == [
-		"Geoapify is out of credit. LocationIQ is in use.",
-		(
-			"LocationIQ refused its API key. No other address service is left, so address boxes are plain text boxes for "
-			"now."
-		),
+	assert told(site) == [
+		("Geoapify is out of credit.", "LocationIQ"),
+		("LocationIQ refused its API key.", ""),
 	]
 
 

@@ -7,6 +7,8 @@
   suggestions. Frappe's own Provider, API Key and Base URL are hidden: the table holds the services now, and Frappe's
   own search ("New Address" with autocompletion on) asks them too (autocomplete/frappe_search.py).
 - Address: `latitude` and `longitude`, named so that Frappe's Map view shows Addresses, and how the point was set.
+- Integration Request: `standby_service`, the service in use when an address service went down (`outages.py`), so a
+  Notification of the admins can say it.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this declaration, and a
 Property Setter is made only when its value differs, so a second run changes nothing.
@@ -21,12 +23,19 @@ from hub_erp.geolocation.geocoding.address import FOUND, NOT_FOUND, SET_BY_HAND
 from hub_erp.geolocation.settings import SERVICES_TABLE, SETTINGS
 
 SERVICE_ROW = "Address Service"
+INTEGRATION_REQUEST = "Integration Request"
 # Frappe's own fields that the Address services table replaces.
 FRAPPE_SERVICE_FIELDS = ("provider", "api_key", "base_url")
 
 
 def apply_custom_fields() -> None:
-	create_custom_fields({SETTINGS: geolocation_settings_fields(), "Address": address_fields()})
+	create_custom_fields(
+		{
+			SETTINGS: geolocation_settings_fields(),
+			"Address": address_fields(),
+			INTEGRATION_REQUEST: integration_request_fields(),
+		}
+	)
 
 	for doctype, fieldname, prop, value, kind in property_setters():
 		set_property(doctype, fieldname, prop, value, kind)
@@ -75,8 +84,8 @@ def geolocation_settings_fields() -> list[dict]:
 			"label": "Address Services",
 			"options": SERVICE_ROW,
 			"description": "Asked in this order, for suggestions and for points. When one is out of credit or does not "
-			"answer, the next one is used, and the System Managers get one notification. A service that does only one "
-			"of the two jobs is passed over for the other.",
+			"answer, the next one is used, and an Integration Request records it, for a Notification you set up to "
+			"fire on. A service that does only one of the two jobs is passed over for the other.",
 			"insert_after": "address_services_section",
 		},
 		{
@@ -115,6 +124,19 @@ def geolocation_settings_fields() -> list[dict]:
 			"description": "The credit line the tile provider asks for, shown in the corner of every map. HTML links are kept.",
 			"depends_on": "tile_url",
 			"insert_after": "tile_url",
+		},
+	]
+
+
+def integration_request_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "standby_service",
+			"fieldtype": "Data",
+			"label": "Service In Use",
+			"read_only": 1,
+			"description": "For an address service that went down: the service asked next. Empty: none is left.",
+			"insert_after": "request_description",
 		},
 	]
 
