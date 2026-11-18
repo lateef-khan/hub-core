@@ -243,3 +243,39 @@ async fn only_linked_cards_inside_the_filters_are_shown() {
          Do not invent a link."
     );
 }
+
+#[tokio::test]
+async fn a_linked_card_that_fits_all_is_shown_when_the_facet_has_a_fits_all_value() {
+    let yaml = "
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
+fields: { body: body }
+links: { field: see_also, prefix: 'kb:' }
+filterable:
+  - { key: model, description: One machine and its year., path: facets.applies_to, fits_all: '*' }
+";
+    let best = card_hit("c1", "Hold Start.", json!({ "see_also": ["all", "other"] }));
+    let for_all = card_hit(
+        "all",
+        "Reset the console.",
+        json!({ "facets": { "applies_to": ["*"] } }),
+    );
+    let other_year = card_hit(
+        "other",
+        "Belt tension.",
+        json!({ "facets": { "applies_to": ["x80-2019"] } }),
+    );
+    let store = FakeStore {
+        searches: vec![Ok(vec![best])],
+        fetchable: vec![for_all, other_year],
+        ..FakeStore::default()
+    };
+    let searcher = Searcher::new(store, Arc::new(serde_norway::from_str(yaml).unwrap()));
+
+    let text = searcher
+        .answer("console", vec![FacetFilter::new("model", "x80-2021")])
+        .await;
+
+    assert!(text.contains("Reset the console."), "{text}");
+    assert!(!text.contains("Belt tension."), "{text}");
+}

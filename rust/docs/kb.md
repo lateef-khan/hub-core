@@ -40,3 +40,24 @@ stays the swap point inside `kb`; a second store or provider is built when a com
 before. A company that does not use Qdrant leaves `kb` off (a blank `OPENWEBUI_KB_CONFIG`, set in
 `compose.override.yaml`) and connects its own MCP search server under `servers:` in `agents.yaml`, as
 any other server, or uses Open WebUI's own Knowledge.
+
+## Facet filters and "fits all" cards
+
+`filterable` lists the facets the model may narrow a search by. Each one takes a `key`, a
+`description` (what the model reads), an optional `resolve` and an optional `path` (where the facet
+is in the card; the default is `facet_path` with `{key}`).
+
+A facet may also take `fits_all`: a card value that stands for every value of that facet.
+
+```yaml
+filterable:
+  - key: model
+    description: One machine and its year.
+    path: facets.applies_to
+    fits_all: "*"            # a card with applies_to: ["*"] fits every machine
+```
+
+A search for `model: f85-2019` then finds the cards for `f85-2019` and the cards marked `*`, in
+every search leg, and the same rule keeps a linked card. The two kinds of card are ranked together
+by the same fusion: there is no boost and no second query. Without `fits_all`, only the exact value
+matches. A card holds the value as a string or as a list that contains it.

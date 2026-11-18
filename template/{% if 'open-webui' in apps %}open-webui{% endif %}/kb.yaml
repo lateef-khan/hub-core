@@ -23,3 +23,8 @@ provider:
   dimensions: 1024
 fields:
   body: body                        # the card field the model reads
+# Optional: what the model may narrow a search by. A facet's `fits_all` is the card value that
+# stands for every value (for example "*"), so those cards are found with the matching ones;
+# rust/docs/kb.md says how it works.
+# filterable:
+#   - { key: model, description: One machine and its year., path: facets.applies_to, fits_all: "*" }

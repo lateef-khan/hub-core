@@ -23,7 +23,7 @@ pub(crate) fn query_points(
     let facets: Vec<Condition> = request
         .filters
         .iter()
-        .map(|filter| Condition::matches(config.facet_path_of(&filter.key), filter.value.clone()))
+        .map(|filter| facet_condition(config, &filter.key, &filter.value))
         .collect();
     let lexical = config.fields.lexical.as_deref();
     let codes = lexical.filter(|_| !request.codes.is_empty());
@@ -82,6 +82,18 @@ pub(crate) fn query_points(
         .add_prefetch(leg(with_codes(lexical, request, &facets), depth))
         .query(Query::new_fusion(Fusion::Rrf))
         .build()
+}
+
+/// A card matches the facet when its value is any of the accepted ones, so a card that fits all
+/// is ranked with the cards that match the value.
+fn facet_condition(config: &Config, key: &str, value: &str) -> Condition {
+    let path = config.facet_path_of(key);
+    let mut accepted = config.accepted_values(key, value);
+    if accepted.len() == 1 {
+        return Condition::matches(path, accepted.remove(0));
+    }
+
+    Condition::matches(path, accepted)
 }
 
 /// The facet filters plus one text match per code.
@@ -192,6 +204,51 @@ fields: { body: body, lexical: text }
                 .iter()
                 .all(|leg| leg.score_threshold == Some(0.35))
         );
+    }
+
+    fn fits_all_config() -> Config {
+        let mut config = config();
+        config.filterable = serde_norway::from_str(
+            "[{ key: model, description: The model, path: facets.applies_to, fits_all: '*' }]",
+        )
+        .unwrap();
+        config
+    }
+
+    fn model_or_fits_all() -> Condition {
+        Condition::matches(
+            "facets.applies_to",
+            vec!["x80-2021".to_owned(), "*".to_owned()],
+        )
+    }
+
+    #[test]
+    fn with_a_fits_all_value_every_leg_matches_the_model_or_the_fits_all_value() {
+        let query = query_points(&fits_all_config(), &hybrid_qdrant(), &request(&["ab8"]));
+
+        assert_eq!(query.prefetch.len(), 3);
+        assert_eq!(
+            query.prefetch[0].filter,
+            Some(Filter::must([model_or_fits_all()]))
+        );
+        assert_eq!(
+            query.prefetch[1].filter,
+            Some(Filter::must([model_or_fits_all()]))
+        );
+        assert_eq!(
+            query.prefetch[2].filter,
+            Some(Filter::must([
+                model_or_fits_all(),
+                Condition::matches_text("text", "ab8".to_owned()),
+            ]))
+        );
+    }
+
+    #[test]
+    fn with_a_fits_all_value_the_plain_dense_search_matches_the_model_or_the_fits_all_value() {
+        let query = query_points(&fits_all_config(), &qdrant(), &request(&[]));
+
+        assert_eq!(query.filter, Some(Filter::must([model_or_fits_all()])));
     }
 
     fn hybrid_qdrant() -> QdrantConfig {

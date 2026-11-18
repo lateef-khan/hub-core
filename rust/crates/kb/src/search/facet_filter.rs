@@ -1,4 +1,4 @@
-/// One facet value a search is narrowed by. The store matches it exactly.
+/// One facet value a search is narrowed by. The store matches it exactly, or the facet's `fits_all` value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacetFilter {
     pub key: String,
