@@ -99,56 +99,58 @@ describe("state_select", () => {
 	});
 });
 
-// state_select.js on a website page's Frappe dialog (Webshop's New Address pop-up, the Address web form), against a fake of
-// Frappe's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the dialog's country
-// field calls its `onchange` after its value is set.
-describe("state_select on a website dialog", () => {
-	// A new class for each test, as the script patches the class it finds.
-	const makeControlData = () =>
-		class ControlData {
-			constructor(opts) {
-				Object.assign(this, opts);
-				this.make_input();
-			}
+// state_select.js's `box` on a website page's Frappe dialog or web form (Webshop's New Address pop-up, the Address web form),
+// against a fake of Frappe's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the
+// country field calls its `onchange` after its value is set.
+class ControlData {
+	constructor(opts) {
+		Object.assign(this, opts);
+		this.make_input();
+	}
 
-			make_input() {
-				this.$input = $("<input>").appendTo(document.body);
-			}
+	make_input() {
+		this.$input = $("<input>").appendTo(document.body);
+	}
 
-			set_input(value) {
-				this.$input.val(value || "");
-			}
+	set_input(value) {
+		this.$input.val(value || "");
+	}
 
-			set_value(value) {
-				this.set_input(value);
-				return Promise.resolve();
-			}
+	set_value(value) {
+		this.set_input(value);
+		return Promise.resolve();
+	}
 
-			get_value() {
-				return this.$input.val();
-			}
-		};
+	get_value() {
+		return this.$input.val();
+	}
+}
 
-	function dialog(country_value, state_df = { fieldname: "state", fieldtype: "Data" }, extra = {}) {
+// A page with the helper loaded, and a dialog's state box and country box. `scripts` are the page's other scripts, after it.
+function page(country_value, { scripts = [], frappe = {}, globals = {} } = {}) {
+	document.body.innerHTML = "";
+	const server = vi.fn(async (_method, args) => LISTS[args.country]);
+	const country = { df: { fieldname: "country" }, value: country_value, get_value: () => country.value };
+	const control = new ControlData({ df: { fieldname: "state", fieldtype: "Data" } });
+	const loaded = runDeskScript(["state_select.js", ...scripts], { globals: { $, document, ...globals }, server, frappe });
+
+	return { control, country, server, frappe: loaded.frappe, box: loaded.hub_erp.state_select.box };
+}
+
+async function settledAll() {
+	for (let step = 0; step < 4; step += 1) await settled();
+}
+
+const $select = () => $("select");
+
+describe("state_select's box on a website dialog", () => {
+	beforeEach(() => {
 		document.body.innerHTML = "";
-		const server = vi.fn(async (_method, args) => LISTS[args.country]);
-		const ControlData = makeControlData();
-		runDeskScript("state_select.js", { globals: { $, document }, server, frappe: { ui: { form: { ControlData } } } });
-		const country = { df: { fieldname: "country" }, value: country_value, get_value: () => country.value };
-		const layout = { fields_dict: { country } };
-		const control = new ControlData({ df: state_df, layout, ...extra });
-
-		return { control, country, server };
-	}
-
-	async function settledAll() {
-		for (let step = 0; step < 4; step += 1) await settled();
-	}
-
-	const $select = () => $("select");
+	});
 
 	it("shows the state box as the drop-down of the country's states, with the stored code picked", async () => {
-		const { control } = dialog("United States");
+		const { control, country, box } = page("United States");
+		box(control, country);
 		control.set_input("TX");
 		await settledAll();
 
@@ -162,7 +164,8 @@ describe("state_select on a website dialog", () => {
 	});
 
 	it("keeps the code of the picked state in the field", async () => {
-		const { control } = dialog("United States");
+		const { control, country, box } = page("United States");
+		box(control, country);
 		await settledAll();
 
 		$select().val("NY").trigger("change");
@@ -171,7 +174,8 @@ describe("state_select on a website dialog", () => {
 	});
 
 	it("reads the new country's list when the country changes, and clears a state the new list lacks", async () => {
-		const { control, country } = dialog("United States");
+		const { control, country, box } = page("United States");
+		box(control, country);
 		control.set_input("TX");
 		await settledAll();
 
@@ -187,7 +191,8 @@ describe("state_select on a website dialog", () => {
 	});
 
 	it("takes the state of a picked address, set after its country", async () => {
-		const { control, country } = dialog("United States");
+		const { control, country, box } = page("United States");
+		box(control, country);
 		await settledAll();
 
 		country.value = "Germany";
@@ -199,16 +204,30 @@ describe("state_select on a website dialog", () => {
 		expect(control.get_value()).toBe("BY");
 	});
 
-	it("patches a web form's controls, loaded after this script, before the web form makes its form in frappe.ready", async () => {
+	it("puts one drop-down in place of a box, however often it is asked", async () => {
+		const { control, country, box } = page("United States");
+
+		box(control, country);
+		box(control, country);
+		await settledAll();
+
+		expect($select()).toHaveLength(1);
+	});
+});
+
+describe("the website places that call the box", () => {
+	beforeEach(() => {
 		document.body.innerHTML = "";
+	});
+
+	it("gives the Address web form's State box the drop-down once Frappe has made the form", async () => {
 		const ready = [];
-		const form = {};
-		const server = vi.fn(async (_method, args) => LISTS[args.country]);
-		runDeskScript("state_select.js", { globals: { $, document }, server, frappe: { ui: { form }, ready: (fn) => ready.push(fn) } });
-		const ControlData = makeControlData();
-		form.ControlData = ControlData;
-		const country = { df: { fieldname: "country" }, get_value: () => "Canada" };
-		ready.push(() => new ControlData({ df: { fieldname: "state", fieldtype: "Data" }, layout: { fields_dict: { country } } }));
+		const { control, country, frappe } = page("Canada", {
+			scripts: ["address_web_form.js"],
+			frappe: { ready: (fn) => ready.push(fn) },
+		});
+		// Frappe 16's web form script makes the form in its own `frappe.ready`, which runs before this one.
+		frappe.web_form = { fields_dict: { state: control, country } };
 
 		ready.forEach((fn) => fn());
 		await settledAll();
@@ -219,13 +238,18 @@ describe("state_select on a website dialog", () => {
 		]);
 	});
 
-	it.each([
-		["a box that is not a state", { fieldname: "city", fieldtype: "Data" }, {}],
-		["a state box of a Desk form, which state_control.js has", { fieldname: "state", fieldtype: "Data" }, { frm: {} }],
-	])("leaves %s as text", async (_name, state_df, extra) => {
-		dialog("United States", state_df, extra);
+	it("gives the State box of Webshop's New Address pop-up on /cart the drop-down once the pop-up shows", async () => {
+		const window = {};
+		const { control, country } = page("Germany", { scripts: ["cart_address_state.js"], globals: { window } });
+		$('<button class="btn-new-address">').appendTo(document.body).trigger("click");
+		window.cur_dialog = { fields_dict: { state: control, country } };
+
+		$(document).trigger("frappe.ui.Dialog:shown");
 		await settledAll();
 
-		expect($select()).toHaveLength(0);
+		expect(shown($select())).toEqual([
+			["", "Choose a state or province"],
+			["BY", "Bayern"],
+		]);
 	});
 });
