@@ -72,7 +72,7 @@ submitted order is cleared by Update Items again once the service answers.
 The request is built in `request_builder.py`: the ship-to is the document's shipping address (else its billing
 address), the ship-from is its company address (else the company's default), each item row is a line with its Tax
 Code, and the charge of the Shipping Rule is a line of its own. A state typed in full ("Washington") goes as its
-two-letter code. A document with no shipping address, or one with no country and no ZIP code (or city and state), cannot
+code from the state list (`state_list/`, ISO 3166-2: `WA`, and `ON` for Ontario); one the list does not know goes as typed. A document with no shipping address, or one with no country and no ZIP code (or city and state), cannot
 be priced: it is saved with the mark, as when the service is down.
 
 ### When the service is down

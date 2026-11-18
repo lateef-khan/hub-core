@@ -6,14 +6,13 @@ import frappe
 
 from hub_erp.geolocation.normalize import normalize
 from hub_erp.geolocation.types.place import Place
-from hub_erp.state_list.lookup import rows_for
-from hub_erp.state_list.states import resolve
+from hub_erp.state_list.lookup import state_code
 
 COUNTRY = "Country"
 
 
 def cleaned(service: str, place: Place) -> Place:
-	return normalize(place, service, erpnext_country, erpnext_state)
+	return normalize(place, service, erpnext_country, state_code)
 
 
 def erpnext_country(code: str, name: str) -> str:
@@ -28,9 +27,3 @@ def erpnext_country(code: str, name: str) -> str:
 		return name
 
 	return ""
-
-
-def erpnext_state(country_code: str, state: str) -> str | None:
-	"""The code the list of states and provinces stores for `state` (a name or a code) in the country with the ISO
-	`country_code`; None when the country's list has no one row for it."""
-	return resolve(state, country_code, rows_for(country_code)) or None

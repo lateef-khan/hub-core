@@ -22,6 +22,10 @@ The list is **ISO 3166-2**, the states, provinces and other subdivisions of ever
 - The saved state is the part of the code after the country and the dash. The country is the form's Country, by its ISO alpha-2 code
   (Frappe's Country `code`, `us`): the list of `US` is the Common Codes that start with `US-`, and the server joins `US` + `-` + `TX` back.
 
+The rule "typed state to its code" lives in one place: `state_list.lookup.state_code(country_code, typed)`. It gives the code, blank for a blank
+text, or None when the country's list has no one row for it. The save check, the address suggestions and the tax request (`tax_service/request_builder.py`)
+all call it, and the last two keep the text as typed on None.
+
 Staff can read and edit the rows in the Desk (Code List > ISO 3166-2). A row that staff edit is kept as edited. A row that staff delete
 comes back on the next migrate, because the loader adds every row of the file that the site lacks.
 
@@ -112,7 +116,7 @@ by a table of its own. A state the list has no one row for is kept as the servic
 ## Old addresses
 
 The one-time fix of the addresses already stored is a script run by hand after a deploy, kept outside this repository. For each Address (and Lead, Opportunity, Tax Rule, Warehouse), it must read the state
-and its country, find the one row of the country's list that the text names (`state_list.states.resolve`, which reads a name, a code or `US-TX`), save the code (without running hooks if the record is submitted or linked), and write a list of the
+and its country, find the one row of the country's list that the text names (`state_list.lookup.state_code`, which reads a name, a code or `US-TX`), save the code (without running hooks if the record is submitted or linked), and write a list of the
 rows that matched no row, or two, for a person to fix. Deploy this version first, so the list is on the site.
 
 ## What was checked in ERPNext and Frappe first

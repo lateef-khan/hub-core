@@ -12,11 +12,11 @@ import frappe
 from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 
+from hub_erp.state_list import lookup
 from hub_erp.tax_service.types.tax_address import TaxAddress
 from hub_erp.tax_service.types.tax_line import TaxLine
 from hub_erp.tax_service.types.tax_request import TaxRequest
 from hub_erp.tax_service.types.tax_service_error import TaxServiceError
-from hub_erp.tax_service.us_states import US_STATE_CODES
 
 SHIPPING_NUMBER = "shipping"
 SHIPPING_ITEM = "Shipping"
@@ -91,25 +91,23 @@ def read_address(name: str) -> TaxAddress:
 		as_dict=True,
 	)
 	row = row or {}
+	country = lookup.country_code(row.get("country"))
+
 	return TaxAddress(
 		line1=row.get("address_line1") or "",
 		line2=row.get("address_line2") or "",
 		city=row.get("city") or "",
-		region=region_code(row.get("state") or ""),
+		region=region_code(row.get("state") or "", country),
 		postal_code=row.get("pincode") or "",
-		country=country_code(row.get("country")),
+		country=country,
 	)
 
 
-def country_code(country: str | None) -> str:
-	if not country:
-		return ""
-	return (frappe.db.get_value("Country", country, "code") or "").upper()
-
-
-def region_code(state: str) -> str:
-	"""A US state's name or code as its two-letter code. Anything else (a province, say) goes on as typed."""
+def region_code(state: str, country: str) -> str:
+	"""The state or province as its ISO 3166-2 code without the country (`TX`, `ON`), read from the state list. A state
+	the country's list does not know goes on as typed."""
 	typed = state.strip()
-	if len(typed) == 2:
-		return typed.upper()
-	return US_STATE_CODES.get(typed.lower(), typed)
+	if not country:
+		return typed
+
+	return lookup.state_code(country, typed) or typed

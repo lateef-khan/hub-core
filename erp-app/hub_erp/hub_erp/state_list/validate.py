@@ -13,7 +13,6 @@ import frappe
 from frappe import _
 
 from hub_erp.state_list import lookup
-from hub_erp.state_list.states import resolve
 
 # DocType: (state field, country field) pairs. The Warehouse has no country field: it takes the site's own (System Settings).
 STATE_FIELDS = {
@@ -47,7 +46,7 @@ def check_state(doc, state_field: str, country_field: str | None) -> None:
 	if not code:
 		return
 
-	found = resolve(typed, code, lookup.rows_for(code))
+	found = lookup.state_code(code, typed)
 	if found is None:
 		frappe.throw(
 			_("{0}: {1} is not a state or province of {2}. Choose one from the list.").format(
