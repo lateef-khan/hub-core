@@ -31,6 +31,25 @@ filterable:
 }
 
 #[test]
+fn a_facet_accepts_its_own_value_and_the_fits_all_value_when_one_is_set() {
+    let text = format!(
+        "{MINIMAL}
+filterable:
+  - {{ key: model, description: The model, fits_all: '*' }}
+  - {{ key: brand, description: The brand }}
+"
+    );
+    let config: Config = serde_norway::from_str(&text).unwrap();
+
+    assert_eq!(
+        config.accepted_values("model", "x80-2021"),
+        ["x80-2021", "*"]
+    );
+    assert_eq!(config.accepted_values("model", "*"), ["*"]);
+    assert_eq!(config.accepted_values("brand", "acme"), ["acme"]);
+}
+
+#[test]
 fn a_misspelled_key_is_refused() {
     let text = format!("{MINIMAL}\nscore_flor: 0.5\n");
 

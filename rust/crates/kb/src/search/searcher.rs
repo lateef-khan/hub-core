@@ -122,7 +122,11 @@ impl<S: Store> Searcher<S> {
             .filter(|hit| {
                 filters.iter().all(|filter| {
                     let path = self.config.facet_path_of(&filter.key);
-                    holds(read(&hit.payload, &path), &filter.value)
+                    let facet = read(&hit.payload, &path);
+                    self.config
+                        .accepted_values(&filter.key, &filter.value)
+                        .iter()
+                        .any(|accepted| holds(facet, accepted))
                 })
             })
             .filter_map(|hit| self.card(hit, true))

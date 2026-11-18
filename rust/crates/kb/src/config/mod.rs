@@ -96,6 +96,22 @@ impl Config {
         }
     }
 
+    /// The card values a search for `value` of the facet `key` accepts: `value` itself and, when
+    /// the facet has a `fits_all` value, that one too.
+    pub fn accepted_values(&self, key: &str, value: &str) -> Vec<String> {
+        let fits_all = self
+            .filterable
+            .iter()
+            .find(|facet| facet.key == key)
+            .and_then(|facet| facet.fits_all.as_deref())
+            .filter(|fits_all| *fits_all != value);
+
+        std::iter::once(value)
+            .chain(fits_all)
+            .map(str::to_owned)
+            .collect()
+    }
+
     pub fn is_filterable(&self, key: &str) -> bool {
         self.filterable.iter().any(|facet| facet.key == key)
     }
