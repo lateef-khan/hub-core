@@ -50,8 +50,7 @@ Chrome or Edge 119, Safari 16.4 or Firefox 128; an older browser keeps Frappe's 
   frappe-ui's color names, inside an element with the class `hub-ui` (Hub Core's own frappe-ui pages and
   the company sign-in page). frappe-ui's solid `blue` button is the main button. Field lines are 3:1 on
   white. The shop's pages are not inside `hub-ui` and keep their look.
-- **Font**: IBM Plex Sans 400, 500 and 600 from `public/fonts/` (no font service), with tabular digits so
-  numbers line up.
+- **Digits**: tabular digits, so numbers line up in tables and totals. The font stays Frappe's own.
 
 Frappe's own shadows and border colors stay: the theme sets no shadow and colors no line. The main color
 shows as fills, tints, icons, text and buttons only.
@@ -60,7 +59,7 @@ shows as fills, tints, icons, text and buttons only.
 
 `app_include_css` loads `/hub_desk_theme.css` on every Desk page and `web_include_css` loads
 `/hub_web_theme.css` on every website page. Each is a `www` page (`branding/theme.py`), made for each
-request: empty with no Brand Color; with one, it imports the fonts and its theme file and sets
+request: empty with no Brand Color; with one, it imports its theme file and sets
 `--hub-brand`. A company page's own CSS can use `--hub-brand` and its shades `--hub-brand-text`,
 `--hub-brand-tint`, `--hub-brand-soft`, `--hub-brand-hover` and `--hub-brand-press`.
 

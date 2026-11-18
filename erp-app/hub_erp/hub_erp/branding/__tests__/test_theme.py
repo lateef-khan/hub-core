@@ -43,10 +43,8 @@ def test_a_color_that_is_not_hex_turns_nothing_on(page):
 	assert render(page, "red;}body{display:none").strip() == ""
 
 
-def test_the_desk_gets_the_fonts_the_theme_and_the_company_color():
+def test_the_desk_gets_the_theme_and_the_company_color():
 	assert render(hub_desk_theme, "#015BB5").split() == [
-		"@import",
-		'url("/assets/hub_erp/css/hub_fonts.css?v=1700000000");',
 		"@import",
 		'url("/assets/hub_erp/css/hub_desk_theme.css?v=1700000000");',
 		":root",
