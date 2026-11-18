@@ -115,8 +115,10 @@ A box on the list, in a Desk form, a table row's form or a Quick Entry dialog, i
 - The list is the form's country's states, shown by name, and a person finds one by typing any part of its name or its code.
 - With **no country** yet, the box says "Choose the country first" and the country box takes the focus.
 - **Changing the country** reads the new country's list and clears a state that is not on it. A state that is also on the new list stays.
+- An **empty list** (a country text that names no Country, as Contact Us Settings may have, or a country with no subdivisions) does not judge:
+  the box keeps what is typed, and the server's check on save decides.
 - **Opening another record** in the same form reads that record's country's list.
-- What is typed must be a row of the list. Anything else is cleared when the person leaves the box, with a message.
+- What is typed must be a row of a non-empty list. Anything else is cleared when the person leaves the box, with a message.
 - An old value that is not on the list (a state typed as `Tx.` before this feature) shows as it is until the person changes it.
 - A picked address (address suggestions, see [Maps](maps.md#address-suggestions-geolocationautocomplete)) sets the country first, then the state.
 

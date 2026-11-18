@@ -190,6 +190,25 @@ describe("state_box", () => {
 		expect(alerts).toEqual(["Bayern is not a state or province of United States."]);
 	});
 
+	it.each([
+		["a country text that names no Country", "USA"],
+		["a country with no subdivisions", "Monaco"],
+	])("keeps a typed state for %s, and leaves the judgement to the server's check on save", async (_case, country) => {
+		const doc = { country: "United States" };
+		const { control, model_events, alerts } = formBox(doc);
+		await settled();
+		control.set_value("TX");
+
+		doc.country = country;
+		model_events["Address/country"].forEach((handler) => handler("country", country, doc));
+		await settled();
+
+		expect(control._data).toEqual([]);
+		expect(control.value).toBe("TX");
+		expect(control.validate("Texas")).toBe("Texas");
+		expect(alerts).toEqual([]);
+	});
+
 	it("asks for the country first when there is none, and moves to the country box", async () => {
 		const { control, layout, alerts } = formBox({ country: "" });
 		layout.fields_dict.country.set_focus = vi.fn();

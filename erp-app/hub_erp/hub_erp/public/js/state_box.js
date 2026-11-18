@@ -136,14 +136,14 @@
 					.then((states) => {
 						if (this.loaded_for !== country) return;
 
-						this.loaded = true;
+						this.loaded = Boolean(states?.length);
 						this.set_data(states || []);
 						this.set_formatted_input(this.value);
 					})
 					.catch(() => {});
 			}
 
-			// A change of country: the list is read again, and a state the new list lacks is cleared.
+			// A change of country: the list is read again, and a state that a non-empty new list lacks is cleared.
 			country_changed() {
 				return this.load_states().then(() => {
 					if (this.value && this.loaded && !this.item_of(this.value)) return this.set_value("");
@@ -176,7 +176,8 @@
 				return item ? item.value : typed;
 			}
 
-			// A state that is not a row of the country's list is not kept. Until the list is here, the server's check on save decides.
+			// A state that is not a row of the country's list is not kept. Until the list is here, or when it is empty (a country text that
+			// names no Country, or a country with no subdivisions), the server's check on save decides.
 			validate(value) {
 				if (!value) return "";
 				if (!this.country()) return "";
