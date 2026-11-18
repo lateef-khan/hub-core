@@ -38,9 +38,9 @@ RECORD = "hub_erp.geolocation.outages.record_outage"
 
 
 def ask[Answer](name: str, call: Callable[[], Answer], standby: Callable[[], str]) -> Answer:
-	"""`call()`, the call of service `name`, through its breaker. `standby()` names the service asked next, for the
-	alert. Raises `pybreaker.CircuitBreakerError` when the breaker is open and the service was not asked, and the
-	`ServiceError` of a call that got no answer."""
+	"""`call()`, the call of service `name`, through its breaker. `standby()` names the next service, for
+	the outage record. Raises `pybreaker.CircuitBreakerError` when the breaker is open and the service was not
+	asked, and the `ServiceError` of a call that got no answer."""
 	alerts = Alerts(name, standby)
 	breaker = pybreaker.CircuitBreaker(
 		fail_max=FAIL_MAX,
@@ -103,7 +103,7 @@ class Alerts(pybreaker.CircuitBreakerListener):
 
 def went_down(name: str, error: ServiceError, standby: str) -> None:
 	"""Records, the first time in this outage, that `name` went down; `standby` is the service asked next."""
-	# Set only when not set yet (Redis SET NX), so two processes opening the breaker at once send one alert.
+	# Set only when not set yet (Redis SET NX), so two processes opening the breaker at once write one record.
 	key = f"{ALERTED}:{name}"
 	if not frappe.cache.set(frappe.cache.make_key(key), 1, ex=ALERTED_SECONDS, nx=True):
 		return
