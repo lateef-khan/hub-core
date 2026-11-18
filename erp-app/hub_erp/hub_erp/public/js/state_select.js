@@ -126,7 +126,8 @@
 			const df = this.df || {};
 			const match = df.fieldtype === "Data" && !df.options && !this.frm ? STATE_FIELD.exec(df.fieldname || "") : null;
 			if (match && this.layout?.fields_dict) {
-				const country_name = `${match[1] ? `${match[1]}_` : ""}country`;
+				const prefix = match[1] ? `${match[1]}_` : "";
+				const country_name = `${prefix}country`;
 				setTimeout(() => replaceBox(this, country_name), 0);
 			}
 

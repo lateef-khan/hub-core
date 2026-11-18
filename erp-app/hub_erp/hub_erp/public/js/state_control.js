@@ -23,7 +23,7 @@
 	const METHOD = "hub_erp.state_list.api.states";
 	const STATE_FIELD = /^(?:(.+)_)?state$/;
 	const COUNTRY_SUFFIXES = ["country", "country_address"];
-	const SITE_COUNTRY_DOCTYPES = ["Warehouse"];
+	const SITE_COUNTRY_DOCTYPES = new Set(["Warehouse"]);
 	// A country's list changes with a Hub Core release, not while a form is open.
 	const KEEP_MS = 10 * 60 * 1000;
 	const MAX_ITEMS = 500;
@@ -33,7 +33,7 @@
 	// Contact asks for its address with `state` and `country_address`, as `country` is the Customer's own.
 	function countryFieldOf(opts) {
 		const { df, frm, layout } = opts;
-		const match = df && df.fieldtype === "Data" && !df.options ? STATE_FIELD.exec(df.fieldname || "") : null;
+		const match = df?.fieldtype === "Data" && !df.options ? STATE_FIELD.exec(df.fieldname || "") : null;
 		if (!match || (!frm && !layout?.fields)) return null;
 
 		const prefix = match[1] ? `${match[1]}_` : "";
@@ -43,7 +43,7 @@
 		const found = COUNTRY_SUFFIXES.map((suffix) => prefix + suffix).find(has);
 		if (found) return found;
 
-		return frm && SITE_COUNTRY_DOCTYPES.includes(doctype) ? "" : null;
+		return frm && SITE_COUNTRY_DOCTYPES.has(doctype) ? "" : null;
 	}
 
 	// The document a form's box belongs to: a table row's own row (a row of another DocType than the form), else the form's document.
@@ -51,6 +51,18 @@
 		if (doc?.doctype && doc.doctype !== frm.doctype) return { doctype: doc.doctype, doc };
 
 		return { doctype: frm.doctype, doc: frm.doc };
+	}
+
+	// Runs `action` after the field's own `change` (or `onchange`) handler.
+	function runAfterChange(df, action) {
+		const key = df.change ? "change" : "onchange";
+		const previous = df[key];
+		df[key] = function (...args) {
+			const answer = previous?.apply(this, args);
+			action();
+
+			return answer;
+		};
 	}
 
 	const make_control = frappe.ui.form.make_control;
@@ -74,7 +86,7 @@
 
 		watched.add(key);
 		frappe.model.on(doctype, country_field, (_field, _value, doc) => {
-			for (const control of [...live]) {
+			for (const control of live) {
 				if (!control.$wrapper?.get(0)?.isConnected) {
 					live.delete(control);
 				} else if (control.frm && control.country_name === country_field) {
@@ -127,15 +139,9 @@
 					const country = this.layout?.fields_dict?.[this.country_name];
 					if (!country) return;
 
-					const state = this;
-					const key = country.df.change ? "change" : "onchange";
-					const previous = country.df[key];
-					country.df[key] = function (...args) {
-						const answer = previous?.apply(this, args);
-						if (live.has(state)) state.country_changed();
-
-						return answer;
-					};
+					runAfterChange(country.df, () => {
+						if (live.has(this)) this.country_changed();
+					});
 				}, 0);
 			}
 
@@ -162,7 +168,7 @@
 			// A change of country: the list is read again, and a state the new list lacks is cleared.
 			country_changed() {
 				return this.load_states().then(() => {
-					if (this.value && this.loaded && !this.find(this.value)) return this.set_value("");
+					if (this.value && this.loaded && !this.item_of(this.value)) return this.set_value("");
 				});
 			}
 
@@ -176,7 +182,7 @@
 			}
 
 			// The list's row for a typed code or name, in any case.
-			find(text) {
+			item_of(text) {
 				const wanted = String(text || "").trim().toLowerCase();
 				const items = this._data || [];
 
@@ -188,7 +194,7 @@
 
 			get_input_value() {
 				const typed = this.$input?.val();
-				const item = this.find(typed);
+				const item = this.item_of(typed);
 
 				return item ? item.value : typed;
 			}
@@ -199,7 +205,7 @@
 				if (!this.country()) return "";
 				if (!this.loaded) return value;
 
-				const item = this.find(value);
+				const item = this.item_of(value);
 				if (item) return item.value;
 
 				frappe.show_alert({ message: __("{0} is not a state or province of {1}.", [value, this.country()]), indicator: "orange" });
