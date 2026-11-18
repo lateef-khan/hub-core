@@ -19,7 +19,3 @@ logo is one edit here and one `setup` run per app.
 A new logo in Chatwoot needs a new image before `setup`: `just chatwoot up` on a laptop, or a new release tag for production (CI builds the image, then `prod-update` pulls it).
 
 `BRAND_COLOR` is one `#RRGGBB` colour, and it is optional. Left out, Chatwoot keeps its widget colour and ERPNext keeps its Brand Color.
-
-## Moving from `BRAND_PRIMARY_COLOR`
-
-An older version of this template wrote `BRAND_PRIMARY_COLOR=oklch(...)` in `brand.env`. Nothing reads it now. When your repo takes this version, change `brand/brand.env` yourself: delete the `BRAND_PRIMARY_COLOR` line and add `BRAND_COLOR=#RRGGBB`. The old colour as hex: `oklch(0.48 0.16 255.5)` is `#015BB5`. `hub/chatwoot/oklch-hex.sh` is gone; to turn another OKLCH colour into hex, use a browser or any colour converter.

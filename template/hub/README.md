@@ -99,6 +99,14 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
 
+### Moving from `BRAND_PRIMARY_COLOR`
+
+Older versions wrote `BRAND_PRIMARY_COLOR=oklch(...)` in `brand/brand.env`. Nothing reads it now, and an
+upgrade does not change `brand/brand.env`, so change it by hand: delete the `BRAND_PRIMARY_COLOR` line and
+add `BRAND_COLOR=#RRGGBB` (see `brand/README.md`). The old starter colour `oklch(0.48 0.16 255.5)` is
+`#015BB5`. `hub/chatwoot/oklch-hex.sh` is gone; to turn another OKLCH colour into hex, use a browser or any
+colour converter.
+
 ### Upgrading Open WebUI
 
 A new Open WebUI version can change the database schema, and Open WebUI changes the schema on its
