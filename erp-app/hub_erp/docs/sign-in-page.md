@@ -39,13 +39,12 @@ with Hub Core's page `www/hub_sign_in.html`. That page:
 | --- | --- | --- |
 | `app_name` | The site's name, for the heading | Frappe's `get_context` (Website Settings, then System Settings) |
 | `logo` | The logo's URL | Frappe's `get_context` (its `get_app_logo`) |
-| `brand_color` | The Brand Color, `#RRGGBB`, or empty | Website Settings (see [Brand: Theme](brand.md#theme)) |
 | `login_label` | What the user name field takes, such as "Email / Username" | Frappe's `get_context` |
 | `login_with_email_link` | Whether the email link is on | Frappe's `get_context` (System Settings) |
 | `password_sign_in` | Whether password sign-in is on. Off: show no password choice | Frappe's `get_context` (System Settings' "Disable Username/Password Login") |
 | `signup` | Whether sign-up is open | Frappe's `get_context` (Website Settings) |
 | `link_minutes` | How long an email link works | System Settings, else Frappe's 10 |
-| `redirect_to` | Where to go after a password sign-in, made safe by Frappe's `sanitize_redirect` (another site's address becomes `/desk`), or `null` | The `redirect-to` in the address |
+| `redirect_to` | Where to go after a password sign-in: a path on this site (one leading `/`) or an `http(s)` address on this site, after Frappe's `sanitize_redirect`. Anything else (another site, `//` or `/\` paths, `javascript:` and other schemes) is `null` | The `redirect-to` in the address |
 | `link_expired` | `true` when the person came from an email link that did not work: show the "link no longer works" state and a way to get a new link | `/login?link=expired` |
 
 ## Signing in

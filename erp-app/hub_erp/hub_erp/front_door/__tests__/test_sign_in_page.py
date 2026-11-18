@@ -8,10 +8,10 @@ What Frappe 16's own `/login` does is from `frappe/www/login.py`: `get_context` 
 from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import urlparse
 
 import pytest
 
-from hub_erp.branding import theme
 from hub_erp.front_door import sign_in_page
 from hub_erp.shared import company_hooks
 from hub_erp.www import hub_sign_in
@@ -30,9 +30,7 @@ class Redirect(Exception):
 	pass
 
 
-def a_site(
-	company_page=COMPANY_PAGE, two_factor=0, ldap=0, social_logins=(), expiry=10, brand_color="#015BB5"
-):
+def a_site(company_page=COMPANY_PAGE, two_factor=0, ldap=0, social_logins=(), expiry=10):
 	"""A stand-in Frappe for a site with these settings. The hook is gathered as Frappe gathers a dict key."""
 	frappe = mock.MagicMock()
 	frappe.get_hooks.side_effect = lambda key: company_page if key == "hub_erp_sign_in_page" else []
@@ -43,9 +41,6 @@ def a_site(
 	)
 	frappe.get_all.side_effect = lambda doctype, **_: (
 		list(social_logins) if doctype == "Social Login Key" else []
-	)
-	frappe.get_website_settings.side_effect = lambda field: (
-		brand_color if field == "hub_brand_color" else None
 	)
 	frappe.PageDoesNotExistError = PageDoesNotExist
 
@@ -59,7 +54,7 @@ def on_site():
 
 		def use(**settings):
 			frappe = a_site(**settings)
-			for module in (company_hooks, sign_in_page, theme, hub_sign_in):
+			for module in (company_hooks, sign_in_page, hub_sign_in):
 				stack.enter_context(mock.patch.object(module, "frappe", frappe))
 
 			return frappe
@@ -118,17 +113,21 @@ def frappes_own_context(context):
 	return context
 
 
+def frappes_sanitize_redirect(redirect):
+	"""Frappe 16's `sanitize_redirect` on https://erp.example.com: it refuses only an address with another host."""
+	if not redirect or not urlparse(redirect).netloc:
+		return redirect
+
+	return redirect if urlparse(redirect).netloc == "erp.example.com" else None
+
+
 def shell(frappe, query=None, frappes=frappes_own_context):
 	"""The shell's context for a request with `query`, on the site `frappe` stands in for."""
 	context = SimpleNamespace(update=lambda **values: context.__dict__.update(values))
 	frappe.local.request = SimpleNamespace(args=dict(query or {}))
 	with (
 		mock.patch.object(hub_sign_in, "frappe_login_context", side_effect=frappes),
-		mock.patch.object(
-			hub_sign_in,
-			"sanitize_redirect",
-			side_effect=lambda path: path and f"https://erp.example.com{path}",
-		),
+		mock.patch.object(hub_sign_in, "sanitize_redirect", side_effect=frappes_sanitize_redirect),
 	):
 		hub_sign_in.get_context(context)
 
@@ -140,7 +139,6 @@ def test_the_company_page_gets_frappes_own_values_and_the_brand(on_site):
 	assert shell(frappe).hub_sign_in_boot == {
 		"app_name": "Acme",
 		"logo": "/files/acme-logo.png",
-		"brand_color": "#015BB5",
 		"login_label": "Email / Username",
 		"login_with_email_link": True,
 		"password_sign_in": False,
@@ -161,10 +159,29 @@ def test_with_no_link_lifetime_set_the_page_says_frappes_10_minutes(on_site):
 	assert shell(frappe).hub_sign_in_boot["link_minutes"] == 10
 
 
-def test_redirect_to_is_handed_on_as_frappe_makes_it_safe(on_site):
+@pytest.mark.parametrize(
+	"redirect", ["/desk/sales-order", "https://erp.example.com/desk/sales-order"], ids=["path", "same host"]
+)
+def test_a_redirect_on_this_site_is_handed_on(on_site, redirect):
 	frappe = on_site()
-	boot = shell(frappe, {"redirect-to": "/desk/sales-order"}).hub_sign_in_boot
-	assert boot["redirect_to"] == "https://erp.example.com/desk/sales-order"
+	assert shell(frappe, {"redirect-to": redirect}).hub_sign_in_boot["redirect_to"] == redirect
+
+
+@pytest.mark.parametrize(
+	"redirect",
+	[
+		"javascript:fetch('/api/method/frappe.auth.get_logged_user')",
+		"/\\evil.example",
+		"//evil.example",
+		"https://evil.example/desk",
+		"https:/\\evil.example",
+		"/\t/evil.example",
+	],
+	ids=["javascript", "slash-backslash", "double slash", "other host", "scheme backslash", "tab"],
+)
+def test_a_redirect_that_leaves_the_site_is_dropped(on_site, redirect):
+	frappe = on_site()
+	assert shell(frappe, {"redirect-to": redirect}).hub_sign_in_boot["redirect_to"] is None
 
 
 def test_a_failed_email_link_lands_on_the_link_expired_state(on_site):

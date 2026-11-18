@@ -167,12 +167,6 @@ body {
 	--hub-brand-line: var(--hub-brand);
 	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
 	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
-	/* Chart steps, dark to light. */
-	--hub-brand-step-1: oklch(from var(--hub-brand) 0.38 min(c, 0.13) h);
-	--hub-brand-step-2: oklch(from var(--hub-brand) 0.46 min(c, 0.13) h);
-	--hub-brand-step-3: oklch(from var(--hub-brand) 0.54 min(c, 0.13) h);
-	--hub-brand-step-4: oklch(from var(--hub-brand) 0.62 min(c, 0.13) h);
-	--hub-brand-step-5: oklch(from var(--hub-brand) 0.7 min(c, 0.12) h);
 }
 
 [data-theme="dark"] {
@@ -186,11 +180,6 @@ body {
 	--hub-brand-line: var(--hub-brand-ink);
 	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
 	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
-	--hub-brand-step-1: oklch(from var(--hub-brand) 0.88 min(c, 0.1) h);
-	--hub-brand-step-2: oklch(from var(--hub-brand) 0.8 min(c, 0.11) h);
-	--hub-brand-step-3: oklch(from var(--hub-brand) 0.72 min(c, 0.12) h);
-	--hub-brand-step-4: oklch(from var(--hub-brand) 0.64 min(c, 0.12) h);
-	--hub-brand-step-5: oklch(from var(--hub-brand) 0.56 min(c, 0.12) h);
 }
 
 /* Status colors: the same OKLCH steps for each status hue. */

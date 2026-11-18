@@ -34,10 +34,10 @@
 	--ink-gray-4: #5a6779;
 	--outline-gray-1: #dce2ea;
 	/* Field and outline-button lines: 3:1 or more on white (WCAG 1.4.11, non-text contrast), so a field shows where to
-	 * type. Hover and focus are darker still. */
+	 * type. Hover and focus are a darker slate gray; only the focus ring takes the company color. */
 	--outline-gray-2: #7b8798;
 	--outline-gray-3: #5a6779;
-	--outline-gray-4: var(--hub-brand-text);
+	--outline-gray-4: #445163;
 
 	/* frappe-ui's solid "blue" button is the page's primary button: it takes the main color. */
 	--surface-blue-6: var(--hub-brand);
@@ -49,7 +49,7 @@
 	--ink-blue-5: var(--hub-brand-text);
 	--ink-blue-link: var(--hub-brand-text);
 	--outline-blue-1: var(--hub-brand-soft);
-	--outline-blue-4: var(--hub-brand-text);
+	--outline-blue-4: #445163;
 	--focus-outline-blue: 2px solid color-mix(in srgb, var(--hub-brand) 45%, transparent);
 	--focus-outline-default: 2px solid color-mix(in srgb, var(--hub-brand) 45%, transparent);
 
