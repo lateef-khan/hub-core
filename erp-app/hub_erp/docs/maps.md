@@ -75,9 +75,11 @@ Every service gives the same `Place` (`geolocation/types/place.py`): line 1, cit
 the point, and the service it came from. `geolocation/normalize.py` cleans it, so every service reads the same:
 
 - the country is ERPNext's own Country name;
-- a US state is its 2-letter code, a US zip is 5 digits or ZIP+4 (`12345-6789`), and a US street has its type and its
+- the state, in any country, is the code of Hub Core's list of states and provinces (ISO 3166-2, see [State / Province](state-province.md)):
+  "Texas" is `TX`, "Brandenburg" is `BB`. A state the list has no one row for is kept as the service gave it;
+- a US zip is 5 digits or ZIP+4 (`12345-6789`), and a US street has its type and its
   direction words short ("411 Woody Hayes Dr", "1600 Pennsylvania Ave NW"), by USPS Publication 28;
-- an address in another country keeps the service's own style.
+- an address in another country keeps the service's own postal code and street style.
 
 ## Address suggestions (`geolocation/autocomplete/`)
 
@@ -106,7 +108,7 @@ the server names, so a page that never uses it loads nothing.
   save or an order.
 
 A pick fills the fields of the same screen from one name list (in `address_autocomplete.js`): Address Line 1, City,
-County, State, the postal code (`pincode`, `zip`, `zip_code`, `pin` or `postal_code`) and Country. A field the screen does
+County, Country, State (the country is set first, as the State box lists the states of its country), the postal code (`pincode`, `zip`, `zip_code`, `pin` or `postal_code`). A field the screen does
 not have is skipped, and Address Line 2 is never changed. When the picked place is a whole street with no house number
 (OpenStreetMap often knows the street but not the building) and the typed text starts with a number, that number is kept
 in front: "411 Woody Hayes Dr" and a pick of "Woody Hayes Dr" give "411 Woody Hayes Dr". The map point is made after the

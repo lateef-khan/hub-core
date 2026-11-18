@@ -35,7 +35,8 @@ How it works, in the order the guest meets it:
    and the payment run as for any signed-in customer, so the two v16 payment fixes (`shop/payment.py`) and whichever
    Payment Gateway Account Webshop Settings names apply unchanged. No gateway is named in this app.
 2. **Your details** (`details.py`). The cart page shows a card for the email, name, phone, optional company and the
-   shipping (and billing) address. It writes them on the shopper's own Customer (`hub_erp_guest_email`), its
+   shipping (and billing) address, whose State / Province is a drop-down of the country's states that holds the code
+   (see [State / Province](state-province.md)). It writes them on the shopper's own Customer (`hub_erp_guest_email`), its
    Contact, and two Addresses, and sets them on the cart. **Nothing the guest types is looked up against an
    existing Customer, Contact or User**, so a stranger who types a dealer's email gets the guest price list and
    cannot see or change anything of the dealer's. An order from such an email stays on its own guest Customer.

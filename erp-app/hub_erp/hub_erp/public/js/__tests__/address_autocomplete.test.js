@@ -174,6 +174,16 @@ describe("address_autocomplete", () => {
 		expect(frm.values).toEqual({ address_line_1: "1313 Broadway", city: "Tacoma", state: "WA", zip_code: "98402", country: "United States" });
 	});
 
+	it("sets the country before the state, as the State box lists the states of the country it has", () => {
+		const { sandbox } = load();
+		const frm = form(["state", "country"]);
+		const screen = { has: (name) => name in frm.fields_dict, set: frm.set_value };
+
+		sandbox.hub_erp.address_autocomplete.fill(screen, PICKED);
+
+		expect(frm.set_value.mock.calls.map(([name]) => name)).toEqual(["country", "state"]);
+	});
+
 	it("fills a dialog through the dialog's own set_value", async () => {
 		const { box, mount } = load();
 		const layout = { fields_dict: { address_line1: {}, city: {}, pincode: {} }, set_value: vi.fn() };

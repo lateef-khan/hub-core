@@ -4,12 +4,13 @@ geocoded text read the same whichever service answered.
 
 - Text: no spaces at the ends, one space between words.
 - Country: ERPNext's own Country name, found by the 2-letter code (or by the name the service gave).
+- State: the code of the country's ISO 3166-2 list that Hub Core keeps in ERPNext (`state_list/`), whichever country: "Texas" is
+  "TX", "Bayern" is "BY". A state the list has no one row for is kept as the service gave it.
 - A US address, by the USPS rules (Publication 28, https://pe.usps.com/text/pub28/welcome.htm):
-  - state: the 2-letter code (Appendix B, "Two-Letter State and Possession Abbreviations");
   - zip: 5 digits, or ZIP+4 as 12345-6789;
   - street: the street type and the direction words short (Appendix C1, "Street Suffix Abbreviations", and section 233,
     "Directionals"), so "411 Woody Hayes Drive" is "411 Woody Hayes Dr". Written in Title case, as people type them.
-- An address in another country keeps the state, postal code and street the service gave.
+- An address in another country keeps the postal code and street the service gave.
 """
 
 import re
@@ -19,68 +20,6 @@ from dataclasses import replace
 from hub_erp.geolocation.types.place import Place
 
 US = "US"
-
-US_STATES = {
-	"alabama": "AL",
-	"alaska": "AK",
-	"american samoa": "AS",
-	"arizona": "AZ",
-	"arkansas": "AR",
-	"california": "CA",
-	"colorado": "CO",
-	"connecticut": "CT",
-	"delaware": "DE",
-	"district of columbia": "DC",
-	"federated states of micronesia": "FM",
-	"florida": "FL",
-	"georgia": "GA",
-	"guam": "GU",
-	"hawaii": "HI",
-	"idaho": "ID",
-	"illinois": "IL",
-	"indiana": "IN",
-	"iowa": "IA",
-	"kansas": "KS",
-	"kentucky": "KY",
-	"louisiana": "LA",
-	"maine": "ME",
-	"marshall islands": "MH",
-	"maryland": "MD",
-	"massachusetts": "MA",
-	"michigan": "MI",
-	"minnesota": "MN",
-	"mississippi": "MS",
-	"missouri": "MO",
-	"montana": "MT",
-	"nebraska": "NE",
-	"nevada": "NV",
-	"new hampshire": "NH",
-	"new jersey": "NJ",
-	"new mexico": "NM",
-	"new york": "NY",
-	"north carolina": "NC",
-	"north dakota": "ND",
-	"northern mariana islands": "MP",
-	"ohio": "OH",
-	"oklahoma": "OK",
-	"oregon": "OR",
-	"palau": "PW",
-	"pennsylvania": "PA",
-	"puerto rico": "PR",
-	"rhode island": "RI",
-	"south carolina": "SC",
-	"south dakota": "SD",
-	"tennessee": "TN",
-	"texas": "TX",
-	"utah": "UT",
-	"vermont": "VT",
-	"virgin islands": "VI",
-	"virginia": "VA",
-	"washington": "WA",
-	"west virginia": "WV",
-	"wisconsin": "WI",
-	"wyoming": "WY",
-}
 
 # Appendix C1: the common street types, by their full name.
 STREET_TYPES = {
@@ -124,17 +63,24 @@ DIRECTIONS = {
 ZIP = re.compile(r"^(\d{5})(?:-?(\d{4}))?$")
 
 
-def normalize(place: Place, service: str, country_name: Callable[[str, str], str]) -> Place:
-	"""`place` cleaned, marked as `service`'s. `country_name(code, name)` gives ERPNext's Country name, or blank."""
+def normalize(
+	place: Place,
+	service: str,
+	country_name: Callable[[str, str], str],
+	state_code: Callable[[str, str], str | None],
+) -> Place:
+	"""`place` cleaned, marked as `service`'s. `country_name(code, name)` gives ERPNext's Country name, or blank.
+	`state_code(country_code, state)` gives the code the list stores for the state, or None."""
 	text = {field: tidy(getattr(place, field)) for field in TEXT_FIELDS}
 	code = text["country_code"].upper()
 	is_us = code == US
 	country = country_name(code, text["country"]) or text["country"]
 
+	if code and text["state"]:
+		text["state"] = state_code(code, text["state"]) or text["state"]
+
 	if is_us:
-		text.update(
-			state=us_state(text["state"]), postcode=us_zip(text["postcode"]), line1=us_street(text["line1"])
-		)
+		text.update(postcode=us_zip(text["postcode"]), line1=us_street(text["line1"]))
 
 	return replace(place, **{**text, "service": service, "country_code": code, "country": country})
 
@@ -144,14 +90,6 @@ TEXT_FIELDS = ("id", "label", "line1", "city", "county", "state", "postcode", "c
 
 def tidy(text: str) -> str:
 	return " ".join((text or "").split())
-
-
-def us_state(state: str) -> str:
-	"""The 2-letter code of a US state or possession; a code stays a code; a name not on the list is kept."""
-	if len(state) == 2:
-		return state.upper()
-
-	return US_STATES.get(state.lower(), state)
 
 
 def us_zip(postcode: str) -> str:

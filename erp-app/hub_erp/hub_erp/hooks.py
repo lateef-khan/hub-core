@@ -103,7 +103,15 @@ doc_events = {
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
 	},
 	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
-	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
+	# A state or province is kept to the ISO 3166-2 list, as its code, on each DocType that has one (state_list/validate.py).
+	"Address": {
+		"validate": "hub_erp.state_list.validate.check_states",
+		"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode",
+	},
+	"Lead": {"validate": "hub_erp.state_list.validate.check_states"},
+	"Opportunity": {"validate": "hub_erp.state_list.validate.check_states"},
+	"Tax Rule": {"validate": "hub_erp.state_list.validate.check_states"},
+	"Warehouse": {"validate": "hub_erp.state_list.validate.check_states"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
 	# A service row that needs an API key and has none is refused (geolocation/settings_check.py).
 	"Geolocation Settings": {
@@ -417,6 +425,7 @@ after_install = [
 	"hub_erp.tax_service.apply.apply_tax_service",
 	"hub_erp.shipping_percent.apply.apply_shipping_percent",
 	"hub_erp.geolocation.apply.apply_geolocation",
+	"hub_erp.state_list.load.apply_state_list",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
@@ -440,6 +449,7 @@ after_migrate = [
 	"hub_erp.tax_service.apply.apply_tax_service",
 	"hub_erp.shipping_percent.apply.apply_shipping_percent",
 	"hub_erp.geolocation.apply.apply_geolocation",
+	"hub_erp.state_list.load.apply_state_list",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.access.module_access.apply_to_all_users",
@@ -599,6 +609,9 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
+	# The State / Province drop-down of the guest card and of every state box of a website dialog or web form (state_list/,
+	# docs/state-province.md), before the card is drawn.
+	"/assets/hub_erp/js/state_select.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
@@ -701,6 +714,8 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
+	# The State / Province drop-down on every state box of a Desk form or dialog, filtered by its country (state_list/, docs/state-province.md).
+	"/assets/hub_erp/js/state_control.js",
 	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/tree-picker.md).
 	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
