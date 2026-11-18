@@ -1,0 +1,48 @@
+# License: MIT
+"""The page that holds the company's sign-in page (front_door/sign_in_page.py serves it at `/login`).
+
+It runs Frappe's own `login.get_context` first (its values are numbers already: Frappe reads the Check fields with `cint`): a signed-in person is sent on there, by Frappe's rule, and the brand
+and sign-in values come from Frappe's one read of them. `hub_sign_in_boot` hands the company page what it draws from
+(docs/sign-in-page.md, "What the page gets"). At its own address the page is not found when `/login` is Frappe's.
+"""
+
+import frappe
+from frappe.www.login import get_context as frappe_login_context
+from frappe.www.login import sanitize_redirect
+
+from hub_erp.branding.theme import site_brand_color
+from hub_erp.front_door.sign_in_page import company_sign_in_page, draws_sign_in
+
+no_cache = 1
+sitemap = 0
+
+# What Frappe's `send_login_link` uses when System Settings has no link lifetime.
+FRAPPE_LINK_MINUTES = 10
+
+# `/login?link=expired`: where Hub Core's `login_via_key` sends a failed email link (front_door/sign_in_link.py).
+LINK_EXPIRED = "expired"
+
+
+def get_context(context):
+	if not draws_sign_in():
+		raise frappe.PageDoesNotExistError
+
+	frappe_login_context(context)
+	args = frappe.local.request.args
+
+	context.hub_sign_in_page = company_sign_in_page()
+	# Not named `boot`: the base template's own `boot` is Frappe's.
+	context.hub_sign_in_boot = {
+		"app_name": context.app_name,
+		"logo": context.logo,
+		"brand_color": site_brand_color(),
+		"login_label": context.login_label,
+		"login_with_email_link": bool(context.login_with_email_link),
+		"password_sign_in": not context.disable_user_pass_login,
+		"signup": not context.disable_signup,
+		"link_minutes": frappe.get_system_settings("login_with_email_link_expiry") or FRAPPE_LINK_MINUTES,
+		"redirect_to": sanitize_redirect(args.get("redirect-to")),
+		"link_expired": args.get("link") == LINK_EXPIRED,
+	}
+
+	return context

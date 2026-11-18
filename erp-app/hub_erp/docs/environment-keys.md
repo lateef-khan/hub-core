@@ -10,6 +10,7 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair`, `site_setup.run` | The API pair the Hub holds now, if any |
 | `BRAND_NAME`, `BRAND_LOGO_FILE` | `site_setup.run` (brand) | The company's name and the logo's file name, from the company's `brand/brand.env`. Both needed |
 | `BRAND_LOGO_PATH` | `site_setup.run` (brand) | Where the setup script copied the logo inside the container. Needed |
+| `BRAND_COLOR` | `site_setup.run` (brand) | The company's main color, `#RRGGBB`, from `brand/brand.env`: the theme of the Desk and the sign-in page (see [Brand: Theme](brand.md#theme)). Empty: Website Settings' Brand Color is left as it is. A color white text cannot be read on stops setup |
 | `S3_BUCKET` | `site_setup.run` (S3) | The bucket for attachments and backups. Empty: files stay on the site's volume (prod warns). Read only with the S3 app installed |
 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `site_setup.run` (S3) | The bucket's endpoint, region and key. Needed when `S3_BUCKET` is set |
 | `S3_BACKUP_RETENTION_DAYS`, `S3_BACKUP_CRON` | `site_setup.run` (S3) | Days the bucket keeps a daily backup (1 or more), and when the backup runs (cron, site time). Empty: 30 and `0 2 * * *` |

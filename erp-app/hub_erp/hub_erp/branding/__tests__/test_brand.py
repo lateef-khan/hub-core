@@ -30,3 +30,16 @@ def test_a_missing_value_stops_setup_before_anything_is_named_wrongly(name, sour
 	environ = {key: value for key, value in ENVIRON.items() if key != name}
 	with pytest.raises(SetupError, match=f"^{name} is empty.*{source}"):
 		load_brand(environ)
+
+
+def test_the_main_color_is_what_brand_env_gives():
+	assert load_brand({**ENVIRON, "BRAND_COLOR": "#015BB5"}).color == "#015BB5"
+
+
+def test_with_no_main_color_the_brand_has_none_and_frappes_look_stays():
+	assert load_brand(ENVIRON).color == ""
+
+
+def test_a_main_color_white_text_cannot_be_read_on_stops_setup():
+	with pytest.raises(SetupError, match=r"^BRAND_COLOR: White text on #F5C400 has a contrast of 1\.64:1"):
+		load_brand({**ENVIRON, "BRAND_COLOR": "#F5C400"})

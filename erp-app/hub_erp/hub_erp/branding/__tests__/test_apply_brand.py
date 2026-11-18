@@ -34,6 +34,11 @@ def test_the_name_logo_and_footers_go_to_every_place_frappe_shows_its_own():
 	}
 
 
+def test_the_main_color_goes_to_website_settings_next_to_the_name_and_logo():
+	settings = apply_brand.wanted_settings("Acme", URL, with_crm=False, color="#015BB5")
+	assert settings["Website Settings"]["hub_brand_color"] == "#015BB5"
+
+
 def test_without_crm_its_settings_are_left_out():
 	assert "FCRM Settings" not in apply_brand.wanted_settings("Acme", URL, with_crm=False)
 

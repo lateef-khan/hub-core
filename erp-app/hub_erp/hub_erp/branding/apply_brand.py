@@ -14,6 +14,7 @@ from pathlib import Path
 
 import frappe
 
+from hub_erp.branding.brand_fields import BRAND_COLOR_FIELD
 from hub_erp.branding.brand_logo import ensure_logo_file
 from hub_erp.branding.types.brand import Brand
 
@@ -21,12 +22,15 @@ CRM_APP = "crm"
 CRM_SETTINGS = "FCRM Settings"
 
 
-def wanted_settings(name: str, file_url: str, with_crm: bool) -> dict[str, dict[str, str | int]]:
+def wanted_settings(
+	name: str, file_url: str, with_crm: bool, color: str = ""
+) -> dict[str, dict[str, str | int]]:
 	"""The values to set, by Single DocType. The logo is also the favicon, the splash and the banner.
 
 	Website Settings' app name and System Settings' app name are the page title and the "Login to"
 	heading. Website Settings' footer_powered replaces "Built on Frappe" with the company's copyright.
 	FCRM Settings only `with_crm`: without the CRM app the site has no such DocType.
+	The main color only when brand.env gives one, so a color set by hand in Website Settings stays.
 	"""
 	settings = {
 		"System Settings": {"app_name": name, "disable_standard_email_footer": 1},
@@ -40,6 +44,8 @@ def wanted_settings(name: str, file_url: str, with_crm: bool) -> dict[str, dict[
 		},
 		"Navbar Settings": {"app_logo": file_url},
 	}
+	if color:
+		settings["Website Settings"][BRAND_COLOR_FIELD] = color
 	if with_crm:
 		settings[CRM_SETTINGS] = {"brand_name": name, "brand_logo": file_url, "favicon": file_url}
 	return settings
@@ -50,7 +56,7 @@ def apply_brand(brand: Brand) -> list[str]:
 	file_url = ensure_logo_file(brand.logo_file_name, Path(brand.logo_path).read_bytes())
 	with_crm = CRM_APP in frappe.get_installed_apps()
 	changed = []
-	for doctype, values in wanted_settings(brand.name, file_url, with_crm).items():
+	for doctype, values in wanted_settings(brand.name, file_url, with_crm, brand.color).items():
 		doc = frappe.get_single(doctype)
 		if all(doc.get(field) == value for field, value in values.items()):
 			continue

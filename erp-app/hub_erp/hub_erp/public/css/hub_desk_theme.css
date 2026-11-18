@@ -1,0 +1,277 @@
+/* The Hub Core Desk theme (level 2, one color), as approved. branding/theme.py imports it, through `/hub_desk_theme.css`
+ * (`app_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it there; with no color
+ * this file is not loaded and Frappe's own look stays. Nothing here names a company color.
+ *
+ * It sets Frappe 16's own design tokens (Espresso names and their legacy aliases), so every Desk screen changes in one
+ * place. Frappe's own shadows and border colors stay: no shadow is set and no line is colored. Each value set for light
+ * is set for dark too: the light block matches :root, so a token missing from the dark block would keep its light value
+ * in dark mode (branding/__tests__/test_theme.py checks it). */
+
+:root,
+[data-theme="light"] {
+	/* Cool slate grays in place of Frappe's neutral grays. Every Desk gray (lines, fills, text) follows. */
+	--gray-50: #f4f6f9;
+	--gray-100: #eceff4;
+	--gray-200: #dce2ea;
+	--gray-300: #c8d0db;
+	--gray-400: #9ba6b5;
+	--gray-500: #7b8798;
+	--gray-600: #5a6779;
+	--gray-700: #445163;
+	--gray-800: #2e3a4a;
+	--gray-900: #1c2836;
+	--gray-950: #111a25;
+
+	/* The page is tinted and cards, forms, dialogs and pop-ups stay white.
+	 * Frappe 16 gives all of them --surface-base, so the page needs its own value. */
+	--bg-color: var(--gray-50);
+	--fg-color: var(--surface-base);
+	--card-bg: var(--surface-base);
+	--modal-bg: var(--surface-base);
+	--popover-bg: var(--surface-base);
+	--navbar-bg: var(--gray-50);
+	--surface-sidebar: var(--gray-50);
+
+	/* One brand color for primary buttons, checkboxes, the picked date and the selected sidebar item. */
+	--primary: var(--hub-brand);
+	--primary-color: var(--hub-brand);
+	--btn-primary: var(--hub-brand);
+	--checkbox-color: var(--hub-brand);
+	--date-active-bg: var(--hub-brand);
+	--date-active-text: #ffffff;
+	/* Text on a fill of the main color: white in light, dark ink on the lighter main color of dark mode. */
+	--hub-brand-on: #ffffff;
+	--progress-bar-bg: var(--hub-brand);
+	--ink-blue-link: var(--hub-brand);
+	--sidebar-select-color: color-mix(in srgb, var(--hub-brand) 11%, var(--surface-base));
+	--hub-brand-ink: var(--hub-brand);
+	--focus-default: 0 0 0 2px color-mix(in srgb, var(--hub-brand) 38%, transparent);
+	--focus-outline-default: 2px solid color-mix(in srgb, var(--hub-brand) 38%, transparent);
+
+	/* Frappe's placeholder (gray-400) is below AA; use the second-text gray. */
+	--placeholder-color: var(--gray-600);
+
+	/* Status badges: soft tint, dark text of the same hue. Frappe's indicator pills read --bg-<c> / --text-on-<c>,
+	 * which alias these Espresso tokens, and its badges read them directly. */
+	--surface-green-2: #e3f4ea;
+	--ink-green-8: #1d6b43;
+	--surface-amber-2: #fdf0d5;
+	--ink-amber-8: #8a5300;
+	--surface-orange-2: #fdf0d5;
+	--ink-orange-8: #8a5300;
+	--surface-yellow-2: #fdf0d5;
+	--ink-yellow-8: #8a5300;
+	--surface-red-2: #fce6e6;
+	--ink-red-8: #a8262b;
+	--surface-blue-2: #e4edfa;
+	--ink-blue-8: #24518f;
+	--surface-violet-2: #ede8fb;
+	--ink-violet-8: #5b3fa8;
+
+	/* Shape: 6px on inputs and buttons (--radius), 10px on dialogs (--radius-md, Frappe's own value). */
+	--radius: 6px;
+	--border-radius: 6px;
+	--border-radius-sm: 6px;
+
+	--font-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+[data-theme="dark"] {
+	/* Dark keeps Frappe's mapping (surface-base = gray-950, text = gray-100), so this scale runs dark to light. */
+	--gray-50: #f3f6fa;
+	--gray-100: #e1e7ef;
+	--gray-200: #c3ccd8;
+	--gray-300: #a7b2c1;
+	--gray-400: #8c98a9;
+	--gray-450: #5f6b7c;
+	--gray-500: #465264;
+	--gray-600: #364152;
+	--gray-700: #222b38;
+	--gray-800: #2a3442;
+	--gray-900: #19212b;
+	--gray-950: #151c25;
+
+	--bg-color: #0f141b;
+	--fg-color: var(--surface-base);
+	--card-bg: var(--surface-base);
+	--modal-bg: var(--gray-900);
+	--popover-bg: var(--gray-900);
+	--navbar-bg: #0f141b;
+	--surface-sidebar: #0f141b;
+
+	/* In dark, the brand is mixed with white so it reads on dark gray; button text then uses the dark ink. */
+	--hub-brand-ink: color-mix(in oklab, var(--hub-brand) 45%, #ffffff);
+	--primary: var(--hub-brand-ink);
+	--primary-color: var(--hub-brand-ink);
+	--btn-primary: var(--hub-brand-ink);
+	--checkbox-color: var(--hub-brand-ink);
+	--date-active-bg: var(--hub-brand-ink);
+	--date-active-text: var(--gray-950);
+	--hub-brand-on: var(--gray-950);
+	--progress-bar-bg: var(--hub-brand-ink);
+	--ink-blue-link: var(--hub-brand-ink);
+	--sidebar-select-color: color-mix(in srgb, var(--hub-brand-ink) 16%, var(--surface-base));
+	--focus-default: 0 0 0 3px color-mix(in srgb, var(--hub-brand-ink) 40%, transparent);
+	--focus-outline-default: 3px solid color-mix(in srgb, var(--hub-brand-ink) 40%, transparent);
+
+	--placeholder-color: var(--gray-400);
+
+	--surface-green-2: #153a2a;
+	--ink-green-8: #8fdcb2;
+	--surface-amber-2: #3d2c0d;
+	--ink-amber-8: #f2c46d;
+	--surface-orange-2: #3d2c0d;
+	--ink-orange-8: #f2c46d;
+	--surface-yellow-2: #3d2c0d;
+	--ink-yellow-8: #f2c46d;
+	--surface-red-2: #451c1f;
+	--ink-red-8: #f5a3a6;
+	--surface-blue-2: #1a2e4d;
+	--ink-blue-8: #a3c4f2;
+	--surface-violet-2: #2d2450;
+	--ink-violet-8: #c9b8f5;
+
+	--radius: 6px;
+	--border-radius: 6px;
+	--border-radius-sm: 6px;
+
+	--font-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* The few component rules tokens cannot reach. */
+
+/* Numbers line up in tables and totals. */
+body {
+	font-feature-settings: "tnum" 1;
+}
+
+/* Workspace cards: 10px like dialogs, in place of Frappe's 12px. Frappe's own shadows stay. */
+.widget {
+	border-radius: var(--radius-md);
+}
+
+/* Part 2: color. The company color (--hub-brand)
+ * drives every color in the Desk; status badges keep their meaning colors and are the only other colors.
+ * The steps below take the company color's hue and set their own lightness and chroma (CSS relative color syntax). */
+
+:root,
+[data-theme="light"] {
+	--st-tint: 0.965 0.022;
+	--st-soft: 0.925 0.045;
+	--st-strong: 0.5 0.13;
+	--st-ink: 0.42 0.11;
+	--hub-on-strong: #ffffff;
+
+	/* The company color as text: never lighter than L 0.46, so it reads on white and on its own tints. */
+	--hub-brand-text: oklch(from var(--hub-brand) min(l, 0.46) c h);
+	--hub-brand-line: var(--hub-brand);
+	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
+	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
+	/* Chart steps, dark to light. */
+	--hub-brand-step-1: oklch(from var(--hub-brand) 0.38 min(c, 0.13) h);
+	--hub-brand-step-2: oklch(from var(--hub-brand) 0.46 min(c, 0.13) h);
+	--hub-brand-step-3: oklch(from var(--hub-brand) 0.54 min(c, 0.13) h);
+	--hub-brand-step-4: oklch(from var(--hub-brand) 0.62 min(c, 0.13) h);
+	--hub-brand-step-5: oklch(from var(--hub-brand) 0.7 min(c, 0.12) h);
+}
+
+[data-theme="dark"] {
+	--st-tint: 0.255 0.035;
+	--st-soft: 0.31 0.05;
+	--st-strong: 0.78 0.11;
+	--st-ink: 0.87 0.07;
+	--hub-on-strong: #111a25;
+
+	--hub-brand-text: oklch(from var(--hub-brand) max(l, 0.8) min(c, 0.12) h);
+	--hub-brand-line: var(--hub-brand-ink);
+	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
+	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
+	--hub-brand-step-1: oklch(from var(--hub-brand) 0.88 min(c, 0.1) h);
+	--hub-brand-step-2: oklch(from var(--hub-brand) 0.8 min(c, 0.11) h);
+	--hub-brand-step-3: oklch(from var(--hub-brand) 0.72 min(c, 0.12) h);
+	--hub-brand-step-4: oklch(from var(--hub-brand) 0.64 min(c, 0.12) h);
+	--hub-brand-step-5: oklch(from var(--hub-brand) 0.56 min(c, 0.12) h);
+}
+
+/* Status colors: the same OKLCH steps for each status hue. */
+:root {
+	--h-blue: 255;
+	--h-green: 150;
+	--h-amber: 75;
+	--h-red: 25;
+	--h-violet: 295;
+	--hub-c-blue-tint: oklch(var(--st-tint) var(--h-blue));
+	--hub-c-blue-soft: oklch(var(--st-soft) var(--h-blue));
+	--hub-c-blue-strong: oklch(var(--st-strong) var(--h-blue));
+	--hub-c-blue-ink: oklch(var(--st-ink) var(--h-blue));
+	--hub-c-green-tint: oklch(var(--st-tint) var(--h-green));
+	--hub-c-green-soft: oklch(var(--st-soft) var(--h-green));
+	--hub-c-green-strong: oklch(var(--st-strong) var(--h-green));
+	--hub-c-green-ink: oklch(var(--st-ink) var(--h-green));
+	--hub-c-amber-tint: oklch(var(--st-tint) var(--h-amber));
+	--hub-c-amber-soft: oklch(var(--st-soft) var(--h-amber));
+	--hub-c-amber-strong: oklch(var(--st-strong) var(--h-amber));
+	--hub-c-amber-ink: oklch(var(--st-ink) var(--h-amber));
+	--hub-c-red-tint: oklch(var(--st-tint) var(--h-red));
+	--hub-c-red-soft: oklch(var(--st-soft) var(--h-red));
+	--hub-c-red-strong: oklch(var(--st-strong) var(--h-red));
+	--hub-c-red-ink: oklch(var(--st-ink) var(--h-red));
+	--hub-c-violet-tint: oklch(var(--st-tint) var(--h-violet));
+	--hub-c-violet-soft: oklch(var(--st-soft) var(--h-violet));
+	--hub-c-violet-strong: oklch(var(--st-strong) var(--h-violet));
+	--hub-c-violet-ink: oklch(var(--st-ink) var(--h-violet));
+
+	/* Filled status badges. Only the pill tokens change; --ink-<c>-8 stays for plain colored text. */
+	--bg-green: var(--hub-c-green-strong);
+	--text-on-green: var(--hub-on-strong);
+	--bg-amber: var(--hub-c-amber-strong);
+	--text-on-amber: var(--hub-on-strong);
+	--bg-orange: var(--hub-c-amber-strong);
+	--text-on-orange: var(--hub-on-strong);
+	--bg-yellow: var(--hub-c-amber-strong);
+	--text-on-yellow: var(--hub-on-strong);
+	--bg-red: var(--hub-c-red-strong);
+	--text-on-red: var(--hub-on-strong);
+	--bg-blue: var(--hub-c-blue-strong);
+	--text-on-blue: var(--hub-on-strong);
+	--bg-violet: var(--hub-c-violet-strong);
+	--text-on-violet: var(--hub-on-strong);
+}
+.es-badge[data-theme="green"] { --c-fill: var(--hub-c-green-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="amber"],
+.es-badge[data-theme="orange"],
+.es-badge[data-theme="yellow"] { --c-fill: var(--hub-c-amber-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="red"] { --c-fill: var(--hub-c-red-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="blue"] { --c-fill: var(--hub-c-blue-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="violet"] { --c-fill: var(--hub-c-violet-strong); --c-fg: var(--hub-on-strong); }
+
+/* Page head: a very soft tint band. No colored lines anywhere: color is fills, icons, text and buttons. */
+.page-head { background: var(--hub-brand-tint); }
+
+/* Sidebar: soft tint, icons in the company color, selected item a stronger tint with company-color text. */
+.body-sidebar { background: var(--hub-brand-tint); }
+.body-sidebar .sidebar-search { background: color-mix(in srgb, var(--card-bg) 70%, transparent); }
+.body-sidebar .standard-sidebar-item .sidebar-item-icon { color: var(--hub-brand-text); }
+.body-sidebar .standard-sidebar-item:hover { background: color-mix(in srgb, var(--hub-brand-soft) 60%, transparent); }
+.body-sidebar .standard-sidebar-item.active-sidebar,
+.body-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
+.body-sidebar .sidebar-header .header-logo { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
+
+/* Primary buttons. Frappe 16 draws a form's primary action (Save, Submit) as an Espresso solid button, which reads its
+ * own --bt-solid-* and not --btn-primary. This sets them for the default (gray) theme only: Espresso's red theme and
+ * `.btn-danger` are more specific and keep red. */
+.es-button {
+	--bt-solid-bg: var(--btn-primary);
+	--bt-solid-bg-hover: color-mix(in oklab, var(--btn-primary) 88%, black);
+	--bt-solid-bg-active: color-mix(in oklab, var(--btn-primary) 78%, black);
+	--bt-solid-fg: var(--hub-brand-on);
+}
+
+/* Workspace links and the active form tab's underline (Frappe's own 1px line, in the company color). The focus ring
+ * (--focus-default above) is tinted with it too. The selectors are Frappe's own (desk/desktop.scss, desk/form.scss),
+ * so these rules, loaded later, win over Frappe's gray. */
+.widget.links-widget-box .link-item { color: var(--hub-brand-text); }
+.form-tabs-list .form-tabs .nav-item .nav-link.active { border-bottom-color: var(--hub-brand-line); }
+
+/* Number cards: white card, company-color number. */
+.widget.number-widget-box .widget-body .widget-content .number { color: var(--hub-brand-text); }
