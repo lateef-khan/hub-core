@@ -3,7 +3,9 @@
 context of the page that holds the company's page (`www/hub_sign_in.py`).
 
 What Frappe 16's own `/login` does is from `frappe/www/login.py`: `get_context` sends a signed-in person on with
-`frappe.Redirect`, and `send_login_link` uses 10 minutes when System Settings has no link lifetime."""
+`frappe.Redirect`, sets `provider_logins` for each usable Social Login Key and `ldap_settings` when LDAP is on, and
+`send_login_link` uses 10 minutes when System Settings has no link lifetime. Two-factor is System Settings'
+`enable_two_factor_auth` and `two_factor_method` (`frappe/twofactor.py`)."""
 
 from contextlib import ExitStack
 from types import SimpleNamespace
@@ -30,18 +32,16 @@ class Redirect(Exception):
 	pass
 
 
-def a_site(company_page=COMPANY_PAGE, two_factor=0, ldap=0, social_logins=(), expiry=10):
+def a_site(company_page=COMPANY_PAGE, two_factor=0, two_factor_method="OTP App", expiry=10):
 	"""A stand-in Frappe for a site with these settings. The hook is gathered as Frappe gathers a dict key."""
 	frappe = mock.MagicMock()
 	frappe.get_hooks.side_effect = lambda key: company_page if key == "hub_erp_sign_in_page" else []
-	system_settings = {"enable_two_factor_auth": two_factor, "login_with_email_link_expiry": expiry}
+	system_settings = {
+		"enable_two_factor_auth": two_factor,
+		"two_factor_method": two_factor_method,
+		"login_with_email_link_expiry": expiry,
+	}
 	frappe.get_system_settings.side_effect = system_settings.get
-	frappe.db.get_single_value.side_effect = lambda doctype, field: (
-		ldap if doctype == "LDAP Settings" else None
-	)
-	frappe.get_all.side_effect = lambda doctype, **_: (
-		list(social_logins) if doctype == "Social Login Key" else []
-	)
 	frappe.PageDoesNotExistError = PageDoesNotExist
 
 	return frappe
@@ -54,7 +54,7 @@ def on_site():
 
 		def use(**settings):
 			frappe = a_site(**settings)
-			for module in (company_hooks, sign_in_page, hub_sign_in):
+			for module in (company_hooks, hub_sign_in):
 				stack.enter_context(mock.patch.object(module, "frappe", frappe))
 
 			return frappe
@@ -81,14 +81,9 @@ def test_with_no_company_page_frappes_own_login_stays(on_site):
 	assert renders_login() is False
 
 
-@pytest.mark.parametrize(
-	"settings",
-	[{"two_factor": 1}, {"ldap": 1}, {"social_logins": [{"name": "google"}]}],
-	ids=["two-factor", "LDAP", "social login"],
-)
-def test_a_site_that_signs_in_a_way_the_company_page_does_not_draw_keeps_frappes_own(on_site, settings):
-	on_site(**settings)
-	assert renders_login() is False
+def test_with_two_factor_on_login_is_still_the_company_page(on_site):
+	on_site(two_factor=1)
+	assert renders_login() is True
 
 
 def test_the_page_is_drawn_as_the_login_address(on_site):
@@ -99,8 +94,18 @@ def test_the_page_is_drawn_as_the_login_address(on_site):
 # The context of the shell, www/hub_sign_in.py.
 
 
-def frappes_own_context(context):
-	"""What Frappe 16's `login.get_context` sets that the shell hands on."""
+GOOGLE = {
+	"name": "google",
+	"provider_name": "Google",
+	"auth_url": "https://accounts.google.com/o/oauth2/auth?client_id=1&state=abc",
+	"icon": "<img src='/assets/frappe/icons/social/google.svg' alt='Google'>",
+}
+
+LDAP = {"enabled": True, "method": "frappe.integrations.doctype.ldap_settings.ldap_settings.login"}
+
+
+def frappes_own_context(context, **more):
+	"""What Frappe 16's `login.get_context` sets that the shell hands on, on a site with no social login and no LDAP."""
 	context.update(
 		app_name="Acme",
 		logo="/files/acme-logo.png",
@@ -108,9 +113,15 @@ def frappes_own_context(context):
 		login_with_email_link=1,
 		disable_user_pass_login=1,
 		disable_signup=1,
+		**{"provider_logins": [], **more},
 	)
 
 	return context
+
+
+def frappes_context_with_google_and_ldap(context):
+	"""Frappe's context on a site with an enabled Google Social Login Key and LDAP on."""
+	return frappes_own_context(context, provider_logins=[GOOGLE], social_login=True, ldap_settings=LDAP)
 
 
 def frappes_sanitize_redirect(redirect):
@@ -146,7 +157,22 @@ def test_the_company_page_gets_frappes_own_values_and_the_brand(on_site):
 		"link_minutes": 10,
 		"redirect_to": None,
 		"link_expired": False,
+		"two_factor": None,
+		"ldap": None,
+		"social_logins": [],
 	}
+
+
+def test_the_page_gets_the_social_logins_and_ldap_frappe_turned_on(on_site):
+	frappe = on_site()
+	boot = shell(frappe, frappes=frappes_context_with_google_and_ldap).hub_sign_in_boot
+	assert (boot["social_logins"], boot["ldap"]) == ([GOOGLE], LDAP)
+
+
+@pytest.mark.parametrize("method", ["OTP App", "SMS", "Email"])
+def test_with_two_factor_on_the_page_gets_its_method(on_site, method):
+	frappe = on_site(two_factor=1, two_factor_method=method)
+	assert shell(frappe).hub_sign_in_boot["two_factor"] == {"method": method}
 
 
 def test_the_page_names_the_link_lifetime_system_settings_gives(on_site):

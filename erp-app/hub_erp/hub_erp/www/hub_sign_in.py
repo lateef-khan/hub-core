@@ -43,9 +43,22 @@ def get_context(context):
 		"link_minutes": frappe.get_system_settings("login_with_email_link_expiry") or FRAPPE_LINK_MINUTES,
 		"redirect_to": same_site_redirect(args.get("redirect-to")),
 		"link_expired": args.get("link") == LINK_EXPIRED,
+		"two_factor": two_factor(),
+		# Frappe sets these two only when they are on: each enabled Social Login Key with its sign-in URL, and LDAP's method.
+		"ldap": getattr(context, "ldap_settings", None),
+		"social_logins": context.provider_logins,
 	}
 
 	return context
+
+
+def two_factor() -> dict[str, str] | None:
+	"""The two-factor method when System Settings turns it on (a Check field, 0 or 1), else None. Frappe's own
+	`/api/method/login` asks for the code: its answer names the method again for the person signing in."""
+	if not frappe.get_system_settings("enable_two_factor_auth"):
+		return None
+
+	return {"method": frappe.get_system_settings("two_factor_method")}
 
 
 def same_site_redirect(redirect: str | None) -> str | None:

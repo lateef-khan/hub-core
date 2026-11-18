@@ -8,12 +8,11 @@ hands the company page Frappe's values, and loads the company's script and style
 page calls Frappe's own whitelisted methods, so the email link, its expiry, the rate limit, the password lock and the
 Administrator break-glass do not change.
 
-Frappe's own page stays when no company app names a page, and on a site that signs in a way a company page does not
-draw: two-factor, LDAP, or an enabled Social Login Key. A renderer is asked about every address, so the address is
-checked first and the database read only for `/login`.
+Frappe's own page stays only when no company app names a page. A company that names one draws every sign-in method
+the site turns on (two-factor, LDAP, social logins, password, email link): the shell hands it the facts for each.
+A renderer is asked about every address, so the address is checked first and the hooks read only for `/login`.
 """
 
-import frappe
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 from frappe.website.page_renderers.template_page import TemplatePage
 
@@ -32,23 +31,8 @@ def company_sign_in_page() -> dict[str, str]:
 
 
 def draws_sign_in() -> bool:
-	"""Whether `/login` is the company's page: an app names one, and the site signs in only in ways it draws."""
-	if not company_sign_in_page().get("script"):
-		return False
-
-	return not _signs_in_another_way()
-
-
-def _signs_in_another_way() -> bool:
-	"""Two-factor, LDAP or a social login: Frappe's own page draws these, a company page does not. The two settings
-	are Check fields, 0 or 1."""
-	if frappe.get_system_settings("enable_two_factor_auth"):
-		return True
-
-	if frappe.db.get_single_value("LDAP Settings", "enabled"):
-		return True
-
-	return bool(frappe.get_all("Social Login Key", filters={"enable_social_login": 1}, limit=1))
+	"""Whether `/login` is the company's page: an app names one."""
+	return bool(company_sign_in_page().get("script"))
 
 
 class CompanySignInPage(BaseRenderer):
