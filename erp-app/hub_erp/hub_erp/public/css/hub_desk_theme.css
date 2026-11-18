@@ -224,7 +224,8 @@ body {
 .es-badge[data-theme="blue"] { --c-fill: var(--hub-c-blue-strong); --c-fg: var(--hub-on-strong); }
 .es-badge[data-theme="violet"] { --c-fill: var(--hub-c-violet-strong); --c-fg: var(--hub-on-strong); }
 
-/* Page head: a very soft tint band. No colored lines anywhere: color is fills, icons, text and buttons. */
+/* Page head: a very soft tint band. No colored lines except the active form tab's underline: color is fills, icons,
+ * text and buttons. */
 .page-head { background: var(--hub-brand-tint); }
 
 /* Sidebar: soft tint, icons in the company color, selected item a stronger tint with company-color text. */
