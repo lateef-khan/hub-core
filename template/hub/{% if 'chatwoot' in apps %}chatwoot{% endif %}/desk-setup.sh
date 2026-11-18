@@ -112,13 +112,15 @@ if [ -n "$inbox_errors" ]; then
     exit 1
 fi
 
-# A Website inbox takes the brand colour, turned from OKLCH to hex because Chatwoot takes only hex,
-# when the brand has one; else it keeps Chatwoot's. Chatwoot saves the colour in the case it was
-# given.
+# A Website inbox takes the brand colour (BRAND_COLOR, a hex like #015BB5, as Chatwoot takes it) when
+# the brand has one; else it keeps Chatwoot's. Chatwoot saves the colour in the case it was given.
 widget_color=""
 if [ "$(jq '[.[] | select(.channel == "website")] | length' <<<"$inboxes")" != 0 ] \
-    && primary_color="$("$here/../brand/value.sh" BRAND_PRIMARY_COLOR 2>/dev/null)"; then
-    widget_color="$("$here/oklch-hex.sh" "$primary_color")"
+    && widget_color="$("$here/../brand/value.sh" BRAND_COLOR 2>/dev/null)"; then
+    if [[ ! "$widget_color" =~ ^#[0-9A-Fa-f]{6}$ ]]; then
+        echo "BRAND_COLOR in brand/brand.env is not a #RRGGBB colour: $widget_color" >&2
+        exit 1
+    fi
 fi
 
 # Makes the inbox of one line when Chatwoot has none of that name, and keeps the settings the Hub

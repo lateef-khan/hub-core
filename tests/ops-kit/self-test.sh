@@ -135,9 +135,6 @@ while IFS= read -r script; do
 done < <(git ls-files '*.sh')
 git ls-files -z '*.sh' | xargs -0 shellcheck
 
-step "oklch-hex.sh turns OKLCH into hex"
-"$here/oklch-hex-test.sh"
-
 step "hub-nginx-entrypoint.sh makes the realtime Origin match the visitor's Host"
 "$here/socketio-origin-test.sh"
 
@@ -383,7 +380,7 @@ grep -q 'no inbox in chatwoot/inboxes.tsv is answered by phone' "$work/chatwoot.
 # The call log and the chats on, with the company's inboxes: setup keeps the phone's inbox, makes the
 # Website inbox in the brand colour and puts the staff of the other inboxes in it, and joins the bot
 # to the phone's inbox and the chat inbox it has; the WhatsApp inbox is named as not connected.
-[ "$(setup "" true http://hub-agents:8801/chat "$company_inboxes")" = "PATCH /inboxes/21 {\"enable_auto_assignment\":false};POST /inboxes {\"name\":\"Website\",\"channel\":{\"type\":\"web_widget\",\"website_url\":\"https://www.example.com\",\"widget_color\":\"#015bb5\"}};PATCH /inboxes/30 {\"out_of_office_message\":\"\",\"enable_auto_assignment\":false,\"channel\":{\"website_url\":\"https://www.example.com\",\"widget_color\":\"#015bb5\"}};POST /inbox_members {\"inbox_id\":30,\"user_ids\":[4]};POST /agent_bots;POST /inboxes/21/set_agent_bot;POST /inboxes/30/set_agent_bot;PATCH /agent_bots/5 {\"outgoing_url\":\"http://hub-agents:8801/chat/chatwoot\"};" ] \
+[ "$(setup "" true http://hub-agents:8801/chat "$company_inboxes")" = "PATCH /inboxes/21 {\"enable_auto_assignment\":false};POST /inboxes {\"name\":\"Website\",\"channel\":{\"type\":\"web_widget\",\"website_url\":\"https://www.example.com\",\"widget_color\":\"#015BB5\"}};PATCH /inboxes/30 {\"out_of_office_message\":\"\",\"enable_auto_assignment\":false,\"channel\":{\"website_url\":\"https://www.example.com\",\"widget_color\":\"#015BB5\"}};POST /inbox_members {\"inbox_id\":30,\"user_ids\":[4]};POST /agent_bots;POST /inboxes/21/set_agent_bot;POST /inboxes/30/set_agent_bot;PATCH /agent_bots/5 {\"outgoing_url\":\"http://hub-agents:8801/chat/chatwoot\"};" ] \
     || fail "setup with the call log and the chats on made: $(cat "$chatwoot_log")"
 grep -q "Chatwoot has no inbox named 'WhatsApp' yet" "$work/chatwoot.out" \
     || fail "setup did not name the WhatsApp inbox that is not connected: $(cat "$work/chatwoot.out")"

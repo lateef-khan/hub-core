@@ -19,7 +19,7 @@ touches them again.
 | `server/server.just`: ship the code over ssh and run recipes on the server | |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
-| `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
+| `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
@@ -98,6 +98,14 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
+
+### Moving from `BRAND_PRIMARY_COLOR`
+
+Older versions wrote `BRAND_PRIMARY_COLOR=oklch(...)` in `brand/brand.env`. Nothing reads it now, and an
+upgrade does not change `brand/brand.env`, so change it by hand: delete the `BRAND_PRIMARY_COLOR` line and
+add `BRAND_COLOR=#RRGGBB` (see `brand/README.md`). The old starter colour `oklch(0.48 0.16 255.5)` is
+`#015BB5`. `hub/chatwoot/oklch-hex.sh` is gone; to turn another OKLCH colour into hex, use a browser or any
+colour converter.
 
 ### Upgrading Open WebUI
 

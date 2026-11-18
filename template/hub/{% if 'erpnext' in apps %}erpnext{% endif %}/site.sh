@@ -52,10 +52,12 @@ for key in "${setup_keys[@]}"; do
     export "$key=$(value "$key")"
 done
 
-# The brand (brand/brand.env): the name and the logo. hub_erp reads the logo from the container's
-# /tmp, so copy it in.
-export BRAND_NAME BRAND_LOGO_FILE
+# The brand (brand/brand.env): the name, the logo and the main color. hub_erp reads the logo from the
+# container's /tmp, so copy it in. The color is optional: empty, hub_erp leaves Website Settings'
+# Brand Color as it is.
+export BRAND_NAME BRAND_LOGO_FILE BRAND_COLOR
 BRAND_NAME="$("$hub/brand/value.sh" BRAND_NAME)"
+BRAND_COLOR="$("$hub/brand/value.sh" BRAND_COLOR 2>/dev/null || true)"
 BRAND_LOGO_FILE="$("$hub/brand/value.sh" BRAND_LOGO_FILE)"
 brand_logo="../brand/logos/$BRAND_LOGO_FILE"
 [ -f "$brand_logo" ] || { echo "$brand_logo is missing (BRAND_LOGO_FILE in brand/brand.env)." >&2; exit 1; }
@@ -80,7 +82,7 @@ AI_READER_AUTH="${AI_READER_AUTH%\"}"
 
 # HUB_ERP_ENV says which secrets/<env>.env the settings came from: only dev may leave some empty.
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
-passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH
+passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_COLOR
     HUB_API_KEY HUB_API_SECRET AI_READER_AUTH HUB_ERP_ENV "${setup_keys[@]}")
 
 # Runs a command in the backend container. Only the names of the settings are on the command line.

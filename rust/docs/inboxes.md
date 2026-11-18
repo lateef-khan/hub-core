@@ -28,7 +28,7 @@ Setup makes only the channels that Chatwoot's API makes from plain fields:
 
 - `api`: an API inbox. The phone's calls go in one. Setup turns its auto-assignment off.
 - `website`: a Website inbox, Chatwoot's chat widget. Setup sets the site address, the brand colour
-  (`BRAND_PRIMARY_COLOR`, when the brand has one), an empty out-of-office message, and auto-assignment off.
+  (`BRAND_COLOR`, when the brand has one), an empty out-of-office message, and auto-assignment off.
   `just chatwoot widget-snippet <env> '<name>'` prints the code the site pastes.
 - `existing`: any other channel, such as WhatsApp, Facebook, Instagram or an email inbox. These need a
   sign-in with the outside service, which only a person can give, so the company connects each one once
