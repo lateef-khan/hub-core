@@ -105,7 +105,6 @@ describe("state_control", () => {
 
 	it.each([
 		["a filter box outside a form and a dialog", { df: df("state") }],
-		["a row of a form's table", { df: df("state"), frm: form_of("Address", {}), grid_row: {} }],
 		["a form with no country field", { df: df("state"), frm: form_of("Token Cache", {}) }],
 		["a field that is not Data", { df: df("state", { fieldtype: "Select" }), frm: form_of("Address", {}) }],
 		["a Data field with an option such as Phone", { df: df("state", { options: "Phone" }), frm: form_of("Address", {}) }],
@@ -259,6 +258,20 @@ describe("state_control", () => {
 
 		expect(billing._data).toEqual(LISTS["United States"]);
 		expect(shipping._data).toEqual(LISTS.Canada);
+	});
+
+	it("lists a table row's states by the row's own country, and follows a change of that row's country", async () => {
+		const { make, model_events } = load({ docfields: ["Shipping Stop/state", "Shipping Stop/country"] });
+		const row = { doctype: "Shipping Stop", country: "Canada" };
+		const control = make({ df: df("state"), frm: form_of("Delivery Trip", { country: "United States" }), doc: row, grid_row: {} });
+		await settled();
+		expect(control._data).toEqual(LISTS.Canada);
+
+		row.country = "Germany";
+		model_events["Shipping Stop/country"].forEach((handler) => handler("country", "Germany", row));
+		await settled();
+
+		expect(control._data).toEqual(LISTS.Germany);
 	});
 
 	it("gives a Warehouse, which has no country field, the country of System Settings", async () => {

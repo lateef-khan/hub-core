@@ -609,7 +609,8 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
-	# The State / Province drop-down of the guest card (state_list/, docs/state-province.md), before the card is drawn.
+	# The State / Province drop-down of the guest card and of every state box of a website dialog or web form (state_list/,
+	# docs/state-province.md), before the card is drawn.
 	"/assets/hub_erp/js/state_select.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",

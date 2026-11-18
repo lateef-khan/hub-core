@@ -98,3 +98,111 @@ describe("state_select", () => {
 		expect($state.prop("disabled")).toBe(true);
 	});
 });
+
+// state_select.js on a website page's Frappe dialog (Webshop's New Address pop-up, the Address web form), against a fake of
+// Frappe's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the dialog's country
+// field calls its `onchange` after its value is set.
+describe("state_select on a website dialog", () => {
+	class ControlData {
+		constructor(opts) {
+			Object.assign(this, opts);
+			this.make_input();
+		}
+
+		make_input() {
+			this.$input = $("<input>").appendTo(document.body);
+		}
+
+		set_input(value) {
+			this.$input.val(value || "");
+		}
+
+		set_value(value) {
+			this.set_input(value);
+			return Promise.resolve();
+		}
+
+		get_value() {
+			return this.$input.val();
+		}
+	}
+
+	function dialog(country_value, state_df = { fieldname: "state", fieldtype: "Data" }, extra = {}) {
+		document.body.innerHTML = "";
+		const server = vi.fn(async (_method, args) => LISTS[args.country]);
+		runDeskScript("state_select.js", { globals: { $, document }, server, frappe: { ui: { form: { ControlData } } } });
+		const country = { df: { fieldname: "country" }, value: country_value, get_value: () => country.value };
+		const layout = { fields_dict: { country } };
+		const control = new ControlData({ df: state_df, layout, ...extra });
+
+		return { control, country, server };
+	}
+
+	async function settledAll() {
+		for (let step = 0; step < 4; step += 1) await settled();
+	}
+
+	const $select = () => $("select");
+
+	it("shows the state box as the drop-down of the country's states, with the stored code picked", async () => {
+		const { control } = dialog("United States");
+		control.set_input("TX");
+		await settledAll();
+
+		expect(shown($select())).toEqual([
+			["", "Choose a state or province"],
+			["NY", "New York"],
+			["TX", "Texas"],
+		]);
+		expect($select().val()).toBe("TX");
+		expect(control.$input.css("display")).toBe("none");
+	});
+
+	it("keeps the code of the picked state in the field", async () => {
+		const { control } = dialog("United States");
+		await settledAll();
+
+		$select().val("NY").trigger("change");
+
+		expect(control.get_value()).toBe("NY");
+	});
+
+	it("reads the new country's list when the country changes, and clears a state the new list lacks", async () => {
+		const { control, country } = dialog("United States");
+		control.set_input("TX");
+		await settledAll();
+
+		country.value = "Canada";
+		country.df.onchange.call(country);
+		await settledAll();
+
+		expect(shown($select())).toEqual([
+			["", "Choose a state or province"],
+			["ON", "Ontario"],
+		]);
+		expect(control.get_value()).toBe("");
+	});
+
+	it("takes the state of a picked address, set after its country", async () => {
+		const { control, country } = dialog("United States");
+		await settledAll();
+
+		country.value = "Germany";
+		country.df.onchange.call(country);
+		control.set_value("BY");
+		await settledAll();
+
+		expect($select().val()).toBe("BY");
+		expect(control.get_value()).toBe("BY");
+	});
+
+	it.each([
+		["a box that is not a state", { fieldname: "city", fieldtype: "Data" }, {}],
+		["a state box of a Desk form, which state_control.js has", { fieldname: "state", fieldtype: "Data" }, { frm: {} }],
+	])("leaves %s as text", async (_name, state_df, extra) => {
+		dialog("United States", state_df, extra);
+		await settledAll();
+
+		expect($select()).toHaveLength(0);
+	});
+});

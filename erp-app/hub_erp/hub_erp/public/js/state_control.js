@@ -12,8 +12,8 @@
 // The list comes from `hub_erp.state_list.api.states` (state_list/api.py). The server checks the state again on every save
 // (state_list/validate.py), so a feed or an import cannot save one that is not on the list.
 //
-// A Warehouse has a state and no country, so its box uses the country of System Settings. A box outside a form or a dialog (a
-// list's filter row, a report's filter) and a table row are left alone: a filter is text to match.
+// A Warehouse has a state and no country, so its box uses the country of System Settings. A table row's state box goes with the
+// country of the same row. A box outside a form or a dialog (a list's filter row, a report's filter) is left alone: a filter is text to match.
 //
 // This leans on `frappe.ui.form.make_control` choosing the control by the field type, on a form's and a dialog's controls knowing
 // their `frm` or their `layout` (Frappe 16, public/js/frappe/form/controls/control.js), and on ControlAutocomplete's own methods
@@ -32,17 +32,25 @@
 	// `state` goes with `country`, `billing_state` with `billing_country`; ERPNext's Quick Entry of a Customer, a Supplier and a
 	// Contact asks for its address with `state` and `country_address`, as `country` is the Customer's own.
 	function countryFieldOf(opts) {
-		const { df, frm, layout, grid_row } = opts;
+		const { df, frm, layout } = opts;
 		const match = df && df.fieldtype === "Data" && !df.options ? STATE_FIELD.exec(df.fieldname || "") : null;
-		if (!match || grid_row || (!frm && !layout?.fields)) return null;
+		if (!match || (!frm && !layout?.fields)) return null;
 
 		const prefix = match[1] ? `${match[1]}_` : "";
+		const doctype = frm && documentOf(opts).doctype;
 		const has = (name) =>
-			frm ? Boolean(frappe.meta.get_docfield(frm.doctype, name)) : layout.fields.some((field) => field.fieldname === name);
+			frm ? Boolean(frappe.meta.get_docfield(doctype, name)) : layout.fields.some((field) => field.fieldname === name);
 		const found = COUNTRY_SUFFIXES.map((suffix) => prefix + suffix).find(has);
 		if (found) return found;
 
-		return frm && SITE_COUNTRY_DOCTYPES.includes(frm.doctype) ? "" : null;
+		return frm && SITE_COUNTRY_DOCTYPES.includes(doctype) ? "" : null;
+	}
+
+	// The document a form's box belongs to: a table row's own row (a row of another DocType than the form), else the form's document.
+	function documentOf({ frm, doc }) {
+		if (doc?.doctype && doc.doctype !== frm.doctype) return { doctype: doc.doctype, doc };
+
+		return { doctype: frm.doctype, doc: frm.doc };
 	}
 
 	const make_control = frappe.ui.form.make_control;
@@ -69,8 +77,9 @@
 			for (const control of [...live]) {
 				if (!control.$wrapper?.get(0)?.isConnected) {
 					live.delete(control);
-				} else if (control.frm?.doctype === doctype && control.country_name === country_field && control.frm.doc === doc) {
-					control.country_changed();
+				} else if (control.frm && control.country_name === country_field) {
+					const own = documentOf(control);
+					if (own.doctype === doctype && own.doc === doc) control.country_changed();
 				}
 			}
 		});
@@ -97,13 +106,13 @@
 			// The country box's value: the form's, the dialog's, or the site's for a Warehouse.
 			country() {
 				if (this.country_name === "") return frappe.boot?.sysdefaults?.country || "";
-				if (this.frm) return this.frm.doc?.[this.country_name] || "";
+				if (this.frm) return documentOf(this).doc?.[this.country_name] || "";
 
 				return this.layout?.fields_dict?.[this.country_name]?.get_value?.() || "";
 			}
 
 			watch_country() {
-				if (this.frm) return watchFormCountry(this.frm.doctype, this.country_name);
+				if (this.frm) return watchFormCountry(documentOf(this).doctype, this.country_name);
 
 				// A dialog's controls are all made before this runs; Frappe calls a field's `onchange` (or `change`) after its value is set.
 				setTimeout(() => {

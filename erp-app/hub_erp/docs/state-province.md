@@ -53,13 +53,16 @@ A Data field named `state`, `billing_state` or `shipping_state`, next to a Count
 - A picked address (address suggestions, see [Maps](maps.md#address-suggestions-geolocationautocomplete)) sets the country first, then the state.
 
 The Warehouse has a state and no country field, so its box lists the states of the country of System Settings.
-A box outside a form or a dialog (a list's filter row, a report's filter) and a table row's box stay text.
+A table row's state box lists the states of the same row's country. A box outside a form or a dialog (a list's filter row, a report's filter) stays text.
 
 ## The shop's guest card (`public/js/state_select.js`)
 
 The guest checkout card (see [Shop](shop.md#guest-checkout-shopguest)) has the same drop-down as a plain `<select>`: the names of the country's states, the code as the value.
 It is a native select on purpose, because a phone opens its own picker and a keyboard jumps to a name by its first letters. The list is read again when the guest changes the country.
 A guest may leave the state empty, as before.
+
+A website page has no Autocomplete control, so a Frappe state box on a website page gets the same `<select>` in place of its text box: Webshop's "New Address" pop-up on `/cart` and the Address web form
+(`/addresses`). The text box stays, hidden, and holds the code, so Frappe reads and saves the field as before. A new country keeps a state its list has and clears one it lacks, as in the Desk.
 
 ## What the server checks (`state_list/validate.py`)
 
@@ -92,16 +95,16 @@ by a table of its own. A state the list has no one row for is kept as the servic
 | Warehouse form | The same drop-down, on the site's country; `validate` check. |
 | Guest checkout card (`guest_checkout.js`) | A `<select>` with the code; the server's check on save (`shop/guest/details.py` saves an Address). |
 | Address suggestions (`address_autocomplete.js`, `geolocation/normalize.py`) | Fill the country first, then the state as the list's code. |
-| Webshop's "New Address" pop-up on `/cart` | A Frappe dialog with a Data `state` box on a website page, where Frappe has no Autocomplete control and `make_control` is not loaded (checked on a test site), so the box stays text. The server's check on save covers it: a state that is not on the list is refused with the message, and a name is saved as the code. |
+| Webshop's "New Address" pop-up on `/cart`, the Address web form (`/addresses`) | The `<select>` of `state_select.js` in place of the text box; the server's check on save. |
+| A table row with a `state` and a `country` field | The same drop-down, on the row's own country. |
 | Data Import, REST, the AI agent, code that saves a document | The server's check on save. |
-| Frappe's Contact Us Settings (`state`) | Not covered: its country is a plain text field, not a Link, and the page is the website's contact page. |
+| Frappe's Contact Us Settings (`state`) | The same drop-down in the Desk, as the form has a `country` field. Its country is plain text, not a Link, so the list shows only when that text names a Country, and the server does not check it. |
 | Rust programs, Chatwoot | None writes a state. |
 
 ## Not covered
 
 - A Data field named `state` in another app's DocType has the drop-down only with a Country field of the same prefix next to it, and gets the server's check only if it is in `state_list/validate.py`
   (`STATE_FIELDS`). Add the DocType there and in `hooks.py`.
-- A table row's state box stays text, and so does the state box of a dialog on a website page (Webshop's "New Address" on `/cart`).
 - Old addresses keep the state as typed until a script rewrites them (see below). Lists and print formats show the code (`TX`), the usual postal form.
 - A write that skips hooks (`frappe.db.set_value`, `db_set`, raw SQL) is not checked.
 
