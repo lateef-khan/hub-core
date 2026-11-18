@@ -52,8 +52,8 @@ Chrome or Edge 119, Safari 16.4 or Firefox 128; an older browser keeps Frappe's 
   white. The shop's pages are not inside `hub-ui` and keep their look.
 - **Digits**: tabular digits, so numbers line up in tables and totals. The font stays Frappe's own.
 
-Frappe's own shadows and border colors stay: the theme sets no shadow and colors no line. The main color
-shows as fills, tints, icons, text and buttons only.
+Frappe's own shadows and border colors stay: the theme sets no shadow and colors no line except the active
+form tab's 1px underline. The main color shows as fills, tints, icons, text and buttons only.
 
 ### How it is loaded
 

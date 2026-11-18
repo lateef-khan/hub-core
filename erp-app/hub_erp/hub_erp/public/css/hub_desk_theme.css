@@ -3,9 +3,9 @@
  * this file is not loaded and Frappe's own look stays. Nothing here names a company color.
  *
  * It sets Frappe 16's own design tokens (Espresso names and their legacy aliases), so every Desk screen changes in one
- * place. Frappe's own shadows and border colors stay: no shadow is set and no line is colored. Each value set for light
- * is set for dark too: the light block matches :root, so a token missing from the dark block would keep its light value
- * in dark mode (branding/__tests__/test_theme.py checks it). */
+ * place. Frappe's own shadows and border colors stay: no shadow is set and no line is colored except the active form
+ * tab's 1px underline. Each value set for light is set for dark too: the light block matches :root, so a token missing
+ * from the dark block would keep its light value in dark mode (branding/__tests__/test_theme.py checks it). */
 
 :root,
 [data-theme="light"] {
