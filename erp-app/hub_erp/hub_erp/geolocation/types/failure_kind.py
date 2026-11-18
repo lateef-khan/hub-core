@@ -4,7 +4,8 @@ from enum import StrEnum
 
 
 class FailureKind(StrEnum):
-	"""Why an address service did not answer. The admins' alert names it (outages.py)."""
+	"""Why an address service did not answer. It gives the Description (`request_description`) of the Integration Request
+	that records an outage (outages.py)."""
 
 	TIMEOUT = "timed out"
 	NO_NETWORK = "no network"

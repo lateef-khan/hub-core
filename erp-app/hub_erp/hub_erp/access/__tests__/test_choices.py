@@ -18,7 +18,6 @@ TODAYS_ROLES = {
 	"override_readers": ("Maintenance User",),
 	"warranty_approver": ("Maintenance Manager",),
 	"draft_po_recipients": ("Purchase User",),
-	"outage_alerts": ("System Manager",),
 	"field_service": ("Projects User",),
 	"supplier_money": ("Supplier",),
 }
@@ -46,10 +45,13 @@ def test_a_company_row_replaces_hub_cores_row_and_leaves_the_others():
 
 
 def test_the_last_installed_apps_row_wins():
-	first = [RoleChoice("outage_alerts", ("Acme Admin",)), RoleChoice("visit_reviewers", ("Acme Dispatch",))]
-	last = [RoleChoice("outage_alerts", ("Acme IT",))]
+	first = [
+		RoleChoice("claim_reviewers", ("Acme Admin",)),
+		RoleChoice("visit_reviewers", ("Acme Dispatch",)),
+	]
+	last = [RoleChoice("claim_reviewers", ("Acme IT",))]
 	with _company_apps(first, last):
-		assert choices.roles_for("outage_alerts") == ("Acme IT",)
+		assert choices.roles_for("claim_reviewers") == ("Acme IT",)
 		assert choices.roles_for("visit_reviewers") == ("Acme Dispatch",)
 
 
@@ -98,7 +100,7 @@ def test_a_person_holds_a_row_when_they_have_one_of_its_roles(roles, holds):
 def test_a_request_gathers_the_company_apps_rows_once():
 	with _company_apps([RoleChoice("field_service", ("Acme Field Service",))]) as hooks:
 		choices.roles_for("service_desk")
-		choices.roles_for("outage_alerts")
+		choices.roles_for("supplier_money")
 
 		assert choices.roles_for("field_service") == ("Acme Field Service",)
 

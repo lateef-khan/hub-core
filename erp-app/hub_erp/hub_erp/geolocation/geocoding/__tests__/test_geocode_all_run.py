@@ -100,8 +100,8 @@ class Run:
 			self.db.after_commit.add(lambda: self.enqueue(method, **kwargs))
 			return
 
-		if method == outages.NOTIFY:
-			self.alerts.append(kwargs["doc"]["subject"])
+		if method == outages.RECORD:
+			self.alerts.append((kwargs["trouble"], kwargs["standby"]))
 			return
 
 		self.jobs.append(kwargs)
@@ -186,7 +186,6 @@ def make_run():
 		]
 		patches += [
 			mock.patch.object(settings, "get_url", return_value="https://erp.example.com"),
-			mock.patch.object(outages, "get_users_with_role", return_value=["admin@example.com"]),
 			mock.patch.object(merged_jobs, "get_redis_conn", return_value=run.queue_redis),
 			mock.patch.object(merged_jobs, "get_job", side_effect=run.get_job),
 			# The quick retry's wait passes at once.
@@ -228,9 +227,7 @@ def test_one_failure_in_the_middle_of_the_run_leaves_only_that_address_for_later
 	assert run.waiting() == ["ADDR-03"]
 	assert run.error_log == []
 	# Sent from the work of ADDR-03, which the merged job rolled back.
-	assert run.alerts == [
-		"LocationIQ refused its API key. No other address service is left, so address boxes are plain text boxes for now."
-	]
+	assert run.alerts == [("LocationIQ refused its API key.", "")]
 
 	tick(run, 1)
 
@@ -258,9 +255,7 @@ def test_a_long_run_passes_a_down_service_over_for_10_minutes_and_uses_it_again_
 	assert run.found() == names(13, 20)
 	assert run.waiting() == names(1, 12)
 	assert run.calls.count("Geoapify") == 6 + 8
-	assert run.alerts == [
-		"Geoapify did not answer in time. No other address service is left, so address boxes are plain text boxes for now."
-	]
+	assert run.alerts == [("Geoapify did not answer in time.", "")]
 
 	tick(run, 10)
 

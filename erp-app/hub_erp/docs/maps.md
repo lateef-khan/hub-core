@@ -38,13 +38,42 @@ service that is down is passed over for 10 minutes and a person typing does not 
 - Its state is in Frappe's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
 - After 10 minutes one call is let through. An answer closes the breaker; no answer opens it for 10 more minutes.
 
-When a breaker opens, the people of the `outage_alerts` row of the [role choices](access.md#role-choices) (default
-System Manager) get one Frappe notification that says why, such as "Geoapify is out of credit.
-LocationIQ is in use." or "Geoapify did not answer in time. LocationIQ is in use.", with the service's own answer (for
-example "Geoapify answered HTTP 503") in its text. It is queued at once, so the rollback of a failed job or request does
-not drop it, and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. It
-comes again only after the service has answered once more, or a day later if it never does. A row whose service does only
-one job is passed over for the other job.
+When a breaker opens, Hub Core writes one Frappe **Integration Request** (Frappe's own log of a call to another
+system), and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. Hub Core
+sends no alert of its own and makes no Notification: the admins make the rule in Frappe's Notification list, and it fires on
+that new Integration Request. It is written by a job queued at once, so the rollback of a failed job or request does not
+drop it. One comes per outage, and the next only after the service has answered once more, or a day later if it never
+does. A row whose service does only one job is passed over for the other.
+
+The Integration Request holds what a message needs:
+
+| Field | Holds | Example |
+| --- | --- | --- |
+| Integration Request Service (`integration_request_service`) | The service that went down | `Geoapify` |
+| Description (`request_description`) | Why it did not answer | `Geoapify is out of credit.` |
+| Data (`data`) | The service asked next, its name only; empty when none is left | `LocationIQ` |
+| Error (`error`) | The service's own answer | `Geoapify answered HTTP 503` |
+| Status | Always `Failed` | |
+| Reference Document Type and Name | Always Geolocation Settings, which marks it as an address service outage | |
+
+**Set up the alert (once, in Desk).** Go to Setup > Notification > New:
+
+1. Document Type: `Integration Request`. Send Alert On: `New`.
+2. Condition Type: `Python`. Condition: `doc.reference_doctype == "Geolocation Settings"`. (Without it the rule also fires for a partner send,
+   which is an Integration Request too.)
+3. Channel: `System Notification` (the bell), `Email`, or both. Under Recipients, add Receiver By Role `System Manager`, or
+   the people you choose.
+4. Subject: `{{ doc.request_description }}`
+5. Message:
+
+```
+{{ doc.request_description }}
+{% if doc.data %}{{ doc.data }} is in use.{% else %}No other address service is left, so address boxes are plain text boxes for now.{% endif %}
+{{ doc.error }}
+```
+
+Until the rule exists nobody is told; the ERROR log line is still written. Hub Core makes no such Notification, so its text,
+recipients and channel are the site's to set and change.
 
 Geolocation Settings refuses to save a row whose service needs an API key (Geoapify, LocationIQ, HERE) and has none: it
 could never answer, so it is no fallback (`geolocation/settings_check.py`).

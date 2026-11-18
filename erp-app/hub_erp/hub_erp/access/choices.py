@@ -6,7 +6,7 @@ Hub Core names a default for each, and those defaults are the role names its cod
 row keeps them. A company app replaces a row with a function under `hub_erp_role_choices` in its hooks.py that returns
 its rows. A row for a key that already has one replaces it, so the last installed app's wins.
 
-Some rows are read on every call (`holds`, the approver, the outage alert). Others feed a record Hub Core makes once,
+Some rows are read on every call (`holds`, the approver). Others feed a record Hub Core makes once,
 such as the Service Desk Workspace: a later row change does not reach a site that has the record already.
 """
 
@@ -27,7 +27,6 @@ VISIT_REVIEWERS = "visit_reviewers"
 OVERRIDE_READERS = "override_readers"
 WARRANTY_APPROVER = "warranty_approver"
 DRAFT_PO_RECIPIENTS = "draft_po_recipients"
-OUTAGE_ALERTS = "outage_alerts"
 FIELD_SERVICE = "field_service"
 SUPPLIER_MONEY = "supplier_money"
 
@@ -52,8 +51,6 @@ HUB_CORE_CHOICES = (
 	RoleChoice(WARRANTY_APPROVER, ("Maintenance Manager",)),
 	# Who gets the "Draft Purchase Orders Ready" bell (`purchasing/reminder_notification.py`).
 	RoleChoice(DRAFT_PO_RECIPIENTS, ("Purchase User",)),
-	# Who is told that an address service went down (`geolocation/outages.py`).
-	RoleChoice(OUTAGE_ALERTS, ("System Manager",)),
 	# Who gets the portal's "Field Service" row and the drawer's Portal tile (`service/field_service.py`). A contractor
 	# gets them through the role Supplier, which is ERPNext's and not a choice.
 	RoleChoice(FIELD_SERVICE, ("Projects User",)),

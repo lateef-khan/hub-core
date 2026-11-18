@@ -16,7 +16,6 @@ Each default is the role name Hub Core's code used before the table, so a site w
 | `override_readers` | Maintenance User | The roles that read a claim's Coverage Override fields (`access/override_rights.py`). The Hub Agent role reads them too; it is Hub Core's own and not in the row | Each migrate, once for each role (the site default `hub_erp_override_rights_granted`). A right once given stays |
 | `warranty_approver` | Maintenance Manager | The role that may override the coverage on a claim, while Support Settings' **Warranty Approver Role** is empty (`service/settings.py`). One role only | At once. The setting wins when it is set |
 | `draft_po_recipients` | Purchase User | The recipients of the "Draft Purchase Orders Ready" Notification (`purchasing/reminder_notification.py`) | Made once (the site default `hub_erp_draft_po_notification_made`) |
-| `outage_alerts` | System Manager | Who is told that an address service went down (`geolocation/outages.py`) | At once |
 | `field_service` | Projects User | Who gets the portal menu's "Field Service" row and the app drawer's Portal tile (`service/field_service.py`). A contractor user gets them through the role Supplier, which is not a choice | At once |
 | `supplier_money` | Supplier | The role of ERPNext's Purchase Orders and Purchase Invoices portal rows. Whoever holds it gets Hub Core's Vue pages on those two rows (`service/contractors/money_viewer.py`) | At once |
 
@@ -46,7 +45,7 @@ def role_choices():
 
 ## Read at once, or made once
 
-A row read at once (`field_service`, `supplier_money`, `warranty_approver`, `outage_alerts`) follows a row change at the next request.
+A row read at once (`field_service`, `supplier_money`, `warranty_approver`) follows a row change at the next request.
 
 A row that feeds a record Hub Core makes once (`service_desk`, `service_desk_home`, `claim_reviewers`,
 `visit_reviewers`, `draft_po_recipients`) is read only when the record is made. The record is then the site's: staff change it in Desk (the

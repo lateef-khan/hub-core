@@ -26,7 +26,12 @@ FRAPPE_SERVICE_FIELDS = ("provider", "api_key", "base_url")
 
 
 def apply_custom_fields() -> None:
-	create_custom_fields({SETTINGS: geolocation_settings_fields(), "Address": address_fields()})
+	create_custom_fields(
+		{
+			SETTINGS: geolocation_settings_fields(),
+			"Address": address_fields(),
+		}
+	)
 
 	for doctype, fieldname, prop, value, kind in property_setters():
 		set_property(doctype, fieldname, prop, value, kind)
@@ -75,8 +80,8 @@ def geolocation_settings_fields() -> list[dict]:
 			"label": "Address Services",
 			"options": SERVICE_ROW,
 			"description": "Asked in this order, for suggestions and for points. When one is out of credit or does not "
-			"answer, the next one is used, and the System Managers get one notification. A service that does only one "
-			"of the two jobs is passed over for the other.",
+			"answer, the next one is used, and an Integration Request records it, for a Notification you set up to "
+			"fire on. A service that does only one of the two jobs is passed over for the other.",
 			"insert_after": "address_services_section",
 		},
 		{
