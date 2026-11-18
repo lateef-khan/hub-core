@@ -13,7 +13,6 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 
 from hub_erp.state_list import lookup
-from hub_erp.state_list.states import resolve
 from hub_erp.tax_service.types.tax_address import TaxAddress
 from hub_erp.tax_service.types.tax_line import TaxLine
 from hub_erp.tax_service.types.tax_request import TaxRequest
@@ -111,4 +110,4 @@ def region_code(state: str, country: str) -> str:
 	if not country:
 		return typed
 
-	return resolve(typed, country, lookup.rows_for(country)) or typed
+	return lookup.state_code(country, typed) or typed
