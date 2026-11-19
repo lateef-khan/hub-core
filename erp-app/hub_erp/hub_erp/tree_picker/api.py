@@ -1,10 +1,10 @@
 # License: MIT
-"""The rows of the tree picker (public/js/tree_picker/, docs/tree-picker.md): the list under every Link field of a Desk
+"""The rows of the tree picker (public/js/tree_picker/, docs/erp-app/tree-picker.md): the list under every Link field of a Desk
 form whose list is a tree.
 
 One call, two answers, the same for every tree:
 - one level (`parent`; none for the top level), `PAGE_LENGTH` rows a page, and the `start` of the next page;
-- a search (`txt`): the first `SEARCH_LIMIT` rows the Link box's own search finds (the search engine, docs/search.md), and
+- a search (`txt`): the first `SEARCH_LIMIT` rows the Link box's own search finds (the search engine, docs/erp-app/search.md), and
   the groups above them.
 
 A row is `{name, parent, title, has_children, pickable}` (and `match` in a search), in the tree's own order (`lft`). `title`
@@ -128,7 +128,7 @@ class _Tree:
 
 
 def _link_search():
-	"""Frappe's search of a Link box, or what an app puts in its place (Hub Core's search router, docs/search.md)."""
+	"""Frappe's search of a Link box, or what an app puts in its place (Hub Core's search router, docs/erp-app/search.md)."""
 	replaced = (frappe.get_hooks("override_whitelisted_methods") or {}).get(
 		"frappe.desk.search.search_widget"
 	)

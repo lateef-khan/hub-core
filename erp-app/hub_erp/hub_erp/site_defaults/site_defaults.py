@@ -3,7 +3,7 @@
 
 - System Settings: Frappe's "New updates are available" pop-up is off (`disable_system_update_notification`).
 - Print Settings: the PDF Generator is "chrome", once. A site default records it, so a company that picks
-  another generator later keeps its choice. The ship queue's pick sheets need it (`docs/ship-queue.md`).
+  another generator later keeps its choice. The ship queue's pick sheets need it (`docs/erp-app/ship-queue.md`).
 - Frappe CRM, only when the app is installed: its standard "About" item is hidden in the user menu.
 
 Each step leaves a record that already holds its value, so a second run saves nothing.

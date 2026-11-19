@@ -13,7 +13,7 @@ TRACKING_LENGTH = 140
 
 class Shipment(BaseModel):
 	"""These lines of this order shipped: what the shipped step takes (`shipping/shipped.py`), whoever says it, a
-	partner, a label program or a file. The table in docs/fulfillment-points.md ("Shipped: the way back in") is its
+	partner, a label program or a file. The table in docs/erp-app/fulfillment-points.md ("Shipped: the way back in") is its
 	spec. An unknown field is refused, so a caller's typo is not lost. Boxes are not here yet: the file exchange adds
 	them as an optional field."""
 

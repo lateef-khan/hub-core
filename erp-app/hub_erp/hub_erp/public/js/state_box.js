@@ -1,5 +1,5 @@
 // License: MIT
-// The one Desk helper of the State / Province drop-down (docs/state-province.md). `hub_erp.state_box.use(layout, fieldname, country)`
+// The one Desk helper of the State / Province drop-down (docs/erp-app/state-province.md). `hub_erp.state_box.use(layout, fieldname, country)`
 // turns one state box of a form, a table row's form or a dialog into Frappe's own Autocomplete control with the states and
 // provinces of its country: the box shows the name (Texas) and the field keeps the code (TX). The field type stays Data, so no
 // stored value, import or report changes. `country` is where the box's country comes from, as the list of state boxes names it

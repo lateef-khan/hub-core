@@ -1,5 +1,5 @@
 // License: MIT
-// The ask-first point (docs/company-hooks.md, "Ask first"): a company app names, in `hub_erp_ask_first`, questions a person
+// The ask-first point (docs/erp-app/company-hooks.md, "Ask first"): a company app names, in `hub_erp_ask_first`, questions a person
 // answers before a Hub Core action runs, such as who picked the orders when packers share one login. The Desk's boot holds
 // them (`frappe.boot.hub_erp_ask_first`: action name -> Frappe dialog fields).
 //

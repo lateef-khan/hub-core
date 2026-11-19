@@ -1,0 +1,20 @@
+# Hub Core Rust
+
+The docs of the Rust workspace in `rust/`: the `hub-agents` program and its features. The crates, the one
+program and how to build and test are in [rust/README.md](../../rust/README.md).
+
+Each page holds one topic. Open only the one you need.
+
+| Page | What it holds |
+|---|---|
+| [program](program.md) | The ports and routes, the `hub` account, the jobs, what happens when something fails, and the shared `OPENWEBUI_HUB_*` settings |
+| [inboxes](inboxes.md) | The company's inbox file: the channels, who answers each inbox, and how the features find them |
+| [chat](chat.md) | Chat settings and the chat hand-off |
+| [phone](phone.md) | Phone settings, the warm-up, the handoff note door, and the clock tool |
+| [kb](kb.md) | Knowledge search settings and `kb.yaml` |
+| [calls](calls.md) | The call log and GoTo settings |
+| [desk](desk.md) | Staff sign-in to Chatwoot settings |
+| [setup](setup.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
+| [telemetry](telemetry.md) | Logs, traces and metrics settings |
+| [upgrading](upgrading.md) | Upgrading from the five programs |
+| [sdk-crates](sdk-crates.md) | The rules for an SDK crate (`chatwoot`, `open-webui`, `goto`): resource groups, wire models, one `Error` enum, no app logic |

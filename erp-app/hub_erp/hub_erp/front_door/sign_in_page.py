@@ -1,5 +1,5 @@
 # License: MIT
-"""A company's own sign-in page at `/login`, in place of the look of Frappe's (docs/sign-in-page.md).
+"""A company's own sign-in page at `/login`, in place of the look of Frappe's (docs/erp-app/sign-in-page.md).
 
 The company app names its page under `hub_erp_sign_in_page` in its `hooks.py`: a script and a stylesheet it builds,
 for example a frappe-ui page. A page renderer (the `page_renderer` hook) answers for `/login` with Hub Core's page

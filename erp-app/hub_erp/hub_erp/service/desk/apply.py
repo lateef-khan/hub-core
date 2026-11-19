@@ -2,7 +2,7 @@
 """Makes the front door of the service side on every install and migrate of hub_erp (`hooks.py`): the Service Desk
 Workspace, the Document Links on Customer and Serial No, the search flags, the Serial No search fields, and the Issue's
 full form for a new case. Roles, Role Profiles and the rights a role holds are a
-company's choice, so Hub Core makes none (docs/service/rights-by-screen.md).
+company's choice, so Hub Core makes none (docs/erp-app/service/rights-by-screen.md).
 
 It does nothing on a site without ERPNext: Issue, Warranty Claim, Task, Customer and Serial No are ERPNext's.
 The Workspace and its cards are setup data, made once; the links and the flags are brought back

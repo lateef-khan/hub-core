@@ -1,5 +1,5 @@
 # License: MIT
-"""The shipped step (`shipping/shipped.py`), against docs/fulfillment-points.md ("Shipped: the way back in") and ERPNext's
+"""The shipped step (`shipping/shipped.py`), against docs/erp-app/fulfillment-points.md ("Shipped: the way back in") and ERPNext's
 own mappers: `make_delivery_note` (a reserved line at its reserved quantity, any other at what is left to deliver) and
 `make_shipment` (the note's value of goods)."""
 

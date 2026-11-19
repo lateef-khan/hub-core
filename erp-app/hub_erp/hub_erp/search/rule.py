@@ -1,5 +1,5 @@
 # License: MIT
-"""How one DocType is found: its search rule (docs/search.md)."""
+"""How one DocType is found: its search rule (docs/erp-app/search.md)."""
 
 from dataclasses import dataclass
 

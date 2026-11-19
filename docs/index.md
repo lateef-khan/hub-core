@@ -1,0 +1,13 @@
+# Hub Core docs
+
+Hub Core is the part of the Hub that is the same for every company: the files a company's Desk and ERP
+images copy in, the `hub-agents` program (the chats, phone, knowledge search, the call log and staff
+sign-in), and the server tooling. The packages, the images and how a company uses them are in the
+[README](../README.md). Terms are in [GLOSSARY.md](../GLOSSARY.md).
+
+Start here, then open only the area and the page you need.
+
+- [The ERP app](erp-app/index.md): `hub_erp`, the Frappe app that makes ERPNext the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
+- [Rust](rust/index.md): the `hub-agents` program and its features (chat, phone, knowledge search, the call log, staff sign-in, setup), their settings and how each works
+
+How to write and split a doc is in [CLAUDE.md](CLAUDE.md).

@@ -1,5 +1,5 @@
 // License: MIT
-// The search of a page (docs/search.md, "On a screen"): what the person types is kept in the address (`q`) once they stop
+// The search of a page (docs/erp-app/search.md, "On a screen"): what the person types is kept in the address (`q`) once they stop
 // typing, so the browser's back button keeps it, and only the answer to the newest search is shown. The Desk's search box
 // (public/js/search/search_box.js) keeps the same wait.
 import { computed, ref, watch } from "vue";

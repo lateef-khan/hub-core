@@ -114,7 +114,7 @@ bench +args:
     tty=(); [ -t 0 ] || tty=(-T)
     {{stack}} exec "${tty[@]}" backend bench --site {{site}} "$@"
 
-# Make the ERP the front door (hub_erp's docs/run-the-front-door.md): the roles of hub_erp_roles, the
+# Make the ERP the front door (Hub Core's docs/erp-app/run-the-front-door.md): the roles of hub_erp_roles, the
 # Person ids, the issuer and host_name at ERPNEXT_HOST_NAME, the OAuth Client for the Hub at
 # ERPNEXT_HUB_URL, and the site keys hub_url and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
 # Also the OAuth Client for Open WebUI once OPENWEBUI_OAUTH_CLIENT_SECRET is set (at

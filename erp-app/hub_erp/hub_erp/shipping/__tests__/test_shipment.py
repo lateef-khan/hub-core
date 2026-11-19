@@ -1,5 +1,5 @@
 # License: MIT
-"""The Shipment shape, against its table in docs/fulfillment-points.md ("Shipped: the way back in")."""
+"""The Shipment shape, against its table in docs/erp-app/fulfillment-points.md ("Shipped: the way back in")."""
 
 from datetime import date
 
