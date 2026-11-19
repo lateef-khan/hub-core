@@ -1,6 +1,8 @@
 # License: MIT
 
-from pydantic import BaseModel, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class ExternalApp(BaseModel):
@@ -8,8 +10,8 @@ class ExternalApp(BaseModel):
 	and one row of the External Apps Settings record. docs/erp-app/external-apps.md is its spec. Hub Core owns this
 	shape, so an unknown field is refused: a typo would otherwise drop a field with no word.
 
-	A field left out is empty here. The drawer's own rules (an app id, a title and a URL, each id once) are in
-	validate_apps.py, which the record's save runs too."""
+	A field left out or None is empty here. The drawer's own rules (an app id, a title and a URL, each id once) are
+	in validate_apps.py, which the record's save runs too."""
 
 	model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -22,3 +24,11 @@ class ExternalApp(BaseModel):
 	url: str = ""
 	# The roles that may open it. A user needs one of them; Administrator needs none.
 	roles: tuple[str, ...] = ()
+
+	@model_validator(mode="before")
+	@classmethod
+	def _none_is_not_set(cls, data: Any) -> Any:
+		if not isinstance(data, dict):
+			return data
+
+		return {key: value for key, value in data.items() if value is not None}

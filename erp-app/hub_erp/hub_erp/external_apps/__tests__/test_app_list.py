@@ -52,6 +52,12 @@ def test_an_entry_with_no_roles_is_for_administrator_only():
 	assert app.roles == ()
 
 
+def test_a_none_field_is_not_set_so_none_roles_is_administrator_only_and_none_logo_is_no_logo():
+	[app] = _load([{**CHAT, "roles": None, "logo": None}])
+	assert app.roles == ()
+	assert app.logo == ""
+
+
 def test_a_field_the_entry_should_not_have_is_refused_with_the_fields_it_may_have():
 	with pytest.raises(AppListError, match="has label. Its fields are app_id, title, logo, url, roles"):
 		_load([{**CHAT, "label": "Chat"}])
