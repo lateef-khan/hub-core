@@ -10,13 +10,14 @@ partner send (`partner_send.py`) is the one way out:
    left to deliver. Otherwise `ShipRefused`, with a code.
 3. The note: the draft Delivery Note that holds the lines (by the partner send's reference, or the order's one draft
    that holds them: a partner send or a pick sheet), or a new one made by ERPNext's own `make_delivery_note`, reserved
-   stock only when stock reservation is on.
+   stock only when stock reservation is on. An item the order has on several lines ships first from the lines that
+   note holds.
 4. The tracking number goes on through the Scan Tracking box's own write (`scan.write_tracking`), and the Transporter
    when the carrier text names one.
 5. The note's lines are lowered to what shipped, and it is submitted, so ERPNext's stock posting, the ship stage and a
    site's tracking email follow, as for the pack flow. The rest stays on a draft: a partner send's own
-   `make_backorder` keeps it under the same reference; a pick sheet's rest is a new draft note here
-   (`part_ship.py` holds the part-ship rule both use).
+   `make_backorder` keeps it under the same reference; a pick sheet's rest is a new pick sheet, made as every work's
+   note is (`actions.pick_sheet`). `part_ship.py` holds the part-ship rule both use.
 6. One ERPNext Shipment from the note, by ERPNext's own `make_shipment`: carrier, service, AWB, pickup date, amount and
    the parcel's weight. A draft: ERPNext submits a Shipment to book it with a carrier, and this one is booked already.
 
@@ -29,10 +30,12 @@ from frappe import _
 from frappe.utils import nowdate
 
 from hub_erp.shared.company_hooks import hook_settings
+from hub_erp.shipping.actions import pick_sheet
+from hub_erp.shipping.fulfillment_points import POINT_FIELD
 from hub_erp.shipping.orders import DELIVERY_NOTE, DELIVERY_NOTE_ITEM, SALES_ORDER, order_lines
 from hub_erp.shipping.part_ship import cap, note_lines, number, rest_of
 from hub_erp.shipping.partner_send import BACKORDER_FIELD, NOTE_POINT_FIELD
-from hub_erp.shipping.scan import SCAN_FLAG, TRANSPORTER_FIELDS, write_tracking
+from hub_erp.shipping.scan import TRANSPORTER_FIELDS, write_tracking
 from hub_erp.shipping.stage import TOLERANCE
 from hub_erp.shipping.types.ship_refused import ShipRefused
 from hub_erp.shipping.types.shipment import Shipment
@@ -67,8 +70,10 @@ def _ship(shipment: Shipment) -> str:
 		return done
 
 	check_order(order)
-	shipped = shipped_lines(order.name, shipment, order_lines(order.name))
-	name = open_note(order.name, shipment.reference, shipped)
+	drafts = draft_notes(order.name, shipment.reference)
+	lines = order_lines(order.name)
+	shipped = shipped_lines(order.name, shipment, lines, drafts)
+	name = open_note(order.name, shipment.reference, shipped, drafts)
 
 	write_tracking(DELIVERY_NOTE, name, shipment.tracking_number)
 	note = frappe.get_doc(DELIVERY_NOTE, name)
@@ -87,7 +92,7 @@ def _ship(shipment: Shipment) -> str:
 	# A partner send's rest is made by its own `make_backorder` (Delivery Note `on_submit`), under its reference.
 	rest = rest_of(held, shipped)
 	if rest and not note.get(NOTE_POINT_FIELD):
-		keep_rest(order.name, note, rest)
+		keep_rest(order.name, note, rest, lines)
 
 	make_shipment_record(note, shipment)
 	return name
@@ -160,9 +165,13 @@ def left(row) -> float:
 	return number(row.qty) - number(row.delivered_qty)
 
 
-def shipped_lines(order: str, shipment: Shipment, lines: list) -> dict[str, float]:
+def shipped_lines(order: str, shipment: Shipment, lines: list, drafts: list) -> dict[str, float]:
 	"""The stock quantity shipped of each order line. An item with no order line ships from its lines with something
-	left, in order. Empty when the shipment names no line: everything on the note."""
+	left: first the lines an open draft note holds, then the others, each in the order's order. Empty when the shipment
+	names no line: everything on the note."""
+	held = set().union(*(note.so_details for note in drafts))
+	lines = sorted(lines, key=lambda row: row.name not in held)
+
 	taken: dict[str, float] = {}
 	for line in shipment.lines:
 		rows = [
@@ -193,10 +202,9 @@ def shipped_lines(order: str, shipment: Shipment, lines: list) -> dict[str, floa
 	return {name: qty * factors[name] for name, qty in taken.items()}
 
 
-def open_note(order: str, reference: str | None, shipped: dict[str, float]) -> str:
-	"""The draft note that holds the shipped lines (all of a reference's, or the order's one draft, when no line is
-	named), or a new one."""
-	drafts = draft_notes(order, reference)
+def open_note(order: str, reference: str | None, shipped: dict[str, float], drafts: list) -> str:
+	"""The draft note of `drafts` that holds the shipped lines (all of a reference's, or the order's one draft, when no
+	line is named), or a new one."""
 	holding = [note for note in drafts if note.so_details & set(shipped)] if shipped else drafts
 	if len(holding) > 1 or (holding and not set(shipped) <= holding[0].so_details):
 		refuse(
@@ -245,9 +253,10 @@ def draft_notes(order: str, reference: str | None) -> list:
 	return notes
 
 
-def mapped_note(order: str):
-	"""ERPNext's own draft Delivery Note of what is left to deliver on the order, not saved: reserved stock only when
-	stock reservation is on, as a pick sheet is."""
+def new_note(order: str, lines: dict[str, float]):
+	"""ERPNext's own draft Delivery Note of what is left to deliver on the order, not saved, holding only `lines` (all
+	it maps when empty): reserved stock only when stock reservation is on. Not a pick sheet (`actions.pick_sheet`):
+	it may hold the lines of several points, and with reservation off it holds stock that is not reserved."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	reserved = frappe.db.get_single_value(STOCK_SETTINGS, RESERVATION_FIELD)
@@ -256,12 +265,6 @@ def mapped_note(order: str):
 	for row in note.get("items"):
 		row.stock_qty = number(row.qty) * (number(row.conversion_factor) or 1)
 
-	return note
-
-
-def new_note(order: str, lines: dict[str, float]):
-	"""A new draft note of the order, not saved, holding only `lines` (all it maps when empty)."""
-	note = mapped_note(order)
 	if not lines:
 		return note
 
@@ -277,17 +280,21 @@ def new_note(order: str, lines: dict[str, float]):
 	return note
 
 
-def keep_rest(order: str, note, rest: dict[str, float]) -> None:
-	"""The rest of a part ship of a note that is no partner send: a new draft of the same lines, in the pack flow as
-	the note was. It holds no more than the rest, as a partner send's does (`partner_send.make_backorder`)."""
-	backorder = mapped_note(order)
-	backorder.set("items", cap(backorder.get("items"), rest))
-	if not backorder.get("items"):
-		return
+def keep_rest(order: str, note, rest: dict[str, float], lines: list) -> None:
+	"""The rest of a part ship of a note that is no partner send: a new pick sheet of each work the rest is on, made as
+	every work's note is (`actions.pick_sheet`). It holds no more than the rest, as a partner send's does
+	(`partner_send.make_backorder`)."""
+	points = {row.get(POINT_FIELD) or "" for row in lines if row.name in rest}
+	kept = []
+	for point in sorted(points):
+		backorder = pick_sheet(order, point, set(rest))
+		backorder.set("items", cap(backorder.get("items"), rest))
+		if backorder.get("items"):
+			backorder.insert()
+			kept.append(backorder.name)
 
-	backorder.set(SCAN_FLAG, note.get(SCAN_FLAG))
-	backorder.insert()
-	note.add_comment("Info", _("Shipped part: the rest is in {0}.").format(backorder.name))
+	if kept:
+		note.add_comment("Info", _("Shipped part: the rest is in {0}.").format(", ".join(kept)))
 
 
 def transporter_of(carrier: str | None) -> str | None:

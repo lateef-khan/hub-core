@@ -82,6 +82,7 @@ def order_lines(name: str) -> list:
 			LINE_STAGE_FIELD,
 			LINE_SHIPPED_ON_FIELD,
 		],
+		order_by="idx asc",
 	)
 
 

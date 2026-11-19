@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.shipping import actions
 from hub_erp.shipping import shipped as module
 from hub_erp.shipping.types.ship_refused import ShipRefused
 from hub_erp.shipping.types.shipment import Shipment
@@ -31,8 +32,9 @@ class Refused(Exception):
 	"""What ERPNext's own checks raise here."""
 
 
-def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by_supplier=0):
+def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by_supplier=0, point=""):
 	return Row(
+		fulfillment_point=point,
 		name=name,
 		item_code=item,
 		qty=qty,
@@ -47,6 +49,11 @@ def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by
 
 class Note(Row):
 	"""A Delivery Note as Frappe's Document has it."""
+
+	@property
+	def items(self):
+		"""The child table, as a Document's attribute."""
+		return self["items"]
 
 	def get(self, field, default=None):
 		return dict.get(self, field, default)
@@ -93,6 +100,8 @@ class Site:
 		self.transporters = {"United Parcel Service": "UPS Inc.", "Freight Co": "Freight Co"}
 		self.carrier_hook = {}
 		self.reservation = 1
+		# Each Fulfillment Point's type; a line with no point is shipped by us.
+		self.point_types = {}
 		self.saved = None
 		self.refuse_submit = None
 
@@ -222,7 +231,9 @@ class Site:
 	# What the module asks Frappe.
 
 	def get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, **_kwargs):
-		if doctype == "Delivery Note Item":
+		if doctype == "Sales Order Item":
+			rows = [Row(line, parent="SO-1", parenttype="Sales Order") for line in self.lines]
+		elif doctype == "Delivery Note Item":
 			rows = [
 				Row(item, parent=name, parenttype="Delivery Note")
 				for name, note in self.notes.items()
@@ -250,7 +261,7 @@ class Site:
 		assert doctype == "Delivery Note"
 		note = self.new_note(copy.deepcopy(self.notes[name]["items"]))
 		note.update(
-			{field: value for field, value in self.notes[name].items() if field not in ("items", "flags")}
+			{field: value for field, value in dict.items(self.notes[name]) if field not in ("items", "flags")}
 		)
 		return note
 
@@ -292,6 +303,14 @@ def site():
 		mock.patch.object(module, "order_lines", side_effect=lambda _name: site.lines),
 		mock.patch.object(module, "write_tracking", side_effect=site.write_tracking),
 		mock.patch.object(module, "hook_settings", side_effect=lambda _key: site.carrier_hook),
+		# A pick sheet's rest is made by the pack flow's own `actions.pick_sheet`, against the same site.
+		mock.patch.object(actions, "frappe", frappe),
+		mock.patch.object(actions, "flt", side_effect=lambda value=0: float(value or 0)),
+		mock.patch.object(actions, "is_stock_item", return_value=True),
+		mock.patch.object(
+			actions, "point_type", side_effect=lambda point: site.point_types.get(point, "Ship")
+		),
+		mock.patch.object(actions, "scans_parts", return_value=True),
 	):
 		frappe.get_all.side_effect = site.get_all
 		frappe.db.get_value.side_effect = site.get_value
@@ -365,6 +384,27 @@ def test_a_pick_sheet_ships_part_and_the_rest_stays_on_a_new_pick_sheet(site):
 		(1, [("SO-1-line-1", 4), ("SO-1-line-2", 1)])
 	]
 	assert site.comments == [(sheet, f"Shipped part: the rest is in {rest[0].name}.")]
+
+
+def test_a_pickup_points_pick_sheet_ships_part_and_the_rest_waits_for_hand_over(site):
+	site.point_types["Counter"] = "Pickup"
+	site.line("SO-1-line-1")["fulfillment_point"] = "Counter"
+	sheet = site.draft([("SO-1-line-1", 4)], ship_queue_hand_over=1)
+
+	module.ship(shipment(sales_order="SO-1", lines=[{"item_code": "BOLT", "qty": 1}]))
+
+	rest = [note for note in site.notes.values() if note.docstatus == 0]
+	assert [(note.ship_queue_hand_over, site.lines_of(note.name)) for note in rest] == [
+		(1, [("SO-1-line-1", 3)])
+	]
+	assert site.lines_of(sheet) == [("SO-1-line-1", 1)]
+
+
+def test_an_item_on_two_lines_ships_first_from_the_line_its_open_note_holds(site):
+	sheet = site.draft([("SO-1-line-4", 2)])
+
+	assert module.ship(shipment(sales_order="SO-1", lines=[{"item_code": "WASHER", "qty": 1}])) == sheet
+	assert site.lines_of(sheet) == [("SO-1-line-4", 1)]
 
 
 # No open note: a new one from the order.

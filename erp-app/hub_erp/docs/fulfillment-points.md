@@ -291,7 +291,8 @@ error leaves nothing written.
 3. **The note.** The draft Delivery Note that holds the lines: under the reference (the note of that name, or the
    rest of a part ship under it), else the order's one draft that holds them, a partner send or a pick sheet. With
    none, a new note: ERPNext's own `make_delivery_note`, reserved stock only when stock reservation is on (Stock
-   Settings), holding only the shipped lines and quantities.
+   Settings), holding only the shipped lines and quantities. An item the order has on several lines ships first from
+   the lines that note holds, then from the others, in the order's line order.
 4. **Tracking.** The number goes on through the Scan Tracking box's own write (`scan.write_tracking`), with its
    checks (not a part, at most 140 characters): Hub Core has one writer of a note's tracking number. The Transporter
    is set when the carrier text names one: the company's own mapping, the `hub_erp_carrier_transporters` hook
@@ -301,8 +302,9 @@ error leaves nothing written.
    note is submitted: ERPNext's stock posting and reservation use, the ship stage and a site's tracking email (a
    Notification on Submit) follow, as when the pack flow submits it. ERPNext's own checks still hold, such as the
    part scan check on a pick sheet. The rest stays on a draft note: a partner send's rest is made by the send's own
-   `make_backorder`, under the same reference, still Sent; a pick sheet's rest is a new draft note of the same lines,
-   with the part scan check if the sheet had it. Both use one part-ship rule (`shipping/part_ship.py`).
+   `make_backorder`, under the same reference, still Sent; a pick sheet's rest is a new pick sheet of the same work,
+   made as every work's note is (`actions.pick_sheet`): its reserved stock in bin order, the part scan check when the
+   point has it, and a Pickup point's sheet waits for Hand over. Both use one part-ship rule (`shipping/part_ship.py`).
 6. **ERPNext's Shipment.** One Shipment from the note, by ERPNext's own `make_shipment` (the note's Shipment button):
    Carrier, Carrier Service, AWB Number (the tracking number), Pickup Date, Shipment Amount, a Shipment Parcel of the
    weight, and the note's items as its Description of Content. It is saved as a draft that may lack an address:
