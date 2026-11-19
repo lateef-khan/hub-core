@@ -28,7 +28,8 @@ Frappe's own Provider, API Key and Base URL fields are hidden: the Address Servi
 
 `geolocation/registry.py` `ask_in_order` is the one place that picks a service, for suggestions and for geocoding. It
 asks the first row that does the job. When that service does not answer (HTTP 402 or 429, which mean no credit or too
-many calls; a refused key; a server error; a timeout; no network), it asks the next row with the same text.
+many calls; a refused key; a server error; a timeout; no network; an answer that is not JSON or not in the shape the
+service's docs give), it asks the next row with the same text.
 
 Each service has a circuit breaker ([pybreaker](https://github.com/danielfm/pybreaker), `geolocation/outages.py`), so a
 service that is down is passed over for 10 minutes and a person typing does not wait for it on every key:

@@ -2,6 +2,7 @@
 """HERE's Geocoding and Search API v7: https://docs.here.com/geocoding-and-search/docs/code-geocode-address"""
 
 from hub_erp.geolocation.service import AddressService
+from hub_erp.geolocation.types.here_answer import HereAnswer
 from hub_erp.geolocation.types.place import Place
 
 URL = "https://geocode.search.hereapi.com/v1/geocode"
@@ -17,27 +18,26 @@ class Here(AddressService):
 		if self.settings.lang:
 			params["lang"] = self.settings.lang
 
-		items = (self.get_json(URL, params) or {}).get("items") or []
+		items = self.get_json(URL, params, shape=HereAnswer).items
 		if not items:
 			return None
 
 		item = items[0]
-		address = item.get("address") or {}
-		street = " ".join(part for part in (address.get("houseNumber"), address.get("street")) if part)
-		position = item["position"]
+		address = item.address
+		street = " ".join(part for part in (address.houseNumber, address.street) if part)
 
 		# HERE names the country with 3 letters (countryCode), so the cleaner finds it by its name.
 		return Place(
 			service="",
-			id=item.get("id") or "",
-			label=item.get("title") or address.get("label") or "",
+			id=item.id,
+			label=item.title or address.label,
 			line1=street,
-			city=address.get("city") or "",
-			county=address.get("county") or "",
-			state=address.get("stateCode") or address.get("state") or "",
-			postcode=address.get("postalCode") or "",
-			country=address.get("countryName") or "",
+			city=address.city,
+			county=address.county,
+			state=address.stateCode or address.state,
+			postcode=address.postalCode,
+			country=address.countryName,
 			country_code="",
-			lat=float(position["lat"]),
-			lng=float(position["lng"]),
+			lat=item.position.lat,
+			lng=item.position.lng,
 		)
