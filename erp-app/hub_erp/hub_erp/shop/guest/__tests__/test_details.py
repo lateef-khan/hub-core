@@ -6,7 +6,9 @@ from unittest import mock
 import pytest
 
 from hub_erp.shop.guest import details as module
-from hub_erp.shop.guest.details import Details, InvalidDetails, Place
+from hub_erp.shop.guest.details import InvalidDetails
+from hub_erp.shop.guest.types.guest_details import GuestDetails
+from hub_erp.shop.guest.types.guest_place import GuestPlace
 
 SHIPPING = {
 	"line1": "12 Oak Street",
@@ -32,20 +34,24 @@ def form(**changes):
 
 @pytest.fixture(autouse=True)
 def plain_text():
-	with (
-		mock.patch.object(module, "_", side_effect=lambda text: text),
-		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
-	):
+	with mock.patch.object(module, "_", side_effect=lambda text: text):
 		yield
 
 
 def test_a_filled_form_becomes_details_with_the_email_lower_cased_and_trimmed():
-	assert module.parse_details(form()) == Details(
+	assert module.parse_details(form()) == GuestDetails(
 		email="ann.lee@example.com",
 		full_name="Ann Lee",
 		phone="512-555-0100",
 		company_name="",
-		shipping=Place("12 Oak Street", "Unit 4", "Austin", "TX", "78701", "United States"),
+		shipping=GuestPlace(
+			line1="12 Oak Street",
+			line2="Unit 4",
+			city="Austin",
+			state="TX",
+			pincode="78701",
+			country="United States",
+		),
 		billing=None,
 	)
 
@@ -76,7 +82,9 @@ def test_a_separate_billing_address_is_read_and_checked_the_same_way():
 
 	parsed = module.parse_details(form(billing_same=0, billing=billing))
 
-	assert parsed.billing == Place("PO Box 9", "Unit 4", "Austin", "TX", "78701", "United States")
+	assert parsed.billing == GuestPlace(
+		line1="PO Box 9", line2="Unit 4", city="Austin", state="TX", pincode="78701", country="United States"
+	)
 	with pytest.raises(InvalidDetails, match="The billing address needs"):
 		module.parse_details(form(billing_same=0, billing={**billing, "city": ""}))
 
@@ -85,8 +93,30 @@ def test_the_billing_address_is_ignored_while_billing_is_the_same():
 	assert module.parse_details(form(billing_same=1, billing={"line1": ""})).billing is None
 
 
-def test_a_field_is_cut_to_140_characters():
-	assert len(module.parse_details(form(full_name="x" * 500)).full_name) == 140
+def test_a_field_longer_than_140_characters_is_refused_and_not_cut():
+	with pytest.raises(InvalidDetails, match="Full Name can have up to 140 characters."):
+		module.parse_details(form(full_name="x" * 141))
+
+
+def test_an_address_field_longer_than_140_characters_names_the_field_and_the_address():
+	with pytest.raises(InvalidDetails, match="City in the shipping address can have up to 140 characters."):
+		module.parse_details(form(shipping={**SHIPPING, "city": "x" * 141}))
+
+
+@pytest.mark.parametrize(
+	"changes",
+	[
+		{"phone": 5551234},
+		{"shipping": {**SHIPPING, "line2": 4}},
+		{"fax": "512-555-0101"},
+		{"shipping": {**SHIPPING, "county": "Travis"}},
+	],
+)
+def test_a_value_that_is_not_text_or_a_field_the_form_does_not_have_is_refused(changes):
+	with pytest.raises(
+		InvalidDetails, match="Your details could not be read. Reload the page and try again."
+	):
+		module.parse_details(form(**changes))
 
 
 def test_something_that_is_not_a_form_is_refused():
