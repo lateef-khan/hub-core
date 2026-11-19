@@ -303,8 +303,9 @@ error leaves nothing written.
    Notification on Submit) follow, as when the pack flow submits it. ERPNext's own checks still hold, such as the
    part scan check on a pick sheet. The rest stays on a draft note: a partner send's rest is made by the send's own
    `make_backorder`, under the same reference, still Sent; a pick sheet's rest is a new pick sheet of the same work,
-   made as every work's note is (`actions.pick_sheet`): its reserved stock in bin order, the part scan check when the
-   point has it, and a Pickup point's sheet waits for Hand over. Both use one part-ship rule (`shipping/part_ship.py`).
+   made as every work's note is (`actions.pick_sheet`): exactly the rest, in bin order (a line's reserved stock, or
+   the plain line when it has no reservation), the part scan check when the point has it, and a Pickup point's sheet
+   waits for Hand over. Both use one part-ship rule (`shipping/part_ship.py`).
 6. **ERPNext's Shipment.** One Shipment from the note, by ERPNext's own `make_shipment` (the note's Shipment button):
    Carrier, Carrier Service, AWB Number (the tracking number), Pickup Date, Shipment Amount, a Shipment Parcel of the
    weight, and the note's items as its Description of Content. It is saved as a draft that may lack an address:

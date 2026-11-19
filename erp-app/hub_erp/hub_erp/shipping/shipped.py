@@ -282,13 +282,11 @@ def new_note(order: str, lines: dict[str, float]):
 
 def keep_rest(order: str, note, rest: dict[str, float], lines: list) -> None:
 	"""The rest of a part ship of a note that is no partner send: a new pick sheet of each work the rest is on, made as
-	every work's note is (`actions.pick_sheet`). It holds no more than the rest, as a partner send's does
-	(`partner_send.make_backorder`)."""
+	every work's note is (`actions.pick_sheet`), holding exactly the rest, reserved or not."""
 	points = {row.get(POINT_FIELD) or "" for row in lines if row.name in rest}
 	kept = []
 	for point in sorted(points):
-		backorder = pick_sheet(order, point, set(rest))
-		backorder.set("items", cap(backorder.get("items"), rest))
+		backorder = pick_sheet(order, point, rest=rest)
 		if backorder.get("items"):
 			backorder.insert()
 			kept.append(backorder.name)

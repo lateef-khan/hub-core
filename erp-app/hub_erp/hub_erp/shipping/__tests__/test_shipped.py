@@ -44,6 +44,7 @@ def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by
 		delivered_qty=0,
 		stock_reserved_qty=qty * conversion_factor if reserved is None else reserved,
 		delivered_by_supplier=delivered_by_supplier,
+		warehouse="Stores",
 	)
 
 
@@ -159,6 +160,7 @@ class Site:
 			stock_qty=stock_qty,
 			uom=line.uom,
 			conversion_factor=line.conversion_factor,
+			warehouse=line.warehouse,
 			against_sales_order="SO-1",
 			grand_total=0,
 		)
@@ -398,6 +400,29 @@ def test_a_pickup_points_pick_sheet_ships_part_and_the_rest_waits_for_hand_over(
 		(1, [("SO-1-line-1", 3)])
 	]
 	assert site.lines_of(sheet) == [("SO-1-line-1", 1)]
+
+
+def test_with_stock_reservation_off_a_hand_made_drafts_rest_stays_on_a_new_draft(site):
+	site.reservation = 0
+	site.line("SO-1-line-1")["stock_reserved_qty"] = 0
+	draft = site.draft([("SO-1-line-1", 4)])
+
+	module.ship(shipment(sales_order="SO-1", lines=[{"item_code": "BOLT", "qty": 1}]))
+
+	assert site.lines_of(draft) == [("SO-1-line-1", 1)]
+	rest = [note for note in site.notes.values() if note.docstatus == 0]
+	assert [site.lines_of(note.name) for note in rest] == [[("SO-1-line-1", 3)]]
+
+
+def test_a_pick_sheets_rest_lists_its_lines_in_bin_order(site):
+	site.line("SO-1-line-1")["warehouse"] = "Bin B"
+	site.line("SO-1-line-2")["warehouse"] = "Bin A"
+	site.draft([("SO-1-line-1", 4), ("SO-1-line-2", 2), ("SO-1-line-3", 3)])
+
+	module.ship(shipment(sales_order="SO-1", lines=[{"so_detail": "SO-1-line-3", "qty": 3}]))
+
+	rest = [note for note in site.notes.values() if note.docstatus == 0]
+	assert [site.lines_of(note.name) for note in rest] == [[("SO-1-line-2", 2), ("SO-1-line-1", 4)]]
 
 
 def test_an_item_on_two_lines_ships_first_from_the_line_its_open_note_holds(site):

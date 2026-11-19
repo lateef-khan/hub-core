@@ -44,6 +44,7 @@ from hub_erp.shipping.orders import (
 	is_stock_item,
 	refresh_works,
 )
+from hub_erp.shipping.part_ship import cap
 from hub_erp.shipping.scan import DELIVERY_NOTE, DELIVERY_NOTE_ITEM, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
 from hub_erp.shipping.stage import (
@@ -173,10 +174,15 @@ def make_pick_sheet(name: str, point: str = "") -> str:
 	return note.name
 
 
-def pick_sheet(name: str, point: str = "", lines: set[str] | None = None):
+def pick_sheet(
+	name: str, point: str = "", lines: set[str] | None = None, rest: dict[str, float] | None = None
+):
 	"""The draft Delivery Note of a work, not saved: the reserved stock of the order's lines on `point`, its lines in bin
 	order. Every work's note is made here: a pick sheet, and a Partner point's send (`partner_send.py`), which gives
-	`lines`, the order lines to carry, and has no scan check."""
+	`lines`, the order lines to carry, and has no scan check.
+
+	`rest` is what a part ship left on the work (`shipped.py`): the stock quantity of each order line. The note then
+	holds exactly that, a line's reserved stock when it has a reservation and the plain line when it has none."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	note = make_delivery_note(name, kwargs={"for_reserved_stock": 1})
@@ -189,13 +195,24 @@ def pick_sheet(name: str, point: str = "", lines: set[str] | None = None):
 	if lines is not None:
 		work &= lines
 
-	# ERPNext maps a stock line with no reservation at its full quantity; a work's note carries only reserved stock.
+	if rest is not None:
+		work &= set(rest)
+
+	# ERPNext maps a stock line with no reservation at its full quantity; a work's note carries only reserved stock,
+	# but a rest keeps what it held.
 	reserved = {row.name for row in rows if flt(row.stock_reserved_qty) > 0}
 	note.items = [
 		row
 		for row in note.items
-		if row.so_detail in work and (row.so_detail in reserved or not is_stock_item(row.item_code))
+		if row.so_detail in work
+		and (rest is not None or row.so_detail in reserved or not is_stock_item(row.item_code))
 	]
+	if rest is not None:
+		# A line mapped from a reservation keeps the order line's stock quantity until the note is saved.
+		for row in note.items:
+			row.stock_qty = flt(row.qty) * (flt(row.conversion_factor) or 1)
+
+		note.items = cap(note.items, rest)
 
 	# The picker walks the bins in order; a line with no bin (a service) has nothing to pick, so it goes last. The sort
 	# is stable, so the lines of one bin keep the order's own order.
