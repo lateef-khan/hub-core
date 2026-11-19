@@ -59,7 +59,7 @@ The Integration Request holds what a message needs:
 **Set up the alert (once, in Desk).** Go to Setup > Notification > New:
 
 1. Document Type: `Integration Request`. Send Alert On: `New`.
-2. Condition Type: `Python`. Condition: `doc.reference_doctype == "Geolocation Settings"`. (Without it the rule also fires for a partner send,
+2. Condition Type: `Python`. Condition: `doc.reference_doctype == "Geolocation Settings"`. (Without it the rule also fires for each call of a partner send,
    which is an Integration Request too.)
 3. Channel: `System Notification` (the bell), `Email`, or both. Under Recipients, add Receiver By Role `System Manager`, or
    the people you choose.
