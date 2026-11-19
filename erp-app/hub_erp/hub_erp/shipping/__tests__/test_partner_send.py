@@ -814,6 +814,21 @@ def test_a_person_may_discard_a_send_the_partner_refused_and_its_send_is_called_
 	assert (site.note(FIRST).status, site.call(FIRST).status) == ("Cancelled", "Cancelled")
 
 
+def test_a_discard_from_a_form_opened_while_the_send_was_queued_is_refused_once_the_partner_took_it(site):
+	# The form was opened while the send waited in the queue; the job sent it and the partner took it since.
+	site.send_answer = ConnectionError("partner is down")
+	module.send_order("SO-1", [])
+	site.send_answer = True
+	module.send_again(FIRST)
+	opened = site.load(FIRST)
+	run_jobs(site)
+
+	with pytest.raises(Thrown, match="Cancel at partner"):
+		opened.discard()
+
+	assert (site.note(FIRST).docstatus, site.call(FIRST).status) == (0, "Completed")
+
+
 def test_no_other_note_may_take_a_line_the_partner_has(site):
 	# ERPNext maps a second note from the order for the same line; the partner's note holds it.
 	module.send_order("SO-1", [])

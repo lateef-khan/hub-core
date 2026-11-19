@@ -737,11 +737,14 @@ def check_note_discard(doc, method=None) -> None:
 	if not doc.get(NOTE_POINT_FIELD):
 		return
 
-	if not doc.flags.get(DISCARD_FLAG) and doc.get(PARTNER_STATUS_FIELD) not in NEVER_TAKEN:
-		frappe.throw(
-			_("{0} is with the partner: use Cancel at partner first.").format(doc.name),
-			title=_("With the partner"),
-		)
+	if not doc.flags.get(DISCARD_FLAG):
+		lock_calls(doc)
+		stored = note_values(doc.name)
+		if stored.docstatus != 0 or stored.get(PARTNER_STATUS_FIELD) not in NEVER_TAKEN:
+			frappe.throw(
+				_("{0} is with the partner: use Cancel at partner first.").format(doc.name),
+				title=_("With the partner"),
+			)
 
 	call_off_sends(doc.name)
 	set_status(doc.name, None)
