@@ -1,5 +1,5 @@
 # License: MIT
-"""The shipped step: the way back in (docs/fulfillment-points.md, "Shipped: the way back in").
+"""The shipped step: the way back in (docs/erp-app/fulfillment-points.md, "Shipped: the way back in").
 
 A partner, a label program or a file says "these lines of this order shipped". The caller maps its message onto one
 `Shipment` shape (`types/shipment.py`) and calls `ship`, which does the ERPNext work once for every caller, as the

@@ -1,5 +1,5 @@
 # License: MIT
-"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/search.md).
+"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/erp-app/search.md).
 
 `find` asks each part of the rule in turn, and each part is one condition on the DocType's own table:
 

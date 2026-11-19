@@ -32,8 +32,8 @@ services:
   # the site name the socket joined, for any site on the bench, and not through the visitor's public
   # address (hub-nginx-entrypoint.sh has the why). Last, it points Frappe's PDF maker (chromium_path) at
   # the image's own Chromium, unless the file already has a chromium_path. Without it Frappe downloads a
-  # Chromium that cannot start in this image, and a Chrome PDF comes out with no pages (hub_erp's
-  # docs/install.md, "PDFs and Chromium"). It runs on every `up`, so every company gets all of it on its
+  # Chromium that cannot start in this image, and a Chrome PDF comes out with no pages (Hub Core's
+  # docs/erp-app/install.md, "PDFs and Chromium"). It runs on every `up`, so every company gets all of it on its
   # next update.
   configurator:
     <<: *erpnext

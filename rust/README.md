@@ -39,20 +39,8 @@ whole program shares is `OPENWEBUI_HUB_<NAME>`. A blank value counts as not set.
 
 ## Pages
 
-Each page holds one topic. Open only the one you need.
-
-| Page | What it holds |
-|---|---|
-| [program](docs/program.md) | The ports and routes, the `hub` account, the jobs, what happens when something fails, and the shared `OPENWEBUI_HUB_*` settings |
-| [inboxes](docs/inboxes.md) | The company's inbox file: the channels, who answers each inbox, and how the features find them |
-| [chat](docs/chat.md) | Chat settings and the chat hand-off |
-| [phone](docs/phone.md) | Phone settings, the warm-up, the handoff note door, and the clock tool |
-| [kb](docs/kb.md) | Knowledge search settings and `kb.yaml` |
-| [calls](docs/calls.md) | The call log and GoTo settings |
-| [desk](docs/desk.md) | Staff sign-in to Chatwoot settings |
-| [setup](docs/setup.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
-| [telemetry](docs/telemetry.md) | Logs, traces and metrics settings |
-| [upgrading](docs/upgrading.md) | Upgrading from the five programs |
+Each feature's settings and how it works are in Hub Core's top-level `docs/` folder. Start at
+[docs/rust/index.md](../docs/rust/index.md) and open only the page you need.
 
 ## Build and test
 

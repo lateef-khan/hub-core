@@ -1,5 +1,5 @@
 # License: MIT
-"""What no AI agent user can ever do, whatever its role grants (docs/ai-agent-users.md).
+"""What no AI agent user can ever do, whatever its role grants (docs/erp-app/ai-agent-users.md).
 
 An agent reads text from strangers, and the text can tell the model to call any tool it has. So an agent user, and
 only an agent user (`identity.py`), is held to these rules:

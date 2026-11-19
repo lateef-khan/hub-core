@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ShipmentLine(BaseModel):
-	"""One line of a Shipment: how much of one Sales Order line shipped (docs/fulfillment-points.md, "Shipped: the way
+	"""One line of a Shipment: how much of one Sales Order line shipped (docs/erp-app/fulfillment-points.md, "Shipped: the way
 	back in"). A caller with no order line names the item."""
 
 	model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)

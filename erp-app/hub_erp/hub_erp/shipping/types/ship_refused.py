@@ -3,7 +3,7 @@
 
 class ShipRefused(Exception):
 	"""Raised by the shipped step (`shipped.py`) when it will not record a Shipment; nothing was written. Its `code`
-	says why (the codes below, docs/fulfillment-points.md), so a caller can answer its partner or put a Comment on the
+	says why (the codes below, docs/erp-app/fulfillment-points.md), so a caller can answer its partner or put a Comment on the
 	order; its message says it for a person."""
 
 	NOT_FOUND = "not_found"

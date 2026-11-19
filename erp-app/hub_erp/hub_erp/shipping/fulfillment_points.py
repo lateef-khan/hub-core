@@ -1,5 +1,5 @@
 # License: MIT
-"""Which fulfillment point each line of a Sales Order goes to (docs/fulfillment-points.md).
+"""Which fulfillment point each line of a Sales Order goes to (docs/erp-app/fulfillment-points.md).
 
 A fulfillment point is one kind of outbound work: Ship (we pick, pack and send), Pickup (we pick and pack, the buyer
 collects) or Partner (a partner does the work with our stock and tells us when it ships). Each point has its own queue. The point is set per line, as SAP sets a

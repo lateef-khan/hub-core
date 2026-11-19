@@ -1,5 +1,5 @@
 # License: MIT
-"""The checks on the company's one main color, the Desk theme's `--hub-brand` (docs/brand.md, "Theme").
+"""The checks on the company's one main color, the Desk theme's `--hub-brand` (docs/erp-app/brand.md, "Theme").
 
 The theme puts white text on the color (the primary button), so a color white text cannot be read on is refused:
 WCAG AA asks 4.5:1 for text. A color whose hue is close to a status color (green paid, amber waiting, red problem)

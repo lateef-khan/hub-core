@@ -57,7 +57,7 @@ TRACKING_FIELDS = {DELIVERY_NOTE: "lr_no", PICK_LIST: "ship_queue_tracking_no"}
 TRACKING_LENGTH = 140
 # The carrier, as a Link to a Supplier. A Pick List's is Hub Core's field; `finish.py` puts it on the note.
 TRANSPORTER_FIELDS = {DELIVERY_NOTE: "transporter", PICK_LIST: "ship_queue_transporter"}
-# The code a site prints on its pick sheet, as a barcode, for an order that goes with no carrier (docs/ship-queue.md).
+# The code a site prints on its pick sheet, as a barcode, for an order that goes with no carrier (docs/erp-app/ship-queue.md).
 NO_TRACKING_CODE = "NO-TRACKING"
 
 # The open pick sheets: the drafts each plug has in the pack flow (the plugs' `in_flow` in `public/js/`).

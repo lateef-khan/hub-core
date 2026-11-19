@@ -224,7 +224,7 @@ name in `purchase_order`.
 - **A visit that leaves the contractor.** When the visit is saved as Cancelled, or its Contractor is changed or cleared, the order of each contractor that lost it is cancelled if no Purchase Invoice is on it; otherwise it stays
   and the visit's timeline says so. An order ERPNext will not cancel (Closed, On Hold, a payment linked to it) also stays, and the timeline gives ERPNext's reason; the visit's save never fails because of the order. A visit given to a contractor on its form (`record_booking`) has no order, since nothing was agreed through an offer. A second visit is a new visit, a new offer and a new order, which the office books after reviewing the first.
 
-**Result review** (`review.py`, `review_notification.py`; the word is in the [glossary](../../../../GLOSSARY.md)). A contractor's Finish does not complete the job. It leaves the Task in ERPNext's own
+**Result review** (`review.py`, `review_notification.py`; the word is in the [glossary](../../../GLOSSARY.md)). A contractor's Finish does not complete the job. It leaves the Task in ERPNext's own
 status **Pending Review**, with the finish day as Completed On and a **Review Date** three days later (`finish_rules.REVIEW_DAYS`). A staff technician has no review: `phone_visit.complete_visit` still completes the visit.
 The claim moves nothing while the job waits. ERPNext's daily job turns a Pending Review Task Overdue once its Review Date has passed and its planned end is behind it; such a Task, which still has a Review Date, is
 reviewed the same way (`visits.waiting`). While a job waits, Field Service shows it as "Waiting for review", locked, with the result the contractor sent.

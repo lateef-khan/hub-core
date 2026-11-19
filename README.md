@@ -6,7 +6,7 @@ sign-in), and the server tooling. It is a set of private packages and images, no
 Implementation signs its Persons in, decides their access and keeps its own data. Hub Core owns no
 database.
 
-Terms are in [GLOSSARY.md](GLOSSARY.md).
+Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index.md](docs/index.md).
 
 ## Packages
 

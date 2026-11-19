@@ -1,5 +1,5 @@
 # License: MIT
-"""The names of an AI agent's own ERPNext identity (docs/ai-agent-users.md).
+"""The names of an AI agent's own ERPNext identity (docs/erp-app/ai-agent-users.md).
 
 Each agent of the company's `agents.yaml` that signs in to ERPNext gets its own user and role, named after its id
 there: the agent `mail-drafter` is the user `hub-ai-mail-drafter@erp.invalid` with the one role

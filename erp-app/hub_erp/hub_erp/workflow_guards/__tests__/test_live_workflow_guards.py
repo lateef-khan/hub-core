@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the Workflow guards on a real ERPNext site, with the example setup of `docs/workflow-guards.md`: a Workflow on
+"""Checks of the Workflow guards on a real ERPNext site, with the example setup of `docs/erp-app/workflow-guards.md`: a Workflow on
 Sales Order that sends an order with a line Given Under Warranty to the Warranty Approver Role before it may be
 submitted. The condition reads the order's own lines; no field is added to Sales Order.
 

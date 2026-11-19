@@ -1,5 +1,5 @@
 # License: MIT
-"""A point's warehouse on the draft Sales Order (docs/fulfillment-points.md).
+"""A point's warehouse on the draft Sales Order (docs/erp-app/fulfillment-points.md).
 
 A Fulfillment Point may name a Warehouse, the place its stock is picked from. On each save of a draft Sales Order
 (`validate`, after the lines have their points, `fulfillment_points.py`), each stock line takes the warehouse of its

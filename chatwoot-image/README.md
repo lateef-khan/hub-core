@@ -123,21 +123,21 @@ visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's
 ## What the company sets up in its Chatwoot
 
 The company lists its inboxes in one file, `chatwoot/inboxes.tsv`: each inbox's name, its channel, who
-answers it, and for a Website inbox the site's address ([inboxes](../rust/docs/inboxes.md)). Hub Core's
+answers it, and for a Website inbox the site's address ([inboxes](../docs/rust/inboxes.md)). Hub Core's
 starter file lists none, and a file that lists none gets none. Each Hub feature finds its inboxes in
 Chatwoot by the names in that file, so no inbox id goes into any setting. A Hub feature needs something
 in Chatwoot only when that feature is on. Each feature's settings are on its own page in
-[rust/docs/](../rust/README.md#pages).
+[docs/rust/](../docs/rust/index.md).
 
-- **The chats** ([`chat`](../rust/docs/chat.md)) answer each inbox the file says `chat <model>` for,
+- **The chats** ([`chat`](../docs/rust/chat.md)) answer each inbox the file says `chat <model>` for,
   with that Open WebUI model, whatever the inbox's channel. An agent bot in the inbox posts to the
   program's `POST /chat/chatwoot` route on the private port. With a bot in the inbox, Chatwoot starts
   each new conversation `pending`. The chats answer only a `pending` conversation, so a conversation a
   person took over is left to them.
-- **Phone** ([`phone`](../rust/docs/phone.md)) writes each call into the inbox the file says `phone`
+- **Phone** ([`phone`](../docs/rust/phone.md)) writes each call into the inbox the file says `phone`
   for. It finds or makes the caller's contact and conversation there.
-- **Call log** ([`calls`](../rust/docs/calls.md)) copies ended calls into the same inbox.
-- **Staff sign-in** ([`desk`](../rust/docs/desk.md)) puts each person it links into every inbox the
+- **Call log** ([`calls`](../docs/rust/calls.md)) copies ended calls into the same inbox.
+- **Staff sign-in** ([`desk`](../docs/rust/desk.md)) puts each person it links into every inbox the
   file lists.
 
 The kind and number of inboxes and who is in each inbox are the company's choice. Chatwoot shows a

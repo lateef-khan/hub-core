@@ -11,7 +11,7 @@ RESET_SECONDS: a person typing does not wait for it on every key, and a job does
 When a breaker opens, Hub Core writes one Frappe Integration Request (`record_outage`): the service, why it failed
 (`FailureKind`), the service now in use and the service's own answer. Hub Core sends no alert itself. A Notification
 that an admin makes in the Notification list fires on that new Integration Request and tells whom they choose, by the
-channel they choose (docs/maps.md says how to set it up). It is written by a job queued at once, not after the commit,
+channel they choose (docs/erp-app/maps.md says how to set it up). It is written by a job queued at once, not after the commit,
 so the rollback of a failed job or request does not drop it, and the outage is logged at the ERROR level, which
 production keeps. It is one Integration Request per outage, not one per call: the next comes only after the service has
 answered once more, or a day later if it never does.

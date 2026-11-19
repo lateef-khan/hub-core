@@ -1,5 +1,5 @@
 # License: MIT
-"""The "AI agents" step of site setup: each AI agent's own ERPNext user, role and key (docs/ai-agent-users.md).
+"""The "AI agents" step of site setup: each AI agent's own ERPNext user, role and key (docs/erp-app/ai-agent-users.md).
 
 The setup script passes the agents of the company's `agents.yaml` that sign in to ERPNext (`AI_AGENTS`, one
 `<agent> <variable>` line each) and, under each variable, the `token <key>:<secret>` line secrets/<env>.env holds

@@ -253,7 +253,7 @@ def test_a_packed_sheet_is_ready_for_pickup_only_on_a_pickup_point(fulfillment_t
 	assert stage_for_type(PICKING, fulfillment_type, packed=True) != READY_FOR_PICKUP
 
 
-# An order with lines on two points shows the stage of its least advanced work (docs/fulfillment-points.md).
+# An order with lines on two points shows the stage of its least advanced work (docs/erp-app/fulfillment-points.md).
 @pytest.mark.parametrize(
 	("works", "stage"),
 	[

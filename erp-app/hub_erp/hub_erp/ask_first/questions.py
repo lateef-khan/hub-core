@@ -1,5 +1,5 @@
 # License: MIT
-"""The questions a person answers before a Hub Core action runs (docs/company-hooks.md, "Ask first").
+"""The questions a person answers before a Hub Core action runs (docs/erp-app/company-hooks.md, "Ask first").
 
 A company app sets `hub_erp_ask_first` in its hooks.py: each action's name, and the Frappe dialog fields to ask. Frappe
 gathers a dict key field by field, so each action holds the fields of every app together, in install order. The Desk's boot

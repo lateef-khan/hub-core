@@ -108,7 +108,7 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 	The user's Item permissions (User Permissions and the like) apply.
 
 	The text is found anywhere in the code or the name through the Item rule's index (ERPNext's Item Search Index,
-	docs/search.md), and the Items it gives are read again with the text; when the index cannot answer, the Item table is
+	docs/erp-app/search.md), and the Items it gives are read again with the text; when the index cannot answer, the Item table is
 	read for the text. A text shorter than three characters finds no Item."""
 	frappe.has_permission("Item", "read", throw=True)
 	params, conditions = {}, []
