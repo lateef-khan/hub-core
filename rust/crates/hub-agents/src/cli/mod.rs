@@ -1,4 +1,4 @@
-//! The command line: `serve`, `setup` and `health`.
+//! The command line: `serve`, `setup`, `agent-keys` and `health`.
 
 mod command;
 
@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use hub_host::{HostContext, Shutdown};
 use hub_settings::telemetry::Telemetry;
-use setup::SetupCommand;
+use setup::{AgentKeysCommand, SetupCommand};
 use tokio::net::TcpListener;
 
 use crate::health_command::HealthCommand;
@@ -29,6 +29,7 @@ impl Cli {
         match self.command {
             Command::Serve => serve().await,
             Command::Setup => SetupCommand::run().await,
+            Command::AgentKeys { name } => AgentKeysCommand::run(&name),
             Command::Health => HealthCommand::run().await,
         }
     }

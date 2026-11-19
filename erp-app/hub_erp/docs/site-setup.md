@@ -25,6 +25,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 8 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see [External apps](external-apps.md#external-apps)). Without it: the record holds no app |
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |
 | 9a | `ai_reader/` | The AI reader user and its role (see [AI reader user](ai-reader-user.md#ai-reader-user)) |
+| 9b | `ai_agents/` | With `AI_AGENTS` from the setup script: each AI agent's role, user and key, made when missing; the first rights of `hub_erp_agent_rights`, once; the user of an agent no longer listed turned off. A role or user that is there keeps its rights, roles and Enabled box. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
 | 10 | `access/module_access.py` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
 | 11 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
 | 12 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
@@ -39,5 +40,6 @@ A site that finished the wizard before it got this app needs no special case: `i
 Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
 API user got a new key (the setup script writes it to the Hub's `OPENWEBUI_DESK_ERP_API_KEY` and
 `OPENWEBUI_DESK_ERP_API_SECRET`), and `AI_READER_PAIR <key> <secret>`, printed when the AI reader user got a new key
-(the setup script writes it to `ERPNEXT_AI_READER_AUTH`). On any failure the run undoes its unsaved changes, prints the error and exits
+(the setup script writes it to `ERPNEXT_AI_READER_AUTH`), and `AI_AGENT_PAIR <agent> <key> <secret>`, printed for each AI agent whose
+user got a new key (the setup script writes it to that agent's `ERPNEXT_AGENT_AUTH_<AGENT>`). On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.

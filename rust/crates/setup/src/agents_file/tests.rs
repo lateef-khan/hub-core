@@ -346,3 +346,97 @@ fn two_fallback_models_that_differ_only_in_case_or_punctuation_are_refused() {
         "the agent phone lists the fallback model openai:gpt-5 twice (names that differ only in case or punctuation are the same)"
     );
 }
+
+// The ERP server sends each agent its own key; the docs server sends one shared key.
+const WITH_AGENT_KEYS: &str = "
+base_model: gpt-6-luna
+servers:
+  erp:
+    url: http://erpnext:8080/api/v2/mcp
+    agent_headers: { Authorization: ERPNEXT_AGENT_AUTH }
+  docs:
+    url: https://docs.example.test/mcp
+    headers: { Authorization: DOCS_TOKEN }
+agents:
+  guest:
+    model: guest
+    name: Guest
+    prompt: prompts/guest.md
+    groups: [AI-Guest]
+    tools:
+      erp: [get_document]
+  mail-drafter:
+    model: mail-drafter
+    name: Mail drafter
+    prompt: prompts/mail-drafter.md
+    groups: [AI-Staff]
+    tools:
+      erp: [list_documents, get_document]
+      docs: [search]
+  staff:
+    model: staff
+    name: Staff
+    prompt: prompts/staff.md
+    groups: [AI-Staff]
+    tools:
+      docs: [search]
+";
+
+#[test]
+fn each_agent_that_uses_a_server_with_agent_headers_has_its_own_key_name() {
+    let file = AgentsFile::parse(WITH_AGENT_KEYS).unwrap();
+
+    assert_eq!(
+        file.agent_keys("ERPNEXT_AGENT_AUTH")
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [
+            ("guest", "ERPNEXT_AGENT_AUTH_GUEST".to_owned()),
+            ("mail-drafter", "ERPNEXT_AGENT_AUTH_MAIL_DRAFTER".to_owned()),
+        ]
+    );
+    assert_eq!(
+        file.agent_secret_names().into_iter().collect::<Vec<_>>(),
+        [
+            "ERPNEXT_AGENT_AUTH_GUEST",
+            "ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"
+        ]
+    );
+    assert_eq!(
+        file.secret_names().into_iter().collect::<Vec<_>>(),
+        ["DOCS_TOKEN"]
+    );
+    assert!(file.agent_keys("DOCS_TOKEN").is_empty());
+    file.check().unwrap();
+}
+
+#[test]
+fn two_agents_whose_ids_give_the_same_key_name_are_refused() {
+    let text = WITH_AGENT_KEYS
+        .replace("  staff:\n", "  mail_drafter:\n")
+        .replace(
+            "    tools:\n      docs: [search]\n",
+            "    tools:\n      erp: [get_document]\n",
+        );
+    let file = AgentsFile::parse(&text).unwrap();
+
+    let error = file.check().unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agents mail-drafter and mail_drafter both get the key ERPNEXT_AGENT_AUTH_MAIL_DRAFTER: rename one"
+    );
+}
+
+#[test]
+fn an_agent_with_its_own_key_needs_an_id_of_lower_case_letters_digits_dash_and_underscore() {
+    let text = WITH_AGENT_KEYS.replace("  guest:\n", "  Guest Desk:\n");
+    let file = AgentsFile::parse(&text).unwrap();
+
+    let error = file.check().unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agent Guest Desk gets its own key from a server's agent_headers, so its id may hold only lower-case letters, digits, - and _"
+    );
+}

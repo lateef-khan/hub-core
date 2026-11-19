@@ -55,9 +55,13 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
         let value = std::env::var(name).map_err(|_| format!("{name} is not set"))?;
         secrets.insert(name.to_owned(), SecretString::from(value));
     }
-    // The passwords the last run made, so this run does not set new ones.
-    for account in &file.service_accounts {
-        let name = crate::apply::password_name(account);
+    // The passwords the last run made, so this run does not set new ones. An agent's own header
+    // value that is not set fails only that agent's connection.
+    let passwords = file
+        .service_accounts
+        .iter()
+        .map(|account| crate::apply::password_name(account));
+    for name in passwords.chain(file.agent_secret_names()) {
         if let Some(value) = std::env::var(&name)
             .ok()
             .filter(|value| !value.trim().is_empty())

@@ -69,6 +69,21 @@ setup env="dev":
     fi
     exit "$status"
 
+# The agents of agents.yaml that sign in to a server as themselves: one "<agent> <variable>" line for each
+# agent that uses a server whose agent_headers names NAME (the hub program's `agent-keys`). It reads
+# agents.yaml only, so it needs no Open WebUI and no administrator key. `just erpnext setup` calls it
+# with ERPNEXT_AGENT_AUTH to make each agent's ERPNext user.
+# List the agents that send their own key for NAME.
+agent-keys env="dev" name="ERPNEXT_AGENT_AUTH":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        compose='{{prod}}'
+    else
+        compose='{{dev}}'
+    fi
+    bash -c "$compose --profile setup run --rm --no-deps -T setup agent-keys {{name}}"
+
 # Prove Open WebUI and each feature of the hub program answer, the model list is there, and the
 # phone webhook refuses an unsigned POST. The administrator's API key goes to check.sh in its environment, never on a
 # command line, where anyone on the host could read it.

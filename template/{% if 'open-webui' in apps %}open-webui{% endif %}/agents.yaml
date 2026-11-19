@@ -41,10 +41,17 @@
 base_model: REPLACE-WITH-THE-PROVIDER-MODEL-ID
 
 # The MCP servers the agents may call. The value of a header is the NAME of a key in
-# secrets/<env>.env, not the secret itself.
+# secrets/<env>.env, not the secret itself. An `agent_headers` header sends each agent its own key,
+# <NAME>_<AGENT> (the agent id in upper case, - as _): ERPNext's own MCP endpoint takes one this way, so
+# each agent that lists `erp` reads ERPNext as its own user, with only the rights an admin gives its role
+# there (`just erpnext setup` makes the user and writes ERPNEXT_AGENT_AUTH_<AGENT>; run it before
+# `just open-webui setup`). Give an agent only the ERPNext tools its prompt uses.
 servers:
   kb:
     url: http://hub-agents:8801/kb/mcp
+#  erp:
+#    url: http://erpnext:8080/api/v2/mcp
+#    agent_headers: { Authorization: ERPNEXT_AGENT_AUTH }
 #  other:
 #    url: https://mcp.example.test/mcp
 #    headers: { X-Api-Key: OTHER_API_KEY }

@@ -75,6 +75,79 @@ async fn a_connection_for_each_agent_and_server_carries_that_agents_tools() {
     );
 }
 
+/// `AGENTS` with an ERP server on which each agent signs in with its own key.
+fn agents_with_erp() -> String {
+    support::AGENTS
+        .replace(
+            "  kb:\n    url: http://kb:8791/mcp\n",
+            "  kb:\n    url: http://kb:8791/mcp\n  erp:\n    url: http://erpnext:8080/api/v2/mcp\n    agent_headers: { Authorization: ERPNEXT_AGENT_AUTH }\n",
+        )
+        .replace("      kb: [search]\n", "      kb: [search]\n      erp: [get_document]\n")
+}
+
+async fn world_with_erp_keys() -> World {
+    let mut world = World::with_agents(&agents_with_erp()).await;
+    for (name, value) in [
+        ("ERPNEXT_AGENT_AUTH_GUEST", "token guest-key:guest-secret"),
+        ("ERPNEXT_AGENT_AUTH_PHONE", "token phone-key:phone-secret"),
+        ("ERPNEXT_AGENT_AUTH_STAFF", "token staff-key:staff-secret"),
+    ] {
+        world.set_secret(name, value);
+    }
+    world
+}
+
+fn erp_connection(world: &World, agent: &str) -> Value {
+    world
+        .fake
+        .connections()
+        .into_iter()
+        .find(|c| c["info"]["id"] == format!("erp-{agent}"))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn each_agents_connection_to_a_server_with_agent_headers_sends_that_agents_own_key() {
+    let world = world_with_erp_keys().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        erp_connection(&world, "guest")["headers"]["Authorization"],
+        "token guest-key:guest-secret"
+    );
+    assert_eq!(
+        erp_connection(&world, "staff")["headers"]["Authorization"],
+        "token staff-key:staff-secret"
+    );
+    assert_eq!(
+        erp_connection(&world, "staff")["url"],
+        "http://erpnext:8080/api/v2/mcp"
+    );
+}
+
+#[tokio::test]
+async fn an_agent_whose_own_key_is_not_set_keeps_its_saved_connection_and_the_others_are_applied() {
+    let mut world = world_with_erp_keys().await;
+    world.run().await;
+    let staff_before = erp_connection(&world, "staff");
+    world.forget_secret("ERPNEXT_AGENT_AUTH_STAFF");
+    world.set_secret("ERPNEXT_AGENT_AUTH_GUEST", "token new-key:new-secret");
+
+    let report = world.run().await;
+
+    assert_eq!(
+        report.failures,
+        ["erp-staff: ERPNEXT_AGENT_AUTH_STAFF is not set"]
+    );
+    assert_eq!(erp_connection(&world, "staff"), staff_before);
+    assert_eq!(
+        erp_connection(&world, "guest")["headers"]["Authorization"],
+        "token new-key:new-secret"
+    );
+}
+
 #[tokio::test]
 async fn the_base_model_is_hidden_and_granted_to_every_agent_group() {
     let world = World::new().await;

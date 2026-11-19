@@ -4,6 +4,7 @@ mod agent;
 mod agents_file_error;
 mod effort;
 mod server;
+mod utils;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ pub use agent::Agent;
 pub use agents_file_error::AgentsFileError;
 pub use effort::Effort;
 pub use server::Server;
+pub use utils::agent_key_name;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,6 +104,30 @@ impl AgentsFile {
                 });
             }
         }
+        self.check_agent_keys()
+    }
+
+    /// An agent that gets its own key needs an id that makes a variable name, and no two agents
+    /// may make the same one, else they would share a key.
+    fn check_agent_keys(&self) -> Result<(), AgentsFileError> {
+        let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+        for (agent, names) in self.agent_header_names() {
+            if !is_skill_name(agent) {
+                return Err(AgentsFileError::BadAgentId {
+                    agent: agent.to_owned(),
+                });
+            }
+            for name in names {
+                let key = agent_key_name(name, agent);
+                if let Some(first) = seen.insert(key.clone(), agent) {
+                    return Err(AgentsFileError::SameAgentKey {
+                        first: first.to_owned(),
+                        second: agent.to_owned(),
+                        key,
+                    });
+                }
+            }
+        }
         Ok(())
     }
 
@@ -183,6 +209,38 @@ impl AgentsFile {
             .values()
             .flat_map(|server| server.headers.values().map(String::as_str))
             .collect()
+    }
+
+    /// The variables of the agents' own header values, for every server with `agent_headers` and
+    /// every agent that uses it. Unlike `secret_names`, one that is not set fails only that
+    /// agent's connection.
+    pub fn agent_secret_names(&self) -> BTreeSet<String> {
+        self.agent_header_names()
+            .flat_map(|(agent, names)| names.map(move |name| agent_key_name(name, agent)))
+            .collect()
+    }
+
+    /// Each agent that uses a server whose `agent_headers` names `name`, with the variable of
+    /// its own value.
+    pub fn agent_keys(&self, name: &str) -> BTreeMap<&str, String> {
+        self.agent_header_names()
+            .filter(|(_, names)| names.clone().any(|own| own == name))
+            .map(|(agent, _)| (agent, agent_key_name(name, agent)))
+            .collect()
+    }
+
+    /// Each agent that uses a server with `agent_headers`, with the names those headers give.
+    fn agent_header_names(
+        &self,
+    ) -> impl Iterator<Item = (&str, impl Iterator<Item = &str> + Clone)> {
+        self.agents.iter().filter_map(|(agent, spec)| {
+            let names = spec
+                .tools
+                .keys()
+                .filter_map(|server| self.servers.get(server))
+                .flat_map(|server| server.agent_headers.values().map(String::as_str));
+            (names.clone().next().is_some()).then_some((agent.as_str(), names))
+        })
     }
 
     /// The ids of the Python tools any agent names.

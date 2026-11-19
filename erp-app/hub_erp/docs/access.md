@@ -67,6 +67,7 @@ the row keeps what it got.
 | What | Where a company changes it |
 | --- | --- |
 | Hub Core's own roles: Hub Agent, Hub User Manager, Hub AI Reader | Not a choice: they are Hub Core's service users ([Agent access](agent-access.md), [AI reader user](ai-reader-user.md)). A company may add rights to them on other DocTypes in its own app |
+| Each AI agent's role, `Hub AI <agent>` | Made when missing for each agent of `agents.yaml` that signs in to ERPNext. Its rights are an admin's, live, in Role Permissions Manager; the company app may name its first rights once (`hub_erp_agent_rights`). Setup never resets them ([AI agent users](ai-agent-users.md)) |
 | Supplier (a contractor user) and Customer (the guest shopper) | Not a choice: ERPNext's and Webshop's roles for these users |
 | System Manager and All in module access | Frappe's own rules. The company's map is `hub_erp_module_access` ([Module access](module-access.md)) |
 | The sign-in roles and each external app's roles | The hooks `hub_erp_roles` and `hub_erp_external_apps` ([Company hooks](company-hooks.md)) |

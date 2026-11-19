@@ -192,6 +192,12 @@ impl World {
             .insert(name.to_owned(), SecretString::from(password));
     }
 
+    /// The environment holds `value` for `name` from now on, as when the secrets file has it.
+    pub fn set_secret(&mut self, name: &str, value: &str) {
+        self.secrets
+            .insert(name.to_owned(), SecretString::from(value));
+    }
+
     /// The environment no longer holds `name`, as when the company forgets to set it.
     pub fn forget_secret(&mut self, name: &str) {
         self.secrets.remove(name);

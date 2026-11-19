@@ -6,7 +6,9 @@
 #     CHATWOOT_BOT_TOKEN, and so on), which are the same in both files;
 #   - the programs' settings that have no default, under the names the programs read
 #     (OPENWEBUI_HUB_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
-#   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
+#   - every other key that the company's agents.yaml names, for the headers of its MCP servers, and
+#     each agent's own key of a name agents.yaml gives in agent_headers (ERPNEXT_AGENT_AUTH gives
+#     ERPNEXT_AGENT_AUTH_GUEST, ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, and so on);
 #   - SETUP_TERMINAL_KEY, the Hub terminal's key for setup, only when OPENWEBUI_TERMINAL_ENABLED is
 #     true;
 #   - SETUP_LOGO, the brand logo's path inside the setup container, when the brand has a logo file.
@@ -84,11 +86,24 @@ if ! grep -q '^OTEL_ENDPOINT=' "$out"; then
     echo 'OTEL_ENDPOINT=' >> "$out"
 fi
 
-# A key that agents.yaml names as the value of a header, such as a tunnel access key.
+# Whether the key $1 is <NAME>_<AGENT> for a NAME of the list $2.
+own_key() {
+    local name
+    while IFS= read -r name; do
+        if [ -n "$name" ] && [[ "$1" == "${name}_"* ]]; then
+            return 0
+        fi
+    done <<<"$2"
+    return 1
+}
+
+# A key that agents.yaml names as the value of a header, such as a tunnel access key, or an agent's
+# own key: a name agents.yaml gives (in agent_headers) with _<AGENT> after it.
 if [ -f "$agents" ]; then
+    names="$(grep -oE '\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b' "$agents" | sort -u || true)"
     { grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' "$file" || true; } | while IFS= read -r line; do
         key="${line%%=*}"
-        if grep -qw -- "$key" "$agents" && ! grep -q "^$key=" "$out"; then
+        if { grep -qw -- "$key" "$agents" || own_key "$key" "$names"; } && ! grep -q "^$key=" "$out"; then
             printf '%s\n' "$line" >> "$out"
         fi
     done
