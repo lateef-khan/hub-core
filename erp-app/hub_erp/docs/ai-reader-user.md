@@ -7,8 +7,8 @@ changes nothing that is right already.
 ## What it is for
 
 - The AI tools call ERPNext with this user's key, so ERPNext's own rights decide what they can read.
-- An AI agent that signs in to ERPNext as itself uses its own user instead, with its own role and key and a guard
-  that keeps it to reading ([AI agent users](ai-agent-users.md)).
+- An AI agent that signs in to ERPNext as itself uses its own user instead, with its own role and key
+  ([AI agent users](ai-agent-users.md)).
 - Public agents use this user. So the role starts with **no DocType permission row**. A DocType read
   right is granted later, one named need at a time.
 - The role has desk access, because ERPNext's MCP endpoint needs it. Desk access makes the user a System
