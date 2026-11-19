@@ -29,6 +29,8 @@ test = [
     "phonenumbers~=9.0.23",
     # One quick retry of an address service call (hub_erp/geolocation/geocoding/geocoder.py). Frappe installs it in a bench.
     "tenacity~=9.1.2",
+    # The typed shapes, such as the Shipment the shipped step takes (hub_erp/shipping/types/shipment.py). Frappe installs it in a bench.
+    "pydantic~=2.12.5",
     # Redis for the circuit breaker's storage. Frappe installs it in a bench.
     "redis~=7.1.0",
     # An in-memory Redis for the tests of the merged jobs and the circuit breaker.

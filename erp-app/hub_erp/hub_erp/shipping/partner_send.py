@@ -33,9 +33,9 @@ function and no partner integration; with no send function nothing is sent.
   a Refused note. No send is tried while the order is On Hold, Closed or not submitted; the call waits, with its tries
   kept, and goes when the order is back. Send again on a discarded note makes a new note of the lines it held that are
   still on its point, as the order has them now.
-- **Ship.** The integration fills the note's transporter and tracking number (`lr_no`) and submits it. It may lower a
-  line or leave one out when the partner shipped less; the rest then becomes a new draft note under the same reference
-  (`make_backorder`, Odoo's backorder), still Sent.
+- **Ship.** The integration calls the shipped step (`shipped.py`), which fills the note's transporter and tracking
+  number (`lr_no`) and submits it. It may lower a line or leave one out when the partner shipped less; the rest then
+  becomes a new draft note under the same reference (`make_backorder`, Odoo's backorder), still Sent.
 - **Cancel: the partner decides first** (captain's call, as Shopify and Medusa). An order with a note the partner may
   hold cannot be cancelled in ERPNext (`check_order_cancel`), its held lines cannot be removed, changed in quantity or
   unit, or moved to another point (`check_held_lines`), and the note's own lines cannot change, nor can it be deleted
@@ -68,6 +68,7 @@ from hub_erp.shipping.orders import (
 	order_lines,
 	works_of,
 )
+from hub_erp.shipping.part_ship import cap, note_lines, rest_of
 from hub_erp.shipping.stage import TOLERANCE, WITH_PARTNER
 from hub_erp.shipping.types.partner_refused import PartnerRefused
 
@@ -672,15 +673,6 @@ def refuse_held(row, note: str) -> None:
 	)
 
 
-def note_lines(note) -> dict[str, float]:
-	"""The stock quantity of each order line on the note."""
-	lines: dict[str, float] = {}
-	for row in note.get("items") or []:
-		lines[row.so_detail] = lines.get(row.so_detail, 0) + flt(row.stock_qty)
-
-	return lines
-
-
 def line_keys(note) -> list[tuple]:
 	return sorted(
 		(row.so_detail or "", row.item_code, row.uom or "", flt(row.qty), flt(row.conversion_factor))
@@ -758,12 +750,7 @@ def make_backorder(doc, method=None) -> None:
 	if not doc.get(NOTE_POINT_FIELD) or not before:
 		return
 
-	shipped = note_lines(doc)
-	rest = {
-		line: qty - shipped.get(line, 0)
-		for line, qty in note_lines(before).items()
-		if qty - shipped.get(line, 0) > TOLERANCE
-	}
+	rest = rest_of(note_lines(before), note_lines(doc))
 	if not rest:
 		return
 
@@ -777,24 +764,6 @@ def make_backorder(doc, method=None) -> None:
 	backorder.set(BACKORDER_FIELD, reference_of(doc))
 	backorder.insert(ignore_permissions=True)
 	doc.add_comment("Info", _("The partner shipped part: the rest is in {0}.").format(backorder.name))
-
-
-def cap(rows: list, rest: dict[str, float]) -> list:
-	"""The note lines, each lowered so an order line has no more than `rest` of it, in stock units."""
-	left = dict(rest)
-	kept = []
-	for row in rows:
-		take = min(flt(row.stock_qty), left.get(row.so_detail, 0))
-		if take <= TOLERANCE:
-			continue
-
-		left[row.so_detail] -= take
-		row.stock_qty = take
-		row.qty = take / (flt(row.conversion_factor) or 1)
-		row.idx = len(kept) + 1
-		kept.append(row)
-
-	return kept
 
 
 def partner_notes_count(doc, method=None) -> None:

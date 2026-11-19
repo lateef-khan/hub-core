@@ -19,7 +19,8 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
 - `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
   No, `lr_no`) or a Pick List (Hub Core's own field, kept until the list's note is made) or the "No tracking" code or
   button. Both answer with the lines still short, which is what auto finish waits for (`public/js/pack_finish.js`).
-  Another open pick sheet's number scanned for tracking opens that sheet. `still_short` answers the same lines with no
+  Another open pick sheet's number scanned for tracking opens that sheet. Its write (`write_tracking`) is also the
+  shipped step's (`shipped.py`), so a note's tracking number has one writer. `still_short` answers the same lines with no
   write, so a sheet shown again puts the cursor where the next scan goes. All three take the DocType (a Delivery Note
   unless the call says Pick List).
 - The finish of a Pick List is in `finish.py`.
@@ -269,6 +270,13 @@ def scan_tracking(name: str, text: str, doctype: str = DELIVERY_NOTE) -> dict:
 	if route:
 		return {"open_sheet": route}
 
+	write_tracking(doctype, name, text)
+	return {"tracking": text, "short": short_names(doctype, name)}
+
+
+def write_tracking(doctype: str, name: str, text: str) -> None:
+	"""Writes the tracking number on the draft sheet, unless it is a part or too long. The one writer of a sheet's
+	tracking number: the Scan Tracking box, and the shipped step (`shipped.py`), whose note may be no pick sheet."""
 	from erpnext.stock.utils import scan_barcode
 
 	if scan_barcode(text) or typed_part(text):
@@ -279,8 +287,6 @@ def scan_tracking(name: str, text: str, doctype: str = DELIVERY_NOTE) -> dict:
 
 	frappe.db.set_value(doctype, name, TRACKING_FIELDS[doctype], text, update_modified=False)
 	frappe.clear_document_cache(doctype, name)
-
-	return {"tracking": text, "short": short_names(doctype, name)}
 
 
 @frappe.whitelist()
