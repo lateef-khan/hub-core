@@ -7,7 +7,7 @@ CLAUDE.md anywhere, the hook runs the docs checks of docs/CLAUDE.md on the file'
   (every doc has a link from its parent index.md);
 - lychee, offline: every local link and #anchor in docs/, GLOSSARY.md and every README.md and CLAUDE.md. It
   checks the whole set, not only the edited file, because an edit can break a link that points at it. One
-  run takes about a second.
+  run takes well under a second. lychee must be installed on the computer (on the PATH).
 
 Exit 2 puts the problems on stderr, which Claude Code shows to Claude so it fixes them at once. Exit 0 with
 no output for any other file or when all is well. The branch's base is DOCS_CHECK_BASE (default origin/main).
@@ -23,10 +23,7 @@ from pathlib import Path
 CHECK = Path(__file__).resolve().parents[2] / "scripts/docs-check.py"
 WORD_LIMIT = "1000"
 
-# A lychee on the PATH is used first; the pinned official image is the fallback when Docker can run.
-LYCHEE_IMAGE = (
-	"lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d"
-)
+LYCHEE_VERSION = "0.24.2"
 LYCHEE_ARGS = ["--offline", "--include-fragments", "--no-progress", "--"]
 LINKED_FILES = [
 	"docs/*.md",
@@ -75,25 +72,14 @@ def length_and_orphans(repo):
 
 NO_LINK_CHECK = (
 	"Note: the docs link check could not run on this machine. This is not a problem in the docs, so do not "
-	"change them for it. It needs lychee on the PATH, or a Docker that can run the lychee image. To install "
-	"lychee, run 'cargo install lychee', download a release binary from "
-	"https://github.com/lycheeverse/lychee/releases, or install the distro package."
+	f"change them for it. It needs lychee {LYCHEE_VERSION} on the PATH. To install it, run "
+	f"'cargo install lychee --version {LYCHEE_VERSION} --locked' or download the release binary from "
+	"https://github.com/lycheeverse/lychee/releases."
 )
 
 
-def lychee_command(repo):
-	if shutil.which("lychee"):
-		return ["lychee"]
-
-	if shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0:
-		return ["docker", "run", "--rm", "-v", f"{repo}:/input:ro", "-w", "/input", LYCHEE_IMAGE]
-
-	return None
-
-
 def broken_links(repo):
-	command = lychee_command(repo)
-	if command is None:
+	if not shutil.which("lychee"):
 		return [], ""
 
 	listed = subprocess.run(
@@ -104,12 +90,12 @@ def broken_links(repo):
 	).stdout.split("\0")
 	files = sorted({f for f in listed if f and (repo / f).is_file()})
 
-	result = subprocess.run([*command, *LYCHEE_ARGS, *files], cwd=repo, capture_output=True, text=True)
+	result = subprocess.run(["lychee", *LYCHEE_ARGS, *files], cwd=repo, capture_output=True, text=True)
 	output = (result.stdout + result.stderr).strip()
 	if result.returncode == 0:
 		return [], None
 
-	# lychee exits 2 when links are broken; any other failure is the tool or Docker, not the docs.
+	# lychee exits 2 when links are broken; any other failure is the tool, not the docs.
 	if result.returncode != 2:
 		return [], output
 

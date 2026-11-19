@@ -25,4 +25,6 @@ A person can run `scripts/docs-check.py` by hand.
     the `index.md` one folder up. When it fails, add the doc's line to that `index.md`.
 - **Links** (`lychee`, offline). Every local link and `#anchor` in `docs/`, `GLOSSARY.md` and every
   `README.md` and `CLAUDE.md` must point at a file and a heading that exist. Web links are not checked.
-  When it fails, fix the link.
+  When it fails, fix the link. lychee 0.24.2 must be installed on each computer, on the PATH
+  (`cargo install lychee --version 0.24.2 --locked`, or the binary from
+  <https://github.com/lycheeverse/lychee/releases>). Without it the hook says the link check could not run.

@@ -15,10 +15,7 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[2] / ".claude/hooks/docs-check.py"
-HAS_LYCHEE = bool(
-	shutil.which("lychee")
-	or (shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0)
-)
+HAS_LYCHEE = bool(shutil.which("lychee"))
 
 
 class DocsHook(unittest.TestCase):
@@ -65,7 +62,7 @@ class DocsHook(unittest.TestCase):
 
 		self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
-	@unittest.skipUnless(HAS_LYCHEE, "needs Docker or lychee")
+	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
 	def test_a_good_doc_edit_says_nothing(self):
 		self.write("docs/erp/shop.md", "The shop, now longer.\n")
 
@@ -73,7 +70,7 @@ class DocsHook(unittest.TestCase):
 
 		self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
-	@unittest.skipUnless(HAS_LYCHEE, "needs Docker or lychee")
+	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
 	def test_a_new_doc_with_no_index_line_is_shown_to_claude(self):
 		self.write("docs/erp/ship.md", "The ship queue.\n")
 
@@ -82,7 +79,7 @@ class DocsHook(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("docs/erp/ship.md: no link from docs/erp/index.md", result.stderr)
 
-	@unittest.skipUnless(HAS_LYCHEE, "needs Docker or lychee")
+	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
 	def test_a_doc_over_the_word_limit_is_shown_to_claude(self):
 		self.write("docs/erp/shop.md", "word " * 1001)
 
@@ -91,7 +88,7 @@ class DocsHook(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("docs/erp/shop.md: 1001 words, over the limit of 1000", result.stderr)
 
-	@unittest.skipUnless(HAS_LYCHEE, "needs Docker or lychee")
+	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
 	def test_a_broken_link_in_a_readme_is_shown_to_claude(self):
 		self.write("app/README.md", "[Gone](../docs/erp/gone.md)\n")
 
@@ -104,18 +101,12 @@ class DocsHook(unittest.TestCase):
 		self.write("docs/erp/shop.md", "The shop, now longer.\n")
 
 		cases = {
-			"no lychee, no docker": (None, None, None),
-			"no lychee, docker daemon unreachable": (
-				"docker",
-				"echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n",
-				None,
+			"no lychee": (None, None, None),
+			"lychee fails": (
+				"lychee",
+				"echo 'Error: bad lychee.toml' >&2\nexit 1\n",
+				"Error: bad lychee.toml",
 			),
-			"no lychee, docker run fails": (
-				"docker",
-				'[ "$1" = info ] && exit 0\necho \'Unable to find image\' >&2\nexit 125\n',
-				"Unable to find image",
-			),
-			"lychee fails": ("lychee", "echo 'Error: bad lychee.toml' >&2\nexit 1\n", "Error: bad lychee.toml"),
 		}
 
 		for case, (tool_name, script, tool_text) in cases.items():
