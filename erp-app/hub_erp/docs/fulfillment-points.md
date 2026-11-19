@@ -292,7 +292,7 @@ error leaves nothing written.
    rest of a part ship under it), else the order's one draft that holds them, a partner send or a pick sheet. With
    none, a new note: ERPNext's own `make_delivery_note`, reserved stock only when stock reservation is on (Stock
    Settings), holding only the shipped lines and quantities. An item the order has on several lines ships first from
-   the lines that note holds, then from the others, in the order's line order.
+   the lines an open draft note holds, then from the others, in the order's line order.
 4. **Tracking.** The number goes on through the Scan Tracking box's own write (`scan.write_tracking`), with its
    checks (not a part, at most 140 characters): Hub Core has one writer of a note's tracking number. The Transporter
    is set when the carrier text names one: the company's own mapping, the `hub_erp_carrier_transporters` hook
@@ -398,7 +398,7 @@ another, because its lines would keep the stages of its type.
 - **Supplier** is the partner. The send is a company hook, as the point choice is, because ERPNext has no outbound
   fulfillment API to a third party: its only partner flow is drop ship, where the supplier ships its own stock.
 - **Delivery Note** is the partner send: the record that lasts, one per send, with its lines linked to the order's
-  lines by ERPNext's own `so_detail`, made in draft the way the pick sheet is, and submitted by the integration when the
+  lines by ERPNext's own `so_detail`, made in draft the way the pick sheet is, and submitted through the shipped step when the
   partner ships, so ERPNext's own stock posting, reservation use and ship stage apply unchanged. It gets three custom
   fields it lacks: the Partner point, where the send stands at the partner, and the note whose rest it is. Frappe's own
   discard is the cancelled send: the note stays, as Cancelled.
