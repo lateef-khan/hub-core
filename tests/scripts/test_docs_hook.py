@@ -100,10 +100,15 @@ class DocsHook(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("gone.md", result.stderr)
 
-	def test_with_no_lychee_and_no_running_docker_it_says_the_link_check_could_not_run(self):
+	def test_when_no_lychee_and_docker_cannot_run_it_it_says_the_link_check_could_not_run(self):
 		self.write("docs/erp/shop.md", "The shop, now longer.\n")
 
-		for docker in ("missing", "daemon unreachable"):
+		fake_dockers = {
+			"daemon unreachable": "echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n",
+			"run fails": '[ "$1" = info ] && exit 0\necho \'Unable to find image\' >&2\nexit 125\n',
+		}
+
+		for docker in ("missing", *fake_dockers):
 			with self.subTest(docker=docker):
 				bin_dir = Path(tempfile.mkdtemp(prefix="docs-hook-bin."))
 				self.addCleanup(shutil.rmtree, bin_dir)
@@ -111,9 +116,9 @@ class DocsHook(unittest.TestCase):
 				for tool in ("git", "python3", "env"):
 					(bin_dir / tool).symlink_to(shutil.which(tool))
 
-				if docker == "daemon unreachable":
+				if docker in fake_dockers:
 					fake = bin_dir / "docker"
-					fake.write_text("#!/bin/sh\necho 'Cannot connect to the Docker daemon' >&2\nexit 1\n")
+					fake.write_text("#!/bin/sh\n" + fake_dockers[docker])
 					fake.chmod(0o755)
 
 				result = self.edit("docs/erp/shop.md", env={"PATH": str(bin_dir)})

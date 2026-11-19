@@ -75,9 +75,9 @@ def length_and_orphans(repo):
 
 NO_LINK_CHECK = (
 	"Note: the docs link check could not run on this machine. This is not a problem in the docs, so do not "
-	"change them for it. It needs lychee on the PATH, or a running Docker. To install lychee, run "
-	"'cargo install lychee', download a release binary from https://github.com/lycheeverse/lychee/releases, "
-	"or install the distro package."
+	"change them for it. It needs lychee on the PATH, or a Docker that can run the lychee image. To install "
+	"lychee, run 'cargo install lychee', download a release binary from "
+	"https://github.com/lycheeverse/lychee/releases, or install the distro package."
 )
 
 
@@ -91,7 +91,11 @@ def lychee_command(repo):
 	return None
 
 
-def broken_links(repo, command):
+def broken_links(repo):
+	command = lychee_command(repo)
+	if command is None:
+		return None
+
 	listed = subprocess.run(
 		["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *LINKED_FILES],
 		cwd=repo,
@@ -103,6 +107,10 @@ def broken_links(repo, command):
 	result = subprocess.run([*command, *LYCHEE_ARGS, *files], cwd=repo, capture_output=True, text=True)
 	if result.returncode == 0:
 		return []
+
+	# lychee exits 2 when links are broken; any other failure is the tool or Docker, not the docs.
+	if result.returncode != 2:
+		return None
 
 	return [(result.stdout + result.stderr).strip()]
 
@@ -118,9 +126,9 @@ def main():
 	if repo is None or not is_doc(repo, file):
 		return 0
 
-	command = lychee_command(repo)
-	problems = length_and_orphans(repo) + (broken_links(repo, command) if command else [])
-	if not problems and command:
+	links = broken_links(repo)
+	problems = length_and_orphans(repo) + (links or [])
+	if not problems and links is not None:
 		return 0
 
 	if problems:
@@ -128,7 +136,7 @@ def main():
 		print("Fix them now; docs/CLAUDE.md says how.\n", file=sys.stderr)
 		print("\n\n".join(problems), file=sys.stderr)
 
-	if not command:
+	if links is None:
 		print(("\n" if problems else "") + NO_LINK_CHECK, file=sys.stderr)
 
 	return 2
