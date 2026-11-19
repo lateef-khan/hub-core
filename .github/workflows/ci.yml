@@ -443,9 +443,9 @@ jobs:
         run: docker rmi -f ghcr.io/lateef-khan/hub-terminal:ci || true
 
   # The Hub mail server (ms365-mail-image/README.md): Softeria's Microsoft 365 MCP server in app mode, with three
-  # tools, behind a Streamable HTTP bridge. The release job pushes this image. test/test.sh runs it the way
+  # tools or the company's own list, behind a Streamable HTTP bridge. The release job pushes this image. test/test.sh runs it the way
   # Open WebUI does, with no network and made-up Microsoft ids, and checks the settings it insists on, the
-  # bridge's key, the three tools and their permissions.
+  # bridge's key, the three tools and their permissions, and the company's own tool list.
   ms365-mail-image:
     needs: changes
     if: needs.changes.outputs.ms365-mail-image == 'true'
