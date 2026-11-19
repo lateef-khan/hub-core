@@ -8,6 +8,7 @@ import pytest
 
 from hub_erp.ai_agents import agent_users
 from hub_erp.hub_api.types.api_pair import ApiPair
+from hub_erp.shared.types.setup_error import SetupError
 
 MAIL = "hub-ai-mail-drafter@erp.invalid"
 MAIL_ROLE = "Hub AI mail-drafter"
@@ -18,6 +19,7 @@ def test_the_agents_and_the_pairs_secrets_hold_are_read_from_the_environment():
 		"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n",
 		"ERPNEXT_AGENT_AUTH_GUEST": "token guest-key:guest-secret",
 		"ERPNEXT_AGENT_AUTH_MAIL_DRAFTER": "",
+		"AI_AGENT_ROTATE": "",
 	}
 
 	assert agent_users.load_agents(environ) == {
@@ -29,6 +31,27 @@ def test_the_agents_and_the_pairs_secrets_hold_are_read_from_the_environment():
 def test_an_empty_agent_list_means_no_agents_and_a_missing_one_means_the_step_was_not_given_one():
 	assert agent_users.load_agents({"AI_AGENTS": ""}) == {}
 	assert agent_users.load_agents({}) is None
+
+
+def test_the_agent_named_for_a_new_key_loses_its_known_pair_so_the_step_makes_a_new_one():
+	environ = {
+		"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n",
+		"ERPNEXT_AGENT_AUTH_GUEST": "token guest-key:guest-secret",
+		"ERPNEXT_AGENT_AUTH_MAIL_DRAFTER": "token mail-key:mail-secret",
+		"AI_AGENT_ROTATE": "mail-drafter",
+	}
+
+	assert agent_users.load_agents(environ) == {
+		"guest": ApiPair("guest-key", "guest-secret"),
+		"mail-drafter": None,
+	}
+
+
+def test_a_new_key_for_an_agent_the_list_does_not_have_stops_setup():
+	environ = {"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\n", "AI_AGENT_ROTATE": "mail-drafter"}
+
+	with pytest.raises(SetupError, match="AI_AGENT_ROTATE names mail-drafter"):
+		agent_users.load_agents(environ)
 
 
 class Site:

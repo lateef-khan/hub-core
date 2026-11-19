@@ -63,15 +63,22 @@ These are not the people's roles (the Open WebUI groups in `groups:`). The share
      `AI_AGENT_PAIR <agent> <key> <secret>` on stdout, and `site.sh` writes `ERPNEXT_AGENT_AUTH_<AGENT>`. Any old
      pair stops working. No log line shows a key.
    - The first rights the company app names, once (below).
-   - An agent no longer in the file: its user is turned off, so its key stops at once.
+   - An agent no longer in the file: its user is turned off, so its key stops at once. Then `site.sh` takes that
+     agent's `ERPNEXT_AGENT_AUTH_<AGENT>` line out of `secrets/<env>.env`. It takes out no other line. The user and
+     its role stay in ERPNext.
    - It adds no permission row the company app does not name, removes none, and writes no User Permission.
 4. `just open-webui setup` asks `just open-webui agent-keys <env>` for every agent's own key name, passes exactly
    those keys from `secrets/<env>.env` into the setup container, and gives the connection `erp-<agent>` the header
    `Authorization` with the value of `ERPNEXT_AGENT_AUTH_<AGENT>`. A missing value is a failed item that names the key, and only that agent's saved
    connection is kept as it is; the other agents go on.
 
-Run `just erpnext setup` before `just open-webui setup`. To give one agent a new key, delete its line in
-`secrets/<env>.env` and run both: only that agent's key changes.
+Run `just erpnext setup` before `just open-webui setup`. Setup owns the `ERPNEXT_AGENT_AUTH_<AGENT>` lines: do not
+edit them by hand.
+
+To give one agent a new key, run `just erpnext agent-key-rotate <env> <agent>`. It runs the same site setup with
+`AI_AGENT_ROTATE=<agent>`: the agent's user gets a new pair, `site.sh` writes its line, and the old pair stops
+working at once. No log line shows a key. Then run `just open-webui setup <env>`, so the agent's connection sends
+the new key. An agent that is not in `agents.yaml` (or does not sign in to ERPNext) stops setup before any change.
 
 A user turned off when its agent left the file stays off when the agent comes back. Turn it on in the User form.
 

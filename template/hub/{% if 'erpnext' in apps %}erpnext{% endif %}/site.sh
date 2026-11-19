@@ -85,10 +85,12 @@ AI_READER_AUTH="${AI_READER_AUTH%\"}"
 # "<agent> <variable>" line each (`just open-webui agent-keys`); a failed read stops here, so no agent
 # user is turned off by mistake. Without the open-webui app there are none. Each agent's key line
 # (<variable>="token <key>:<secret>" in secrets/<env>.env) goes in under its own name, quotes off;
-# hub_erp keeps a known pair and makes a new one when it is not the user's.
-export AI_AGENTS=""
+# hub_erp keeps a known pair and makes a new one when it is not the user's. AI_AGENT_ROTATE (set by
+# `just erpnext agent-key-rotate`) names the one agent that gets a new pair even so; blank, none does.
+agent_auth=ERPNEXT_AGENT_AUTH
+export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
 if [ -f ../open-webui/agents.yaml ]; then
-    AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" ERPNEXT_AGENT_AUTH)"
+    AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth")"
 fi
 agent_keys=()
 while read -r _agent variable; do
@@ -102,7 +104,7 @@ done <<<"$AI_AGENTS"
 # HUB_ERP_ENV says which secrets/<env>.env the settings came from: only dev may leave some empty.
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_COLOR
-    HUB_API_KEY HUB_API_SECRET AI_READER_AUTH AI_AGENTS "${agent_keys[@]}" HUB_ERP_ENV "${setup_keys[@]}")
+    HUB_API_KEY HUB_API_SECRET AI_READER_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" HUB_ERP_ENV "${setup_keys[@]}")
 
 # Runs a command in the backend container. Only the names of the settings are on the command line.
 bench() {
@@ -180,6 +182,15 @@ while read -r agent key secret; do
     "$hub/secrets/set.sh" "$env" "$variable" "\"token $key:$secret\""
     echo "AI agent $agent (hub-ai-$agent@erp.invalid): wrote its new key to $variable in secrets/$env.env."
 done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
+
+# The key line of an agent no longer in agents.yaml goes: site setup has just turned its user off, so
+# the key no longer works. Only the ERPNEXT_AGENT_AUTH_<AGENT> lines this script writes; never another key.
+current=" $(awk '{ print $2 }' <<<"$AI_AGENTS" | tr '\n' ' ') "
+for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
+    case "$current" in *" $variable "*) continue ;; esac
+    "$hub/secrets/unset.sh" "$env" "$variable"
+    echo "AI agent key $variable: its agent is no longer in agents.yaml and its user is off; took its line out of secrets/$env.env."
+done
 
 # Email-link sign-in: the outgoing Email Account and the System Settings. Password sign-in stays on
 # here; hub_erp.front_door.passwords.lock_passwords turns it off at the cutover.

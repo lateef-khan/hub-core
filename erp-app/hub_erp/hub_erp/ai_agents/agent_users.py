@@ -15,22 +15,26 @@ from frappe.utils.password import get_decrypted_password
 from hub_erp.access.roles import make_missing_roles
 from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX, agent_of, role_of, user_of
 from hub_erp.hub_api.types.api_pair import ApiPair
+from hub_erp.shared.types.setup_error import SetupError
 
 AGENTS_KEY = "AI_AGENTS"
+# The one agent that gets a new key on this run (`just erpnext agent-key-rotate`). Blank on a plain setup.
+ROTATE_KEY = "AI_AGENT_ROTATE"
 
 
 def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
 	"""Each agent with the pair secrets/<env>.env holds for it, or None when it holds none. None when the setup
-	script passed no agent list at all, so a run by hand leaves every agent user as it is."""
-	lines = environ.get(AGENTS_KEY)
-	if lines is None:
-		return None
+	script passed no agent list at all, so a run by hand leaves every agent user as it is. The agent named for a
+	new key gets None, so the step makes it a new pair; one the list lacks stops setup before any change."""
+	agents = _read_agents(environ)
+	rotate = environ.get(ROTATE_KEY, "").strip()
+	if rotate and rotate not in (agents or {}):
+		raise SetupError(
+			f"{ROTATE_KEY} names {rotate}, which is not an agent in agents.yaml that signs in to ERPNext."
+		)
 
-	agents = {}
-	for line in lines.splitlines():
-		if line.strip():
-			agent, variable = line.split()
-			agents[agent] = ApiPair.from_token_line(environ.get(variable, ""))
+	if rotate:
+		agents[rotate] = None
 
 	return agents
 
@@ -64,6 +68,20 @@ def turn_off_dropped_agents(agents: Mapping[str, object]) -> list[str]:
 		user.save()
 
 	return dropped
+
+
+def _read_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
+	lines = environ.get(AGENTS_KEY)
+	if lines is None:
+		return None
+
+	agents = {}
+	for line in lines.splitlines():
+		if line.strip():
+			agent, variable = line.split()
+			agents[agent] = ApiPair.from_token_line(environ.get(variable, ""))
+
+	return agents
 
 
 def _make_user(agent: str) -> None:

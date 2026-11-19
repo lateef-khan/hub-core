@@ -57,6 +57,13 @@ setup env="dev":
     fi
     ../hub/erpnext/site.sh {{env}} {{site}} "$compose" "{{site_apps}}"
 
+# The old pair stops working at once, so run `just open-webui setup <env>` next: it gives the agent's
+# connection the new key. Turned-off users and roles stay in ERPNext.
+# Give one AI agent of agents.yaml a new ERPNext key: setup makes its user a new pair and writes its line.
+agent-key-rotate env agent:
+    AI_AGENT_ROTATE={{quote(agent)}} just setup {{env}}
+    @echo "Next: just open-webui setup {{env}}, so the agent's connection sends its new key."
+
 # The S3 app copies them to the bucket on its own schedule; this one stays on the server.
 # Production: back up the database and the files now.
 backup:

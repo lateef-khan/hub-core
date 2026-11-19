@@ -10,6 +10,7 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair`, `site_setup.run` | The API pair the Hub holds now, if any |
 | `AI_AGENTS` | `site_setup.run` (AI agents) | The AI agents that sign in to ERPNext, one `<agent> <variable>` line each, from `just open-webui agent-keys` (see [AI agent users](ai-agent-users.md#setup)). Empty: no agents, and every agent user is turned off. Not set: the step is skipped |
 | `ERPNEXT_AGENT_AUTH_<AGENT>` | `site_setup.run` (AI agents) | Each agent's key line, `token <key>:<secret>`, passed under its own full name, quotes off. Empty: setup makes a new pair |
+| `AI_AGENT_ROTATE` | `site_setup.run` (AI agents) | One agent of `AI_AGENTS` that gets a new pair even when its key line is its user's (`just erpnext agent-key-rotate`). An agent the list lacks stops setup before any change. Blank: none |
 | `BRAND_NAME`, `BRAND_LOGO_FILE` | `site_setup.run` (brand) | The company's name and the logo's file name, from the company's `brand/brand.env`. Both needed |
 | `BRAND_LOGO_PATH` | `site_setup.run` (brand) | Where the setup script copied the logo inside the container. Needed |
 | `BRAND_COLOR` | `site_setup.run` (brand) | The company's main color, `#RRGGBB`, from `brand/brand.env`: the theme of the Desk and the sign-in page (see [Brand: Theme](brand.md#theme)). Empty: Website Settings' Brand Color is left as it is. A color white text cannot be read on stops setup |
