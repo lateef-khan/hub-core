@@ -1,6 +1,6 @@
 // License: MIT
 // Submenus in a list's layout menu, for any DocType an installed app lists in its `layout_menu_groups` hook (hooks.py,
-// layout_menu/groups.py, docs/layout-menu-groups.md). Hub Core lists Sales Order: each fulfillment point's tabs are one
+// layout_menu/groups.py, docs/erp-app/layout-menu-groups.md). Hub Core lists Sales Order: each fulfillment point's tabs are one
 // submenu named after the point ("Ship queue" with Awaiting payment, Ready, ...), with the stage as each row's label.
 // Every other layout stays a row of Global Layouts or Your Layouts. Loaded by `app_include_js` (hooks.py). It patches
 // Frappe at run time and changes no Frappe file.

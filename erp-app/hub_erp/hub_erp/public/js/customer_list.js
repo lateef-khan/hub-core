@@ -6,7 +6,7 @@
 //
 // Inside a Chatwoot Dashboard App tab (the list framed by Chatwoot, whose origin is `frappe.boot.hub_desk_origin`), the box is filled
 // with the number of the conversation's contact, as Chatwoot sends it ("+15125550142"), so the list opens on the customers of that
-// number (docs/service/customer-360.md). The server reads the number in the one form every number is stored in (phone/).
+// number (docs/erp-app/service/customer-360.md). The server reads the number in the one form every number is stored in (phone/).
 (() => {
 	const settings = (frappe.listview_settings["Customer"] ||= {});
 	const erpnext_onload = settings.onload;

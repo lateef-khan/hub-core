@@ -6,7 +6,7 @@ to run again.
 
 The company's site setup script makes the site, installs the apps, and calls this with every setting
 in the environment. It runs hub_erp's own steps, then the company app's steps (`hub_erp_setup_steps`),
-in the order of "Site setup" (docs/site-setup.md). Each step does nothing when the site already has what it
+in the order of "Site setup" (docs/erp-app/site-setup.md). Each step does nothing when the site already has what it
 asks for, so a second run changes nothing, and a site that has its apps but never finished the setup
 wizard gets the wizard.
 

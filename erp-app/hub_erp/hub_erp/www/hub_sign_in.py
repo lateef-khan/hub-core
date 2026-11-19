@@ -3,7 +3,7 @@
 
 It runs Frappe's own `login.get_context` first (its values are numbers already: Frappe reads the Check fields with `cint`): a signed-in person is sent on there, by Frappe's rule, and the brand
 and sign-in values come from Frappe's one read of them. `hub_sign_in_boot` hands the company page what it draws from
-(docs/sign-in-page.md, "What the page gets"). At its own address the page is not found when `/login` is Frappe's.
+(docs/erp-app/sign-in-page.md, "What the page gets"). At its own address the page is not found when `/login` is Frappe's.
 """
 
 from urllib.parse import urlparse

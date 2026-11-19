@@ -1,5 +1,5 @@
 // License: MIT
-// The one rule for the name (key) of a kept answer (docs/frappe-ui-pages.md, "Getting data"): `[first, method, ...rest]`.
+// The one rule for the name (key) of a kept answer (docs/erp-app/frappe-ui-pages.md, "Getting data"): `[first, method, ...rest]`.
 // `first` is the DocType the answer is about ("Item"), so a change to that DocType clears it, or a fixed name that starts
 // with `hub:` for an answer that is about no one DocType ("hub:boot"). Two screens that ask the same method with the same
 // arguments under the same first part share one answer. Every key is made by `keyOf`, so a key that breaks the rule throws.

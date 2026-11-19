@@ -58,7 +58,7 @@
 	function print_pick_sheets(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
-		// A company app may ask questions first (`hub_erp_ask_first`, docs/company-hooks.md); closing that box makes nothing.
+		// A company app may ask questions first (`hub_erp_ask_first`, docs/erp-app/company-hooks.md); closing that box makes nothing.
 		hub_erp.data
 			.askFirst(
 				"make_pick_sheets",

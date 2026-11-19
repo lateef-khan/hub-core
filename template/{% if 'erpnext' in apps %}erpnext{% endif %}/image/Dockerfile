@@ -32,7 +32,7 @@ RUN apt-get update \
 USER frappe
 
 # Frappe makes Chrome PDFs with the image's Chromium (frappe_docker's INSTALL_CHROMIUM, on by default). The
-# compose configurator points chromium_path at it (hub_erp's docs/install.md, "PDFs and Chromium"). If a build
+# compose configurator points chromium_path at it (Hub Core's docs/erp-app/install.md, "PDFs and Chromium"). If a build
 # argument took it out, or it cannot start, a PDF would come out with no pages, so stop the build here.
 RUN chromium-headless-shell --version
 

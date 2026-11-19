@@ -1,5 +1,5 @@
 # License: MIT
-"""The roles each Hub Core screen or action uses: Hub Core's rows, then each company app's (docs/access.md).
+"""The roles each Hub Core screen or action uses: Hub Core's rows, then each company app's (docs/erp-app/access.md).
 
 Which ERPNext role works the Service Desk, reviews the agent's drafts or opens Field Service is the company's choice.
 Hub Core names a default for each, and those defaults are the role names its code always used, so a site with no company

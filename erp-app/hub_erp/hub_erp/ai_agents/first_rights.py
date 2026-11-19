@@ -1,5 +1,5 @@
 # License: MIT
-"""The first rights of an agent's new role, named by the company app (docs/ai-agent-users.md).
+"""The first rights of an agent's new role, named by the company app (docs/erp-app/ai-agent-users.md).
 
 A new agent role has no permission row, so the agent reads nothing. A company app names its agents' first rights
 with a function under `hub_erp_agent_rights` in its hooks.py, which returns `{agent: {DocType: [rights]}}`, for

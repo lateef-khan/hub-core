@@ -35,7 +35,7 @@ a failed item that names the variable, and that agent's saved connection is kept
 agents go on. The file is refused when two agents that send their own value give the same variable
 (`mail-drafter` and `mail_drafter`), or when such an agent's id holds anything but lower-case
 letters, digits, `-` and `_`. ERPNext uses it so each agent reads as its own ERPNext user (see
-`erp-app/hub_erp/docs/ai-agent-users.md`).
+`docs/erp-app/ai-agent-users.md`).
 
 `hub-agents agent-keys [<NAME>]` reads `agents.yaml` only (`OPENWEBUI_SETUP_AGENTS`; no other setting)
 and prints `<agent> <NAME>_<AGENT>` for each agent that uses a server whose `agent_headers` names

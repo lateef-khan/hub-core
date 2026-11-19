@@ -1,5 +1,8 @@
 # Hub Core: rules for all code
 
+The docs start at [docs/index.md](docs/index.md). Read it, then open only the pages your task needs. Before
+you add, change or split a doc, read [docs/CLAUDE.md](docs/CLAUDE.md).
+
 - Inside a function, put one blank line between logical steps (Ruff never adds them). Applies to new
   and touched code in every language.
 - Before you write or change any test, read `.claude/skills/tdd/SKILL.md` and follow it. The seams named in
@@ -19,7 +22,7 @@
   why each does not fit.
 - This repo ships the Frappe/ERPNext skills in `.claude/skills/`. Use them for ERPNext work.
 - A background job started once per record (from a document hook on save, insert or submit) uses a merged job
-  (`shared/merged_jobs.py`, `docs/merged-jobs.md`), never a bare `frappe.enqueue`.
+  (`shared/merged_jobs.py`, `docs/erp-app/merged-jobs.md`), never a bare `frappe.enqueue`.
 - A job started by a button or a settings save uses `frappe.enqueue` with a fixed `job_id` and `deduplicate=True`.
 
 ## Rules for UI work (pages, components, CSS, motion)
@@ -32,15 +35,8 @@
 
 - Use the `rust-skills` skill (`.claude/skills/rust-skills/`) for Rust work.
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
-- An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
-  (`thiserror`) and no app logic.
-  - An SDK's public API never takes or returns `serde_json::Value`.
-  - A wire model is a `Deserialize`/`Serialize` struct that copies the JSON shape: `Option` for an
-    optional field, unknown fields ignored.
-  - Summaries, projections and decisions (what a call means, whether it is worth a note) live in the
-    program that uses them, not in the SDK.
-  - The one allowed `Value` is a named `#[serde(flatten)] extra` map. It keeps the fields we do not
-    own when a program reads a record, changes it and writes it back.
+- Before you change an SDK crate (`chatwoot`, `open-webui`, `goto`), read its rules in
+  [docs/rust/sdk-crates.md](docs/rust/sdk-crates.md).
 - One public type per file, named after the type (`http_options.rs` holds `HttpOptions`). A module's
   `mod.rs` may hold only the type its folder is named after (`contacts/mod.rs` holds `Contacts`); every
   other public type gets its own file. No `types/` folder. One folder per module. Pure logic goes in the

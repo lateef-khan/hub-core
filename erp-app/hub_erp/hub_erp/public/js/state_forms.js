@@ -1,7 +1,7 @@
 // License: MIT
 // Which Desk boxes get the State / Province drop-down: the boxes of the list `hub_erp_state_fields` (hooks.py, state_list/fields.py),
 // which reaches the browser in the boot (`frappe.boot.hub_state_fields`, `{DocType: {state field: country}}`). Each one is handed to
-// the one helper, `hub_erp.state_box.use` (state_box.js), which finds the box's country and follows it. See docs/state-province.md.
+// the one helper, `hub_erp.state_box.use` (state_box.js), which finds the box's country and follows it. See docs/erp-app/state-province.md.
 //
 // - A form: the form script of each listed DocType, registered here with Frappe's `frappe.ui.form.on`, turns its boxes in `setup`,
 //   before the form is first drawn. A listed table DocType's boxes are turned in the form of a row (`form_render`).

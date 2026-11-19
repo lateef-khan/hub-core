@@ -4,7 +4,7 @@
 here makes or changes an order, an invoice or a payment.
 
 ERPNext's own portal rules decide what the person may read, and this file is the one place that calls them, so an
-ERPNext update that renames one breaks this file and no other (see docs/service/contractor-money.md). The people are
+ERPNext update that renames one breaks this file and no other (see docs/erp-app/service/contractor-money.md). The people are
 those ERPNext shows the two rows to (`money_viewer.py`):
 
 - Which documents, for a Supplier user: `get_parents_for_user("Supplier")`, every Supplier whose Portal Users hold the

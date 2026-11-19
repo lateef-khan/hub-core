@@ -15,7 +15,7 @@ app_license = "mit"
 # Webshop and the Payments app it sits on install first too.
 required_apps = ["erpnext", "payments", "webshop"]
 
-# The company app sets its own values in its hooks.py, under these keys (see docs/company-hooks.md):
+# The company app sets its own values in its hooks.py, under these keys (see docs/erp-app/company-hooks.md):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
 #   hub_erp_client_id      the name of the Hub's OAuth Client (front_door/setup.py)
 #   hub_erp_client_name    the OAuth Client's app name, the Hub's name (front_door/setup.py)
@@ -88,7 +88,7 @@ website_redirects = [
 	},
 ]
 
-# The one list of State / Province boxes (state_list/fields.py, docs/state-province.md): each DocType's state field and where
+# The one list of State / Province boxes (state_list/fields.py, docs/erp-app/state-province.md): each DocType's state field and where
 # its country comes from, a field of the same document (the form's, or the same table row's) or "System Settings" for the
 # site's country (a Warehouse has no country field). The Desk turns each box into the drop-down (public/js/state_forms.js),
 # and each DocType below gets the save check (`doc_events`, after it). Another app adds its own rows under the same key in its
@@ -436,7 +436,7 @@ doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 # new site, site setup runs them right after the wizard (site_setup/run.py).
 # The records made once from the role choices (the review Workflows, the Service Desk Workspace, the draft-PO Notification)
 # are not made in `after_install`: the company app, whose rows they read, installs after hub_erp. Site setup makes them
-# (docs/access.md).
+# (docs/erp-app/access.md).
 # `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -594,7 +594,7 @@ standard_portal_menu_items = [
 ]
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
-# hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
+# hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/erp-app/app-drawer.md and docs/erp-app/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
 # The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py). The fourth is the list of State /
 # Province boxes, for the Desk's drop-down (state_list/fields.py).
@@ -612,7 +612,7 @@ update_website_context = [
 	"hub_erp.navigation.portal_menu.update_website_context",
 ]
 override_whitelisted_methods = {
-	# One door for every Link box search (search/router.py, docs/search.md): an Item box with no query of its own runs the
+	# One door for every Link box search (search/router.py, docs/erp-app/search.md): an Item box with no query of its own runs the
 	# system's Item search, a DocType with a search rule runs the rule, everything else runs Frappe's own search unchanged.
 	"frappe.desk.search.search_link": "hub_erp.search.router.search_link",
 	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
@@ -640,12 +640,12 @@ override_doctype_class = {
 }
 web_include_js = [
 	"/shop_script_messages.js",
-	# The one door to the server (docs/frappe-ui-pages.md, "Getting data"), before the scripts that ask the server.
+	# The one door to the server (docs/erp-app/frappe-ui-pages.md, "Getting data"), before the scripts that ask the server.
 	"hub_data.bundle.js",
 	"/assets/hub_erp/js/shop_grid_view.js",
 	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
-	# The State / Province drop-down of the website (state_list/, docs/state-province.md), before the scripts that call it: the
+	# The State / Province drop-down of the website (state_list/, docs/erp-app/state-province.md), before the scripts that call it: the
 	# guest card, and Webshop's New Address pop-up on /cart.
 	"/assets/hub_erp/js/state_select.js",
 	"/assets/hub_erp/js/guest_checkout.js",
@@ -653,13 +653,13 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
 	"shop_grid.bundle.js",
-	# The one search box (docs/search.md), for the finished good filter's box.
+	# The one search box (docs/erp-app/search.md), for the finished good filter's box.
 	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
 ]
-# The Address web form (`/address`) gets the State / Province drop-down of state_select.js (docs/state-province.md).
+# The Address web form (`/address`) gets the State / Province drop-down of state_select.js (docs/erp-app/state-province.md).
 webform_include_js = {"Address": "public/js/address_web_form.js"}
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
@@ -671,12 +671,12 @@ website_route_rules = [
 # (service/contractors/money_page.py). A route rule here would lose: ERPNext's rules for those addresses come first. A page renderer is
 # asked before Frappe's own, and answers only for a contractor user.
 # The second renderer draws a company's own sign-in page at `/login`, when its app names one in `hub_erp_sign_in_page`
-# (front_door/sign_in_page.py, docs/sign-in-page.md).
+# (front_door/sign_in_page.py, docs/erp-app/sign-in-page.md).
 page_renderer = [
 	"hub_erp.service.contractors.money_page.ContractorMoneyPage",
 	"hub_erp.front_door.sign_in_page.CompanySignInPage",
 ]
-# The last stylesheet is the theme's frappe-ui layer, empty with no Brand Color (branding/theme.py, docs/brand.md).
+# The last stylesheet is the theme's frappe-ui layer, empty with no Brand Color (branding/theme.py, docs/erp-app/brand.md).
 web_include_css = [
 	"/assets/hub_erp/css/shop_finished_good_filter.css",
 	"/assets/hub_erp/css/shop_grid.css",
@@ -700,7 +700,7 @@ extend_bootinfo = [
 ]
 
 # The saved layouts of a DocType's list that its layout menu shows as submenus: a function for each DocType that returns
-# the groups (layout_menu/groups.py, docs/layout-menu-groups.md). Each fulfillment point's tabs are one submenu of the
+# the groups (layout_menu/groups.py, docs/erp-app/layout-menu-groups.md). Each fulfillment point's tabs are one submenu of the
 # Sales Order list.
 layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}
 
@@ -743,17 +743,17 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # The pack flow opens a pick sheet by its scanned number: a scanner anywhere in the Desk (public/js/scan_to_open.js) or
 # the camera button in a phone's page header (public/js/scan_camera_button.js, in `app_include_js` below).
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
-# signs the user out (see docs/external-apps.md). The other hides Frappe's own links (About, Frappe
-# Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md. The BOM box
-# bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
+# signs the user out (see docs/erp-app/external-apps.md). The other hides Frappe's own links (About, Frappe
+# Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/erp-app/frappe-links.md. The BOM box
+# bundle is the BOM box of the Item Explorer page and of the item picker (docs/erp-app/item-explorer.md).
 # The second stylesheet is the Desk theme, empty with no Brand Color, so Frappe's own look stays (branding/theme.py,
-# docs/brand.md). It is a page made for each request, not a file: it carries the site's color.
+# docs/erp-app/brand.md). It is a page made for each request, not a file: it carries the site's color.
 app_include_css = ["/assets/hub_erp/css/hub_page.css", "/hub_desk_theme.css"]
 app_include_js = [
-	# The one door to the server and the one store of kept answers (docs/frappe-ui-pages.md, "Getting data"), before every
+	# The one door to the server and the one store of kept answers (docs/erp-app/frappe-ui-pages.md, "Getting data"), before every
 	# script that asks the server.
 	"hub_data.bundle.js",
-	# The one search box of the Desk (docs/search.md), before the scripts that use it.
+	# The one search box of the Desk (docs/erp-app/search.md), before the scripts that use it.
 	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
@@ -765,11 +765,11 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
-	# The State / Province drop-down (state_list/, docs/state-province.md): the one helper, then the forms and Quick Entry dialogs
+	# The State / Province drop-down (state_list/, docs/erp-app/state-province.md): the one helper, then the forms and Quick Entry dialogs
 	# of every DocType of `hub_erp_state_fields`, which reach the browser in the boot.
 	"/assets/hub_erp/js/state_box.js",
 	"/assets/hub_erp/js/state_forms.js",
-	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/tree-picker.md).
+	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/erp-app/tree-picker.md).
 	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",

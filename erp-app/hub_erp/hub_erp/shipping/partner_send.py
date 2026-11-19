@@ -1,6 +1,6 @@
 # License: MIT
 """Sends a Partner point's work to its partner, and cancels it there, through the company hooks
-`hub_erp_partner_send` and `hub_erp_partner_cancel` (docs/fulfillment-points.md).
+`hub_erp_partner_send` and `hub_erp_partner_cancel` (docs/erp-app/fulfillment-points.md).
 
 A **partner send** is some lines of one order on one Partner point, sent to the point's partner (a 3PL). It is a draft
 **Delivery Note**: ERPNext's own shipping document, the same draft a Ship or Pickup point's pick sheet is
