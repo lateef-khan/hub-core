@@ -9,11 +9,9 @@ against the declared fields first, and stops the action before it changes anythi
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
-
 import frappe
 from frappe import _
-from pydantic import TypeAdapter, ValidationError
+from pydantic import StrictBool, StrictFloat, StrictInt, StrictStr, TypeAdapter, ValidationError
 
 from hub_erp.ask_first.questions import action_questions
 from hub_erp.ask_first.types.question import Question
@@ -21,8 +19,9 @@ from hub_erp.ask_first.types.question_error import QuestionError
 
 FLAG = "hub_erp_answers"
 
-# The browser's answers, {fieldname: value}. Each value is checked against its question below.
-ANSWERS = TypeAdapter(dict[str, Any])
+# The browser's answers, {fieldname: value}. A value is plain: a list or a dict would reach `frappe.db.exists` as a filter.
+Answer = StrictStr | StrictInt | StrictFloat | StrictBool | None
+ANSWERS = TypeAdapter(dict[str, Answer])
 
 
 @contextmanager
@@ -68,7 +67,7 @@ def checked_answers(action: str, answers) -> dict:
 	return checked
 
 
-def is_choice(action: str, field: Question, value) -> bool:
+def is_choice(action: str, field: Question, value: Answer) -> bool:
 	"""A Select answer is one of its options; a Link answer is a record in its list, under the method's filters."""
 	given = frappe.call(field.options_method, action=action) if field.options_method else None
 	if field.fieldtype == "Select":
@@ -82,7 +81,7 @@ def is_choice(action: str, field: Question, value) -> bool:
 	return True
 
 
-def _given(action: str, answers) -> dict[str, Any]:
+def _given(action: str, answers) -> dict[str, Answer]:
 	"""The answers as a dict: the browser sends JSON, the server's own callers a dict, and no answers is none."""
 	try:
 		if isinstance(answers, str):

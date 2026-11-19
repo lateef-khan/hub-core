@@ -200,3 +200,44 @@ def test_answers_that_are_not_a_dict_stop_the_action_with_a_message(site, given)
 
 	with pytest.raises(Refused), module.asking("make_pick_sheets", given):
 		pytest.fail("the action ran")
+
+
+def link_packer_question(**extra):
+	return {"fieldname": "packer", "label": "Picked By", "fieldtype": "Link", "options": "Employee", **extra}
+
+
+@pytest.mark.parametrize(
+	"given", [{"packer": ["!=", ""]}, {"packer": ["like", "%"]}, '{"packer": ["like", "%"]}']
+)
+def test_a_link_answer_that_is_a_filter_stops_the_action_without_asking_the_database(site, given):
+	site["hooks"]["hub_erp_ask_first"] = {"make_pick_sheets": [link_packer_question()]}
+
+	with (
+		pytest.raises(Refused, match="could not be read"),
+		module.asking("make_pick_sheets", given),
+	):
+		pytest.fail("the action ran")
+
+	module.frappe.db.exists.assert_not_called()
+
+
+@pytest.mark.parametrize("given", [{"packer": ["EMP-1"]}, {"packer": {"value": "EMP-1"}}])
+def test_a_select_answer_that_is_not_a_plain_value_stops_the_action_with_a_message(site, given):
+	site["hooks"]["hub_erp_ask_first"] = {"make_pick_sheets": [packer_question()]}
+
+	with pytest.raises(Refused, match="could not be read"), module.asking("make_pick_sheets", given):
+		pytest.fail("the action ran")
+
+
+@pytest.mark.parametrize(
+	"options", [{}, {"options": ""}, {"options": ["Employee"]}], ids=["none", "blank", "list"]
+)
+def test_a_link_question_with_no_doctype_stops_the_action_as_set_up_wrong(site, options):
+	question = {key: value for key, value in link_packer_question().items() if key != "options"}
+	site["hooks"]["hub_erp_ask_first"] = {"make_pick_sheets": [{**question, **options}]}
+
+	with (
+		pytest.raises(Refused, match="set up wrong"),
+		module.asking("make_pick_sheets", {"packer": "EMP-1"}),
+	):
+		pytest.fail("the action ran")

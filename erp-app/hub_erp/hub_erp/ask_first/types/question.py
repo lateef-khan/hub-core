@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Question(BaseModel):
@@ -24,3 +24,10 @@ class Question(BaseModel):
 	# A whitelisted method of the company app: a Select's options, or a Link's filters.
 	options_method: str | None = Field(default=None, min_length=1)
 	reqd: bool = False
+
+	@model_validator(mode="after")
+	def _link_names_its_doctype(self) -> "Question":
+		if self.fieldtype == "Link" and not (isinstance(self.options, str) and self.options):
+			raise ValueError("a Link question needs its DocType in options")
+
+		return self
