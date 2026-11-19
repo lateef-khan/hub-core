@@ -25,7 +25,14 @@ BUCKET = {
 	"S3_ACCESS_KEY_ID": "key",
 	"S3_SECRET_ACCESS_KEY": "secret",
 }
-COMPANY = WizardSettings("Acme Inc", "AI", "United States", "USD", "America/Chicago", "en")
+COMPANY = WizardSettings(
+	company_name="Acme Inc",
+	company_abbr="AI",
+	country="United States",
+	currency="USD",
+	time_zone="America/Chicago",
+	language_code="en",
+)
 # hub_erp's own steps, in the order they run.
 STEPS = (
 	"strip_object_acl",
@@ -116,7 +123,7 @@ def test_the_wizard_gets_the_company_apps_settings(steps):
 
 
 def test_the_company_apps_external_apps_are_written_and_named_in_the_log(steps, capsys):
-	desk = ExternalApp("desk", "Desk", "", "{hub_url}/x", ("Support Team",))
+	desk = ExternalApp(app_id="desk", title="Desk", url="{hub_url}/x", roles=("Support Team",))
 	steps.load_external_apps.return_value = [desk]
 	steps.apply_external_apps.return_value = True
 	run.setup_site(DEV)

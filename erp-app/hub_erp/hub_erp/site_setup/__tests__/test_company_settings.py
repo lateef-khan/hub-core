@@ -1,5 +1,6 @@
 # License: MIT
 
+import re
 from unittest import mock
 
 import pytest
@@ -8,6 +9,7 @@ from hub_erp.shared.types.setup_error import SetupError
 from hub_erp.site_setup import company_settings
 from hub_erp.site_setup.types.wizard_settings import WizardSettings
 
+WHERE = "hub_erp_company in the company app's hooks.py"
 COMPANY = {
 	"company_name": "Acme Inc",
 	"company_abbr": "AI",
@@ -63,3 +65,13 @@ def test_no_hub_erp_company_names_every_field():
 		SetupError, match="^Set company_name, company_abbr, country, currency, time_zone, language_code"
 	):
 		_load({})
+
+
+def test_a_misspelt_field_stops_and_names_it_so_the_default_is_not_used_by_mistake():
+	with pytest.raises(SetupError, match="^" + re.escape(f"{WHERE} has fiscal_year_strat. ")):
+		_load({**COMPANY, "fiscal_year_strat": "04-01"})
+
+
+def test_a_field_that_is_not_text_stops_and_names_it():
+	with pytest.raises(SetupError, match=re.escape(f"Set currency in {WHERE} as text, not ['USD'].")):
+		_load({**COMPANY, "currency": ["USD"]})
