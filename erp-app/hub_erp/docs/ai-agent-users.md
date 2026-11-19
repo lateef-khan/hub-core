@@ -84,6 +84,7 @@ rights with a function under `hub_erp_agent_rights` in its `hooks.py` ([Company 
 # hooks.py
 hub_erp_agent_rights = ["acme_custom.agents.first_rights"]
 
+
 # acme_custom/agents.py
 def first_rights():
 	return {"mail-drafter": {"Contact": ["read"], "Customer": ["read"]}}
