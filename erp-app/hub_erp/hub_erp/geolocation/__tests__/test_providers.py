@@ -343,3 +343,42 @@ def test_a_call_that_gets_no_answer_is_an_error_that_says_why(get, provider, err
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
 
 	assert raised.value.kind == kind
+
+
+# Answers in a shape the service's docs do not give. The first two are the pydantic audit's probe (2026-11-19): a HERE
+# item with no "position", and a Geoapify result whose "lat" is not a number.
+@pytest.mark.parametrize(
+	("ask", "wrong"),
+	[
+		(
+			lambda service: here.Here(service).geocode("240 Washington St., Boston"),
+			{"items": [{"title": "240 Washington St"}]},
+		),
+		(
+			lambda service: geoapify.Geoapify(service).geocode("1313 Broadway"),
+			{"results": [{**GEOAPIFY_ANSWER["results"][0], "lat": "n/a"}]},
+		),
+		(lambda service: geoapify.Geoapify(service).suggest("1313 Broad"), {"results": "1313 Broadway"}),
+		(
+			lambda service: nominatim.Nominatim(service).geocode("411 Woody Hayes Dr"),
+			{"error": "Unable to geocode"},
+		),
+		(
+			lambda service: nominatim.Nominatim(service).geocode("411 Woody Hayes Dr"),
+			[{key: value for key, value in NOMINATIM_ANSWER[0].items() if key != "lat"}],
+		),
+		(lambda service: locationiq.LocationIQ(service).suggest("350 5th Av"), ["Empire State Building"]),
+		(
+			lambda service: locationiq.LocationIQ(service).pick("W50637691"),
+			{**LOCATIONIQ_LOOKUP, "address": "Brandenburger Straße, Potsdam"},
+		),
+	],
+)
+def test_an_answer_in_a_shape_the_service_does_not_document_is_a_bad_answer(get, ask, wrong):
+	# A bad answer is a ServiceError, so registry.ask_in_order asks the next service.
+	get.return_value = answer(wrong)
+
+	with pytest.raises(ServiceError) as raised:
+		ask(SETTINGS)
+
+	assert raised.value.kind == FailureKind.BAD_ANSWER

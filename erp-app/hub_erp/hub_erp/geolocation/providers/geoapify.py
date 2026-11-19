@@ -4,6 +4,8 @@ https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/ and
 https://apidocs.geoapify.com/docs/geocoding/forward-geocoding/"""
 
 from hub_erp.geolocation.service import SUGGESTIONS, AddressService
+from hub_erp.geolocation.types.geoapify_answer import GeoapifyAnswer
+from hub_erp.geolocation.types.geoapify_result import GeoapifyResult
 from hub_erp.geolocation.types.place import Place
 
 AUTOCOMPLETE_URL = "https://api.geoapify.com/v1/geocode/autocomplete"
@@ -18,12 +20,17 @@ class Geoapify(AddressService):
 	needs_key = True
 
 	def suggest(self, text: str) -> list[Place]:
-		answer = self.get_json(AUTOCOMPLETE_URL, self.params(text, SUGGESTIONS), timeout=self.suggest_timeout)
+		answer = self.get_json(
+			AUTOCOMPLETE_URL,
+			self.params(text, SUGGESTIONS),
+			timeout=self.suggest_timeout,
+			shape=GeoapifyAnswer,
+		)
 
-		return [place_of(result) for result in (answer or {}).get("results") or []]
+		return [place_of(result) for result in answer.results]
 
 	def geocode(self, text: str) -> Place | None:
-		results = (self.get_json(SEARCH_URL, self.params(text, 1)) or {}).get("results") or []
+		results = self.get_json(SEARCH_URL, self.params(text, 1), shape=GeoapifyAnswer).results
 
 		return place_of(results[0]) if results else None
 
@@ -35,20 +42,20 @@ class Geoapify(AddressService):
 		return params
 
 
-def place_of(result: dict) -> Place:
-	street = " ".join(part for part in (result.get("housenumber"), result.get("street")) if part)
+def place_of(result: GeoapifyResult) -> Place:
+	street = " ".join(part for part in (result.housenumber, result.street) if part)
 
 	return Place(
 		service="",
-		id=str(result.get("place_id") or ""),
-		label=result.get("formatted") or "",
+		id=result.place_id,
+		label=result.formatted,
 		line1=street,
-		city=result.get("city") or "",
-		county=result.get("county") or "",
-		state=result.get("state_code") or result.get("state") or "",
-		postcode=result.get("postcode") or "",
-		country=result.get("country") or "",
-		country_code=(result.get("country_code") or "").upper(),
-		lat=float(result["lat"]) if result.get("lat") is not None else None,
-		lng=float(result["lon"]) if result.get("lon") is not None else None,
+		city=result.city,
+		county=result.county,
+		state=result.state_code or result.state,
+		postcode=result.postcode,
+		country=result.country,
+		country_code=result.country_code.upper(),
+		lat=result.lat,
+		lng=result.lon,
 	)

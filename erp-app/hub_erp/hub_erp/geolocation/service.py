@@ -12,8 +12,10 @@ A service that does not answer raises `ServiceError`; `registry.py` then asks th
 """
 
 from abc import ABC
+from typing import Any
 
 import requests
+from pydantic import TypeAdapter, ValidationError
 
 from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
@@ -61,8 +63,17 @@ class AddressService(ABC):
 		"""The best match for `text`, or None when the service finds none."""
 		raise NotImplementedError
 
-	def get_json(self, url: str, params: dict, headers: dict | None = None, timeout: float = TIMEOUT_SECONDS):
-		"""The JSON answer of a GET. A failed call is a `ServiceError`, so the caller asks the next service."""
+	def get_json(
+		self,
+		url: str,
+		params: dict,
+		headers: dict | None = None,
+		timeout: float = TIMEOUT_SECONDS,
+		shape: Any = None,
+	):
+		"""The JSON answer of a GET, read as `shape` (a pydantic model or type) when one is given; None when the service
+		found no match. A failed call, and an answer that is not JSON or not in `shape`, is a `ServiceError`, so the
+		caller asks the next service."""
 		name = type(self).__name__
 		try:
 			response = requests.get(url, params=params, headers=headers or {}, timeout=timeout)
@@ -85,9 +96,20 @@ class AddressService(ABC):
 			)
 
 		try:
-			return response.json()
+			answer = response.json()
 		except ValueError:
 			raise ServiceError(f"{name} answered with no JSON", FailureKind.BAD_ANSWER) from None
+
+		if shape is None:
+			return answer
+
+		try:
+			return TypeAdapter(shape).validate_python(answer)
+		except ValidationError:
+			# Not the error's text: it quotes the answer, which can hold a person's address.
+			raise ServiceError(
+				f"{name} answered in a shape its docs do not give", FailureKind.BAD_ANSWER
+			) from None
 
 	def no_match(self, response) -> bool:
 		"""True when the service answers "nothing found" with an error status, as LocationIQ does with 404."""
