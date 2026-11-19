@@ -15,7 +15,10 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[2] / ".claude/hooks/docs-check.py"
-HAS_LYCHEE = bool(shutil.which("docker") or shutil.which("lychee"))
+HAS_LYCHEE = bool(
+	shutil.which("lychee")
+	or (shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0)
+)
 
 
 class DocsHook(unittest.TestCase):
@@ -97,18 +100,28 @@ class DocsHook(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("gone.md", result.stderr)
 
-	def test_with_no_docker_and_no_lychee_it_says_the_link_check_cannot_run(self):
-		bin_dir = self.repo / ".bin"
-		bin_dir.mkdir()
-		for tool in ("git", "python3", "env"):
-			(bin_dir / tool).symlink_to(shutil.which(tool))
-
+	def test_with_no_lychee_and_no_running_docker_it_says_the_link_check_could_not_run(self):
 		self.write("docs/erp/shop.md", "The shop, now longer.\n")
 
-		result = self.edit("docs/erp/shop.md", env={"PATH": str(bin_dir)})
+		for docker in ("missing", "daemon unreachable"):
+			with self.subTest(docker=docker):
+				bin_dir = Path(tempfile.mkdtemp(prefix="docs-hook-bin."))
+				self.addCleanup(shutil.rmtree, bin_dir)
 
-		self.assertEqual(result.returncode, 2)
-		self.assertIn("the docs link check cannot run", result.stderr)
+				for tool in ("git", "python3", "env"):
+					(bin_dir / tool).symlink_to(shutil.which(tool))
+
+				if docker == "daemon unreachable":
+					fake = bin_dir / "docker"
+					fake.write_text("#!/bin/sh\necho 'Cannot connect to the Docker daemon' >&2\nexit 1\n")
+					fake.chmod(0o755)
+
+				result = self.edit("docs/erp/shop.md", env={"PATH": str(bin_dir)})
+
+				self.assertEqual(result.returncode, 2)
+				self.assertIn("the docs link check could not run", result.stderr)
+				self.assertIn("cargo install lychee", result.stderr)
+				self.assertNotIn("found problems", result.stderr)
 
 
 if __name__ == "__main__":

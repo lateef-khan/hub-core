@@ -23,7 +23,7 @@ from pathlib import Path
 CHECK = Path(__file__).resolve().parents[2] / "scripts/docs-check.py"
 WORD_LIMIT = "1000"
 
-# The pinned official image, so nothing is installed by hand; a lychee on the PATH is used without Docker.
+# A lychee on the PATH is used first; the pinned official image is the fallback when Docker can run.
 LYCHEE_IMAGE = (
 	"lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d"
 )
@@ -73,7 +73,25 @@ def length_and_orphans(repo):
 	return [] if result.returncode == 0 else [result.stdout.strip() or result.stderr.strip()]
 
 
-def broken_links(repo):
+NO_LINK_CHECK = (
+	"Note: the docs link check could not run on this machine. This is not a problem in the docs, so do not "
+	"change them for it. It needs lychee on the PATH, or a running Docker. To install lychee, run "
+	"'cargo install lychee', download a release binary from https://github.com/lycheeverse/lychee/releases, "
+	"or install the distro package."
+)
+
+
+def lychee_command(repo):
+	if shutil.which("lychee"):
+		return ["lychee"]
+
+	if shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0:
+		return ["docker", "run", "--rm", "-v", f"{repo}:/input:ro", "-w", "/input", LYCHEE_IMAGE]
+
+	return None
+
+
+def broken_links(repo, command):
 	listed = subprocess.run(
 		["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *LINKED_FILES],
 		cwd=repo,
@@ -81,15 +99,6 @@ def broken_links(repo):
 		text=True,
 	).stdout.split("\0")
 	files = sorted({f for f in listed if f and (repo / f).is_file()})
-
-	if shutil.which("docker"):
-		command = ["docker", "run", "--rm", "-v", f"{repo}:/input:ro", "-w", "/input", LYCHEE_IMAGE]
-	elif shutil.which("lychee"):
-		command = ["lychee"]
-	else:
-		return [
-			f"the docs link check cannot run: it needs Docker (it runs {LYCHEE_IMAGE}) or lychee on the PATH."
-		]
 
 	result = subprocess.run([*command, *LYCHEE_ARGS, *files], cwd=repo, capture_output=True, text=True)
 	if result.returncode == 0:
@@ -109,13 +118,19 @@ def main():
 	if repo is None or not is_doc(repo, file):
 		return 0
 
-	problems = length_and_orphans(repo) + broken_links(repo)
-	if not problems:
+	command = lychee_command(repo)
+	problems = length_and_orphans(repo) + (broken_links(repo, command) if command else [])
+	if not problems and command:
 		return 0
 
-	print(f"The docs check found problems after the edit of {file.relative_to(repo)}.", file=sys.stderr)
-	print("Fix them now; docs/CLAUDE.md says how.\n", file=sys.stderr)
-	print("\n\n".join(problems), file=sys.stderr)
+	if problems:
+		print(f"The docs check found problems after the edit of {file.relative_to(repo)}.", file=sys.stderr)
+		print("Fix them now; docs/CLAUDE.md says how.\n", file=sys.stderr)
+		print("\n\n".join(problems), file=sys.stderr)
+
+	if not command:
+		print(("\n" if problems else "") + NO_LINK_CHECK, file=sys.stderr)
+
 	return 2
 
 
