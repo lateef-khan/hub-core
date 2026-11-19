@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 class Question(BaseModel):
 	"""One question of `hub_erp_ask_first`: a Frappe dialog field, plus an optional `options_method`. The section "Ask
-	first" in docs/company-hooks.md is its spec. Hub Core owns this shape, so an unknown key is refused: a misspelt key or
-	`fieldtype` would otherwise turn the server's check of the answer off without a word."""
+	first" in docs/erp-app/company-hooks.md is its spec. Hub Core owns this shape, so an unknown key is refused: a
+	misspelt key or `fieldtype` would otherwise turn the server's check of the answer off without a word."""
 
 	model_config = ConfigDict(extra="forbid", frozen=True)
 
