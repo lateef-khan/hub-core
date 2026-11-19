@@ -3,7 +3,7 @@
 
 Each agent of the company's `agents.yaml` that signs in to ERPNext gets its own user and role, named after its id
 there: the agent `mail-drafter` is the user `hub-ai-mail-drafter@erp.invalid` with the one role
-`Hub AI mail-drafter`. The guard (`guard.py`) knows an agent user by this name alone. The shared AI reader user,
+`Hub AI mail-drafter`. Setup knows an agent user by this name alone. The shared AI reader user,
 `hub-ai@erp.invalid`, is not an agent user.
 """
 

@@ -119,7 +119,7 @@ One file for each topic, in `docs/`.
 - [Maps](docs/maps.md): Address services, geocoding, tiles and the shared map
 - [Tree picker](docs/tree-picker.md): The tree under every Link field whose list is a tree
 - [AI reader user](docs/ai-reader-user.md): The one user the company's AI tools read ERPNext as
-- [AI agent users](docs/ai-agent-users.md): One ERPNext user, role and key per AI agent, its rights set live in ERPNext, and the guard that keeps it to reading
+- [AI agent users](docs/ai-agent-users.md): One ERPNext user, role and key per AI agent, its rights set live in ERPNext by the agent's role
 - [Layout menu groups](docs/layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](docs/price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](docs/workflow-guards.md): Two boxes on Frappe's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts
