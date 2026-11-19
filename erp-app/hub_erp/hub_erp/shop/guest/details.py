@@ -14,13 +14,11 @@ every guest checkout and never matches by email; Saleor attaches the order to th
 behaviour to avoid). The email links to an account only when its owner signs in (`claim.py`).
 """
 
-import re
-from dataclasses import dataclass
-
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
+from pydantic import ValidationError
 from webshop.webshop.shopping_cart.cart import (
 	_get_cart_quotation,
 	get_party,
@@ -30,69 +28,89 @@ from webshop.webshop.shopping_cart.cart import (
 
 from hub_erp.shop.guest.custom_fields import GUEST_EMAIL
 from hub_erp.shop.guest.shopper import SHOPPER_DOMAIN, require_shopper, shopper_customer
+from hub_erp.shop.guest.types.guest_details import GuestDetails
+from hub_erp.shop.guest.types.guest_place import FIELD_LENGTH, GuestPlace
 
-MAX_LENGTH = 140
 SAVES_PER_HOUR = 60
-# The domain's first dot (after its first character) splits it, so the match cannot backtrack.
-_EMAIL = re.compile(r"[^@\s]+@[^@\s][^@\s.]*\.[^@\s]{2,}")
+# What pydantic calls a field left out or left blank.
+_EMPTY = {"missing", "string_too_short"}
 
 
 class InvalidDetails(ValueError):
 	"""The guest left a field out or typed one that cannot be right. The message is for the guest."""
 
 
-@dataclass(frozen=True)
-class Place:
-	line1: str
-	line2: str
-	city: str
-	state: str
-	pincode: str
-	country: str
-
-
-@dataclass(frozen=True)
-class Details:
-	email: str
-	full_name: str
-	phone: str
-	company_name: str
-	shipping: Place
-	billing: Place | None  # None: billing is the shipping address
-
-
-def parse_details(raw) -> Details:
+def parse_details(raw) -> GuestDetails:
 	"""The guest's form, checked and trimmed. Raises InvalidDetails with a message for the guest."""
-	if not isinstance(raw, dict):
-		raise InvalidDetails(_("Your details are missing."))
-	email = _text(raw.get("email")).lower()
-	if not _EMAIL.fullmatch(email) or len(email) > MAX_LENGTH or email.endswith(f"@{SHOPPER_DOMAIN}"):
+	try:
+		details = GuestDetails.model_validate(raw)
+	except ValidationError as error:
+		# pydantic's own text is technical English, so the guest gets the card's message for the first problem.
+		raise InvalidDetails(_message(error.errors()[0])) from None
+
+	if details.email.endswith(f"@{SHOPPER_DOMAIN}"):
 		raise InvalidDetails(_("Enter a valid email address."))
-	full_name = _required(raw, "full_name", _("Enter your name."))
-	phone = _required(raw, "phone", _("Enter a phone number."))
-	shipping = _place(raw.get("shipping"), _("shipping"))
-	billing = None if cint(raw.get("billing_same", 1)) else _place(raw.get("billing"), _("billing"))
-	return Details(email, full_name, phone, _text(raw.get("company_name")), shipping, billing)
+
+	return details
 
 
-def _text(value) -> str:
-	return value.strip()[:MAX_LENGTH] if isinstance(value, str) else ""
+def _message(error) -> str:
+	where, kind = error["loc"], error["type"]
+	if not where:
+		return _("Your details are missing.")
+
+	field = where[0]
+	if field == "email":
+		return _("Enter a valid email address.")
+
+	if field in ("shipping", "billing"):
+		return _place_message(where, kind, _("shipping") if field == "shipping" else _("billing"))
+
+	if kind == "string_too_long":
+		return _("{0} can have up to {1} characters.").format(_label(field), FIELD_LENGTH)
+
+	if kind in _EMPTY and field == "full_name":
+		return _("Enter your name.")
+
+	if kind in _EMPTY and field == "phone":
+		return _("Enter a phone number.")
+
+	return _unreadable()
 
 
-def _required(raw: dict, key: str, message: str) -> str:
-	value = _text(raw.get(key))
-	if not value:
-		raise InvalidDetails(message)
-	return value
+def _place_message(where: tuple, kind: str, place: str) -> str:
+	if len(where) == 1:
+		return _("Enter the {0} address.").format(place)
+
+	if kind == "string_too_long":
+		return _("{0} in the {1} address can have up to {2} characters.").format(
+			_label(where[1]), place, FIELD_LENGTH
+		)
+
+	if kind in _EMPTY:
+		return _("The {0} address needs a street, a city and a country.").format(place)
+
+	return _unreadable()
 
 
-def _place(raw, label: str) -> Place:
-	if not isinstance(raw, dict):
-		raise InvalidDetails(_("Enter the {0} address.").format(label))
-	place = Place(*(_text(raw.get(key)) for key in ("line1", "line2", "city", "state", "pincode", "country")))
-	if not (place.line1 and place.city and place.country):
-		raise InvalidDetails(_("The {0} address needs a street, a city and a country.").format(label))
-	return place
+def _unreadable() -> str:
+	# Only a caller other than the card sends a number, a list or a field the card does not have.
+	return _("Your details could not be read. Reload the page and try again.")
+
+
+def _label(field: str) -> str:
+	"""The card's label for a field (`public/js/guest_checkout.js`)."""
+	return {
+		"full_name": _("Full Name"),
+		"phone": _("Phone"),
+		"company_name": _("Company"),
+		"line1": _("Address Line 1"),
+		"line2": _("Address Line 2"),
+		"city": _("City"),
+		"state": _("State / Province"),
+		"pincode": _("Postal Code"),
+		"country": _("Country"),
+	}[field]
 
 
 def details_ready(customer: str | None) -> bool:
@@ -150,7 +168,7 @@ def save_details(details: str) -> dict:
 	return {"ready": True}
 
 
-def _write_details(party, data: Details) -> None:
+def _write_details(party, data: GuestDetails) -> None:
 	frappe.db.set_value("Customer", party.name, GUEST_EMAIL, data.email)
 	# Contact.validate sets phone and mobile_no from the Contact's phone rows and blanks them when there are
 	# none, so the number goes in a row first. update_party then saves the Contact and keeps it.
@@ -177,7 +195,7 @@ def _save_phone(phone: str) -> None:
 		contact.add_phone(phone, is_primary_phone=1, is_primary_mobile_no=1, autosave=True)
 
 
-def _save_address(customer: str, address_type: str, place: Place, data: Details) -> str:
+def _save_address(customer: str, address_type: str, place: GuestPlace, data: GuestDetails) -> str:
 	"""The Customer's Address of this type, made or brought up to date. Returns its name."""
 	values = {
 		"address_title": data.company_name or data.full_name,
