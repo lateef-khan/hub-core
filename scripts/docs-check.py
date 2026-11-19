@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check the docs tree: each doc the branch adds or changes is short enough, and no doc is an orphan.
 
-The no-mistakes lint step runs this (scripts/pipeline-lint.sh). The rules it checks are in docs/CLAUDE.md.
+The Claude Code docs hook runs this after each doc edit (.claude/hooks/docs-check.py). The rules it checks are
+in docs/CLAUDE.md.
 
 Length: a doc under docs/ that the branch adds or changes may hold at most --limit words (whitespace
 separated, so a link or a code word is one word). "Changed" comes from git, as in sonar-new-code.py: the
@@ -36,8 +37,12 @@ def git(*args):
 
 
 def all_docs():
-	files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f"{DOCS}/*.md").split("\0")
-	return sorted(PurePosixPath(f) for f in files if f and Path(f).is_file() and PurePosixPath(f).name != "CLAUDE.md")
+	files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f"{DOCS}/*.md").split(
+		"\0"
+	)
+	return sorted(
+		PurePosixPath(f) for f in files if f and Path(f).is_file() and PurePosixPath(f).name != "CLAUDE.md"
+	)
 
 
 def words(text):
@@ -65,7 +70,9 @@ def changed_docs(merge_base):
 		if path:
 			changed.add(path)
 
-	return sorted(PurePosixPath(p) for p in changed if p.endswith(".md") and PurePosixPath(p).name != "CLAUDE.md")
+	return sorted(
+		PurePosixPath(p) for p in changed if p.endswith(".md") and PurePosixPath(p).name != "CLAUDE.md"
+	)
 
 
 def read(path):
@@ -133,7 +140,10 @@ def main():
 	try:
 		merge_base = git("merge-base", args.base, "HEAD").strip()
 	except subprocess.CalledProcessError:
-		print(f"docs-check: WARNING, no merge base with {args.base}; the length check is skipped.", file=sys.stderr)
+		print(
+			f"docs-check: WARNING, no merge base with {args.base}; the length check is skipped.",
+			file=sys.stderr,
+		)
 	else:
 		problems += too_long(merge_base, args.limit)
 

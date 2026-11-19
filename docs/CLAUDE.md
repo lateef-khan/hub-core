@@ -10,7 +10,9 @@
 
 ## The checks
 
-`scripts/pipeline-lint.sh` runs both. A failure goes to the pipeline's fix loop.
+A Claude Code hook runs both right after Claude edits a doc, a `README.md` or a `CLAUDE.md`
+(`.claude/settings.json`, `.claude/hooks/docs-check.py`). It shows the problems to Claude; fix them at once.
+A person can run `scripts/docs-check.py` by hand.
 
 - **Length and orphans** (`scripts/docs-check.py`).
   - Length: a doc under `docs/` that the branch adds or changes holds at most 1,000 words. A word is
@@ -18,7 +20,7 @@
     measured. A move that keeps the word count is not a change.
   - When the length check fails, do these in order. First, move each part to the child doc that owns it
     (make the topic folder if there is none) and leave a one-line link in its place. Then shorten what is
-    left. Raise the limit (`--limit` in `scripts/pipeline-lint.sh`) only with a reason in the PR.
+    left. Raise the limit (`WORD_LIMIT` in `.claude/hooks/docs-check.py`) only with a reason in the PR.
   - Orphans: every doc under `docs/` has a link from its parent `index.md`. The parent of `a/index.md` is
     the `index.md` one folder up. When it fails, add the doc's line to that `index.md`.
 - **Links** (`lychee`, offline). Every local link and `#anchor` in `docs/`, `GLOSSARY.md` and every

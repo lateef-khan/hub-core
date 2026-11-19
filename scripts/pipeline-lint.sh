@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 # The no-mistakes lint step (.no-mistakes.yaml, commands.lint). It runs the linters CI runs, for the
-# files this branch changed, the docs checks (docs/CLAUDE.md), then the SonarQube new-code check
-# (scripts/sonar-new-code.py). It runs every check, prints what each one found, and fails when any of
-# them fails.
+# files this branch changed, then the SonarQube new-code check (scripts/sonar-new-code.py). It runs
+# every check, prints what each one found, and fails when any of them fails.
 #
 # "Changed" means changed since the merge base with origin/main (main when there is no origin/main),
 # including uncommitted and new files, so a fix round sees its own fix.
 #
 # A linter that is not installed is skipped with a warning, so a missing tool does not block the work.
-# The docs' link check is the one exception: with neither Docker nor lychee it fails, so a broken link
-# never slips through unchecked.
 #
 #   scripts/pipeline-lint.sh
 set -uo pipefail
@@ -44,30 +41,6 @@ run() {
 
 has_tool() {
 	command -v "$1" >/dev/null || { echo "pipeline-lint: WARNING, $1 is not installed; $2 skipped." >&2; return 1; }
-}
-
-# The docs' links (docs/CLAUDE.md): every local link and #anchor in docs/, GLOSSARY.md and every README.md
-# and CLAUDE.md, with no web request. lychee runs from its pinned official image, so nothing is installed by
-# hand on a laptop or a GitHub runner; a lychee on the PATH is used when Docker is not there.
-LYCHEE_IMAGE=lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d
-
-doc_links() {
-	local inputs=() file args
-
-	while IFS= read -r -d '' file; do
-		[ -f "$file" ] && inputs+=("$file")
-	done < <(git ls-files -z --cached --others --exclude-standard -- 'docs/*.md' GLOSSARY.md '*README.md' '*CLAUDE.md' ':!.claude/**' ':!**/node_modules/**' | sort -zu)
-
-	args=(--offline --include-fragments --no-progress -- "${inputs[@]}")
-
-	if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
-		docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/input:ro" -w /input "$LYCHEE_IMAGE" "${args[@]}"
-	elif command -v lychee >/dev/null; then
-		lychee "${args[@]}"
-	else
-		echo "pipeline-lint: the docs link check cannot run: it needs Docker (it runs $LYCHEE_IMAGE) or lychee on the PATH, and neither is there." >&2
-		return 1
-	fi
 }
 
 python=()
@@ -113,12 +86,6 @@ fi
 if ((${#shell[@]})) && has_tool shellcheck "ShellCheck"; then
 	run "shellcheck" shellcheck -- "${shell[@]}"
 fi
-
-# The docs tree (docs/CLAUDE.md): a doc the branch adds or changes holds at most 1,000 words, and every
-# doc has a link from its parent index.md.
-run "docs length and orphans" scripts/docs-check.py --base "$base" --limit 1000
-
-run "docs links" doc_links
 
 run "sonar-new-code" scripts/sonar-new-code.py --base "$base"
 
