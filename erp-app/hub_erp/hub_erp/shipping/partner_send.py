@@ -308,7 +308,7 @@ def lock_calls(note) -> None:
 	)
 
 
-def set_status(note: str, status: str) -> None:
+def set_status(note: str, status: str | None) -> None:
 	frappe.db.set_value(DELIVERY_NOTE, note, PARTNER_STATUS_FIELD, status, update_modified=False)
 
 
