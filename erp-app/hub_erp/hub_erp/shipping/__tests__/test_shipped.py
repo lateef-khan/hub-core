@@ -101,6 +101,7 @@ class Site:
 		self.transporters = {"United Parcel Service": "UPS Inc.", "Freight Co": "Freight Co"}
 		self.carrier_hook = {}
 		self.reservation = 1
+		self.non_stock = set()
 		# Each Fulfillment Point's type; a line with no point is shipped by us.
 		self.point_types = {}
 		self.saved = None
@@ -308,7 +309,7 @@ def site():
 		# A pick sheet's rest is made by the pack flow's own `actions.pick_sheet`, against the same site.
 		mock.patch.object(actions, "frappe", frappe),
 		mock.patch.object(actions, "flt", side_effect=lambda value=0: float(value or 0)),
-		mock.patch.object(actions, "is_stock_item", return_value=True),
+		mock.patch.object(actions, "is_stock_item", side_effect=lambda code: code not in site.non_stock),
 		mock.patch.object(
 			actions, "point_type", side_effect=lambda point: site.point_types.get(point, "Ship")
 		),
@@ -402,16 +403,35 @@ def test_a_pickup_points_pick_sheet_ships_part_and_the_rest_waits_for_hand_over(
 	assert site.lines_of(sheet) == [("SO-1-line-1", 1)]
 
 
-def test_with_stock_reservation_off_a_hand_made_drafts_rest_stays_on_a_new_draft(site):
-	site.reservation = 0
-	site.line("SO-1-line-1")["stock_reserved_qty"] = 0
-	draft = site.draft([("SO-1-line-1", 4)])
+@pytest.mark.parametrize(
+	("reservation", "reserved", "stock_item"),
+	[
+		pytest.param(1, 4, True, id="fully reserved"),
+		pytest.param(1, 2, True, id="partly reserved"),
+		pytest.param(1, 0, True, id="not reserved"),
+		pytest.param(0, 0, True, id="reservation off"),
+		pytest.param(1, 0, False, id="not a stock item"),
+	],
+)
+def test_a_part_ship_loses_no_quantity_whatever_the_lines_reservation(
+	site, reservation, reserved, stock_item
+):
+	"""Per order line, what shipped and what stays on the rest draft add up to what the draft held, never more."""
+	site.reservation = reservation
+	site.line("SO-1-line-1")["stock_reserved_qty"] = reserved
+	if not stock_item:
+		site.non_stock.add("BOLT")
+
+	held = [("SO-1-line-1", 4), ("SO-1-line-2", 2)]
+	draft = site.draft(held)
 
 	module.ship(shipment(sales_order="SO-1", lines=[{"item_code": "BOLT", "qty": 1}]))
 
-	assert site.lines_of(draft) == [("SO-1-line-1", 1)]
-	rest = [note for note in site.notes.values() if note.docstatus == 0]
-	assert [site.lines_of(note.name) for note in rest] == [[("SO-1-line-1", 3)]]
+	rest = [note.name for note in site.notes.values() if note.docstatus == 0]
+	for line, qty in held:
+		shipped = sum(row_qty for name, row_qty in site.lines_of(draft) if name == line)
+		kept = sum(row_qty for note in rest for name, row_qty in site.lines_of(note) if name == line)
+		assert (shipped + kept, kept <= qty) == (qty, True)
 
 
 def test_a_pick_sheets_rest_lists_its_lines_in_bin_order(site):

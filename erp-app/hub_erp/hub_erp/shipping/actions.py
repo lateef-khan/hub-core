@@ -44,7 +44,7 @@ from hub_erp.shipping.orders import (
 	is_stock_item,
 	refresh_works,
 )
-from hub_erp.shipping.part_ship import cap
+from hub_erp.shipping.part_ship import cap, note_lines, rest_of
 from hub_erp.shipping.scan import DELIVERY_NOTE, DELIVERY_NOTE_ITEM, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
 from hub_erp.shipping.stage import (
@@ -182,7 +182,7 @@ def pick_sheet(
 	`lines`, the order lines to carry, and has no scan check.
 
 	`rest` is what a part ship left on the work (`shipped.py`): the stock quantity of each order line. The note then
-	holds exactly that, a line's reserved stock when it has a reservation and the plain line when it has none."""
+	holds exactly that: a line's reserved stock first, and what the reservation does not cover as a plain line."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	note = make_delivery_note(name, kwargs={"for_reserved_stock": 1})
@@ -208,11 +208,11 @@ def pick_sheet(
 		and (rest is not None or row.so_detail in reserved or not is_stock_item(row.item_code))
 	]
 	if rest is not None:
-		# A line mapped from a reservation keeps the order line's stock quantity until the note is saved.
-		for row in note.items:
-			row.stock_qty = flt(row.qty) * (flt(row.conversion_factor) or 1)
-
-		note.items = cap(note.items, rest)
+		note.items = cap(stock_rows(note.items), rest)
+		short = rest_of(rest, note_lines(note))
+		if short:
+			plain = make_delivery_note(name, kwargs={"for_reserved_stock": 0})
+			note.items += cap([row for row in stock_rows(plain.items) if row.so_detail in short], short)
 
 	# The picker walks the bins in order; a line with no bin (a service) has nothing to pick, so it goes last. The sort
 	# is stable, so the lines of one bin keep the order's own order.
@@ -229,6 +229,15 @@ def pick_sheet(
 		note.set(HAND_OVER_FIELD, 1)
 
 	return note
+
+
+def stock_rows(rows: list) -> list:
+	"""The mapped note lines with their stock quantity: a line mapped from a reservation keeps the order line's stock
+	quantity until the note is saved."""
+	for row in rows:
+		row.stock_qty = flt(row.qty) * (flt(row.conversion_factor) or 1)
+
+	return rows
 
 
 @frappe.whitelist(methods=["POST"])
