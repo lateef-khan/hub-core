@@ -152,11 +152,8 @@ def cancel(request, note, point):
 	"""The same shape. Raise PartnerRefused("Already shipped") when the partner will not cancel."""
 
 
-# When the partner ships: fill the carrier and tracking number and submit the note it was sent. A partner that shipped
-# less: lower that line (or leave it out) before the submit; the rest becomes a new draft note under the same reference.
-note = frappe.get_doc("Delivery Note", note_name)
-note.transporter, note.lr_no = "Acme Freight", tracking_number
-note.submit()
+# When the partner ships: map its message onto Hub Core's Shipment shape and call the shipped step (see "Shipped: the
+# way back in" below). It submits the note it was sent; a part ship leaves the rest on a draft under the same reference.
 ```
 
 A **partner send** is some lines of one order on one Partner point, sent to its partner. It is a draft **Delivery
@@ -215,8 +212,8 @@ menu has **Partner sends**, which lists the order's partner notes.
   Queued for 10 minutes, whose job was lost. **Send again** (on the note) or **Retry** (on the Integration Request)
   sends it now, under the same reference, with fresh tries. While the order is On Hold, Closed or not submitted,
   nothing is sent: a send waits, with no try counted, and goes when the order is back (a cancel still goes).
-- **Ship.** The integration fills the note's Transporter and Transport Receipt No (`lr_no`) and submits the note it was
-  sent. It may lower a line, or leave one out, when the partner shipped less, never raise or add one. The rest becomes
+- **Ship.** The integration calls the shipped step ([Shipped: the way back in](#shipped-the-way-back-in)), which fills
+  the note's Transporter and Transport Receipt No (`lr_no`) and submits the note it was sent. It may lower a line, or leave one out, when the partner shipped less, never raise or add one. The rest becomes
   a new draft note of the same lines, Sent, under the first note's reference (**Rest Of Partner Send**), as Odoo makes a
   backorder: the partner still has it. A call left waiting for a note that was submitted or discarded is called off.
 - **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order with a draft partner
@@ -239,6 +236,125 @@ menu has **Partner sends**, which lists the order's partner notes.
   Note's print format) and return True, and a person submits it when the partner says it shipped.
 - **Not in the hooks:** changes to a sent note (quantities, address). Cancel it at the partner, change the order, and use
   Send again: the lines go in a new note as the order has them now.
+
+## Shipped: the way back in
+
+A partner, a label program or a file says "these lines of this order shipped". One Hub Core step records it:
+`ship(shipment)` in `shipping/shipped.py`. It takes one **Shipment** shape (`shipping/types/shipment.py`) and does the
+ERPNext work that every caller would otherwise write again: it finds or makes the Delivery Note, puts the tracking
+number on, handles a part ship, submits the note, makes ERPNext's Shipment record, and ignores a message sent twice. A
+company writes only the mapping: its partner's or program's message, in its own field names, onto the shape. The
+partner send above is the way out; this step is the way back in, and a partner send's note is one of the notes it
+ships.
+
+```
+partner A's "ship order" call   -> partner A's mapping  --+
+partner B's tracking file        -> partner B's mapping  --+--> Shipment shape --> ship() --> Delivery Note submitted
+the label program's tracking     -> its mapping          --+                                + ERPNext Shipment
+an EDI ship notice (file exchange, later) -> its handler --+
+```
+
+**The Shipment shape.** A pydantic model: an unknown field is refused (`extra="forbid"`), so a caller's typo is not
+lost, and text is trimmed.
+
+| Field | Type | Needed | What it is |
+| --- | --- | --- | --- |
+| `sales_order` | text | this, `reference`, or both | The Sales Order's name |
+| `reference` | text | this, `sales_order`, or both | The name of the Delivery Note the partner or program was given: a partner send's reference (the rest of a part ship keeps the first note's), or a pick sheet's number (the rest of a pick sheet's part ship is a new sheet with its own number). With both, the note must be of that order |
+| `lines` | list of Shipment Line | no | What shipped. None: everything on the reference's open note, or on the order's one open note, or, when the order has none, everything left to deliver |
+| `carrier` | text, at most 140 | no | The carrier, as the caller names it ("UPS"). The Shipment's Carrier, and the note's Transporter when it names one (below) |
+| `carrier_service` | text, at most 140 | no | The carrier's service ("Ground"): the Shipment's Carrier Service |
+| `tracking_number` | text, 1 to 140 | yes | The note's Transport Receipt No and the Shipment's AWB Number. The same number again for the same order is a replay |
+| `ship_date` | date | no | The day it left: the Shipment's Pickup Date. None: today |
+| `weight` | number above 0 | no | The parcel's weight: one Shipment Parcel |
+| `weight_unit` | `kg` or `lb` | with `weight` | The weight's unit. ERPNext's Shipment Parcel is in kg, and a pound is 0.45359237 kg |
+| `freight_amount` | number, 0 or more | no | What the carrier charged: the Shipment's Shipment Amount |
+
+A **Shipment Line** (`shipping/types/shipment_line.py`):
+
+| Field | Type | Needed | What it is |
+| --- | --- | --- | --- |
+| `so_detail` | text | this, `item_code`, or both | The Sales Order line (the Sales Order Item's name, ERPNext's `so_detail` on a Delivery Note line) |
+| `item_code` | text | this, `so_detail`, or both | The Item, for a caller with no order line: its lines on the order with something left to deliver, in order |
+| `qty` | number above 0 | yes | How many shipped, in the order line's unit (UOM): 1 is one box when the line is sold in boxes |
+
+Boxes are not in the shape yet, because no caller sends them: the file exchange adds them as an optional field (each
+box's SSCC, weight and lines), with a Packing Slip per box.
+
+**The step.** `ship(shipment)` returns the submitted Delivery Note's name. It is one savepoint: a refusal or any
+error leaves nothing written.
+
+1. **Replay.** When a submitted Delivery Note of the order has this tracking number, its name is returned and nothing
+   changes, so a message sent twice ships once and makes one Shipment.
+2. **Checks.** The order is submitted, not On Hold, not Closed and not fully delivered. Each line is on the order and
+   ships no more than is left to deliver on it; a drop shipped line is the supplier's to deliver.
+3. **The note.** The draft Delivery Note that holds the lines: under the reference (the note of that name, or the
+   rest of a part ship under it), else the order's one draft that holds them, a partner send or a pick sheet. With
+   none, a new note: ERPNext's own `make_delivery_note`, reserved stock only when stock reservation is on (Stock
+   Settings), holding only the shipped lines and quantities.
+4. **Tracking.** The number goes on through the Scan Tracking box's own write (`scan.write_tracking`), with its
+   checks (not a part, at most 140 characters): Hub Core has one writer of a note's tracking number. The Transporter
+   is set when the carrier text names one: the company's own mapping, the `hub_erp_carrier_transporters` hook
+   (`{"UPS": "United Parcel Service"}`), else a Supplier marked Transporter whose name or Supplier Name is the text,
+   without regard to case. When it names none, the note keeps the Transporter it has.
+5. **Part ship and submit.** The note's lines are lowered to what shipped (a line not shipped leaves it), and the
+   note is submitted: ERPNext's stock posting and reservation use, the ship stage and a site's tracking email (a
+   Notification on Submit) follow, as when the pack flow submits it. ERPNext's own checks still hold, such as the
+   part scan check on a pick sheet. The rest stays on a draft note: a partner send's rest is made by the send's own
+   `make_backorder`, under the same reference, still Sent; a pick sheet's rest is a new draft note of the same lines,
+   with the part scan check if the sheet had it. Both use one part-ship rule (`shipping/part_ship.py`).
+6. **ERPNext's Shipment.** One Shipment from the note, by ERPNext's own `make_shipment` (the note's Shipment button):
+   Carrier, Carrier Service, AWB Number (the tracking number), Pickup Date, Shipment Amount, a Shipment Parcel of the
+   weight, and the note's items as its Description of Content. It is saved as a draft that may lack an address:
+   ERPNext submits a Shipment to book it with a carrier, and this one is booked already, so a missing company
+   address never stops a ship.
+
+**Refusals.** `ShipRefused` (`shipping/types/ship_refused.py`) has a `code` a caller can turn into its partner's error
+or a Comment on the order, and a message for a person:
+
+| `code` | When |
+| --- | --- |
+| `not_found` | No Sales Order of that name, no Delivery Note of the reference, or the reference's note is of another order |
+| `not_submitted` | The order is a draft or cancelled |
+| `on_hold` | The order is On Hold |
+| `closed` | The order is Closed |
+| `fully_shipped` | The order is fully delivered |
+| `not_on_order` | A line, or an item, is not on the order |
+| `more_than_left` | A line ships more than is left to deliver on it, more than its note holds, or (with stock reservation on) more than is reserved |
+| `several_notes` | The lines are on more than one open note, or some are on a note and some on none: send one shipment for each note |
+| `no_open_note` | The reference has no open note left: it shipped, or was cancelled |
+
+**Mapping a partner onto it.** The step runs as the user who calls it: ERPNext checks that the user may make and
+submit a Delivery Note and make a Shipment (a background job runs as Administrator). A whitelisted call may check that
+first, for a clear answer.
+
+```python
+# The company app: a partner's "ship order" call.
+import frappe
+
+from hub_erp.shipping.shipped import ship
+from hub_erp.shipping.types.ship_refused import ShipRefused
+from hub_erp.shipping.types.shipment import Shipment
+
+
+@frappe.whitelist(methods=["POST"])
+def ship_order(order_ref, carrier, tracking, shipped_on, items):
+	frappe.has_permission("Delivery Note", "submit", throw=True)
+	shipment = Shipment(
+		reference=order_ref,
+		carrier=carrier,
+		tracking_number=tracking,
+		ship_date=shipped_on,
+		lines=[{"so_detail": item["line_id"], "qty": item["shipped_qty"]} for item in items],
+	)
+	try:
+		return {"delivery_note": ship(shipment)}
+	except ShipRefused as refusal:
+		frappe.throw(str(refusal), title=refusal.code)
+```
+
+A label program that reads tracking numbers back maps the same way: `Shipment(sales_order=..., tracking_number=...,
+carrier=..., weight=..., weight_unit="lb")`, with no lines when the label covers the whole pick sheet.
 
 ## Tabs come from the point
 
@@ -289,6 +405,13 @@ another, because its lines would keep the stages of its type.
 - **Shipment** was checked and does not fit as the send: ERPNext makes one only from a submitted Delivery Note, it
   needs parcels, weights, pickup times and addresses that do not exist at send time, and it has no link to an order
   line. It can come after the partner ships, for tracking.
+- **The shipped step** uses ERPNext's own documents and mappers and adds none. **Delivery Note** is what shipped,
+  found as a draft or made by ERPNext's `make_delivery_note` (with **Stock Reservation**'s reserved stock when it is
+  on), and submitted. **Shipment** is the carrier's record, made after the submit by ERPNext's own `make_shipment`,
+  with its own Carrier, Carrier Service, AWB Number, Pickup Date, Shipment Amount and Shipment Parcel fields.
+  **Transporter** is ERPNext's Supplier marked Transporter, on the note's own field. **Packing Slip** was checked and
+  is not used yet: it is one box, and no caller sends boxes; the file exchange adds it with boxes. ERPNext has no
+  inbound "shipped" API of its own, so the step is Hub Core's.
 - **Integration Request** is Frappe's log of one call to another system, and each send and cancel is one: its service,
   Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the note as its
   reference document, with no DocType of Hub Core's. It gets the two custom fields it lacks, **Tries** and **Next Try

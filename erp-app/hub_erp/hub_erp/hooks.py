@@ -32,6 +32,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         none: nothing is sent
 #   hub_erp_partner_cancel  the functions that cancel a partner send (a draft Delivery Note) at its partner
 #                         (shipping/partner_send.py)
+#   hub_erp_carrier_transporters  the company's carrier texts, each with its Transporter, for the shipped step
+#                         (shipping/shipped.py)
 #   hub_erp_integration_retry  the retry of each Integration Request Service, for the Retry button
 #                         (integration_request/retry.py); hub_erp's own are named below
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
