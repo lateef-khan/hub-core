@@ -174,6 +174,20 @@ def test_a_pick_sheet_carries_only_reserved_stock_and_the_non_stock_lines(site, 
 	note.insert.assert_called_once()
 
 
+def test_a_partner_points_note_carries_only_the_lines_it_is_given_with_no_scan_check(site, erpnext):
+	# A partner send names the order lines it sends; the partner, not our packer, picks them.
+	selling, _reservation = erpnext
+	note = delivery_note("SO-1")
+	selling.make_delivery_note.return_value = note
+	with mock.patch.object(module, "point_type", return_value="Partner"):
+		made = module.pick_sheet("SO-1", "", {"SO-1-line-1", "SO-1-line-2"})
+
+	# SO-1-line-2 has nothing reserved, and the service SO-1-line-3 is not one of the lines given.
+	assert [(row.item_code, row.idx) for row in made.items] == [("BOLT", 1)]
+	assert mock.call("ship_queue_scan", 1) not in note.set.call_args_list
+	note.insert.assert_not_called()
+
+
 def test_a_pick_sheet_lists_its_lines_in_bin_order_with_the_lines_that_have_no_bin_last(site, erpnext):
 	frappe, _state = site
 	selling, _reservation = erpnext

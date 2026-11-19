@@ -9,8 +9,8 @@ tried again by themselves (the partner send, `shipping/partner_send.py`) need tw
 - `next_try_at`: when a failed call is tried again. Empty: no more automatic tries; a person uses Retry
   (`retry.py`).
 
-It also gets one database index it lacks, on its own `request_id`: a person's action on a partner request locks that
-request's calls (`partner_send.lock_calls`), and with the index the lock takes only those rows, not the whole table.
+It also gets one database index it lacks, on its own `request_id`: a person's action on a partner send locks that
+send's calls (`partner_send.lock_calls`), and with the index the lock takes only those rows, not the whole table.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, and `frappe.db.add_index` does nothing when the index is there, so a second run changes nothing. No

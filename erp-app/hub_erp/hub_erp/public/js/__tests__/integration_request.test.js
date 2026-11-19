@@ -6,10 +6,10 @@ import { runDeskScript } from "./desk_script.js";
 function open_request(onload) {
 	const button = { addClass: vi.fn() };
 	const frappe = { confirm: vi.fn((_question, yes) => yes()) };
-	const server = vi.fn(() => Promise.resolve("PREQ-00001"));
+	const server = vi.fn(() => Promise.resolve("MAT-DN-00001"));
 	const { form_handlers } = runDeskScript("integration_request.js", { frappe, server });
 	const frm = {
-		doc: { name: "IR-1", request_id: "PREQ-00001", __onload: onload },
+		doc: { name: "IR-1", request_id: "MAT-DN-00001", __onload: onload },
 		add_custom_button: vi.fn(() => button),
 		reload_doc: vi.fn(() => Promise.resolve()),
 	};

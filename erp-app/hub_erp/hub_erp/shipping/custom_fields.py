@@ -9,14 +9,14 @@
 - Sales Order Item `fulfillment_point`: the point that ships the line. `fulfillment_stage` and
   `fulfillment_shipped_on`: the stage and the last ship date of the line's work (the order's lines on its point),
   read only. A point's tabs filter on them (`layouts.py`); the "Shipped (7 days)" tab counts from
-  `fulfillment_shipped_on`. `fulfillment_partner_request` and `fulfillment_partner_status`: the reference of the
-  request that holds the line at its point's partner, set before the send so the line is not sent twice, and where that
-  request stands (`partner_send.py`). They are on the line, not only on the send's Integration Request, because they
-  last as long as the order and Frappe clears Integration Requests after 90 days. No line
-  field has the name of an order field, because Frappe's list puts a filter into the order's filter box of the same
+  `fulfillment_shipped_on`. No line field has the name of an order field, because Frappe's list puts a filter into the order's filter box of the same
   name, even a filter on a line.
 - Shipping Rule `fulfillment_point`: the point its orders propose for a line that has none (`fulfillment_points.py`): the
   link from the delivery method the buyer chose to the work that serves it.
+- Delivery Note `fulfillment_point`, `partner_status` and `partner_backorder_of`: set only on a partner send, the draft
+  note a Partner point's work goes to its partner in (`partner_send.py`): its point, where it stands, and for the rest
+  of a part ship, the note whose reference it keeps. A cancelled send is the discarded note and a shipped one the
+  submitted note, so neither is a status.
 - Delivery Note `ship_queue_hand_over`: set on the draft notes of a Pickup point's work, which wait for Hand over: the
   pack flow's auto finish leaves them (`actions.py`, `finish.py`).
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
@@ -46,10 +46,13 @@ from hub_erp.shipping.orders import (
 	HAND_OVER_FIELD,
 	LINE_SHIPPED_ON_FIELD,
 	LINE_STAGE_FIELD,
-	PARTNER_STATUS_FIELD,
-	REQUEST_FIELD,
 	SALES_ORDER,
 	SALES_ORDER_ITEM,
+)
+from hub_erp.shipping.partner_send import (
+	BACKORDER_FIELD,
+	NOTE_POINT_FIELD,
+	PARTNER_STATUS_FIELD,
 )
 from hub_erp.shipping.partner_send import STATUSES as PARTNER_STATUSES
 from hub_erp.shipping.scan import (
@@ -202,15 +205,22 @@ def sales_order_item_fields() -> list[dict]:
 			"allow_on_submit": 1,
 			"no_copy": 1,
 		},
+	]
+
+
+def delivery_note_fields() -> list[dict]:
+	return [
 		{
-			"fieldname": REQUEST_FIELD,
-			"fieldtype": "Data",
-			"label": "Partner Request",
+			"fieldname": NOTE_POINT_FIELD,
+			"fieldtype": "Link",
+			"options": FULFILLMENT_POINT,
+			"label": "Partner Fulfillment Point",
 			"read_only": 1,
-			"allow_on_submit": 1,
 			"no_copy": 1,
-			"description": "The reference the partner has for this line's order. Cancel it there before you change "
-			"or remove the line.",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"search_index": 1,
+			"description": "Set on a partner send: the Partner point whose partner ships this note.",
 		},
 		{
 			"fieldname": PARTNER_STATUS_FIELD,
@@ -218,15 +228,23 @@ def sales_order_item_fields() -> list[dict]:
 			"label": "Partner Status",
 			"options": "\n" + "\n".join(PARTNER_STATUSES),
 			"read_only": 1,
-			"allow_on_submit": 1,
 			"no_copy": 1,
-			"description": "Where the partner request stands. The order's Partner menu sends it again or cancels it.",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"depends_on": f"eval:doc.{NOTE_POINT_FIELD}",
+			"description": "Where the partner send stands. The Partner menu sends it again or cancels it. A cancelled "
+			"send is the discarded note; a shipped one is the submitted note.",
 		},
-	]
-
-
-def delivery_note_fields() -> list[dict]:
-	return [
+		{
+			"fieldname": BACKORDER_FIELD,
+			"fieldtype": "Link",
+			"options": DELIVERY_NOTE,
+			"label": "Rest Of Partner Send",
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": f"eval:doc.{BACKORDER_FIELD}",
+			"description": "The partner shipped part of that note: this note is the rest, under its reference.",
+		},
 		{
 			"fieldname": HAND_OVER_FIELD,
 			"fieldtype": "Check",

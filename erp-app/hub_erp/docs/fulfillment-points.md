@@ -14,9 +14,9 @@ partner's point, from the start.
 
 A Partner point's work is **With partner** where a Ship point's would be Ready or Picking: the stock is ours and held
 for the order, and the partner picks it. The rest of the rules are the ship queue's (see [Ship queue](ship-queue.md)).
-"Print pick sheets" makes a pick sheet only for work in Ready, so a Partner point's work never gets one. The stock
-leaves when the partner's Delivery Note (made by the integration, with the tracking number) is submitted, and the work
-moves to Shipped.
+"Print pick sheets" makes a pick sheet only for work in Ready, so a person never makes one for a Partner point's work:
+the partner send makes its draft Delivery Note (see **Sending work to a partner** below). The stock leaves when the
+integration submits that note, with the tracking number, and the work moves to Shipped.
 
 A Pickup point's work is **Ready for pickup** where a Ship point's would be Picking once its pick sheet is packed (every
 part scanned), and **Collected** where a Ship point's is Shipped. The stages are fixed, the same for every Pickup point.
@@ -137,10 +137,10 @@ hub_erp_partner_cancel = ["acme_custom.partners.acme_3pl.cancel"]
 from hub_erp.shipping.types.partner_refused import PartnerRefused
 
 
-def send(request, sales_order, point):
-	"""request: the call's Integration Request. json.loads(request.data)["lines"] holds the lines (sales_order_item,
-	item_code, qty, uom). point.partner is the Supplier who does the work. Returns True when it sent the request,
-	None when the partner is not ours."""
+def send(request, note, point):
+	"""request: the call's Integration Request. note: the draft Delivery Note to send; its items are the lines
+	(item_code, qty, uom, warehouse, so_detail), and note.items[0].against_sales_order is the order. point.partner is
+	the Supplier who does the work. Returns True when it sent the note, None when the partner is not ours."""
 	if point.partner != "Acme 3PL":
 		return None
 	# Give the partner request.request_id as the order's reference: a retry then is the same order there.
@@ -148,71 +148,97 @@ def send(request, sales_order, point):
 	return True
 
 
-def cancel(request, sales_order, point):
+def cancel(request, note, point):
 	"""The same shape. Raise PartnerRefused("Already shipped") when the partner will not cancel."""
+
+
+# When the partner ships: fill the carrier and tracking number and submit the note it was sent. A partner that shipped
+# less: lower that line (or leave it out) before the submit; the rest becomes a new draft note under the same reference.
+note = frappe.get_doc("Delivery Note", note_name)
+note.transporter, note.lr_no = "Acme Freight", tracking_number
+note.submit()
 ```
 
-A **partner request** is some lines of one order on one Partner point under one reference (`PREQ-00001`), as Shopify
-keeps a fulfillment order per request. Where it stands lasts on its lines, as long as the order: **Partner Request**
-(`fulfillment_partner_request`, the reference) and **Partner Status** (`fulfillment_partner_status`) on each Sales
-Order Item. Each call to the partner, a send or a cancel, is a Frappe **Integration Request**: service "Partner send" or
-"Partner cancel", the reference as its Request ID, the order as its reference document, the point, partner and lines in
-its Request Data, and the call's status (Queued, Completed, Failed, Cancelled), its tries, its next try and its error. A
-function may keep the partner's answer in its Output. The order's **Partner** menu has **Send again** and **Cancel at
-partner** for each request, and **Partner log** (the order's Integration Requests) for a user who may read them; a
-failed call has **Retry** there, which does the same as Send again or Cancel at partner.
+A **partner send** is some lines of one order on one Partner point, sent to its partner. It is a draft **Delivery
+Note**: ERPNext's own shipping document, the same draft a Ship point's pick sheet is, made the same way
+(`actions.pick_sheet`: ERPNext's `make_delivery_note(for_reserved_stock=1)`, the work's reserved stock lines only). It
+is what Odoo calls a Delivery Order and NetSuite an Item Fulfillment: one record per shipment, made before it ships,
+confirmed when it ships. Each of its lines links to its Sales Order line with ERPNext's own `so_detail`, so the order's
+**Connections** list it. The note's name is the reference the partner gets. It lasts: Frappe never clears a Delivery
+Note. On the note, Hub Core adds **Partner Fulfillment Point** (`fulfillment_point`, set only on a partner send),
+**Partner Status** (`partner_status`) and, for the rest of a part ship, **Rest Of Partner Send**
+(`partner_backorder_of`). A cancelled send is the discarded note (Frappe's discard: the note stays, as Cancelled); a
+shipped send is the submitted note.
+
+Each call to the partner, a send or a cancel, is a Frappe **Integration Request**: service "Partner send" or "Partner
+cancel", the reference as its Request ID, the note as its reference document, the point, partner, order and lines in its
+Request Data, and the call's status (Queued, Completed, Failed, Cancelled), its tries, its next try and its error. A
+function may keep the partner's answer in its Output. It is the log of the call: Frappe clears it after the days a
+company sets in **Log Settings**, and nothing needs an old one. The note's **Partner** menu has **Send again** and
+**Cancel at partner**, and **Partner log** (the Integration Requests of its reference) for a user who may read them; a
+failed call has **Retry** there, which does the same as Send again or Cancel at partner. The Sales Order's **Partner**
+menu has **Partner sends**, which lists the order's partner notes.
 
 **What a person sees**
 
-| Partner Status | Means | Integration Request | What happens next |
+| On the note | Means | Integration Request | What happens next |
 | --- | --- | --- | --- |
 | Queued | Made, about to be sent | Partner send: Queued | The job sends it |
-| Sent | A send function took it | Partner send: Completed | The partner ships; the integration makes and submits the Delivery Note with the tracking number, so the stock leaves then and the work moves to Shipped |
+| Sent | A send function took it | Partner send: Completed | The partner ships; the integration submits the note with the tracking number, so the stock leaves then and the work moves to Shipped |
 | Send failed | A try failed (the partner was down) | Partner send: Failed, with its next try | Tried again by itself; after the last try, **Send again** |
-| Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason on the order's timeline | Partner send: Failed, its Error the reason, no next try | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
+| Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason on the note's timeline | Partner send: Failed, its Error the reason, no next try | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
 | Cancelling | A person asked the partner to cancel | Partner cancel: Queued | The job asks the partner |
-| Cancelled | The partner confirmed the cancel (or it never took the request) | Partner cancel: Completed (or Partner send: Cancelled, with no call) | The order can be cancelled; a line moved to another Partner point goes there in a new request; **Send again** puts the lines it held that are still on its point in a new request, with the quantities the order has now |
 | Cancel failed | A cancel try failed | Partner cancel: Failed, with its next try | Tried again by itself; after the last try, **Cancel at partner** again |
-| Cancel refused | The partner will not cancel (it has shipped) | Partner cancel: Failed, its Error the reason | The order stays; the integration's Delivery Note comes as usual, and a return goes the ERPNext way |
+| Cancel refused | The partner will not cancel (it has shipped) | Partner cancel: Failed, its Error the reason | The note stays; the integration submits it as usual, and a return goes the ERPNext way |
+| Cancelled (the note is discarded) | The partner confirmed the cancel (or it never took the send) | Partner cancel: Completed (or Partner send: Cancelled, with no call) | The order can be cancelled; a line moved to another Partner point goes there in a new note; **Send again** puts the lines it held that are still on its point in a new note, with the quantities the order has now |
+| Submitted | The partner shipped | — | The work is Shipped, or With partner while the rest of a part ship waits in its own note |
 
 - **When a line is sent.** Its work is **With partner** (the order is submitted and paid, not on hold), and the line's
   own stock is all reserved: a stock line, not drop shipped, with something left to ship. With "Allow part shipments",
-  a line still short waits and goes in a later request of its own once its stock is reserved: the partner is never
-  asked to ship stock we have not set aside, as the Ship queue's pick sheet takes only reserved stock. A Ship or Pickup
-  point's lines are never sent, and one request holds only one point's lines.
+  a line still short waits and goes in a later note of its own once its stock is reserved: the partner is never asked
+  to ship stock we have not set aside, as the Ship queue's pick sheet takes only reserved stock. A Ship or Pickup
+  point's lines are never sent, and one note holds only one point's lines. A draft note makes the work Picking, which a
+  Partner point shows as With partner, so the stage does not move.
 - **How.** The stage refresh (`orders.refresh_works`) asks for a merged job for the order (`shared/merged_jobs.py`).
-  The job gives the lines a reference, makes the send's Integration Request, saves that, then calls the send functions
-  in install order; the first that returns True has sent it. The save never waits for the partner, and a function that
-  fails never blocks or rolls back the order: its own writes are undone, and the Integration Request records the
-  failure.
-- **Sent once.** A line with a reference is never put in a new request, so a re-save or a later stage refresh (a
-  payment, a hold and resume, stock reserved again) sends nothing twice. A save keeps the reference and status stored
-  on its lines, even from a form opened before the send. A request keeps its reference across tries and on its
-  cancel, so a try whose answer was lost and a retry are one order at the partner, when the integration gives it the
-  Request ID. A line of a cancelled request waits for Send again; one moved to another point leaves the request and
-  goes to its new point's partner.
-- **Retry.** Each failed try goes to the **Error Log**, with the order as its reference. The request is tried again
+  The job makes the note and the send's Integration Request, saves them, then calls the send functions in install
+  order; the first that returns True has sent it. The save never waits for the partner, and a function that fails never
+  blocks or rolls back the order: its own writes are undone, and the Integration Request records the failure.
+- **Sent once.** A line on a draft partner note is never put in a new one, so a re-save or a later stage refresh (a
+  payment, a hold and resume, stock reserved again) sends nothing twice. A line whose last partner note on its point was
+  discarded waits for Send again; one moved to another point goes to its new point's partner. A note keeps its
+  reference across tries and on its cancel, so a try whose answer was lost and a retry are one order at the partner,
+  when the integration gives it the Request ID. A save keeps the note's partner fields as stored, even from a form
+  opened before the send.
+- **Retry.** Each failed try goes to the **Error Log**, with the note as its reference. The call is tried again
   10, 20, 40, 80 and 160 minutes later (a scheduled job every 10 minutes): 6 tries in all, about 5 hours, as Saleor's
   webhooks and OCA's queue_job stop after 5 retries. Then it waits for a person. The same job picks up a call left
-  Queued for 10 minutes, whose job was lost. **Send again** (on the order) or **Retry** (on the Integration Request)
-  sends it now, under the same reference, with fresh tries. While the order is On Hold, Closed or not submitted, nothing is sent: a send waits, with
-  no try counted, and goes when the order is back (a cancel still goes).
-- **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order whose work the
-  partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERPNext says to use **Cancel
-  at partner** first. That button asks the partner, with the same retry; when it confirms, the request is Cancelled and
-  the order can be cancelled. A request the partner never took (Queued, Refused) is cancelled at once, with no call, and
-  an order cancel does that by itself. While a request holds a line, the line cannot be removed, changed in quantity or
-  unit, or moved to another point, on the form or with Update Items. Only the partner's answer, through a cancel
-  function, cancels a request it holds: a company that plugs in a send function plugs in a cancel function too, as a
-  Medusa provider implements `cancelFulfillment`. A partner that cannot answer by system gets a cancel function the
-  company writes, for example one that emails the partner and returns True. After a refusal the order stays and the
-  goods come back as a return. Closing an order does not tell the partner.
-- **After 90 days.** Frappe's log clean-up (Log Settings) deletes Integration Requests after 90 days. Nothing needs an
-  old one: the reference and status are on the lines, so an open order is still not sent twice, still waits for the
-  partner before it cancels, and still ships. Send again or Cancel at partner on a request whose call was cleared makes
-  a new Integration Request under the same reference.
-- **Not in the hooks:** changes to a sent request (quantities, address). Cancel it at the partner, change the order,
-  and use Send again: the lines go in a new request as the order has them now.
+  Queued for 10 minutes, whose job was lost. **Send again** (on the note) or **Retry** (on the Integration Request)
+  sends it now, under the same reference, with fresh tries. While the order is On Hold, Closed or not submitted,
+  nothing is sent: a send waits, with no try counted, and goes when the order is back (a cancel still goes).
+- **Ship.** The integration fills the note's Transporter and Transport Receipt No (`lr_no`) and submits the note it was
+  sent. It may lower a line, or leave one out, when the partner shipped less, never raise or add one. The rest becomes
+  a new draft note of the same lines, Sent, under the first note's reference (**Rest Of Partner Send**), as Odoo makes a
+  backorder: the partner still has it. A call left waiting for a note that was submitted or discarded is called off.
+- **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order with a draft partner
+  note the partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERPNext
+  says to use **Cancel at partner** first. That button asks the partner, with the same retry; when it confirms, the note
+  is discarded and the order can be cancelled. A note the partner never took (Queued, Refused) is discarded at once,
+  with no call, and an order cancel does that by itself. While a draft partner note holds a line, the line cannot be
+  removed, changed in quantity or unit, or moved to another point, on the form or with Update Items; the note's own
+  lines cannot change; no other Delivery Note may take the line; and the note cannot be deleted, nor discarded by a
+  person while the partner may hold it. Only the partner's answer, through a cancel function, cancels a send it holds:
+  a company that plugs in a send function plugs in a cancel function too, as a Medusa provider implements
+  `cancelFulfillment`. A partner that cannot answer by system gets a cancel function the company writes, for example
+  one that emails the partner and returns True. After a refusal the note stays and the goods come back as a return.
+  Closing an order does not tell the partner.
+- **After the log is cleared.** Frappe's log clean-up (Log Settings) deletes old Integration Requests. Nothing needs an
+  old one: where the send stands is on its note, so an open order is still not sent twice, still waits for the partner
+  before it cancels, and still ships. Send again or Cancel at partner on a note whose call was cleared makes a new
+  Integration Request under the same reference.
+- **A partner with no API.** The note is a printable document: a company's send function may email it (the Delivery
+  Note's print format) and return True, and a person submits it when the partner says it shipped.
+- **Not in the hooks:** changes to a sent note (quantities, address). Cancel it at the partner, change the order, and use
+  Send again: the lines go in a new note as the order has them now.
 
 ## Tabs come from the point
 
@@ -252,16 +278,26 @@ another, because its lines would keep the stages of its type.
   hold and reservation clean-up apply unchanged.
 - **Supplier** is the partner. The send is a company hook, as the point choice is, because ERPNext has no outbound
   fulfillment API to a third party: its only partner flow is drop ship, where the supplier ships its own stock.
+- **Delivery Note** is the partner send: the record that lasts, one per send, with its lines linked to the order's
+  lines by ERPNext's own `so_detail`, made in draft the way the pick sheet is, and submitted by the integration when the
+  partner ships, so ERPNext's own stock posting, reservation use and ship stage apply unchanged. It gets three custom
+  fields it lacks: the Partner point, where the send stands at the partner, and the note whose rest it is. Frappe's own
+  discard is the cancelled send: the note stays, as Cancelled.
+- **Pick List** was checked and does not fit: ERPNext 16 refuses a Pick List for an order that has reserved stock, on
+  create and on submit, and a partner send is only reserved lines. Using it would mean unreserving the lines, so the
+  partner could be asked to ship stock no longer set aside.
+- **Shipment** was checked and does not fit as the send: ERPNext makes one only from a submitted Delivery Note, it
+  needs parcels, weights, pickup times and addresses that do not exist at send time, and it has no link to an order
+  line. It can come after the partner ships, for tracking.
 - **Integration Request** is Frappe's log of one call to another system, and each send and cancel is one: its service,
-  Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the order as its
+  Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the note as its
   reference document, with no DocType of Hub Core's. It gets the two custom fields it lacks, **Tries** and **Next Try
   At** (`integration_request/custom_fields.py`), the one database index it lacks, on Request ID, so locking a
-  request's calls takes only those rows, and a **Retry** button for a failed call
+  send's calls takes only those rows, and a **Retry** button for a failed call
   (`integration_request/retry.py`; a service names its retry in the `hub_erp_integration_retry` hook, so a later
-  integration plugs in its own). Frappe clears it after 90 days and it has no line table, so what must last is on the
-  **Sales Order Item**: the reference and where the request stands (two custom fields, as no ERPNext field says that a
-  partner holds the line). The line's stage (With partner, Shipped) stays the ship queue's. **Error Log** holds each
-  failed try, as for Hub Core's other background jobs, and the **scheduler** tries it again.
+  integration plugs in its own). Frappe clears it after the days set in Log Settings, so what must last is on the
+  Delivery Note. **Error Log** holds each failed try, as for Hub Core's other background jobs, and the **scheduler**
+  tries it again.
 - **Drop ship** (`delivered_by_supplier`) stays as ERPNext has it: the supplier ships its own stock, so it is not a point.
 - **Delivery Note**, **List Filter** and **Sales Order Item** carry the work, the queue and the stage: no Hub Core record
   per order and point is needed.
