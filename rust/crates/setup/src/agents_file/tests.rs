@@ -387,7 +387,7 @@ fn each_agent_that_uses_a_server_with_agent_headers_has_its_own_key_name() {
     let file = AgentsFile::parse(WITH_AGENT_KEYS).unwrap();
 
     assert_eq!(
-        file.agent_keys("ERPNEXT_AGENT_AUTH")
+        file.agent_keys(Some("ERPNEXT_AGENT_AUTH"))
             .into_iter()
             .collect::<Vec<_>>(),
         [
@@ -406,7 +406,7 @@ fn each_agent_that_uses_a_server_with_agent_headers_has_its_own_key_name() {
         file.secret_names().into_iter().collect::<Vec<_>>(),
         ["DOCS_TOKEN"]
     );
-    assert!(file.agent_keys("DOCS_TOKEN").is_empty());
+    assert!(file.agent_keys(Some("DOCS_TOKEN")).is_empty());
     file.check().unwrap();
 }
 

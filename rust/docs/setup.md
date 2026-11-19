@@ -37,10 +37,13 @@ agents go on. The file is refused when two agents that send their own value give
 letters, digits, `-` and `_`. ERPNext uses it so each agent reads as its own ERPNext user (see
 `erp-app/hub_erp/docs/ai-agent-users.md`).
 
-`hub-agents agent-keys <NAME>` reads `agents.yaml` only (`OPENWEBUI_SETUP_AGENTS`; no other setting)
+`hub-agents agent-keys [<NAME>]` reads `agents.yaml` only (`OPENWEBUI_SETUP_AGENTS`; no other setting)
 and prints `<agent> <NAME>_<AGENT>` for each agent that uses a server whose `agent_headers` names
-`<NAME>`. It changes nothing. `just open-webui agent-keys <env> <NAME>` runs it, and `just erpnext
-setup` calls that with `ERPNEXT_AGENT_AUTH`.
+`<NAME>`, or every `agent_headers` name when there is no `<NAME>`. It changes nothing. `just
+open-webui agent-keys <env> [<NAME>]` runs it (in production logged in to ghcr.io with Hub Core's key,
+so the private image is pulled when it is not on the server yet). `just erpnext setup` calls that with
+`ERPNEXT_AGENT_AUTH`. `just open-webui setup` calls it without a name and passes exactly the variables
+it prints from `secrets/<env>.env` into the setup container; no other agent key goes in.
 
 ```yaml
 base_model: <provider model id>     # hidden record, granted to every group; the agents' model unless one names its own

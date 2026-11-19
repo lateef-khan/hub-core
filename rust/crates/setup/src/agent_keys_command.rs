@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::agents_file::AgentsFile;
 
 /// The `agent-keys` command: one line `<agent> <variable>` for each agent that sends its own
-/// value of an `agent_headers` header named `name`. It reads only `agents.yaml` and changes
+/// value of an `agent_headers` header named `name`, or of any such header without a name. It reads only `agents.yaml` and changes
 /// nothing, so ERPNext's setup can make a user for each agent before Open WebUI is up.
 #[derive(Debug)]
 pub struct AgentKeysCommand;
@@ -18,7 +18,7 @@ struct AgentsPath {
 }
 
 impl AgentKeysCommand {
-    pub fn run(name: &str) -> ExitCode {
+    pub fn run(name: Option<&str>) -> ExitCode {
         match lines(name) {
             Ok(lines) => {
                 for line in lines {
@@ -35,7 +35,7 @@ impl AgentKeysCommand {
     }
 }
 
-fn lines(name: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+fn lines(name: Option<&str>) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let path: AgentsPath = hub_settings::load("OPENWEBUI_SETUP_")?;
     let file = AgentsFile::load(&path.agents)?;
 

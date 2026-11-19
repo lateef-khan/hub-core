@@ -55,9 +55,21 @@ setup env="dev":
     else
         compose='{{dev}}'
     fi
+    # Each agent's own header value (agent_headers in agents.yaml) goes in under its own name, quotes
+    # off. Only the names are on the command line.
+    agents="$(just agent-keys {{env}})"
+    agent_keys=""
+    while read -r _agent variable; do
+        [ -n "${variable:-}" ] || continue
+        line="$(grep -m1 "^$variable=" ../secrets/{{env}}.env | cut -d= -f2- || true)"
+        line="${line#\"}"
+        export "$variable=${line%\"}"
+        agent_keys+=" -e $variable"
+    done <<<"$agents"
+
     # The program exits 1 when an item failed, but it still prints the keys it made.
     status=0
-    keys="$(bash -c "$compose --profile setup run --rm --no-deps -T setup")" || status=$?
+    keys="$(bash -c "$compose --profile setup run --rm --no-deps -T$agent_keys setup")" || status=$?
     while IFS= read -r line; do
         case "$line" in
             OPENWEBUI_*_TOKEN=*|OPENWEBUI_*_PASSWORD=*) ../hub/secrets/set.sh "{{env}}" "${line%%=*}" "${line#*=}" ;;
@@ -70,19 +82,22 @@ setup env="dev":
     exit "$status"
 
 # The agents of agents.yaml that sign in to a server as themselves: one "<agent> <variable>" line for each
-# agent that uses a server whose agent_headers names NAME (the hub program's `agent-keys`). It reads
-# agents.yaml only, so it needs no Open WebUI and no administrator key. `just erpnext setup` calls it
-# with ERPNEXT_AGENT_AUTH to make each agent's ERPNext user.
+# agent that uses a server whose agent_headers names NAME, or any agent_headers name when NAME is empty
+# (the hub program's `agent-keys`). It reads agents.yaml only, so it needs no Open WebUI and no
+# administrator key. `just erpnext setup` calls it with ERPNEXT_AGENT_AUTH to make each agent's ERPNext
+# user, and `setup` calls it to pass each agent's key to the program. In production it is logged in to
+# ghcr.io with Hub Core's key only (hub/registry/with-registry.sh), because the hub-agents image is
+# private and may not be on the server yet. Only the lines go to stdout.
 # List the agents that send their own key for NAME.
-agent-keys env="dev" name="ERPNEXT_AGENT_AUTH":
+agent-keys env="dev" name="":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "{{env}}" = "prod" ]; then
-        compose='{{prod}}'
+        ../hub/registry/with-registry.sh prod --hub-core-only \
+            bash -c '{{prod}} --profile setup run --rm --no-deps -T setup agent-keys {{name}}'
     else
-        compose='{{dev}}'
+        bash -c '{{dev}} --profile setup run --rm --no-deps -T setup agent-keys {{name}}'
     fi
-    bash -c "$compose --profile setup run --rm --no-deps -T setup agent-keys {{name}}"
 
 # Prove Open WebUI and each feature of the hub program answer, the model list is there, and the
 # phone webhook refuses an unsigned POST. The administrator's API key goes to check.sh in its environment, never on a

@@ -215,17 +215,21 @@ impl AgentsFile {
     /// every agent that uses it. Unlike `secret_names`, one that is not set fails only that
     /// agent's connection.
     pub fn agent_secret_names(&self) -> BTreeSet<String> {
-        self.agent_header_names()
-            .flat_map(|(agent, names)| names.map(move |name| agent_key_name(name, agent)))
+        self.agent_keys(None)
+            .into_iter()
+            .map(|(_, key)| key)
             .collect()
     }
 
-    /// Each agent that uses a server whose `agent_headers` names `name`, with the variable of
-    /// its own value.
-    pub fn agent_keys(&self, name: &str) -> BTreeMap<&str, String> {
+    /// Each agent that uses a server whose `agent_headers` names `name` (any name when `None`),
+    /// with the variable of its own value.
+    pub fn agent_keys(&self, name: Option<&str>) -> BTreeSet<(&str, String)> {
         self.agent_header_names()
-            .filter(|(_, names)| names.clone().any(|own| own == name))
-            .map(|(agent, _)| (agent, agent_key_name(name, agent)))
+            .flat_map(|(agent, names)| {
+                names
+                    .filter(move |own| name.is_none_or(|name| name == *own))
+                    .map(move |own| (agent, agent_key_name(own, agent)))
+            })
             .collect()
     }
 

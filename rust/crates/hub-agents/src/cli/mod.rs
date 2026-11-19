@@ -29,7 +29,7 @@ impl Cli {
         match self.command {
             Command::Serve => serve().await,
             Command::Setup => SetupCommand::run().await,
-            Command::AgentKeys { name } => AgentKeysCommand::run(&name),
+            Command::AgentKeys { name } => AgentKeysCommand::run(name.as_deref()),
             Command::Health => HealthCommand::run().await,
         }
     }

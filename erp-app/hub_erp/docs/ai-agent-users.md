@@ -48,7 +48,9 @@ These are not the people's roles (the Open WebUI groups in `groups:`). The share
 
 1. `just erpnext setup` (`hub/erpnext/site.sh`) asks the hub program which agents need an identity:
    `just open-webui agent-keys <env> ERPNEXT_AGENT_AUTH` reads `agents.yaml` only and prints
-   `<agent> ERPNEXT_AGENT_AUTH_<AGENT>` for each. It needs no Open WebUI. A failed read stops the setup. A company
+   `<agent> ERPNEXT_AGENT_AUTH_<AGENT>` for each. It needs no Open WebUI. In production it logs in to ghcr.io with
+   Hub Core's key (`hub/registry/with-registry.sh --hub-core-only`), so it works before `just open-webui prod-up`
+   has pulled the image. A failed read stops the setup. A company
    with no `open-webui/agents.yaml` has no agents.
 2. `site.sh` passes the list (`AI_AGENTS`) and each agent's current key line into the container as environment
    variables, never on a command line.
@@ -63,8 +65,9 @@ These are not the people's roles (the Open WebUI groups in `groups:`). The share
    - The first rights the company app names, once (below).
    - An agent no longer in the file: its user is turned off, so its key stops at once.
    - It adds no permission row the company app does not name, removes none, and writes no User Permission.
-4. `just open-webui setup` gives the connection `erp-<agent>` the header `Authorization` with the value of
-   `ERPNEXT_AGENT_AUTH_<AGENT>`. A missing value is a failed item that names the key, and only that agent's saved
+4. `just open-webui setup` asks `just open-webui agent-keys <env>` for every agent's own key name, passes exactly
+   those keys from `secrets/<env>.env` into the setup container, and gives the connection `erp-<agent>` the header
+   `Authorization` with the value of `ERPNEXT_AGENT_AUTH_<AGENT>`. A missing value is a failed item that names the key, and only that agent's saved
    connection is kept as it is; the other agents go on.
 
 Run `just erpnext setup` before `just open-webui setup`. To give one agent a new key, delete its line in
