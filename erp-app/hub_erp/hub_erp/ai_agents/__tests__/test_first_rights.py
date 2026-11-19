@@ -20,17 +20,20 @@ def _mail_rights():
 
 @pytest.fixture
 def site():
-	"""A site with these DocTypes, its site defaults in memory; `site.grant` records each grant made."""
+	"""A site with these DocTypes, its site defaults in memory; `site.grant` records each grant made,
+	`site.hook_functions` gives the company apps' rights functions."""
 	defaults = {}
 	with (
 		mock.patch.object(first_rights, "frappe") as frappe,
 		mock.patch.object(first_rights, "grant") as grant,
-		mock.patch.object(first_rights, "hook_functions", return_value=[_serial_rights, _mail_rights]),
+		mock.patch.object(
+			first_rights, "hook_functions", return_value=[_serial_rights, _mail_rights]
+		) as hook_functions,
 	):
 		frappe.db.exists.side_effect = lambda doctype, name: name in {"Spoken Serial", "Contact", "Customer"}
 		frappe.db.get_default.side_effect = defaults.get
 		frappe.db.set_default.side_effect = defaults.__setitem__
-		yield SimpleNamespace(db=frappe.db, grant=grant)
+		yield SimpleNamespace(db=frappe.db, grant=grant, hook_functions=hook_functions)
 
 
 def _grants(site):
@@ -79,7 +82,7 @@ def test_a_right_on_a_doctype_the_site_lacks_is_given_on_a_later_run_once_it_is_
 
 
 def test_a_right_frappe_does_not_have_stops_setup_before_any_change(site):
-	first_rights.hook_functions.return_value = [lambda: {"guest": {"Spoken Serial": ["read", "peek"]}}]
+	site.hook_functions.return_value = [lambda: {"guest": {"Spoken Serial": ["read", "peek"]}}]
 
 	with pytest.raises(SetupError, match="peek"):
 		first_rights.load_first_rights()
