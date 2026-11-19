@@ -47,6 +47,7 @@ has its own folder.
 - [Tree picker](tree-picker.md): The tree under every Link field whose list is a tree
 - [AI reader user](ai-reader-user.md): The one user the company's AI tools read ERPNext as
 - [AI agent users](ai-agent-users.md): One ERPNext user, role and key per AI agent, its rights set live in ERPNext by the agent's role
+- [AI agent rights](ai-agent-rights.md): What an AI agent's key may do past its read-only role, what to do when a key leaks, and how an admin changes a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](workflow-guards.md): Two boxes on Frappe's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts
