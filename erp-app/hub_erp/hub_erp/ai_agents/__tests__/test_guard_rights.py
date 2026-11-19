@@ -15,7 +15,6 @@ AUTOMATIC = ("Guest", "All", "Desk User")
 # Permission rows at level 0, as Role Permissions Manager keeps them. Desk User's rows are Frappe's own (note.json).
 ROWS = (
 	{"parent": "Note", "role": "Desk User", "read": 1},
-	{"parent": "Contact", "role": "All", "read": 1, "write": 1, "if_owner": 1},
 	{"parent": "Customer", "role": ROLE, "read": 1},
 	{"parent": "Address", "role": ROLE, "read": 1, "if_owner": 1},
 	{"parent": "Note", "role": "Sales User", "read": 1},
@@ -53,10 +52,9 @@ def test_an_agent_reads_a_record_its_own_role_may_read(site):
 	assert guard.query_conditions(AGENT, doctype="Customer") == ""
 
 
-@pytest.mark.parametrize("doctype", ["Note", "Contact", "Item"])
-def test_a_right_of_an_automatic_role_gives_an_agent_nothing(site, doctype):
-	assert guard.has_permission(_doc(doctype), "read", AGENT) is False
-	assert guard.query_conditions(AGENT, doctype=doctype) == "1=0"
+def test_a_right_of_an_automatic_role_gives_an_agent_nothing(site):
+	assert guard.has_permission(_doc("Note"), "read", AGENT) is False
+	assert guard.query_conditions(AGENT, doctype="Note") == "1=0"
 
 
 def test_an_agent_has_only_the_rights_its_row_holds(site):

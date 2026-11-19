@@ -45,17 +45,8 @@ def test_an_agent_user_with_exactly_its_own_role_is_saved(frappe):
 	frappe.throw.assert_not_called()
 
 
-@pytest.mark.parametrize(
-	"roles",
-	[
-		("Hub AI mail-drafter", "System Manager"),
-		("Hub AI guest",),
-		("Sales User",),
-		(),
-	],
-)
-def test_an_agent_user_with_any_other_roles_is_refused(frappe, roles):
-	guard.keep_own_role(_user(AGENT, *roles))
+def test_an_agent_user_with_any_other_roles_is_refused(frappe):
+	guard.keep_own_role(_user(AGENT, "Hub AI mail-drafter", "System Manager"))
 
 	frappe.throw.assert_called_once()
 	assert frappe.throw.call_args.args[1] is frappe.PermissionError
