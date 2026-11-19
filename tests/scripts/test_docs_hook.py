@@ -100,25 +100,35 @@ class DocsHook(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("gone.md", result.stderr)
 
-	def test_when_no_lychee_and_docker_cannot_run_it_it_says_the_link_check_could_not_run(self):
+	def test_when_the_link_check_tool_cannot_run_it_says_so_with_the_tool_text(self):
 		self.write("docs/erp/shop.md", "The shop, now longer.\n")
 
-		fake_dockers = {
-			"daemon unreachable": "echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n",
-			"run fails": '[ "$1" = info ] && exit 0\necho \'Unable to find image\' >&2\nexit 125\n',
+		cases = {
+			"no lychee, no docker": (None, None, None),
+			"no lychee, docker daemon unreachable": (
+				"docker",
+				"echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n",
+				None,
+			),
+			"no lychee, docker run fails": (
+				"docker",
+				'[ "$1" = info ] && exit 0\necho \'Unable to find image\' >&2\nexit 125\n',
+				"Unable to find image",
+			),
+			"lychee fails": ("lychee", "echo 'Error: bad lychee.toml' >&2\nexit 1\n", "Error: bad lychee.toml"),
 		}
 
-		for docker in ("missing", *fake_dockers):
-			with self.subTest(docker=docker):
+		for case, (tool_name, script, tool_text) in cases.items():
+			with self.subTest(case=case):
 				bin_dir = Path(tempfile.mkdtemp(prefix="docs-hook-bin."))
 				self.addCleanup(shutil.rmtree, bin_dir)
 
 				for tool in ("git", "python3", "env"):
 					(bin_dir / tool).symlink_to(shutil.which(tool))
 
-				if docker in fake_dockers:
-					fake = bin_dir / "docker"
-					fake.write_text("#!/bin/sh\n" + fake_dockers[docker])
+				if tool_name:
+					fake = bin_dir / tool_name
+					fake.write_text("#!/bin/sh\n" + script)
 					fake.chmod(0o755)
 
 				result = self.edit("docs/erp/shop.md", env={"PATH": str(bin_dir)})
@@ -127,6 +137,8 @@ class DocsHook(unittest.TestCase):
 				self.assertIn("the docs link check could not run", result.stderr)
 				self.assertIn("cargo install lychee", result.stderr)
 				self.assertNotIn("found problems", result.stderr)
+				if tool_text:
+					self.assertIn(tool_text, result.stderr)
 
 
 if __name__ == "__main__":

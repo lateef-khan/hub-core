@@ -94,7 +94,7 @@ def lychee_command(repo):
 def broken_links(repo):
 	command = lychee_command(repo)
 	if command is None:
-		return None
+		return [], ""
 
 	listed = subprocess.run(
 		["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *LINKED_FILES],
@@ -105,14 +105,15 @@ def broken_links(repo):
 	files = sorted({f for f in listed if f and (repo / f).is_file()})
 
 	result = subprocess.run([*command, *LYCHEE_ARGS, *files], cwd=repo, capture_output=True, text=True)
+	output = (result.stdout + result.stderr).strip()
 	if result.returncode == 0:
-		return []
+		return [], None
 
 	# lychee exits 2 when links are broken; any other failure is the tool or Docker, not the docs.
 	if result.returncode != 2:
-		return None
+		return [], output
 
-	return [(result.stdout + result.stderr).strip()]
+	return [output], None
 
 
 def main():
@@ -126,9 +127,9 @@ def main():
 	if repo is None or not is_doc(repo, file):
 		return 0
 
-	links = broken_links(repo)
-	problems = length_and_orphans(repo) + (links or [])
-	if not problems and links is not None:
+	links, cannot_run = broken_links(repo)
+	problems = length_and_orphans(repo) + links
+	if not problems and cannot_run is None:
 		return 0
 
 	if problems:
@@ -136,8 +137,11 @@ def main():
 		print("Fix them now; docs/CLAUDE.md says how.\n", file=sys.stderr)
 		print("\n\n".join(problems), file=sys.stderr)
 
-	if links is None:
+	if cannot_run is not None:
 		print(("\n" if problems else "") + NO_LINK_CHECK, file=sys.stderr)
+
+	if cannot_run:
+		print(f"\nThe link check tool said:\n{cannot_run}", file=sys.stderr)
 
 	return 2
 
