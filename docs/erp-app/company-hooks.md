@@ -118,6 +118,13 @@ hub_erp_ask_first = {
 | --- | --- |
 | `make_pick_sheets` | "Print pick sheets" in the Sales Order list (`shipping/actions.py`) |
 
+A question has only these keys: `fieldname` (required), `fieldtype` (required), `label`, `options`, `options_method` and
+`reqd`. The `fieldtype` is one of `Select`, `Link`, `Data`, `Small Text`, `Text`, `Int`, `Float`, `Check`, `Date` or
+`Datetime`. Hub Core reads them through one shape (`ask_first/types/question.py`). An unknown key or `fieldtype` (`"select"`,
+say) is wrong, not ignored: else the server check of the answer would turn off with no word. A `Link` question gives its
+DocType as a text in `options`. A wrong question goes to the
+Error Log, the Desk's boot carries no questions, and the action stops on the server with a message that names the question.
+
 These are the actions that ask today. Another action asks once its script runs through `askFirst` and its server code
 runs inside `asking` (below).
 
@@ -131,7 +138,8 @@ runs inside `asking` (below).
   it returns the filters of the list, as a dict. A question with no `options_method` uses its own `options`. The method
   checks its own permission: anyone who may run the action calls it.
 - **The answers go with the action.** The box's answers go to the action's method as one argument, `answers`
-  (`{fieldname: value}`).
+  (`{fieldname: value}`). Each value is plain: a text, a number, a tick or none. A list or a dict as a value stops the
+  action with a message.
 - **The server checks them again.** The browser is not trusted. Before the action changes anything, `asking(action, answers)`
   (`ask_first/answers.py`) checks each answer against its question. A required question has an answer. A Select answer is
   one of the options. A Link answer is a record of its DocType that the filters keep. A wrong answer stops the action with
