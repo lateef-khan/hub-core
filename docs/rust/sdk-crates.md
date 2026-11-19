@@ -1,7 +1,7 @@
 # SDK crates
 
-The rules for an SDK crate (`chatwoot`, `open-webui`, `goto`). The rules for every Rust change are in the
-root [CLAUDE.md](../../CLAUDE.md).
+The rules for an SDK crate (`chatwoot`, `open-webui`, `goto`). The rules for every Rust change are in
+[docs/conventions/rust.md](../conventions/rust.md).
 
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
   (`thiserror`) and no app logic.

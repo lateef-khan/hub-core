@@ -57,5 +57,5 @@ same three commands.
 
 ## Rules
 
-The rules every crate follows are in [CLAUDE.md](../CLAUDE.md). For Rust work, agents also use the
+The rules every crate follows are in [docs/conventions/rust.md](../docs/conventions/rust.md). For Rust work, agents also use the
 `rust-skills` skill in [.claude/skills/rust-skills/](../.claude/skills/rust-skills/SKILL.md).
