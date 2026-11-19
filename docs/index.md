@@ -7,6 +7,13 @@ sign-in), and the server tooling. The packages, the images and how a company use
 
 Start here, then open only the area and the page you need.
 
+## Conventions
+
+- [Conventions](conventions/index.md): how code is written in this repo, one page per topic (all code, tests,
+  ERPNext, Rust, UI, outside data), and when to read each
+
+## Areas
+
 - [The ERP app](erp-app/index.md): `hub_erp`, the Frappe app that makes ERPNext the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
 - [Rust](rust/index.md): the `hub-agents` program and its features (chat, phone, knowledge search, the call log, staff sign-in, setup), their settings and how each works
 

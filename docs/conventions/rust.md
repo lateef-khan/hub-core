@@ -1,0 +1,26 @@
+# Rust (`rust/`)
+
+- Use the `rust-skills` skill (`.claude/skills/rust-skills/`) for Rust work.
+- Before you change an SDK crate (`chatwoot`, `open-webui`, `goto`), read its rules in
+  [docs/rust/sdk-crates.md](../rust/sdk-crates.md).
+- One public type per file, named after the type (`http_options.rs` holds `HttpOptions`). A module's
+  `mod.rs` may hold only the type its folder is named after (`contacts/mod.rs` holds `Contacts`); every
+  other public type gets its own file. No `types/` folder. One folder per module. Pure logic goes in the
+  module's `utils/` with its tests next to it.
+- Use a maintained library where one exists. Write own code only for GPT-Live, Chatwoot, GoTo and the
+  Open WebUI REST API. If a library cannot do the job, say why in the task report, then use plain
+  `reqwest`.
+- Test expected values come from a spec, a real recorded answer, or the code being ported. Never from
+  the code under test. No test asserts that something is absent.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass. Build with
+  `-j 2` on the server and in Docker (little free memory).
+- Comments are few and say why, in plain words.
+- Settings are read with `figment` from the environment. A feature's setting is
+  `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`CHAT`, `PHONE`, `KB`,
+  `CALLS`, `DESK`, `SETUP`); what the whole program shares is `OPENWEBUI_HUB_<NAME>`; a documented
+  shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is also fine. A blank value counts as not set.
+  A feature whose required setting is missing is turned off, and the log and `/health` name the
+  variable; the other features still start.
+- Secrets live only in `secrets/<env>.env`. Never log a token, a webhook URL that holds a secret, or
+  GoTo's channel URL.
+- Commits are conventional (`feat(rust): ...`).
