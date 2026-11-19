@@ -11,8 +11,8 @@ asks for, so a second run changes nothing, and a site that has its apps but neve
 wizard gets the wizard.
 
 Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
-API user, `AI_READER_PAIR <key> <secret>` for the AI reader user. The setup script reads them and writes
-them into secrets/<env>.env.
+API user, `AI_READER_PAIR <key> <secret>` for the AI reader user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI
+agent's user. The setup script reads them and writes them into secrets/<env>.env.
 """
 
 import os
@@ -26,6 +26,13 @@ from hub_erp.access.hub_roles import AI_READER_USER
 from hub_erp.access.hub_roles import HUB_API_USER as USER
 from hub_erp.access.module_access import MAP_KEY, module_map, site_modules, unmapped_modules
 from hub_erp.access.module_access import apply_to_all_users as apply_module_access
+from hub_erp.ai_agents.agent_users import (
+	AGENTS_KEY,
+	ensure_agent_users,
+	load_agents,
+	turn_off_dropped_agents,
+)
+from hub_erp.ai_agents.first_rights import grant_first_rights, load_first_rights
 from hub_erp.ai_reader.ai_reader_user import ensure_ai_reader_user
 from hub_erp.ai_reader.ai_reader_user import load_known_pair as load_ai_reader_pair
 from hub_erp.branding.apply_brand import apply_brand
@@ -34,6 +41,7 @@ from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
+from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.onboarding.onboarding import turn_off_onboarding
 from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
@@ -51,6 +59,7 @@ from hub_erp.site_setup.wizard import complete_setup_wizard
 
 PAIR_MARKER = "HUB_API_PAIR"
 AI_READER_MARKER = "AI_READER_PAIR"
+AI_AGENT_MARKER = "AI_AGENT_PAIR"
 # The company app's own steps: dotted paths of functions that take the environment and return a line
 # for the log, or None. They run after hub_erp's steps, in install order, then in the app's own order.
 STEPS_KEY = "hub_erp_setup_steps"
@@ -64,11 +73,13 @@ def run() -> None:
 		print(f"{PAIR_MARKER} {pairs.hub_api.key} {pairs.hub_api.secret}")
 	if pairs.ai_reader:
 		print(f"{AI_READER_MARKER} {pairs.ai_reader.key} {pairs.ai_reader.secret}")
+	for agent, pair in pairs.ai_agents.items():
+		print(f"{AI_AGENT_MARKER} {agent} {pair.key} {pair.secret}")
 
 
 def setup_site(environ: Mapping[str, str]) -> NewPairs:
-	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user and of the
-	AI reader user; a user that kept its pair has None."""
+	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user, of the
+	AI reader user and of each AI agent's user; a user that kept its pair has none."""
 	# Read and check every setting before the first change, so a typo in secrets/<env>.env or in the
 	# company app's hooks costs nothing.
 	company = load_company_settings()
@@ -78,6 +89,8 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	s3_settings = load_s3_settings(environ) if with_s3 else None
 	known_pair = load_known_pair(environ)
 	known_ai_reader_pair = load_ai_reader_pair(environ)
+	agents = load_agents(environ)
+	first_rights = load_first_rights()
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
 
@@ -106,6 +119,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	ai_reader_pair = ensure_ai_reader_user(known_ai_reader_pair)
 	_say(f"AI reader user {AI_READER_USER}: {'made a new key' if ai_reader_pair else 'kept its key'}.")
+	agent_pairs = _set_agents(agents, first_rights)
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
 
@@ -116,7 +130,19 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 
 	# The new pairs must be on disk before the setup script writes them to secrets/<env>.env.
 	frappe.db.commit()
-	return NewPairs(pair, ai_reader_pair)
+	return NewPairs(pair, ai_reader_pair, agent_pairs)
+
+
+def _set_agents(agents: dict[str, ApiPair | None] | None, first_rights: dict) -> dict[str, ApiPair]:
+	if agents is None:
+		_say(f"AI agents: no {AGENTS_KEY} given; every agent user is left as it is.")
+		return {}
+
+	pairs = ensure_agent_users(agents)
+	_say(f"AI agents: {_names(list(agents))}; made a new key for {_names(list(pairs))}.")
+	_say(f"AI agents: turned off the users of {_names(turn_off_dropped_agents(agents))}.")
+	_say(f"AI agents: gave first rights to {_names(grant_first_rights(first_rights, agents))}.")
+	return pairs
 
 
 def _set_module_access(roles_modules: dict[str, list[str]]) -> None:

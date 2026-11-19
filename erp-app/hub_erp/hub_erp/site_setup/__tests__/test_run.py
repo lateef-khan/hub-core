@@ -41,6 +41,9 @@ STEPS = (
 	"apply_external_apps",
 	"ensure_hub_api_user",
 	"ensure_ai_reader_user",
+	"ensure_agent_users",
+	"turn_off_dropped_agents",
+	"grant_first_rights",
 	"apply_module_access",
 	"apply_s3_settings",
 )
@@ -48,6 +51,8 @@ STEPS = (
 READS = (
 	"load_company_settings",
 	"load_ai_reader_pair",
+	"load_agents",
+	"load_first_rights",
 	"load_external_apps",
 	"s3_app_installed",
 	"module_map",
@@ -76,6 +81,9 @@ def steps():
 		mocks["complete_setup_wizard"].return_value = True
 		mocks["ensure_hub_api_user"].return_value = None
 		mocks["ensure_ai_reader_user"].return_value = None
+		mocks["load_agents"].return_value = {"guest": None}
+		mocks["ensure_agent_users"].return_value = {}
+		mocks["load_first_rights"].return_value = {}
 		company_steps = [mock.Mock(return_value="Parts: 3 made."), mock.Mock(return_value=None)]
 		for number, step in enumerate(company_steps, 1):
 			calls.attach_mock(step, f"company_step_{number}")
@@ -165,6 +173,44 @@ def test_the_ai_readers_pair_in_secrets_is_handed_to_its_step_and_a_new_one_is_r
 	steps.ensure_ai_reader_user.assert_called_once_with(ApiPair("ai-key", "ai-secret"))
 
 
+def test_the_agents_and_their_pairs_in_secrets_are_handed_to_the_ai_agents_step(steps):
+	steps.load_agents.return_value = {"guest": ApiPair("k", "s"), "mail-drafter": None}
+	steps.ensure_agent_users.return_value = {"mail-drafter": ApiPair("new-key", "new-secret")}
+	steps.load_first_rights.return_value = {"guest": {"Spoken Serial": ["read"]}}
+	environ = {
+		**DEV,
+		"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER",
+	}
+
+	assert run.setup_site(environ).ai_agents == {"mail-drafter": ApiPair("new-key", "new-secret")}
+
+	steps.load_agents.assert_called_once_with(environ)
+	agents = {"guest": ApiPair("k", "s"), "mail-drafter": None}
+	steps.ensure_agent_users.assert_called_once_with(agents)
+	steps.turn_off_dropped_agents.assert_called_once_with(agents)
+	steps.grant_first_rights.assert_called_once_with({"guest": {"Spoken Serial": ["read"]}}, agents)
+
+
+def test_without_an_agent_list_every_agent_user_is_left_as_it_is(steps, capsys):
+	steps.load_agents.return_value = None
+
+	assert run.setup_site(DEV).ai_agents == {}
+
+	assert not {"ensure_agent_users", "turn_off_dropped_agents", "grant_first_rights"} & set(
+		_step_names(steps)
+	)
+	assert "AI agents: no AI_AGENTS given; every agent user is left as it is.\n" in capsys.readouterr().err
+
+
+def test_a_bad_first_right_stops_before_any_step_changes_the_site(steps):
+	steps.load_first_rights.side_effect = SetupError(
+		"hub_erp_agent_rights gives the agent guest the right peek"
+	)
+	with pytest.raises(SetupError, match="peek"):
+		run.setup_site(DEV)
+	assert _step_names(steps) == []
+
+
 def test_the_pair_in_secrets_is_handed_to_the_hub_api_step(steps):
 	run.setup_site({**DEV, "HUB_API_KEY": "key", "HUB_API_SECRET": "secret"})
 	steps.ensure_hub_api_user.assert_called_once_with(ApiPair("key", "secret"))
@@ -204,6 +250,18 @@ def test_run_prints_the_ai_readers_new_pair_after_the_save_and_never_in_the_log(
 	captured = capsys.readouterr()
 	assert captured.out == "AI_READER_PAIR ai-key ai-secret\n"
 	assert "ai-secret" not in captured.err
+
+
+def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(steps, capsys):
+	steps.ensure_agent_users.return_value = {
+		"guest": ApiPair("g-key", "g-secret"),
+		"mail-drafter": ApiPair("m-key", "m-secret"),
+	}
+	with mock.patch.dict("os.environ", DEV, clear=True):
+		run.run()
+	captured = capsys.readouterr()
+	assert captured.out == "AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\n"
+	assert "secret" not in captured.err
 
 
 def test_run_prints_nothing_on_stdout_when_the_pair_is_kept(steps, capsys):

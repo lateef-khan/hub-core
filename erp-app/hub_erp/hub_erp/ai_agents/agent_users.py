@@ -1,0 +1,115 @@
+# License: MIT
+"""The "AI agents" step of site setup: each AI agent's own ERPNext user, role and key (docs/ai-agent-users.md).
+
+The setup script passes the agents of the company's `agents.yaml` that sign in to ERPNext (`AI_AGENTS`, one
+`<agent> <variable>` line each) and, under each variable, the `token <key>:<secret>` line secrets/<env>.env holds
+for that agent. ERPNext owns the rest: what the role may read and whether the user is on are set by an admin, live,
+and this step never resets them.
+"""
+
+from collections.abc import Mapping
+
+import frappe
+from frappe.utils.password import get_decrypted_password
+
+from hub_erp.access.roles import make_missing_roles
+from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX, agent_of, role_of, user_of
+from hub_erp.hub_api.types.api_pair import ApiPair
+from hub_erp.shared.types.setup_error import SetupError
+
+AGENTS_KEY = "AI_AGENTS"
+# The one agent that gets a new key on this run (`just erpnext agent-key-rotate`). Blank on a plain setup.
+ROTATE_KEY = "AI_AGENT_ROTATE"
+
+
+def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
+	"""Each agent with the pair secrets/<env>.env holds for it, or None when it holds none. None when the setup
+	script passed no agent list at all, so a run by hand leaves every agent user as it is. The agent named for a
+	new key gets None, so the step makes it a new pair; one the list lacks stops setup before any change."""
+	agents = _read_agents(environ)
+	rotate = environ.get(ROTATE_KEY, "").strip()
+	if rotate and rotate not in (agents or {}):
+		raise SetupError(
+			f"{ROTATE_KEY} names {rotate}, which is not an agent in agents.yaml that signs in to ERPNext."
+		)
+
+	if rotate:
+		agents[rotate] = None
+
+	return agents
+
+
+def ensure_agent_users(known: Mapping[str, ApiPair | None]) -> dict[str, ApiPair]:
+	"""Makes each agent's role (with desk access, which ERPNext's MCP endpoint needs) and user (with that one role,
+	on, no welcome mail) when the site lacks them. A role or user that is there is left as it is. Returns a new
+	pair for each agent whose known pair is not its user's; any old pair stops working."""
+	make_missing_roles(role_of(agent) for agent in known)
+
+	pairs = {}
+	for agent, pair in known.items():
+		_make_user(agent)
+		new_pair = _new_pair_unless_known(user_of(agent), pair)
+		if new_pair:
+			pairs[agent] = new_pair
+
+	return pairs
+
+
+def turn_off_dropped_agents(agents: Mapping[str, object]) -> list[str]:
+	"""Turns off the user of each agent that is no longer in `agents`, so its key stops at once. Returns those
+	users."""
+	users = frappe.get_all(
+		"User", filters={"name": ["like", f"{USER_PREFIX}%{USER_DOMAIN}"], "enabled": 1}, pluck="name"
+	)
+	dropped = [user for user in users if agent_of(user) and agent_of(user) not in agents]
+	for name in dropped:
+		user = frappe.get_doc("User", name)
+		user.enabled = 0
+		user.save()
+
+	return dropped
+
+
+def _read_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
+	lines = environ.get(AGENTS_KEY)
+	if lines is None:
+		return None
+
+	agents = {}
+	for line in lines.splitlines():
+		if line.strip():
+			agent, variable = line.split()
+			agents[agent] = ApiPair.from_token_line(environ.get(variable, ""))
+
+	return agents
+
+
+def _make_user(agent: str) -> None:
+	if frappe.db.exists("User", user_of(agent)):
+		return
+
+	frappe.get_doc(
+		{
+			"doctype": "User",
+			"email": user_of(agent),
+			"first_name": role_of(agent),
+			"send_welcome_email": 0,
+			"roles": [{"role": role_of(agent)}],
+		}
+	).insert()
+
+
+def _new_pair_unless_known(name: str, known: ApiPair | None) -> ApiPair | None:
+	user = frappe.get_doc("User", name)
+	if (
+		known
+		and user.api_key == known.key
+		and known.secret == get_decrypted_password("User", name, "api_secret", raise_exception=False)
+	):
+		return None
+
+	pair = ApiPair(frappe.generate_hash(length=32), frappe.generate_hash(length=32))
+	user.api_key = pair.key
+	user.api_secret = pair.secret
+	user.save()
+	return pair

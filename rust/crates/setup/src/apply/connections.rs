@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use open_webui::models::ToolServerConnection;
 
+use crate::agents_file::agent_key_name;
+
 use super::{Apply, Report};
 
 /// The id of the connection of one agent to one server. It is also the part after
@@ -95,9 +97,9 @@ pub(super) async fn apply(
     }
 }
 
-/// The connection of one agent to one server with the server's headers and what Open WebUI saved
-/// on it, or `None` when a secret a header needs is not set. Every missing secret is reported, not
-/// only the first.
+/// The connection of one agent to one server with the server's headers, the agent's own headers
+/// and what Open WebUI saved on it, or `None` when a secret a header needs is not set. Every
+/// missing secret is reported, not only the first.
 fn new_connection(
     apply: &Apply<'_>,
     existing: &[ToolServerConnection],
@@ -114,9 +116,18 @@ fn new_connection(
         &server.url,
     );
     let mut headers_ready = true;
+    let own_headers = server
+        .agent_headers
+        .iter()
+        .map(|(header, name)| (header, agent_key_name(name, agent_name)));
+    let headers = server
+        .headers
+        .iter()
+        .map(|(header, name)| (header, name.clone()))
+        .chain(own_headers);
 
-    for (header, secret_name) in &server.headers {
-        match apply.secrets.get(secret_name) {
+    for (header, secret_name) in headers {
+        match apply.secrets.get(&secret_name) {
             Some(secret) => {
                 connection.headers.insert(header.clone(), secret.clone());
             }

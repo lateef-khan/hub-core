@@ -35,4 +35,14 @@ pub enum AgentsFileError {
     OwnFallbackModel { agent: String, model: String },
     #[error("the agent {agent} uses the server {server}, which the file does not define")]
     UnknownServer { agent: String, server: String },
+    #[error(
+        "the agent {agent} gets its own key from a server's agent_headers, so its id may hold only lower-case letters, digits, - and _"
+    )]
+    BadAgentId { agent: String },
+    #[error("the agents {first} and {second} both get the key {key}: rename one")]
+    SameAgentKey {
+        first: String,
+        second: String,
+        key: String,
+    },
 }

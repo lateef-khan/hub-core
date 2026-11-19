@@ -8,7 +8,9 @@
 #      with sample secrets from `just secrets init`, also before the AI programs' keys are set, and
 #      every Docker name carries STACK_NAME; `just chatwoot setup` makes the inboxes of
 #      chatwoot/inboxes.tsv (none for the empty starter), and makes the bot only for a turned-on
-#      feature, connected to that feature's inboxes (a fake Chatwoot);
+#      feature, connected to that feature's inboxes (a fake Chatwoot); `just erpnext setup` takes out
+#      the key line of an AI agent no longer in agents.yaml and no other line, and `just erpnext
+#      agent-key-rotate` writes one agent's new key (a fake docker);
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
 #      `just images-release` builds, labels and pushes a release, for Hub Core's apps and for a
@@ -640,6 +642,49 @@ env "${grafana_env[@]}" FAKE_GRAFANA_FOLDER=1 FAKE_GRAFANA_CONTACT_POINTS='[{"ui
 hub/secrets/set.sh prod MONITORING_ALERT_EMAILS "$emails"
 hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL ""
 rm -f -- */.secrets.env
+
+step "just erpnext setup drops a gone AI agent's key line, and agent-key-rotate writes one agent's new key"
+# A fake docker plays the ERPNext container and the hub program. `agent-keys` prints FAKE_AGENT_KEYS;
+# site setup prints FAKE_SITE_SETUP and logs the agent it was asked to give a new key.
+erp_bin="$work/erp-bin" erp_log="$work/erp.log"
+mkdir -p "$erp_bin" brand/logos
+cat > "$erp_bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case " $* " in
+    *" ps --quiet backend "*) echo backend-id ;;
+    *" setup agent-keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGENT_KEYS" ;;
+    *" backend bash -c "*)
+        case "${*: -1}" in
+            *encryption_key*) echo "$ENCRYPTION_KEY" ;;
+            *list-apps*) printf '%s\n' erpnext crm payments webshop erpnext_s3_integration hub_erp ;;
+            *site_setup.run.run*) echo "rotate=${AI_AGENT_ROTATE:-}" >> "$FAKE_DOCKER_LOG"; printf '%s' "${FAKE_SITE_SETUP:-}" ;;
+        esac ;;
+esac
+FAKE
+chmod +x "$erp_bin/docker"
+printf 'png' > brand/logos/logo.png
+erp() {
+    PATH="$erp_bin:$PATH" FAKE_DOCKER_LOG="$erp_log" FAKE_AGENT_KEYS='mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' \
+        just erpnext "$@" >> "$work/erp.out" 2>&1 || fail "just erpnext $*: $(cat "$work/erp.out")"
+}
+hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_MAIL_DRAFTER '"token m-key:m-secret"'
+hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_OLD_AGENT '"token o-key:o-secret"'
+hub/secrets/set.sh dev ERPNEXT_AGENT_AUTHORITY keep
+grep -v '^ERPNEXT_AGENT_AUTH_OLD_AGENT=' secrets/dev.env > "$work/dev.env.after-setup"
+erp setup dev
+cmp -s secrets/dev.env "$work/dev.env.after-setup" \
+    || fail "setup must take out the gone agent's line and nothing else: $(diff "$work/dev.env.after-setup" secrets/dev.env)"
+grep -q '^rotate=$' "$erp_log" || fail "a plain setup must ask for no new key: $(cat "$erp_log")"
+: > "$erp_log"
+FAKE_SITE_SETUP='AI_AGENT_PAIR mail-drafter n-key n-secret' erp agent-key-rotate dev mail-drafter
+grep -q '^rotate=mail-drafter$' "$erp_log" || fail "agent-key-rotate must ask site setup for mail-drafter's new key: $(cat "$erp_log")"
+grep -qx 'ERPNEXT_AGENT_AUTH_MAIL_DRAFTER="token n-key:n-secret"' secrets/dev.env || fail "agent-key-rotate did not write the new key"
+! grep -q -e 'n-secret' -e 'm-secret' -e 'o-secret' "$work/erp.out" || fail "a key reached the output: $(cat "$work/erp.out")"
+for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTHORITY; do
+    hub/secrets/unset.sh dev "$key"
+done
+rm -f -- brand/logos/logo.png */.secrets.env
 
 step "The image builds run the right docker build, and the registry logins the right logins"
 # A fake docker writes each call to a log, and the checks below read it. Its `image inspect` says the

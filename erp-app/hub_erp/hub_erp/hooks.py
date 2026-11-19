@@ -22,6 +22,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_email_account  the name of the outgoing Email Account (front_door/email.py)
 #   hub_erp_company        the setup wizard's answers: the Company and the site's region (site_setup/)
 #   hub_erp_setup_steps    the company app's own setup steps, run after hub_erp's (site_setup/run.py)
+#   hub_erp_agent_rights   the functions that name the first rights of the AI agents' roles, given once (ai_agents/first_rights.py)
 #   hub_erp_module_access  the modules each role shows (access/module_access.py); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_hide_contractor_hours  True: Field Service's Finish form has no "Hours on site" for a contractor, as when the
@@ -102,15 +103,20 @@ hub_erp_state_fields = {
 }
 
 # Every user gets a Person id (front_door/person_id.py). The username rule runs before Frappe's own `validate`;
-# the module-access rule runs after Frappe copies a Role Profile's roles into the user.
+# the module-access rule runs after Frappe copies a Role Profile's roles into the user. An AI agent's user holds
+# exactly its own role, and no record is shared with it (guard G4 and G3, ai_agents/guard.py).
 doc_events = {
 	"User": {
 		"before_validate": [
 			"hub_erp.front_door.person_id.give_person_id",
 			"hub_erp.usernames.apply.give_username",
 		],
-		"validate": "hub_erp.access.module_access.set_blocked_modules",
+		"validate": [
+			"hub_erp.access.module_access.set_blocked_modules",
+			"hub_erp.ai_agents.guard.keep_own_role",
+		],
 	},
+	"DocShare": {"validate": "hub_erp.ai_agents.guard.refuse_share_to_agent"},
 	"Item": {
 		"before_validate": "hub_erp.barcodes.item_barcode.add_item_code_barcode",
 		"validate": [
@@ -778,6 +784,13 @@ app_include_js = [
 	# Submenus in a list's layout menu, for the DocTypes listed in `layout_menu_groups` above (layout_menu/).
 	"/assets/hub_erp/js/layout_menu_groups.js",
 ]
+
+# An AI agent's user (ai_agents/guard.py): its key reads only through ERPNext's MCP tools that Frappe marks read-only
+# (G1), and it has only its own role's rights on every DocType (G2). Frappe runs `auth_hooks` right after an API key
+# signs the user in, and the `"*"` hooks for every DocType. Every other user is left to Frappe's own rules.
+auth_hooks = ["hub_erp.ai_agents.guard.refuse_outside_mcp_reads"]
+has_permission = {"*": "hub_erp.ai_agents.guard.has_permission"}
+permission_query_conditions = {"*": "hub_erp.ai_agents.guard.query_conditions"}
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
 # Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
