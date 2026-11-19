@@ -7,7 +7,8 @@ whose lines are all on one point has one work: the whole order.
 
 - "Print pick sheets": for each ticked work in Ready, one draft Delivery Note of its reserved stock, made with
   ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
-  It carries only the work's lines. Its lines are in bin order, and it is marked for the part scan check (`scan.py`)
+  It carries only the work's lines. `pick_sheet` is the one place a work's note is made: a Partner point's send is
+  the same note (`partner_send.py`). Its lines are in bin order, and it is marked for the part scan check (`scan.py`)
   when the point has that step. The list then prints them all as
   one PDF, in the Delivery Note's default print format, so a company changes what is printed there, not here. The
   orders move to Picking.
@@ -48,6 +49,7 @@ from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_al
 from hub_erp.shipping.stage import (
 	BACK_ORDERED,
 	NOT_IN_QUEUE,
+	PARTNER,
 	PICKUP,
 	READY,
 	READY_FOR_PICKUP,
@@ -165,8 +167,16 @@ def _make_pick_sheets(orders, point: str | None) -> dict:
 
 
 def make_pick_sheet(name: str, point: str = "") -> str:
-	"""The draft Delivery Note of the reserved stock of the order's lines on `point`, its lines in bin order. Returns
-	its name."""
+	"""Saves the pick sheet of the order's lines on `point` (`pick_sheet`). Returns its name."""
+	note = pick_sheet(name, point)
+	note.insert()
+	return note.name
+
+
+def pick_sheet(name: str, point: str = "", lines: set[str] | None = None):
+	"""The draft Delivery Note of a work, not saved: the reserved stock of the order's lines on `point`, its lines in bin
+	order. Every work's note is made here: a pick sheet, and a Partner point's send (`partner_send.py`), which gives
+	`lines`, the order lines to carry, and has no scan check."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	note = make_delivery_note(name, kwargs={"for_reserved_stock": 1})
@@ -176,7 +186,10 @@ def make_pick_sheet(name: str, point: str = "") -> str:
 		fields=["name", POINT_FIELD, "stock_reserved_qty"],
 	)
 	work = {row.name for row in rows if (row.get(POINT_FIELD) or "") == point}
-	# ERPNext maps a stock line with no reservation at its full quantity; a pick sheet carries only reserved stock.
+	if lines is not None:
+		work &= lines
+
+	# ERPNext maps a stock line with no reservation at its full quantity; a work's note carries only reserved stock.
 	reserved = {row.name for row in rows if flt(row.stock_reserved_qty) > 0}
 	note.items = [
 		row
@@ -190,15 +203,15 @@ def make_pick_sheet(name: str, point: str = "") -> str:
 	for idx, row in enumerate(note.items, 1):
 		row.idx = idx
 
-	if scans_parts(point):
+	kind = point_type(point)
+	if kind != PARTNER and scans_parts(point):
 		note.set(SCAN_FLAG, 1)
 
 	# The buyer collects a Pickup point's order: its sheet waits for Hand over, and the stock leaves then.
-	if point_type(point) == PICKUP:
+	if kind == PICKUP:
 		note.set(HAND_OVER_FIELD, 1)
 
-	note.insert()
-	return note.name
+	return note
 
 
 @frappe.whitelist(methods=["POST"])
@@ -266,7 +279,9 @@ def notes_to_hand_over(name: str, point: str) -> list[str]:
 		return []
 
 	return sorted(
-		frappe.get_all(DELIVERY_NOTE, filters={"name": ("in", notes), HAND_OVER_FIELD: 1}, pluck="name")
+		frappe.get_all(
+			DELIVERY_NOTE, filters={"name": ("in", notes), "docstatus": 0, HAND_OVER_FIELD: 1}, pluck="name"
+		)
 	)
 
 

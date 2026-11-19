@@ -44,7 +44,7 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 - The job runs as Administrator.
 
 Users: address points ([Maps](maps.md#geocoding-geolocationgeocoding)), automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)),
-contractor offers ([Service: contractors](service/contractors.md)), and partner requests
+contractor offers ([Service: contractors](service/contractors.md)), and partner sends
 ([Fulfillment points](fulfillment-points.md#sending-work-to-a-partner)), whose own scheduled job also picks up a call
 (an Integration Request) left Queued for 10 minutes.
 

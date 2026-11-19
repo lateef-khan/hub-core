@@ -37,7 +37,7 @@ def site():
 		"IR-2": Request(name="IR-2", integration_request_service="Razorpay", status="Failed"),
 	}
 	retries = {"Partner send": "acme.partner.retry"}
-	functions = {"acme.partner.retry": lambda request: retried.append(request.name) or "PREQ-00001"}
+	functions = {"acme.partner.retry": lambda request: retried.append(request.name) or "MAT-DN-00001"}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -51,7 +51,7 @@ def site():
 
 def test_retry_runs_the_retry_of_the_service_that_made_the_request(site):
 	_, retried = site
-	assert module.retry("IR-1") == "PREQ-00001"
+	assert module.retry("IR-1") == "MAT-DN-00001"
 	assert retried == ["IR-1"]
 
 

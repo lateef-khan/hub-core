@@ -30,7 +30,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_partner_send  the functions that send a Partner point's reserved lines to its partner (shipping/partner_send.py);
 #                         none: nothing is sent
-#   hub_erp_partner_cancel  the functions that cancel a request at its partner (shipping/partner_send.py)
+#   hub_erp_partner_cancel  the functions that cancel a partner send (a draft Delivery Note) at its partner
+#                         (shipping/partner_send.py)
 #   hub_erp_integration_retry  the retry of each Integration Request Service, for the Retry button
 #                         (integration_request/retry.py); hub_erp's own are named below
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
@@ -155,7 +156,7 @@ doc_events = {
 			"hub_erp.tax_service.estimate.set_tax",
 		],
 		"before_submit": "hub_erp.tax_service.reporting.check_submit",
-		# The partner decides first: an order whose work the partner may hold is not cancelled until it is cancelled there.
+		# The partner decides first: an order whose partner send the partner may hold is not cancelled until it is cancelled there.
 		"before_cancel": "hub_erp.shipping.partner_send.check_order_cancel",
 		"before_update_after_submit": [
 			"hub_erp.shipping.partner_send.check_held_lines",
@@ -168,6 +169,8 @@ doc_events = {
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
+		# How many partner sends the order has, for its Partner menu (shipping/partner_send.py).
+		"onload": "hub_erp.shipping.partner_send.partner_notes_count",
 	},
 	# Update Items saves each line before the order: a free line's stock quantity raised after an approved submit needs the
 	# Warranty Approver Role (service/warranty_gate.py). It changes and deletes a line before the order saves too, so a line
@@ -205,10 +208,14 @@ doc_events = {
 		"before_validate": "hub_erp.supplier_pi.quotation.before_validate",
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
+	# A partner send is a draft Delivery Note: its lines stay while the partner has them, it is neither deleted nor
+	# discarded but by Cancel at partner, and when the partner ships part, the rest becomes a new draft note
+	# (shipping/partner_send.py).
 	"Delivery Note": {
 		"validate": [
 			"hub_erp.shipping.payment_hold.check_paid",
 			"hub_erp.service.billing.set_warranty_expense_account",
+			"hub_erp.shipping.partner_send.check_partner_note",
 		],
 		"before_submit": "hub_erp.shipping.scan.check_scanned",
 		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
@@ -216,7 +223,9 @@ doc_events = {
 			"hub_erp.service.rma.events.on_delivery_note_submit",
 			"hub_erp.service.sales.on_delivery_note_submit",
 			"hub_erp.service.billing.on_shipment_submit",
+			"hub_erp.shipping.partner_send.make_backorder",
 		],
+		"before_discard": "hub_erp.shipping.partner_send.check_note_discard",
 		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
 		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
@@ -224,7 +233,7 @@ doc_events = {
 			"hub_erp.service.rma.events.forget",
 			"hub_erp.service.billing.on_shipment_gone",
 		],
-		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_trash": ["hub_erp.shipping.partner_send.check_note_delete", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_delivery_note_change",
 		"after_delete": "hub_erp.shipping.orders.on_delivery_note_change",
 	},
@@ -374,6 +383,7 @@ doctype_js = {
 		"public/js/pack_finish.js",
 		"public/js/delivery_note_scan.js",
 		"public/js/delivery_note_short.js",
+		"public/js/delivery_note_partner.js",
 		"public/js/rma_buttons.js",
 	],
 	"Pick List": ["public/js/part_scan.js", "public/js/pack_finish.js", "public/js/pick_list_scan.js"],
@@ -794,8 +804,8 @@ before_job = [
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 
 # Retry on Frappe's Integration Request (integration_request/): each service that is tried again names the function that
-# retries one of its requests. Hub Core's partner send and cancel (shipping/partner_send.py) send or cancel again under the
-# same reference. Another app adds its service under the same key in its own hooks.py.
+# retries one of its requests. Hub Core's partner send and cancel (shipping/partner_send.py) send or cancel the note again
+# under the same reference. Another app adds its service under the same key in its own hooks.py.
 hub_erp_integration_retry = {
 	"Partner send": "hub_erp.shipping.partner_send.retry",
 	"Partner cancel": "hub_erp.shipping.partner_send.retry",

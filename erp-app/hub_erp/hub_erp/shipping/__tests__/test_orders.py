@@ -58,9 +58,10 @@ def site():
 				fulfillment_shipped_on=None,
 			),
 		],
-		"draft": False,
-		# The order lines on draft Delivery Notes.
+		# The order lines on draft Delivery Notes, each on its own note "DN-<line>", and the notes of those that were
+		# discarded: Frappe sets only the note's own docstatus, so their lines still read as drafts.
 		"drafts": [],
+		"discarded": [],
 		# The draft Delivery Notes marked for hand-over (a Pickup point's pick sheets), and the stock units of each
 		# order line scanned into its draft note.
 		"hand_over_notes": [],
@@ -111,9 +112,11 @@ def site():
 			"Sales Order Item": lambda: state["lines"],
 			"Delivery Note Item": lambda: note_lines(kwargs),
 			"Delivery Note": lambda: (
-				state["hand_over_notes"]
-				if kwargs.get("pluck")
-				else [Row(name=note, posting_date=date) for note, (date, _lines) in notes().items()]
+				[Row(name=note, posting_date=date) for note, (date, _lines) in notes().items()]
+				if not kwargs.get("pluck")
+				else state["hand_over_notes"]
+				if "ship_queue_hand_over" in kwargs["filters"]
+				else [f"DN-{line}" for line in state["drafts"] if f"DN-{line}" not in state["discarded"]]
 			),
 			"Sales Invoice": lambda: state["invoices"],
 			"Sales Invoice Item": lambda: [
@@ -122,7 +125,6 @@ def site():
 				for order in state["invoice_orders"].get(invoice, [])
 			],
 		}[doctype]()
-		frappe.db.exists.side_effect = lambda *_args, **_kwargs: state["draft"]
 		frappe.get_cached_value.side_effect = lambda _doctype, code, _field: code == "BOLT"
 		yield frappe, state
 
@@ -368,6 +370,13 @@ def test_a_pick_sheet_of_one_points_lines_puts_only_that_work_in_picking(two_poi
 	_frappe, state = two_points
 	state["drafts"] = ["SO-1-line-1"]
 	assert module.refresh_works("SO-1") == {"Ship queue": "Picking", "Partner ships": "With partner"}
+
+
+def test_a_discarded_pick_sheet_no_longer_holds_its_work_in_picking(two_points):
+	_frappe, state = two_points
+	state["drafts"] = ["SO-1-line-1"]
+	state["discarded"] = ["DN-SO-1-line-1"]
+	assert module.refresh_works("SO-1") == {"Ship queue": "Ready", "Partner ships": "With partner"}
 
 
 def test_when_the_partner_ships_its_lines_only_its_work_is_shipped_with_that_date(two_points):

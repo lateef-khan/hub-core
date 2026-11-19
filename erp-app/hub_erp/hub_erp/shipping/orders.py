@@ -46,10 +46,6 @@ HAND_OVER_FIELD = "ship_queue_hand_over"
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
 LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
-# The line's partner request: the reference of the request to its point's partner that holds it, and where that request
-# stands (`partner_send.py`).
-REQUEST_FIELD = "fulfillment_partner_request"
-PARTNER_STATUS_FIELD = "fulfillment_partner_status"
 # The Sales Order header values `order_state` reads.
 STATE_FIELDS = (
 	"docstatus",
@@ -85,8 +81,6 @@ def order_lines(name: str) -> list:
 			POINT_FIELD,
 			LINE_STAGE_FIELD,
 			LINE_SHIPPED_ON_FIELD,
-			REQUEST_FIELD,
-			PARTNER_STATUS_FIELD,
 		],
 	)
 
@@ -141,7 +135,7 @@ def state_of(order: dict, lines, per_delivered: float, has_draft: bool, invoiced
 
 def order_state(name: str, order: dict) -> OrderState:
 	"""What `ship_stage` reads for the whole order, from its header values `order` and its lines in the database."""
-	has_draft = bool(frappe.db.exists(DELIVERY_NOTE_ITEM, {"against_sales_order": name, "docstatus": 0}))
+	has_draft = bool(draft_rows(name))
 	return state_of(
 		order, stock_lines(order_lines(name)), flt(order.per_delivered), has_draft, invoice_totals(name)
 	)
@@ -202,12 +196,19 @@ def last_shipped_on(shipped: dict, lines: list):
 
 
 def draft_rows(name: str) -> list:
-	"""The lines of the order's draft Delivery Notes, with what was scanned into each."""
-	return frappe.get_all(
+	"""The lines of the order's draft Delivery Notes, with what was scanned into each. Frappe's discard sets only the
+	note's own docstatus, so a discarded note's lines still read as drafts: the note's own docstatus decides."""
+	rows = frappe.get_all(
 		DELIVERY_NOTE_ITEM,
 		filters={"against_sales_order": name, "docstatus": 0},
 		fields=["parent", "so_detail", "item_code", "stock_qty", "scanned_qty"],
 	)
+	notes = sorted({row.parent for row in rows})
+	if not notes:
+		return []
+
+	drafts = set(frappe.get_all(DELIVERY_NOTE, filters={"name": ("in", notes), "docstatus": 0}, pluck="name"))
+	return [row for row in rows if row.parent in drafts]
 
 
 def waiting_notes(rows: list) -> set[str]:

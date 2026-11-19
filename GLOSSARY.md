@@ -98,9 +98,9 @@ _Avoid_: state abbreviation, region
 
 ### Shipping
 
-**Partner request**:
-Some lines of one Sales Order that go to a Partner point's partner under one reference (`PREQ-00001`), which the partner keeps as its order's reference. Where it stands (Sent, Refused, Cancelled and the rest) is on its lines; each send or cancel of it is an Integration Request.
-_Avoid_: fulfillment order, shipment, Partner Request record
+**Partner send**:
+Some lines of one Sales Order sent to a Partner point's partner: a draft Delivery Note, ERPNext's own shipping document, whose name is the reference the partner keeps. Where it stands (Sent, Refused and the rest) is on the note; a cancelled send is the discarded note and a shipped one the submitted note. Each send or cancel call of it is an Integration Request.
+_Avoid_: partner request, fulfillment order, Partner Request record
 
 ### Field service
 
