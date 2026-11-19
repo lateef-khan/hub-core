@@ -17,12 +17,18 @@ def _row(app_id="acme-ai", title="Acme AI", logo=None, url="{hub_url}/chat/", ro
 def test_a_row_becomes_an_app_with_one_role_per_line():
 	row = _row(logo="/files/acme.svg", roles="AI-Staff\n\n AI-Admin \n")
 	assert app_from_row(row) == ExternalApp(
-		"acme-ai", "Acme AI", "/files/acme.svg", "{hub_url}/chat/", roles=("AI-Staff", "AI-Admin")
+		app_id="acme-ai",
+		title="Acme AI",
+		logo="/files/acme.svg",
+		url="{hub_url}/chat/",
+		roles=("AI-Staff", "AI-Admin"),
 	)
 
 
 def test_a_row_with_empty_fields_becomes_an_app_of_empty_strings():
-	assert app_from_row(_row(None, None, None, None, None)) == ExternalApp("", "", "", "", roles=())
+	assert app_from_row(_row(None, None, None, None, None)) == ExternalApp(
+		app_id="", title="", logo="", url="", roles=()
+	)
 
 
 @pytest.mark.parametrize(

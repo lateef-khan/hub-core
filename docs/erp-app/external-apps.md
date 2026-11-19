@@ -16,7 +16,7 @@ The company lists them in `hub_erp_external_apps`:
 Site setup (step 5) checks the list and writes it into the External Apps Settings record, a Single
 DocType with one External App row per app. The list is code: a row added by hand in the record is gone
 after the next setup run, and a record that already holds the list is not saved. Setup stops before it
-changes anything on a field it does not know, roles that are not a list, an `app_id` that is not lower
+changes anything on a field it does not know, a field that is not text, roles that are not a list, an `app_id` that is not lower
 case letters, digits and hyphens or is there twice, no title or URL, or a placeholder other than
 `{hub_url}` and `{desk_url}`. Saving the record in the desk runs the same checks.
 

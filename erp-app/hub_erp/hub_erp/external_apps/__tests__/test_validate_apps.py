@@ -8,7 +8,7 @@ from hub_erp.external_apps.validate_apps import validate_apps
 
 
 def _app(app_id="acme-ai", title="Acme AI", url="{hub_url}/chat/") -> ExternalApp:
-	return ExternalApp(app_id, title, "", url, roles=("AI-Staff",))
+	return ExternalApp(app_id=app_id, title=title, url=url, roles=("AI-Staff",))
 
 
 def test_a_good_list_passes():

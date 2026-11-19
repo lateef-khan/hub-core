@@ -72,3 +72,10 @@ def test_the_list_gets_the_drawers_checks_and_stops_setup_in_words():
 		_load([CHAT, CHAT])
 	with pytest.raises(SetupError, match="'desk' has no URL"):
 		_load([{**DESK, "url": ""}])
+
+
+def test_a_field_that_is_not_text_is_refused():
+	with pytest.raises(
+		AppListError, match="The title of 'chat' in hub_erp_external_apps must be text, not 5"
+	):
+		_load([{**CHAT, "title": 5}])

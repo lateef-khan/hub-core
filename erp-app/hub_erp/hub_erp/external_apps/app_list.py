@@ -11,13 +11,13 @@ list). Frappe gathers the key from every installed app, in install order, then i
 from collections.abc import Mapping
 
 import frappe
+from pydantic import ValidationError
 
 from hub_erp.external_apps.types.app_list_error import AppListError
 from hub_erp.external_apps.types.external_app import ExternalApp
 from hub_erp.external_apps.validate_apps import validate_apps
 
 KEY = "hub_erp_external_apps"
-FIELDS = ("app_id", "title", "logo", "url", "roles")
 
 
 def load_external_apps() -> list[ExternalApp]:
@@ -29,20 +29,28 @@ def load_external_apps() -> list[ExternalApp]:
 
 
 def app_from_entry(entry) -> ExternalApp:
-	"""One entry of the hook key as an ExternalApp. A field it does not know, or roles that are not a list
-	of names, is refused, so a typo does not drop a field."""
+	"""One entry of the hook key as an ExternalApp. A field it does not know, a field that is not text, or roles
+	that are not a list of names, is refused, so a typo does not drop a field."""
+	try:
+		return ExternalApp.model_validate(entry)
+	except ValidationError as error:
+		raise AppListError(_what_to_change(entry, error)) from error
+
+
+def _what_to_change(entry, error: ValidationError) -> str:
+	"""The first problem of the entry, in words for the company app's developer."""
 	if not isinstance(entry, Mapping):
-		raise AppListError(f"Each entry of {KEY} must be a dict, not {entry!r}.")
-	unknown = sorted(set(entry) - set(FIELDS))
+		return f"Each entry of {KEY} must be a dict, not {entry!r}."
+
+	problems = error.errors()
+	unknown = [str(problem["loc"][0]) for problem in problems if problem["type"] == "extra_forbidden"]
 	if unknown:
-		raise AppListError(f"An entry of {KEY} has {', '.join(unknown)}. Its fields are {', '.join(FIELDS)}.")
-	roles = entry.get("roles") or []
-	if isinstance(roles, str) or not all(isinstance(role, str) for role in roles):
-		raise AppListError(f"The roles of '{entry.get('app_id')}' in {KEY} must be a list of role names.")
-	return ExternalApp(
-		app_id=str(entry.get("app_id") or ""),
-		title=str(entry.get("title") or ""),
-		logo=str(entry.get("logo") or ""),
-		url=str(entry.get("url") or ""),
-		roles=tuple(roles),
-	)
+		fields = ", ".join(ExternalApp.model_fields)
+		return f"An entry of {KEY} has {', '.join(unknown)}. Its fields are {fields}."
+
+	app_id = entry.get("app_id")
+	field = problems[0]["loc"][0]
+	if field == "roles":
+		return f"The roles of '{app_id}' in {KEY} must be a list of role names."
+
+	return f"The {field} of '{app_id}' in {KEY} must be text, not {problems[0]['input']!r}."

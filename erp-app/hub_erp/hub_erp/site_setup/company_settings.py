@@ -7,9 +7,7 @@ change the Company and System Settings in ERPNext: a change to the hook does not
 finished the wizard.
 """
 
-import re
-from dataclasses import MISSING, fields
-from datetime import date
+from pydantic import ValidationError
 
 from hub_erp.shared.company_hooks import hook_settings
 from hub_erp.shared.types.setup_error import SetupError
@@ -20,33 +18,41 @@ WHERE = f"{COMPANY_KEY} in the company app's hooks.py"
 
 
 def load_company_settings() -> WizardSettings:
-	"""Every field of `hub_erp_company`, each the last installed app's. Stops and names a missing one.
+	"""Every field of `hub_erp_company`, each the last installed app's. Stops and names a missing, unknown or
+	wrong field.
 
 	A field with a default (the fiscal year start and the chart of accounts) may be left out.
 	"""
-	settings = hook_settings(COMPANY_KEY)
-	values = {field.name: str(settings.get(field.name) or "").strip() for field in fields(WizardSettings)}
-	missing = [
-		field.name for field in fields(WizardSettings) if field.default is MISSING and not values[field.name]
-	]
-	if missing:
-		raise SetupError(f"Set {', '.join(missing)} in {WHERE}.")
-	company = WizardSettings(**{name: value for name, value in values.items() if value})
-	if not _is_month_day(company.fiscal_year_start):
-		raise SetupError(
-			f"Set fiscal_year_start in {WHERE} as a month-day such as 04-01, "
-			f"not {company.fiscal_year_start!r}."
-		)
-	return company
-
-
-def _is_month_day(value: str) -> bool:
-	"""True for "MM-DD" of a day every year has, so not 02-29."""
-	if not re.fullmatch(r"\d\d-\d\d", value):
-		return False
-	month, day = (int(part) for part in value.split("-"))
 	try:
-		date(2001, month, day)
-	except ValueError:
-		return False
-	return True
+		return WizardSettings.model_validate(hook_settings(COMPANY_KEY))
+	except ValidationError as error:
+		raise SetupError(_what_to_change(error)) from error
+
+
+def _what_to_change(error: ValidationError) -> str:
+	"""One message for the person running setup, with every problem in it."""
+	problems = error.errors()
+	missing = [_field(problem) for problem in problems if problem["type"] == "missing"]
+	unknown = [_field(problem) for problem in problems if problem["type"] == "extra_forbidden"]
+
+	sentences = []
+	if missing:
+		sentences.append(f"Set {', '.join(missing)} in {WHERE}.")
+
+	if unknown:
+		known = ", ".join(WizardSettings.model_fields)
+		sentences.append(f"{WHERE} has {', '.join(unknown)}. Its fields are {known}.")
+
+	for problem in problems:
+		if problem["type"] == "month_day":
+			sentences.append(
+				f"Set fiscal_year_start in {WHERE} as a month-day such as 04-01, not {problem['input']!r}."
+			)
+		elif problem["type"] not in ("missing", "extra_forbidden"):
+			sentences.append(f"Set {_field(problem)} in {WHERE} as text, not {problem['input']!r}.")
+
+	return " ".join(sentences)
+
+
+def _field(problem) -> str:
+	return ".".join(str(part) for part in problem["loc"])
