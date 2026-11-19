@@ -26,7 +26,7 @@ class Question(BaseModel):
 	reqd: bool = False
 
 	@model_validator(mode="after")
-	def _link_names_its_doctype(self) -> "Question":
+	def _link_names_its_doctype(self) -> Question:
 		if self.fieldtype == "Link" and not (isinstance(self.options, str) and self.options):
 			raise ValueError("a Link question needs its DocType in options")
 

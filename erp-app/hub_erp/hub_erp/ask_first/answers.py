@@ -9,6 +9,7 @@ against the declared fields first, and stops the action before it changes anythi
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+
 import frappe
 from frappe import _
 from pydantic import StrictBool, StrictFloat, StrictInt, StrictStr, TypeAdapter, ValidationError
