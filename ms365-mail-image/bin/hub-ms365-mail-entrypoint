@@ -1,8 +1,9 @@
 #!/bin/sh
-# Starts the Microsoft 365 mail server (ms-365-mcp-server, in app mode, with only the tools in
-# /etc/hub-ms365-mail/tools.txt) behind supergateway, which gives it a Streamable HTTP address for Open WebUI.
-# It stops at once, naming the setting, when one of the four is empty. The client id must be the
-# company's own: left empty, the server would use its maker's default app id.
+# Starts the Microsoft 365 mail server (ms-365-mcp-server, in app mode) behind supergateway, which gives it
+# a Streamable HTTP address for Open WebUI. It offers the tools the company lists in HUB_MS365_MAIL_TOOLS
+# (exact tool names, separated by commas), or, when that is blank, the three in
+# /etc/hub-ms365-mail/tools.txt. It stops at once, naming the setting, when one of the four is empty. The
+# client id must be the company's own: left empty, the server would use its maker's default app id.
 set -eu
 
 missing=
@@ -17,9 +18,25 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
+# The server reads its tool filter as one regex. Only plain tool names go into it, so a list entry can
+# never widen the filter to other tools, and the quotes below hold it whole for the shell that
+# supergateway starts the server with.
+tools_option="--enabled-tools-file /etc/hub-ms365-mail/tools.txt"
+names="$(printf '%s' "${HUB_MS365_MAIL_TOOLS:-}" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true)"
+if [ -n "$names" ]; then
+    bad="$(printf '%s\n' "$names" | grep -Ev '^[a-z0-9]+(-[a-z0-9]+)*$' || true)"
+    if [ -n "$bad" ]; then
+        echo "hub-ms365-mail did not start. HUB_MS365_MAIL_TOOLS holds what is not a tool name: $(printf '%s\n' "$bad" | paste -sd ' ' -)" >&2
+        exit 1
+    fi
+
+    tools_option="--enabled-tools '^($(printf '%s\n' "$names" | paste -sd '|' -))\$'"
+    echo "hub-ms365-mail tools: $(printf '%s\n' "$names" | paste -sd ' ' -)" >&2
+fi
+
 # A session is one server process (about 100 MB), closed 5 minutes after its last call.
 exec /opt/hub-ms365-mail/node_modules/.bin/supergateway \
-    --stdio "ms-365-mcp-server --app-mode --enabled-tools-file /etc/hub-ms365-mail/tools.txt" \
+    --stdio "ms-365-mcp-server --app-mode $tools_option" \
     --outputTransport streamableHttp \
     --stateful --sessionTimeout 300000 \
     --port 8000 \

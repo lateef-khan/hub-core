@@ -1,4 +1,5 @@
-# The only tools the mail drafter may call, one regex per line (ms-365-mcp-server --enabled-tools-file).
+# The tools the server offers when the company sets no list of its own (HUB_MS365_MAIL_TOOLS), one regex
+# per line (ms-365-mcp-server --enabled-tools-file).
 # Read one folder's messages, read one message, make a reply draft. Nothing sends, moves,
 # edits or deletes, and graph-batch (any Graph URL) is left out. The test checks the server lists
 # exactly these three.

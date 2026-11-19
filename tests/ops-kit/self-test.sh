@@ -269,10 +269,12 @@ hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY terminal-sample-key
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED ""
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # Only Open WebUI reaches it, on the mail network. Its logs are capped like the other services', and its
-# settings are the company's own Microsoft app login and the key Open WebUI signs in with.
+# settings are the company's own Microsoft app login, the key Open WebUI signs in with, and the
+# company's own tool list.
+hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_TOOLS mail-sample-tool,other-sample-tool
 printf '\n_mail:\n    {{prod}} config --format json | jq -c %s\n' \
-    "'.services.\"ms365-mail\" | {image, networks: (.networks | keys), logging: .logging.options, tenant: .environment.MS365_MCP_TENANT_ID, client: .environment.MS365_MCP_CLIENT_ID, secret: .environment.MS365_MCP_CLIENT_SECRET, key: .environment.SUPERGATEWAY_API_KEY}'" >> open-webui/justfile
-expected='{"image":"ghcr.io/lateef-khan/hub-ms365-mail:0.0.1","networks":["mail"],"logging":{"max-file":"3","max-size":"10m"},"tenant":"mail-sample-tenant","client":"mail-sample-client","secret":"mail-sample-secret","key":"mail-sample-key"}'
+    "'.services.\"ms365-mail\" | {image, networks: (.networks | keys), logging: .logging.options, tenant: .environment.MS365_MCP_TENANT_ID, client: .environment.MS365_MCP_CLIENT_ID, secret: .environment.MS365_MCP_CLIENT_SECRET, key: .environment.SUPERGATEWAY_API_KEY, tools: .environment.HUB_MS365_MAIL_TOOLS}'" >> open-webui/justfile
+expected='{"image":"ghcr.io/lateef-khan/hub-ms365-mail:0.0.1","networks":["mail"],"logging":{"max-file":"3","max-size":"10m"},"tenant":"mail-sample-tenant","client":"mail-sample-client","secret":"mail-sample-secret","key":"mail-sample-key","tools":"mail-sample-tool,other-sample-tool"}'
 [ "$(just open-webui _mail)" = "$expected" ] || fail "the mail server's compose settings: $(just open-webui _mail)"
 printf '\n_mail-network:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.services | to_entries[] | select(.value.networks | has(\"mail\")) | .key] | sort'" >> open-webui/justfile
