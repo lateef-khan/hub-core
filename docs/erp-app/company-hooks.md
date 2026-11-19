@@ -118,6 +118,12 @@ hub_erp_ask_first = {
 | --- | --- |
 | `make_pick_sheets` | "Print pick sheets" in the Sales Order list (`shipping/actions.py`) |
 
+A question has only these keys: `fieldname` (required), `fieldtype` (required), `label`, `options`, `options_method` and
+`reqd`. The `fieldtype` is one of `Select`, `Link`, `Data`, `Small Text`, `Text`, `Int`, `Float`, `Check`, `Date` or
+`Datetime`. Hub Core reads them through one shape (`ask_first/types/question.py`). An unknown key or `fieldtype` (`"select"`,
+say) is wrong, not ignored: else the server check of the answer would turn off with no word. A wrong question goes to the
+Error Log, the Desk's boot carries no questions, and the action stops on the server with a message that names the question.
+
 These are the actions that ask today. Another action asks once its script runs through `askFirst` and its server code
 runs inside `asking` (below).
 
