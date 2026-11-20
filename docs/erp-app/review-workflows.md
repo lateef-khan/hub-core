@@ -42,7 +42,7 @@ Claim Review", "Task Review").
 | --- | --- |
 | An agent's claim or Task waits in Proposed | `start_accepted` leaves an agent user's record in the first state |
 | Only a reviewer's role moves it on | Frappe's server: it checks the transition's role on every save (`validate_workflow`) and on `apply_workflow` |
-| An agent cannot change a record at all | The agent's role: without Write on the DocType, Frappe refuses the save |
+| An agent cannot make or change a record at all | The agent's own roles: without Create or Write on the DocType, Frappe refuses the save. `All`, `Desk User` and shares give an agent user nothing ([Only the agent's own roles count](ai-agent-rights/own-roles.md)) |
 | An agent with Write cannot change a record in a state that names no role of its own | Not by default. Frappe reads a state's "Only Allow Edit For" only in the browser. A company that wants this ticks **Enforce Only Allow Edit For on the server** in the Workflow ([Workflow guards](workflow-guards.md)) |
 | An RMA line is marked received or returned by a person | `service/rma/actions.py` refuses an agent user |
 
