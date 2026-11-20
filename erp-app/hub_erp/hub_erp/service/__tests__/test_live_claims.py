@@ -25,7 +25,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 
-from hub_erp.access.hub_roles import AGENT_USER as AGENT
+from hub_erp.ai_agents.__tests__.live_agent import DRAFT, READ, make_agent
 from hub_erp.service import claims, coverage, warranty_gate
 from hub_erp.service.apply import apply_service_fields, seed_service
 from hub_erp.service.types.component_end import ComponentEnd
@@ -41,6 +41,20 @@ UNIT = "SC-UNIT-1"
 OTHER_UNIT = "SC-UNIT-2"
 BARE_UNIT = "SC-UNIT-3"
 OUTSIDER = "sc-outsider@example.com"
+# What an AI agent that drafts on the service side reads: rights a company app gives it (`hub_erp_agent_rights`).
+SERVICE_AGENT_READS = dict.fromkeys(
+	(
+		"Serial No",
+		"Customer",
+		"Item",
+		"Warranty Coverage",
+		"Warranty Component",
+		"Contact",
+		"Address",
+		"Company",
+	),
+	READ,
+)
 
 
 @contextmanager
@@ -255,10 +269,11 @@ class TestClaimsLive(IntegrationTestCase):
 			claim.save()
 
 	def test_the_agent_opens_a_claim_from_an_issue_as_a_draft_a_person_reviews(self):
-		with as_user(AGENT):
+		agent = make_agent("claims-test", {"Issue": DRAFT, "Warranty Claim": DRAFT, **SERVICE_AGENT_READS})
+		with as_user(agent):
 			issue = make_issue(serial_no=UNIT).insert()
 			made = claims.make_warranty_claim(issue.name)
 			made.append("parts", {"action": "Add", "item_code": PART, "qty": 1})
 			saved = made.insert()
-		assert (saved.owner, saved.docstatus) == (AGENT, 0)
+		assert (saved.owner, saved.docstatus) == ("hub-ai-claims-test@erp.invalid", 0)
 		assert frappe.db.get_value("Warranty Claim", saved.name, "workflow_state") == "Proposed"

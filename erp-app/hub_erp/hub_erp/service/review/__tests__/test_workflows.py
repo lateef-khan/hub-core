@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.access.agent import workflows as module
+from hub_erp.service.review import workflows as module
 
 
 class Site:
@@ -66,3 +66,32 @@ def test_no_workflow_is_made_while_hub_erp_installs(site):
 
 	assert module.apply_workflows() == []
 	assert site.workflows == []
+
+
+def new_claim(state="Proposed"):
+	return mock.Mock(
+		doctype="Warranty Claim",
+		get=lambda field: state if field == "workflow_state" else None,
+		meta=mock.Mock(get_workflow=lambda: "Warranty Claim Review"),
+	)
+
+
+@pytest.mark.parametrize("user", ["support@example.com", "Administrator"])
+def test_a_claim_a_person_makes_is_accepted_at_once(user):
+	claim = new_claim()
+
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.session.user = user
+		module.start_accepted(claim)
+
+	claim.db_set.assert_called_once_with("workflow_state", "Open", update_modified=False)
+
+
+def test_a_claim_an_ai_agent_makes_waits_in_proposed():
+	claim = new_claim()
+
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.session.user = "hub-ai-phone-agent@erp.invalid"
+		module.start_accepted(claim)
+
+	claim.db_set.assert_not_called()

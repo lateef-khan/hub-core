@@ -21,40 +21,21 @@ EVERY_RIGHT = (
 # What `add_permission` gives a new row.
 NEW_ROW = {"read", "export"}
 
-AGENT = "Hub Agent"
-DRAFT = {"read", "write", "create"}
+READ_WRITE_AND_CREATE = {"read", "write", "create"}
 READ = {"read"}
-
-AGENT_DRAFTS = (
-	"Issue", "Warranty Claim", "Warranty Coverage", "RMA", "Task", "Quotation", "Sales Order", "Material Request",
-	"Purchase Order", "Stock Entry", "Delivery Note", "Sales Invoice", "Purchase Receipt",
-)  # fmt: skip
-AGENT_READS = (
-	"Item", "Item Group", "Item Price", "Price List", "Serial No", "Customer", "Customer Group", "Supplier",
-	"Supplier Group", "Address", "Contact", "Territory", "Project", "Company", "Account", "Cost Center", "Warehouse",
-	"UOM", "Currency", "Sales Taxes and Charges Template", "Purchase Taxes and Charges Template",
-	"Payment Terms Template", "Terms and Conditions", "Support Settings", "Stock Settings", "Selling Settings",
-	"Buying Settings", "RMA Type", "Warranty Component", "Warranty Use",
-)  # fmt: skip
 
 # (DocType, role, permlevel): the rights that are on. Every other right of the row is off.
 EXPECTED_PERMS = (
-	{(doctype, AGENT, 0): DRAFT for doctype in AGENT_DRAFTS}
-	| {(doctype, AGENT, 0): READ for doctype in AGENT_READS}
-	| {("Comment", AGENT, 0): {"read", "create"}}
-	| {("User", "Hub User Manager", 0): DRAFT, ("User", "Hub User Manager", 1): READ}
+	{("User", "Hub User Manager", 0): READ_WRITE_AND_CREATE, ("User", "Hub User Manager", 1): READ}
 	# The Coverage Override (Warranty Claim, permlevel 1): rights are added to a new row, not set.
 	| {
 		("Warranty Claim", "Maintenance User", 1): NEW_ROW,
-		("Warranty Claim", AGENT, 1): NEW_ROW,
 		("Warranty Claim", "Maintenance Manager", 1): NEW_ROW | {"write"},
 	}
 )
 # Role: (desk_access, disabled).
 EXPECTED_ROLES = {
-	AGENT: (0, 0),
 	"Hub User Manager": (0, 0),
-	"Hub AI Reader": (1, 0),
 	"Hub-Staff": (1, 0),
 	# ERPNext's own roles, there before: left as they were.
 	"Support Team": (1, 0),
@@ -88,7 +69,7 @@ class Site:
 	"""A site with ERPNext's DocTypes and roles, and none of Hub Core's own roles or rights."""
 
 	def __init__(self):
-		self.doctypes = {*AGENT_DRAFTS, *AGENT_READS, "Comment", "User"}
+		self.doctypes = {"Warranty Claim", "Item", "User"}
 		self.records = {
 			("Role", name): {"name": name, "role_name": name, "desk_access": 1, "disabled": 0}
 			for name in ("Support Team", "Maintenance User", "Maintenance Manager")
@@ -172,7 +153,6 @@ def site():
 	frappe.get_all.side_effect = site.get_all
 	frappe.delete_doc.side_effect = site.delete_doc
 	with (
-		mock.patch.object(hub_roles, "frappe", frappe),
 		mock.patch.object(roles, "frappe", frappe),
 		mock.patch.object(rights, "frappe", frappe),
 		mock.patch.object(rights, "add_permission", site.add_permission),
@@ -183,9 +163,7 @@ def site():
 
 
 def test_hub_cores_own_roles_get_the_same_rows_as_before_the_move(site):
-	hub_roles.ensure_agent_role()
 	hub_roles.ensure_hub_api_role()
-	hub_roles.ensure_ai_reader_role()
 	roles.make_missing_roles(["Hub-Staff", "Support Team"])
 	override_rights.apply_override_rights()
 

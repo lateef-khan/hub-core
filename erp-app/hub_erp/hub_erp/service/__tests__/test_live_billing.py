@@ -28,7 +28,6 @@ from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
-from hub_erp.access.hub_roles import AGENT_USER as AGENT
 from hub_erp.service import billing, warranty_gate
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
@@ -391,12 +390,3 @@ class TestBillingLive(IntegrationTestCase):
 			for method in (billing.make_sales_order, billing.billing_summary, billing.receive_removed_parts):
 				with self.assertRaises(frappe.PermissionError):
 					method(claim.name)
-
-	def test_the_ai_agent_opens_the_drafts_and_cannot_submit_them(self):
-		claim = new_claim([part(item_code=BELT, qty=1), part("Remove", BOARD)])
-		with as_user(AGENT):
-			order = insert(billing.make_sales_order(claim.name))
-			entry = frappe.get_doc("Stock Entry", billing.receive_removed_parts(claim.name)[0]["name"])
-			assert (order.docstatus, entry.docstatus, order.owner) == (0, 0, AGENT)
-			with self.assertRaises(frappe.PermissionError):
-				order.submit()

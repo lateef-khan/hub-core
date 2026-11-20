@@ -29,7 +29,7 @@ has its own folder.
 - [App drawer](app-drawer.md): Names and icons of the apps screen and the app switcher
 - [External apps](external-apps.md): Apps the drawer opens in a frame inside ERPNext
 - [Where the screens are](screens.md): Each Hub ERP screen as a row in the ERPNext sidebar
-- [Agent access](agent-access.md): The AI agent's user, its role and the review Workflows
+- [Review Workflows](review-workflows.md): Where an AI agent's draft claim or Task waits for a person, and what holds a person's final say
 - [Role choices](access.md): The roles each Hub Core screen or action uses, and how the company app names its own
 
 ## Items, shop and stock
@@ -45,7 +45,6 @@ has its own folder.
 - [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
 - [Maps](maps.md): Address services, geocoding, tiles and the shared map
 - [Tree picker](tree-picker.md): The tree under every Link field whose list is a tree
-- [AI reader user](ai-reader-user.md): The one user the company's AI tools read ERPNext as
 - [AI agent users](ai-agent-users.md): One ERPNext user, role and key per AI agent, its rights set live in ERPNext by the agent's role
 - [AI agent rights](ai-agent-rights.md): What an AI agent's key may do past its read-only role, what to do when a key leaks, and how an admin changes a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks

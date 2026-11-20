@@ -8,7 +8,7 @@ bench --site <site> execute hub_erp.site_setup.run.run
 ```
 
 It first reads and checks every setting it needs: `hub_erp_company`, the brand keys, the external apps,
-the S3 keys (only with the S3 app installed), the Hub's known API pair, the AI reader's known pair, the module map and the list of
+the S3 keys (only with the S3 app installed), the Hub's known API pair, the module map and the list of
 company steps. A missing or wrong one stops it before it changes anything. Then it runs, in this order:
 
 | Order | Step | Does |
@@ -17,14 +17,14 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 2 | `service/apply.py` | On a site with ERPNext: the service seeds (`seed_service`): the defaults, the RMA Types, the Resolution Types, the root group "All Issue Types" of the Issue Type tree, the Customer Group "Dealers", the contractor setup (the Supplier Group "Contractors", the service Items), the offer Notification, the dispatcher Assignment Rule (turned off) and the rights on a claim's Coverage Override. Some of them hang under what the wizard makes (the root Customer Group, the root Supplier Group, the Item Group "Services"), and the rights need roles made with the site's setup, so they run here, once, after the wizard and before the company steps. `after_install` runs before the wizard on a new site, so it makes only the service fields (`apply_service_fields`). `after_migrate` runs the seeds again, so a site gets the seeds a newer Hub Core adds, and changes nothing when they are all there. A seed that is saved already is left alone |
 | 3 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
 | 4 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see [Purchasing settings](purchasing-settings.md#purchasing-settings)), the starting PO Email Template once (see [Purchasing](purchasing.md#purchasing)), and the "Draft Purchase Orders Ready" Notification once, with the company app's [role choices](access.md#role-choices). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
-| 4a | `access/agent/` | On a site with ERPNext: the Hub Agent role, rights and user, and the review Workflows of Warranty Claim and Task, once (see [Agent access](agent-access.md#agent-access)). The Workflows read the company app's [role choices](access.md#role-choices), which `after_install` cannot see yet, so they are made here |
+| 4a | `service/review/` | On a site with ERPNext: the review Workflows of Warranty Claim and Task, once, and Track Changes where ERPNext has it off (see [Review Workflows](review-workflows.md#review-workflows)). The Workflows read the company app's [role choices](access.md#role-choices), which `after_install` cannot see yet, so they are made here |
 | 4b | `service/desk/` | On a site with ERPNext: the Service Desk Workspace and its home page, once, with the company app's [role choices](access.md#role-choices), and the front door's links and search flags (see [Service: the front door](service/front-door.md#service-the-front-door)) |
 | 5 | `shop/` | On a site with Webshop: the shop's site defaults, the Website Theme "Hub Shop", the catalog rule's mark on Website Item and the order of the installed apps (see [Shop](shop.md#shop)) |
 | 6 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 7 | `branding/` | The brand (see [Brand](brand.md#brand)) |
 | 8 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see [External apps](external-apps.md#external-apps)). Without it: the record holds no app |
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |
-| 9a | `ai_reader/` | The AI reader user and its role (see [AI reader user](ai-reader-user.md#ai-reader-user)) |
+| 9a | `ai_agents/shared_users.py` | The two old shared users, `hub-agent@erp.invalid` and `hub-ai@erp.invalid`, turned off when they are on; keys and roles left as they are (see [AI agent users](ai-agent-users.md#the-old-shared-users)) |
 | 9b | `ai_agents/` | With `AI_AGENTS` from the setup script: each AI agent's role, user and key, made when missing; the first rights of `hub_erp_agent_rights`, once; the user of an agent no longer listed turned off. A role or user that is there keeps its rights, roles and Enabled box. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
 | 10 | `access/module_access.py` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
 | 11 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
@@ -39,7 +39,6 @@ A site that finished the wizard before it got this app needs no special case: `i
 
 Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
 API user got a new key (the setup script writes it to the Hub's `OPENWEBUI_DESK_ERP_API_KEY` and
-`OPENWEBUI_DESK_ERP_API_SECRET`), and `AI_READER_PAIR <key> <secret>`, printed when the AI reader user got a new key
-(the setup script writes it to `ERPNEXT_AI_READER_AUTH`), and `AI_AGENT_PAIR <agent> <key> <secret>`, printed for each AI agent whose
+`OPENWEBUI_DESK_ERP_API_SECRET`), and `AI_AGENT_PAIR <agent> <key> <secret>`, printed for each AI agent whose
 user got a new key (the setup script writes it to that agent's `ERPNEXT_AGENT_AUTH_<AGENT>`). On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.

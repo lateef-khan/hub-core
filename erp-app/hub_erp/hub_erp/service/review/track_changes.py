@@ -1,6 +1,6 @@
 # License: MIT
-"""Turns on Frappe's Track Changes (a Version row for every edit) where ERPNext has it off and the agent can
-make or change the record, so a later edit by the agent shows in the form's timeline.
+"""Turns on Frappe's Track Changes (a Version row for every edit) where ERPNext has it off and an AI agent may
+draft the record, so a later edit by the agent shows in the form's timeline.
 
 It is a Property Setter, like turning it on in Customize Form. A DocType that already tracks changes, or that
 has a Property Setter for it, a company's choice, is left alone.

@@ -40,14 +40,14 @@ STEPS = (
 	"seed_service",
 	"turn_off_onboarding",
 	"apply_purchasing",
-	"apply_agent_access",
+	"apply_review",
 	"apply_service_desk",
 	"apply_shop",
 	"hide_frappe_help_items",
 	"apply_brand",
 	"apply_external_apps",
 	"ensure_hub_api_user",
-	"ensure_ai_reader_user",
+	"turn_off_shared_users",
 	"ensure_agent_users",
 	"turn_off_dropped_agents",
 	"grant_first_rights",
@@ -57,7 +57,6 @@ STEPS = (
 # The settings each step reads, read before the first step.
 READS = (
 	"load_company_settings",
-	"load_ai_reader_pair",
 	"load_agents",
 	"load_first_rights",
 	"load_external_apps",
@@ -87,7 +86,6 @@ def steps():
 		mocks["module_map"].return_value = {"Stock User": ["Stock"]}
 		mocks["complete_setup_wizard"].return_value = True
 		mocks["ensure_hub_api_user"].return_value = None
-		mocks["ensure_ai_reader_user"].return_value = None
 		mocks["load_agents"].return_value = {"guest": None}
 		mocks["ensure_agent_users"].return_value = {}
 		mocks["load_first_rights"].return_value = {}
@@ -171,15 +169,6 @@ def test_a_new_hub_api_pair_is_returned_for_the_setup_script_to_write(steps):
 	assert run.setup_site(DEV).hub_api == ApiPair("key", "secret")
 
 
-def test_the_ai_readers_pair_in_secrets_is_handed_to_its_step_and_a_new_one_is_returned(steps):
-	steps.load_ai_reader_pair.return_value = ApiPair("ai-key", "ai-secret")
-	steps.ensure_ai_reader_user.return_value = ApiPair("new-ai-key", "new-ai-secret")
-	environ = {**DEV, "AI_READER_AUTH": "token ai-key:ai-secret"}
-	assert run.setup_site(environ).ai_reader == ApiPair("new-ai-key", "new-ai-secret")
-	steps.load_ai_reader_pair.assert_called_once_with(environ)
-	steps.ensure_ai_reader_user.assert_called_once_with(ApiPair("ai-key", "ai-secret"))
-
-
 def test_the_agents_and_their_pairs_in_secrets_are_handed_to_the_ai_agents_step(steps):
 	steps.load_agents.return_value = {"guest": ApiPair("k", "s"), "mail-drafter": None}
 	steps.ensure_agent_users.return_value = {"mail-drafter": ApiPair("new-key", "new-secret")}
@@ -248,15 +237,6 @@ def test_run_prints_the_new_pair_on_stdout_after_the_save(steps, capsys):
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
 	assert capsys.readouterr().out == "HUB_API_PAIR key secret\n"
-
-
-def test_run_prints_the_ai_readers_new_pair_after_the_save_and_never_in_the_log(steps, capsys):
-	steps.ensure_ai_reader_user.return_value = ApiPair("ai-key", "ai-secret")
-	with mock.patch.dict("os.environ", DEV, clear=True):
-		run.run()
-	captured = capsys.readouterr()
-	assert captured.out == "AI_READER_PAIR ai-key ai-secret\n"
-	assert "ai-secret" not in captured.err
 
 
 def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(steps, capsys):

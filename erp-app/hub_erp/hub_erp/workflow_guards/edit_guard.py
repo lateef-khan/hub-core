@@ -10,8 +10,7 @@ one of their transitions.
 
 It runs at `before_validate`, before ERPNext works out totals and taxes, so only what the user sent is compared. A value
 that only moves between an empty string and None (as `fetch_from` does on save) is not a change. A new record and code
-that saves with `ignore_permissions` are not checked. `access/agent/edit_guard.py` keeps its
-own stricter rule for the AI agent on every Workflow.
+that saves with `ignore_permissions` are not checked.
 """
 
 import frappe

@@ -26,8 +26,8 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 - **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
   planned visit for it (`visits.make_task_from_schedule`), dated on the row's scheduled date. A row has one open Task at a time,
   and a row that is done makes none. A row for more than one unit makes a Task with no unit.
-- Neither Task is saved until a person saves it. The AI agent can make one the same way; it starts in the Task's review Workflow
-  state **Proposed** (see [Agent access](../agent-access.md#agent-access)).
+- Neither Task is saved until a person saves it. An AI agent can make one the same way; it starts in the Task's review Workflow
+  state **Proposed** (see [Review Workflows](../review-workflows.md#the-workflows)).
 
 **What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it moves the claim and the row only when status, completion
 status or one of the two links changed):

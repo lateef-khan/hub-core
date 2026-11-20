@@ -25,7 +25,7 @@ from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-from hub_erp.access.hub_roles import AGENT_ROLE
+from hub_erp.ai_agents.identity import agent_of
 from hub_erp.service import sales, warranty_gate
 from hub_erp.service.rma import lines, rule
 from hub_erp.service.settings import SUPPORT_SETTINGS
@@ -264,8 +264,8 @@ def _authorized(name: str):
 
 
 def _check_not_agent() -> None:
-	"""The AI agent opens drafts; a person says a unit arrived or left."""
-	if frappe.session.user != "Administrator" and AGENT_ROLE in frappe.get_roles():
+	"""An AI agent opens drafts; a person says a unit arrived or left."""
+	if agent_of(frappe.session.user):
 		frappe.throw(
 			_("A person records that a unit arrived or went back. Add a comment instead."),
 			frappe.PermissionError,

@@ -155,11 +155,11 @@ def test_a_pair_that_is_not_the_users_is_replaced_and_nothing_else_changes(site,
 def test_the_user_of_an_agent_the_file_no_longer_lists_is_turned_off_and_no_other(site):
 	dropped = site.add_user("hub-ai-old-agent@erp.invalid", ["Hub AI old-agent"])
 	kept = site.add_user(MAIL, [MAIL_ROLE])
-	reader = site.add_user("hub-ai@erp.invalid", ["Hub AI Reader"])
+	api_user = site.add_user("hub-api@erp.invalid", ["Hub User Manager"])
 	person = site.add_user("jane@example.com", ["Sales User"])
 
 	turned_off = agent_users.turn_off_dropped_agents({"mail-drafter": None})
 
 	assert turned_off == ["hub-ai-old-agent@erp.invalid"]
 	assert dropped.enabled == 0
-	assert (kept.enabled, reader.enabled, person.enabled) == (1, 1, 1)
+	assert (kept.enabled, api_user.enabled, person.enabled) == (1, 1, 1)
