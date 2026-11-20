@@ -14,7 +14,7 @@ For an agent user (`hub-ai-<agent>@erp.invalid`, `ai_agents/identity.py`):
   admin gave it) has the right at level 0. The rows are read as Frappe reads them: Custom DocPerm in place of
   DocPerm, and an `If Owner` row counts only on the agent's own records.
 - **A list** (`permission_query_conditions`): a DocType its own roles may not read lists no row. One they may read
-  only on their own records lists only those.
+  only on their own records lists only those. A child table lists only the rows of parents its own roles may read.
 - **Shares**: Frappe looks for a share after its hooks have said no, so `before_request` and `before_job` make
   Frappe's share lookup (`frappe.share.get_shared`) find none for an agent user. A record shared with the agent
   user, or with everyone, is not given to it, and the key cannot set the agent user's password.

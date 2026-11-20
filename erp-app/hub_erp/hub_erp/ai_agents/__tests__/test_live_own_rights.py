@@ -10,6 +10,7 @@ mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 The keys' requests run on their own connection, so what the tests make is committed and deleted again.
 """
 
+import json
 import unittest
 from unittest import mock
 
@@ -67,7 +68,14 @@ class TestAgentOwnRightsLive(FrappeAPITestCase):
 		person.api_secret = frappe.generate_hash(length=32)
 		person.save()
 		cls.person_auth = {"Authorization": f"token {person.api_key}:{person.get_password('api_secret')}"}
-		frappe.get_doc({"doctype": "Customer", "customer_name": CUSTOMER}).insert()
+		company = frappe.get_all("Company", pluck="name", limit=1)[0]
+		frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": CUSTOMER,
+				"credit_limits": [{"company": company, "credit_limit": 1000}],
+			}
+		).insert()
 		frappe.get_doc(
 			{"doctype": "Supplier", "supplier_name": SUPPLIER, "supplier_group": "All Supplier Groups"}
 		).insert()
@@ -149,6 +157,21 @@ class TestAgentOwnRightsLive(FrappeAPITestCase):
 		)
 
 		self.assertEqual(response.json["data"], [{"name": CUSTOMER}])
+
+	def test_a_child_table_list_has_the_rows_of_a_parent_its_own_role_may_read(self):
+		response = self.get(
+			self.method("frappe.client.get_list"),
+			{
+				"doctype": "Customer Credit Limit",
+				"parent": "Customer",
+				"filters": json.dumps({"parent": CUSTOMER}),
+			},
+			headers=self.agent_auth,
+		)
+
+		expected = frappe.get_all("Customer Credit Limit", filters={"parent": CUSTOMER}, pluck="name")
+		self.assertEqual(len(expected), 1)
+		self.assertEqual([row["name"] for row in response.json["message"]], expected)
 
 	def test_a_person_with_the_same_automatic_roles_still_makes_a_contact(self):
 		response = self.insert({"doctype": "Contact", "first_name": f"{MARK} person"}, self.person_auth)

@@ -13,7 +13,8 @@ For an agent user (`identity.agent_of`) this module takes both away:
   role but Frappe's automatic ones) gives it at level 0. The rows are the DocType's permission rows as Frappe reads
   them: Custom DocPerm in place of DocPerm, `if_owner`, and custom Permission Types.
 - `permission_query_conditions` (hooks.py, every DocType): a list of a DocType its own roles may not read is empty;
-  one they may read only on their own records shows only those.
+  one they may read only on their own records shows only those. A child table lists only the rows of parent
+  DocTypes its own roles may read.
 - `install` (hooks.py `before_request` and `before_job`): no record shared with an agent user, or with everyone,
   counts for it. Frappe looks for a share after its hooks have said no, so a hook alone cannot refuse one.
 
@@ -34,6 +35,8 @@ from hub_erp.ai_agents.identity import agent_of
 # The rows each agent user's own roles have on each DocType, kept for one request only: an admin's change in Role
 # Permissions Manager applies on the next call.
 REQUEST_KEY = "hub_erp_agent_own_rows"
+PARENTS_KEY = "hub_erp_child_table_parents"
+TABLE_FIELDS = ("Table", "Table MultiSelect")
 NO_ROW = "1=0"
 _MARK = "_hub_erp_no_shares_for_agents"
 
@@ -57,11 +60,17 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 	if not agent_of(user) or not doctype:
 		return ""
 
+	if frappe.get_meta(doctype).istable:
+		parents = [parent for parent in _parents(doctype) if _reads(_own_rows(parent, user), is_owner=False)]
+		if not parents:
+			return NO_ROW
+		return f"`tab{doctype}`.`parenttype` in ({', '.join(frappe.db.escape(parent) for parent in parents)})"
+
 	rows = _own_rows(doctype, user)
-	if _gives(rows, "read", is_owner=False) or _gives(rows, "select", is_owner=False):
+	if _reads(rows, is_owner=False):
 		return ""
 
-	if _gives(rows, "read", is_owner=True) or _gives(rows, "select", is_owner=True):
+	if _reads(rows, is_owner=True):
 		return f"`tab{doctype}`.`owner` = {frappe.db.escape(user)}"
 
 	return NO_ROW
@@ -97,6 +106,26 @@ def _own_rows(doctype: str, user: str) -> list:
 		]
 
 	return found[doctype, user]
+
+
+def _parents(child: str) -> list:
+	found = getattr(frappe.local, PARENTS_KEY, None)
+	if found is None:
+		found = {}
+		setattr(frappe.local, PARENTS_KEY, found)
+
+	if child not in found:
+		table = {"fieldtype": ["in", TABLE_FIELDS], "options": child}
+		found[child] = sorted(
+			set(frappe.get_all("DocField", filters=table, pluck="parent"))
+			| set(frappe.get_all("Custom Field", filters=table, pluck="dt"))
+		)
+
+	return found[child]
+
+
+def _reads(rows: list, is_owner: bool) -> bool:
+	return _gives(rows, "read", is_owner) or _gives(rows, "select", is_owner)
 
 
 def _gives(rows: list, ptype: str, is_owner: bool) -> bool:
