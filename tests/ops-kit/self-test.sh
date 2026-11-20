@@ -623,6 +623,10 @@ rules="$(grep '^PUT /api/v1/provisioning/folder/hub-core/rule-groups/acme ' "$gr
     || fail "the acme alert rules: $(jq -c '[.rules[].title]' <<<"$rules")"
 [ "$(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")" = '["logs-uid","prom-uid"]' ] \
     || fail "the rules' data sources: $(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")"
+# Alloy sends only error lines and the backup's success line, so the errors alert counts every other line.
+errors_expr="$(jq -r '.rules[] | select(.title == "acme: a container writes errors") | .data[0].model.expr' <<<"$rules")"
+[ "$errors_expr" = 'sum by (service_name) (count_over_time({service_namespace="acme"} != "backup command end: completed successfully" [10m]))' ] \
+    || fail "the errors alert does not count every line but the backup's success line: $errors_expr"
 jq -e 'all(.rules[]; (.data[0].model.expr | contains("\"acme\"")) and .notification_settings.receiver == "Hub Core acme" and .folderUID == "hub-core" and .ruleGroup == "acme")' <<<"$rules" >/dev/null \
     || fail "a rule that is not the acme stack's, or not sent to its contact point: $rules"
 grep '^POST /api/dashboards/db ' "$grafana_log" | cut -d' ' -f3- | jq -e '.folderUid == "hub-core" and .overwrite == true and .dashboard.uid == "hub-core-server"' >/dev/null \

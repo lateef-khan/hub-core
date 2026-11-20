@@ -1247,7 +1247,7 @@
             "type": "loki",
             "uid": "${logs}"
           },
-          "expr": "{service_namespace=\"$stack\"} |~ `(?i)\\b(error|fatal|panic)\\b`",
+          "expr": "{service_namespace=\"$stack\"} != \"backup command end: completed successfully\"",
           "refId": "A",
           "queryType": "range"
         }

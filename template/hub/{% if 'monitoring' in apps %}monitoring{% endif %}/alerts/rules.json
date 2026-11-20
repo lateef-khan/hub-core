@@ -405,7 +405,7 @@
           "datasourceUid": "__LOGS__",
           "model": {
             "refId": "A",
-            "expr": "sum by (service_name) (count_over_time({service_namespace=\"__STACK__\"} |~ `(?i)\\b(error|fatal|panic)\\b` [10m]))",
+            "expr": "sum by (service_name) (count_over_time({service_namespace=\"__STACK__\"} != \"backup command end: completed successfully\" [10m]))",
             "queryType": "instant",
             "datasource": {
               "type": "loki",
