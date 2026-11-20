@@ -52,9 +52,11 @@ All live, in ERPNext, as System Manager:
 
 - **Role Permissions Manager**: pick the role `Hub AI <agent>`, give or take a right. The next tool call uses it.
 - **User Permission**: limit which records of a DocType the agent user sees.
-- **Permission Inspector**: pick the agent's user, a DocType, a record and a right; it says yes or no and why.
-- **Report "User Doctype Permissions"**: everything one user may do, DocType by DocType.
-- **Kill switch**: untick Enabled on the agent's User. Its key stops at the next call.
+- **Permission Inspector**: pick the agent's user, a DocType, a record and a right; it says yes or no and why, and
+  runs Hub Core's guard.
+- **Report "User Doctype Permissions"**: what one user may do, by DocType. For an agent user it also lists the
+  rights of `All` and `Desk User`, which the guard takes away; check those with Permission Inspector.
+- **Kill switch**: see [A leaked key](#a-leaked-key).
 
 Frappe's **Permission Log** keeps who changed a Custom DocPerm row, a User Permission or a user's roles, when, and
 the values before and after.
