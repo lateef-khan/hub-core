@@ -1,0 +1,48 @@
+# Log lines that the apps' containers wrote, each after the verdict of the monitoring app's error
+# filter (loki.process "errors" in hub/monitoring/config.alloy): `keep` leaves the server, `drop`
+# stays. One space separates the verdict from the line. tests/ops-kit/alloy-errors-test.sh reads it.
+
+# Alloy itself. An info line with an error= field is a retry, not an error.
+drop ts=2026-11-19T22:39:48.623875181Z level=info msg="Exporting failed. Will retry the request after interval." component_path=/ component_id=otelcol.exporter.otlphttp.grafana_cloud error="failed to make an HTTP request: Post \"https://otlp-gateway-prod-us-east-3.grafana.net/otlp/v1/metrics\": dial tcp: lookup otlp-gateway-prod-us-east-3.grafana.net on 127.0.0.53:53: server misbehaving" interval=26.538815444s
+keep ts=2026-11-20T19:48:01.358623839Z level=error msg="Exporting failed. Dropping data." component_path=/ component_id=otelcol.exporter.otlphttp.grafana_cloud error="no more retries left: failed to make an HTTP request: Post \"http://127.0.0.1:4329/v1/traces\": dial tcp 127.0.0.1:4329: connect: connection refused" dropped_items=6
+drop ts=2026-11-20T19:47:57.820755579Z level=info msg="Registration of the docker container factory failed: unable to create containerd client: containerd: cannot unix dial containerd api service: dial unix /run/containerd/containerd.sock: connect: no such file or directory" component_path=/ component_id=prometheus.exporter.cadvisor.containers
+
+# hub-agents.
+drop 2026-11-20T19:24:11.593037Z  INFO the chat sweep is off error=OPENWEBUI_HUB_URL is not set
+drop 2026-11-20T19:24:11.768780Z  WARN feature{name="webchat"}: feature is off feature="webchat" reason=OPENWEBUI_HUB_URL is not set
+keep 2026-11-20T19:24:38.995511Z ERROR name="BatchSpanProcessor.ExportError" error="Operation failed: HTTP export failed: network error"
+
+# Open WebUI.
+drop 2026-11-20 19:30:29.262 | INFO     | uvicorn.protocols.http.httptools_impl:send:482 - 172.17.0.1:35518 - "GET /api/v1/error-test HTTP/1.1" 200
+keep 2026-11-20 19:36:27.800 | ERROR    | open_webui.routers.openai:send_get_request:114 - Connection error: Cannot connect to host nonexistent.invalid:80 ssl:default [Name or service not known]
+keep ERROR [open_webui.env] Error running migrations: (psycopg2.OperationalError) could not translate host name "nonexistent.invalid" to address: Name or service not known
+drop WARNING: CORS_ALLOW_ORIGIN IS SET TO '*' - NOT RECOMMENDED FOR PRODUCTION DEPLOYMENTS.
+keep Traceback (most recent call last):
+drop   File "/usr/local/lib/python3.12/site-packages/sqlalchemy/pool/base.py", line 1272, in _checkout
+keep psycopg2.OperationalError: could not translate host name "nonexistent.invalid" to address: Name or service not known
+
+# ERPNext: the workers, the backend, nginx (the frontend), MariaDB and Redis.
+keep frappe.exceptions.QueryDeadlockError: (1020, "Record has changed since last read in table 'tabContact'; try restarting transaction")
+keep ERROR	CSSStyleDeclaration: Syntax Error in Property: box-shadow:0 3px 6px #0000001a
+drop WARNING	Property: Unknown Property name. [1:10175: word-break]
+drop 2026-11-20 15:13:08,410 home-frappe-frappe-bench:default: Job OK (erp||283c131f-feb5-4d26-b369-4e6a4a2f0440)
+drop 192.168.64.1 - - [20/Nov/2026:15:21:09 +0000] "GET /assets/frappe/sounds/error.mp3 HTTP/1.1" 206 38451 "http://127.0.0.1:32768/desk" "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+keep 2026/11/20 15:13:07 [error] 23#23: *1 connect() failed (111: Connection refused) while connecting to upstream, client: 192.168.64.1, server: $frappe_site, request: "GET /api/method/ping HTTP/1.1", upstream: "http://192.168.48.8:8000/api/method/ping", host: "127.0.0.1:32768"
+keep 2026-11-19 19:02:55 188809 [ERROR] Got error 123 when reading table './_afba597c1ff42773/tabSeries'
+drop 2026-11-13  8:37:26 15 [Warning] Aborted connection 15 to db: '_afba597c1ff42773' user: '_afba597c1ff42773' host: '192.168.48.4' (Got an error reading communication packets)
+drop 1:C 03 Nov 2026 07:11:28.368 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+
+# Chatwoot: Rails and Sidekiq.
+keep E, [2026-11-20T19:25:42.087110 #1] ERROR -- : Failed to configure AI Agents SDK: There is an issue connecting with your hostname: nonexistent.invalid.
+drop I, [2026-11-20T19:25:42.087356 #1]  INFO -- : [rake ip_lookup:setup] IP_LOOKUP_API_KEY empty. Skipping geoip database setup
+drop {"ts":"2026-11-20T19:26:31.741Z","pid":1,"tid":"2cf5","lvl":"WARN","msg":"ActiveRecord::DatabaseConnectionError: There is an issue connecting with your hostname: nonexistent.invalid.\n\nPlease check your database configuration and ensure there is a valid connection to your database.\n"}
+
+# PostgreSQL and its backups (pgBackRest).
+keep 2026-10-24 03:29:30.780 UTC [254] ERROR:  relation "installation_configs" does not exist at character 523
+keep 2026-10-26 07:30:09.310 UTC [440385] FATAL:  terminating connection due to administrator command
+drop 2026-10-24 03:28:50.432 UTC [62] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+keep 2026-11-20 19:24:15.319 P00  ERROR: [031]: the 'backup' command must not be run as the root user
+drop                                     HINT: running as root can create files that the regular user cannot access, causing later commands to fail.
+drop 2026-11-20 19:24:15.719 P00   INFO: backup command end: aborted with exception [031]
+keep 2026-11-20 19:39:08.108 P00   INFO: backup command end: completed successfully (58642ms)
+drop 2026-11-20 19:39:08.108 P00   INFO: expire command end: completed successfully (0ms)

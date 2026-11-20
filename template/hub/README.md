@@ -24,7 +24,7 @@ touches them again.
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
-| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `env.sh`, `smart-profile.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
+| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
@@ -305,8 +305,10 @@ to log in and look. It is off until the company picks it. It runs two containers
   `MONITORING_SMART=false`.
 
 Both see the whole host, so both run privileged: Alloy reads `/proc`, `/sys`, the cgroups and the
-Docker socket (read-only), and the SMART exporter opens the drives. They share the host's network
-and listen on its loopback only (Alloy on `127.0.0.1:12345`, the exporter on `127.0.0.1:9633`).
+Docker and containerd sockets (read-only), and the SMART exporter opens the drives. They share the
+host's network and listen on its loopback only (Alloy on `127.0.0.1:12345`, the exporter on
+`127.0.0.1:9633`). A third container, the apps' OTLP receiver, runs only when the company turns it
+on ("Send the apps' traces through Alloy" below).
 
 In Grafana Cloud you get one dashboard, "Hub Core server" (folder Hub Core), with the server, the
 disks, the drives, the containers, the error lines and the database backups. You also get these
@@ -320,7 +322,7 @@ alerts, by email or in a Google Chat space:
 | A drive reports media errors | a drive found new read or write errors in the last day |
 | A container is down | a container that ran in the last day has been gone for 5 minutes |
 | A container keeps restarting | a container started more than 2 times in 15 minutes |
-| A container writes errors | a container wrote more than 10 lines with error, fatal or panic in 10 minutes |
+| A container writes errors | a container wrote more than 10 error lines in 10 minutes |
 | The last database backup is older than 1 day | no backup finished in 25 hours (only with the `postgres` app) |
 | The server stopped sending | Grafana Cloud has had nothing from the server for 10 minutes |
 
@@ -374,14 +376,48 @@ Each stack has its own rules, so several stacks can share one Grafana Cloud. Wit
 import `hub/monitoring/dashboards/server.json` by hand (Dashboards > New > Import); the alerts need
 the loader.
 
-Only two kinds of log line leave the server: a line with `error`, `fatal` or `panic` (any case),
-and the backup's line "backup command end: completed successfully". A container from `docker compose
-run` sends none, because a setup run can print API keys. All other lines, such as
-request logs, stay on the server: read them with the app's `prod-logs`.
+Only two kinds of log line leave the server: an error line, and the backup's line "backup command
+end: completed successfully". A line is an error by its level: `level=error` or a JSON `"level"`,
+`"lvl"` or `"severity"` of error; else a level word before the message, such as `ERROR` after the
+time or `[error]`; the levels error, fatal, panic, critical, alert and emergency count. A line with
+no level counts when it says `error`, `fatal` or `panic`, or starts or ends a Python traceback. So
+an info or warn line that only carries an `error=` field stays on the server, and so does a request
+log line. A container from `docker compose run` sends none, because a setup run can print API keys.
+All other lines stay on the server: read them with the app's `prod-logs`. `hub/monitoring/config.alloy`
+says the rule in full.
 
 Each series carries the label `stack=<stack>`, and each log line the labels
 `service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of one
 container are `{service_namespace="<stack>", service_name="<container>"}`.
+
+### Send the apps' traces through Alloy
+
+Hub Core does not choose where the apps send their own traces and metrics, or whether they send any.
+The hub program and Open WebUI send them to `OPENWEBUI_OTEL_ENDPOINT`, a key of their own: empty
+sends nothing, and a Grafana Cloud OTLP gateway gets them straight from the apps. A stack without the
+`monitoring` app works the same.
+
+A stack with the `monitoring` app can send them through Alloy instead, so they carry the label
+`stack=<stack>` and go out with the monitoring app's sign-in:
+
+1. Set `MONITORING_OTLP_RECEIVER=true`. The monitoring app then runs a second Alloy, the receiver,
+   on the stack's edge network. The apps' containers reach it at `http://alloy-otlp:4318`
+   (OTLP/HTTP); it publishes no port, so nothing outside the server does. It takes traces and
+   metrics, not logs. The Grafana Cloud token in `MONITORING_OTEL_PASSWORD` must also be allowed to
+   write traces (`traces:write`).
+2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://alloy-otlp:4318`, with
+   `OPENWEBUI_OTEL_USERNAME` and `OPENWEBUI_OTEL_PASSWORD` empty.
+3. Ship and restart both apps:
+
+   ```sh
+   just server secrets
+   just server run monitoring prod-up
+   just server run open-webui prod-up
+   ```
+
+To go back, set `OPENWEBUI_OTEL_ENDPOINT` (and its sign-in) back and `MONITORING_OTLP_RECEIVER`
+empty, run `just server secrets`, then `prod-down` and `prod-up` for monitoring and `prod-up` for
+open-webui. While the receiver is off, an app that still points at it loses its traces.
 
 ## Local Hub Core
 

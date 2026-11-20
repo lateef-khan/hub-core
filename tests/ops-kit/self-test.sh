@@ -24,7 +24,8 @@
 #      company-owned file as the company left it; the version check fails on a part at another version;
 #   8. a stack with only some of the apps gets only those, and copier insists on image_registry;
 #   9. server monitoring signs in to Grafana Cloud with its own keys, runs the SMART
-#      exporter unless it is off, listens on loopback only, and `just monitoring grafana-load` loads the
+#      exporter unless it is off, runs the apps' OTLP receiver on the edge network only when it is on,
+#      listens on loopback only, and `just monitoring grafana-load` loads the
 #      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
 #      (a fake curl), with the backup alert only on a stack with Postgres.
 #
@@ -551,6 +552,15 @@ hub/secrets/set.sh prod MONITORING_SMART false
 [ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme []' ] \
     || fail "Alloy still reads the SMART exporter with SMART off: $(just monitoring _alloy)"
 hub/secrets/set.sh prod MONITORING_SMART ""
+# The apps' OTLP receiver runs only when the company turns it on. It joins the stack's edge network
+# only, where the apps are, publishes no port, and sends with the monitoring app's own sign-in.
+printf '\n_otlp:\n    {{compose}} config --format json | jq -c %s\n' \
+    "'[.networks[.services.otlp.networks | keys[]].name, .services.otlp.networks.edge.aliases, (.services.otlp.ports // []), .services.otlp.environment.OTEL_ENDPOINT]'" >> monitoring/justfile
+hub/secrets/set.sh prod MONITORING_OTLP_RECEIVER true
+[ "$(just monitoring _services)" = "alloy otlp smart " ] || fail "the monitoring services with the OTLP receiver on: $(just monitoring _services)"
+[ "$(just monitoring _otlp)" = '["acme-edge",["alloy-otlp"],[],"https://otlp-2.example.test/otlp"]' ] \
+    || fail "the OTLP receiver's network, address, ports or sign-in: $(just monitoring _otlp)"
+hub/secrets/set.sh prod MONITORING_OTLP_RECEIVER ""
 # The agents share the host's network, so each one listens on the host's loopback only, never on a
 # public address.
 printf '\n_listen:\n    {{compose}} config --format json | jq -c %s\n' \
@@ -613,6 +623,10 @@ rules="$(grep '^PUT /api/v1/provisioning/folder/hub-core/rule-groups/acme ' "$gr
     || fail "the acme alert rules: $(jq -c '[.rules[].title]' <<<"$rules")"
 [ "$(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")" = '["logs-uid","prom-uid"]' ] \
     || fail "the rules' data sources: $(jq -c '[.rules[].data[0].datasourceUid] | unique' <<<"$rules")"
+# Alloy sends only error lines and the backup's success line, so the errors alert counts every other line.
+errors_expr="$(jq -r '.rules[] | select(.title == "acme: a container writes errors") | .data[0].model.expr' <<<"$rules")"
+[ "$errors_expr" = 'sum by (service_name) (count_over_time({service_namespace="acme"} != "backup command end: completed successfully" [10m]))' ] \
+    || fail "the errors alert does not count every line but the backup's success line: $errors_expr"
 jq -e 'all(.rules[]; (.data[0].model.expr | contains("\"acme\"")) and .notification_settings.receiver == "Hub Core acme" and .folderUID == "hub-core" and .ruleGroup == "acme")' <<<"$rules" >/dev/null \
     || fail "a rule that is not the acme stack's, or not sent to its contact point: $rules"
 grep '^POST /api/dashboards/db ' "$grafana_log" | cut -d' ' -f3- | jq -e '.folderUid == "hub-core" and .overwrite == true and .dashboard.uid == "hub-core-server"' >/dev/null \

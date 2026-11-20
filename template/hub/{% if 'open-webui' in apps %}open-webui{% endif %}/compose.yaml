@@ -16,8 +16,10 @@
 
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 
-# Traces and metrics go to the same place for every program and for Open WebUI: Grafana Cloud's OTLP
-# gateway. Empty OTEL_ENDPOINT turns them off.
+# Traces and metrics go to the same place for every program and for Open WebUI: OTEL_ENDPOINT, from
+# the company's OPENWEBUI_OTEL_ENDPOINT. Hub Core does not choose it: Grafana Cloud's OTLP gateway, the
+# monitoring app's OTLP receiver (http://alloy-otlp:4318, on the edge network), or any OTLP/HTTP
+# collector. Empty OTEL_ENDPOINT turns them off.
 x-otel: &otel
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_ENDPOINT:-}
   OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}

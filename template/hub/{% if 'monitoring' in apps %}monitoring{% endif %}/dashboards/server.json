@@ -1230,7 +1230,7 @@
       "id": 24,
       "type": "logs",
       "title": "Error lines",
-      "description": "Lines with error, fatal or panic, from every container of the stack. The alert fires over 10 in 10 minutes from one container.",
+      "description": "Error lines (an error by their level, or by their words when they have no level; hub/monitoring/config.alloy) from every container of the stack. The alert fires over 10 in 10 minutes from one container.",
       "datasource": {
         "type": "loki",
         "uid": "${logs}"
@@ -1247,7 +1247,7 @@
             "type": "loki",
             "uid": "${logs}"
           },
-          "expr": "{service_namespace=\"$stack\"} |~ `(?i)\\b(error|fatal|panic)\\b`",
+          "expr": "{service_namespace=\"$stack\"} != \"backup command end: completed successfully\"",
           "refId": "A",
           "queryType": "range"
         }

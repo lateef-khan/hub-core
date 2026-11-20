@@ -6,7 +6,7 @@ are the OpenTelemetry names, shared with Open WebUI:
 
 | Setting | Meaning |
 |---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics, such as Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`). Blank or missing turns them off |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics. Blank or missing turns them off. Hub Core does not choose it: the company's `OPENWEBUI_OTEL_ENDPOINT` sets it, for the program and Open WebUI both. It can be Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`), the monitoring app's OTLP receiver (`http://alloy-otlp:4318`, with no sign-in; [template/hub/README.md](../../template/hub/README.md#send-the-apps-traces-through-alloy)), or any OTLP/HTTP collector |
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | The sign-in, sent as an `Authorization: Basic` header; for Grafana Cloud the instance id and an access token. Open WebUI reads the same two names. The password is a secret; never logged |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Instead of the pair, a ready header such as `Authorization=Basic%20<base64>`; it wins over the pair |
 | `OTEL_SERVICE_NAME` | The service name in the traces; `hub-agents` by default (`setup` uses `setup`). A feature's routes and start run in a `feature` span (its `name`) and each job in a `job` span (its `feature` and `name`), so a log line, a trace and a panic say which part wrote them |
