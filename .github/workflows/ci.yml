@@ -536,3 +536,7 @@ jobs:
 
       - name: Self-test
         run: tests/ops-kit/self-test.sh
+
+      # The monitoring app's error filter, in the Alloy image, on real log lines.
+      - name: Alloy's error filter
+        run: tests/ops-kit/alloy-errors-test.sh

@@ -5,8 +5,9 @@
 # grafana-load` puts them there.
 #
 # Both agents see the whole host, so both are privileged: Alloy reads /proc, /sys, the cgroups and the
-# Docker socket (read-only), the SMART exporter reads the drives. They share the host's network, so
-# Alloy's network figures are the host's, and each listens on the host's loopback only.
+# Docker and containerd sockets (read-only), the SMART exporter reads the drives. They share the host's
+# network, so Alloy's network figures are the host's, and each listens on the host's loopback only.
+# The apps' OTLP receiver, when it is on, is neither: it sees only the edge network.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-monitoring
 
@@ -42,6 +43,9 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      # The socket of the containerd that Docker uses (env.sh). With Docker's containerd image store,
+      # cAdvisor asks it where each container's files are (config.alloy).
+      - ${CONTAINERD_SOCKET:-/run/containerd/containerd.sock}:/run/containerd/containerd.sock:ro
       # cAdvisor finds each container's files under Docker's data folder, at the same path.
       - ${DOCKER_ROOT:-/var/lib/docker}:${DOCKER_ROOT:-/var/lib/docker}:ro
       - /dev/disk:/dev/disk:ro
@@ -63,6 +67,41 @@ services:
     privileged: true
     network_mode: host
     restart: unless-stopped
+
+  # The apps' OTLP receiver. Off unless MONITORING_OTLP_RECEIVER is true. A second Alloy that takes
+  # traces and metrics over OTLP/HTTP from the apps' containers on the edge network, at
+  # http://alloy-otlp:4318, adds the stack label and sends them to Grafana Cloud with the same sign-in
+  # (otlp.alloy). The first Alloy shares the host's network, which a container cannot reach on the
+  # loopback, so this one joins the edge network instead. It publishes no port, so nothing outside
+  # the server reaches it. An app sends to it only when the company sets the app's own OTLP endpoint
+  # to that address (hub/README.md, "Send the apps' traces through Alloy").
+  otlp:
+    <<: *logging
+    image: grafana/alloy:v1.22.0
+    profiles: [otlp]
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/otlp.alloy
+    environment:
+      OTEL_ENDPOINT: ${OTEL_ENDPOINT:?MONITORING_OTEL_ENDPOINT must be set in secrets/prod.env}
+      OTEL_USERNAME: ${OTEL_USERNAME:?MONITORING_OTEL_USERNAME must be set in secrets/prod.env}
+      OTEL_PASSWORD: ${OTEL_PASSWORD:?MONITORING_OTEL_PASSWORD must be set in secrets/prod.env}
+      STACK_NAME: ${STACK_NAME}
+    volumes:
+      - ../hub/monitoring/otlp.alloy:/etc/alloy/otlp.alloy:ro
+    networks:
+      edge:
+        aliases: [alloy-otlp]
+    restart: unless-stopped
+
+# Shared by every app and the tunnel. `prod-up` creates it; no `down` deletes it.
+networks:
+  edge:
+    external: true
+    name: ${STACK_NAME}-edge
 
 volumes:
   # Alloy's place in each log and its queue of what Grafana Cloud has not taken yet.

@@ -17,8 +17,14 @@ prometheus.exporter.unix "host" {
 // Every container: up, start time (a restart moves it), CPU, memory. Only these container labels
 // are kept: a run-once container (Compose's `run`, or a service labelled hub-core.run-once, such as a
 // migration) is not "down" when it has finished.
+//
+// With Docker's containerd image store (`docker info` says the storage driver is overlayfs), cAdvisor
+// asks containerd where each container's files are. Without containerd's socket it sees no container
+// at all, only the host. compose.yaml mounts the socket that Docker uses at the path below. With the
+// classic store, cAdvisor does not use it.
 prometheus.exporter.cadvisor "containers" {
   docker_host            = "unix:///var/run/docker.sock"
+  containerd_host        = "/run/containerd/containerd.sock"
   store_container_labels = false
   allowlisted_container_labels = [
     "com.docker.compose.project",
@@ -113,13 +119,58 @@ loki.source.docker "containers" {
   forward_to    = [loki.process.errors.receiver]
 }
 
-// Only these lines leave the server: a line with error, fatal or panic (the error panel and alert),
-// and the backup's "completed successfully" line (the backup alert). Request logs and other output
-// can hold customer data and keys, so they stay on the server.
+// Only these lines leave the server: an error line (the error panel and alert), and the backup's
+// "completed successfully" line (the backup alert). Request logs and other output can hold customer
+// data and keys, so they stay on the server.
+//
+// A line is an error by its level, found in this order:
+//   1. a level field: logfmt `level=error` (Alloy, Go programs) or JSON `"level"`, `"lvl"` or
+//      `"severity"` (Sidekiq);
+//   2. a level word before the message, such as `ERROR` after the time (hub-agents, Python, Ruby,
+//      PostgreSQL, pgBackRest, cloudflared), `| ERROR |` (Open WebUI) or `[error]` (nginx, MariaDB,
+//      gunicorn);
+//   3. a line with no level, from a program that writes none: when it says error, fatal or panic,
+//      or starts a Python traceback, or names the exception (`KeyError: ...`).
+// The levels error, fatal, panic, critical, alert and emergency are errors. So an info or warn line
+// that carries an `error=` field, such as Alloy's own "Exporting failed. Will retry" line, stays on
+// the server. A request log line and a traceback's `File "..."` line have no level and are never
+// errors, even when the address or file name says error.
 loki.process "errors" {
-  stage.match {
-    selector = `{container=~".+"} !~ "(?i)\\b(error|fatal|panic)\\b|backup command end: completed successfully"`
-    action   = "drop"
+  stage.regex {
+    expression = `(?P<backup>backup command end: completed successfully)`
+  }
+
+  stage.regex {
+    expression = `(?i)(?:^|\s)(?:level|lvl|severity)="?(?P<field_level>trace|debug|info|information|notice|warn|warning|err|error|fatal|panic|dpanic|crit|critical|alert|emerg|emergency)\b`
+  }
+
+  stage.regex {
+    expression = `(?i)"(?:level|lvl|severity|levelname)"\s*:\s*"(?P<field_level>trace|debug|info|information|notice|warn|warning|err|error|fatal|panic|dpanic|crit|critical|alert|emerg|emergency)"`
+  }
+
+  // The first level word that comes before any lower-case letter: the time, the process number
+  // and the like come first, the message after.
+  stage.regex {
+    expression = `^[^a-z]*?(?:\b(?P<word_level>TRACE|TRC|DEBUG[1-5]?|DBG|INFO|INF|NOTICE|NOTE|LOG|WARN|WARNI|WARNING|WRN|STATEMENT|DETAIL|HINT|CONTEXT|LOCATION|QUERY|ERR|ERROR|FATAL|FTL|PANIC|PNC|CRIT|CRITI|CRITICAL|ALERT|EMERG)\b|\[(?P<bracket_level>(?i:trace|debug|info|notice|note|warn|warning|err|error|crit|critical|alert|emerg|fatal))\])`
+  }
+
+  stage.regex {
+    expression = `(?P<not_message>"(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \S* HTTP/[0-9.]+"|^\s+File ")`
+  }
+
+  stage.regex {
+    expression = `(?P<plain_error>(?i:\b(?:error|fatal|panic)\b)|^Traceback \(most recent call last\):|^(?:[A-Za-z_]\w*(?:\.|::))*\w*(?:Error|Exception):)`
+  }
+
+  stage.template {
+    source   = "verdict"
+    template = `{{ $level := or .field_level .word_level .bracket_level "" }}{{ if .backup }}keep{{ else if $level }}{{ if eq (regexReplaceAll "(?i)^(err|error|fatal|ftl|panic|pnc|dpanic|crit|criti|critical|alert|emerg|emergency)$" $level "keep") "keep" }}keep{{ else }}drop{{ end }}{{ else if .not_message }}drop{{ else if .plain_error }}keep{{ else }}drop{{ end }}`
+  }
+
+  stage.drop {
+    source              = "verdict"
+    value               = "drop"
+    drop_counter_reason = "not_an_error"
   }
 
   forward_to = [otelcol.receiver.loki.logs.receiver]
