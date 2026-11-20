@@ -1,9 +1,10 @@
 # AI agent users
 
 Each AI agent that reads ERPNext signs in as **its own ERPNext user**, with its own role and its own key. An admin
-sets what the role may read **live in ERPNext**: no file edit and no redeploy. The agent user is a normal ERPNext
-user, and its role is the only control. A role with read rights only does **not** make a read-only key: what the
-key may do, who owns what, and what to do when a key leaks are in [AI agent rights](ai-agent-rights.md).
+sets what the role may read **live in ERPNext**: no file edit and no redeploy. The agent user's own roles are the
+only control: Frappe's automatic roles (`All`, `Desk User`) and records shared with it give it nothing
+([Only the agent's own roles count](ai-agent-rights/own-roles.md)). What the key may do, who owns what, and what to
+do when a key leaks are in [AI agent rights](ai-agent-rights/index.md).
 
 The agents reach ERPNext through Frappe's own MCP endpoint, `POST /api/v2/mcp` (from Open WebUI:
 `http://erpnext:8080/api/v2/mcp`). Frappe 16 has it built in; System Settings > Enable MCP turns it on and off.
@@ -79,7 +80,7 @@ To give one agent a new key, run `just erpnext agent-key-rotate <env> <agent>`. 
 working at once. No log line shows a key. Then run `just open-webui setup <env>`, so the agent's connection sends
 the new key. An agent that is not in `agents.yaml` (or does not sign in to ERPNext) stops setup before any change.
 A rotation changes only the key pair, not the agent user's password; for a leaked key, see
-[A leaked key](ai-agent-rights.md#a-leaked-key).
+[A leaked key](ai-agent-rights/index.md#a-leaked-key).
 
 A user turned off when its agent left the file stays off when the agent comes back. Turn it on in the User form.
 

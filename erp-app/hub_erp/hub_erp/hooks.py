@@ -782,13 +782,15 @@ app_include_js = [
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
 # Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
-# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py and shop/guest/visitor_party.py.
+# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py
+# and ai_agents/own_rights.py (no shared record counts for an AI agent user).
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
+	"hub_erp.ai_agents.own_rights.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
@@ -796,7 +798,13 @@ before_job = [
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
+	"hub_erp.ai_agents.own_rights.install",
 ]
+
+# An AI agent user may do only what its own roles allow: Frappe's automatic roles `All` and `Desk User` give it nothing
+# (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.
+has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
+permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
 
 # The tax service (tax_service/): Tax Service Settings names a provider, and each company has a row with its own login and Tax Account. A
 # Quotation, Sales Order or Sales Invoice of a company whose row is on, with a row on that account, gets the provider's tax in the row (the `validate` hooks above); with "Report sales to the tax service" on,
