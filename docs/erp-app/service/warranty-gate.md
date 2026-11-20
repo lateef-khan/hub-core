@@ -22,7 +22,7 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   approver covers them by saving the claim again. The server writes **Override By** and **Override
   On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> - <user>". Unticking the override clears the four
   fields and every Override Covered, and every Covered line is checked again. The fields are at permlevel 1:
-  the approver role reads and writes them, and Maintenance User and the AI agent's role (`Hub Agent`) read them
+  the approver role reads and writes them, and the `override_readers` roles (default Maintenance User) read them
   (`access/override_rights.py`). Each right is given once per role by site setup or a migrate, and a new approver role gets its rights
   when Support Settings is saved; a right a company takes away in Role Permissions Manager stays away. The gate also asks for the role
   in the setting, so a role that was approver before can no longer change the override. Track Changes keeps every change.

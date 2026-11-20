@@ -1,18 +1,18 @@
 # License: MIT
-"""The review Workflows of Warranty Claim and Task: where an agent's draft waits for a person.
+"""The review Workflows of Warranty Claim and Task: where an AI agent's draft waits for a person.
 
-A record that cannot be submitted has no Submit for the agent to be refused, so it gets a Workflow. Frappe puts
-every new record in "Proposed", and only a person's role can move it out (Frappe checks the transition's role on
-every save and on `apply_workflow`). The agent has none of those roles, so it can never accept a record, its
-own or anyone's. Transitions allow self approval, so a person can accept any draft: the gate is the role, not who
-typed it.
+An AI agent is a user of its own (`ai_agents/identity.py`). A record that cannot be submitted has no Submit for the
+agent to be refused, so it gets a Workflow. Frappe puts every new record in "Proposed", and only a reviewer's role can
+move it out (Frappe checks the transition's role on every save and on `apply_workflow`). An agent's role is none of
+those roles, so it can never accept a record, its own or anyone's. Transitions allow self approval, so a person can
+accept any draft: the gate is the role, not who typed it.
 
-A record a person makes is accepted as it is made (`start_accepted`, the `after_insert` hook): only the agent's
+A record a person makes is accepted as it is made (`start_accepted`, the `after_insert` hook): only an agent's
 drafts wait in "Proposed" for a person. Frappe refuses a new record in any state but the first, so the hook moves
 it right after the insert, as the first save of the Workflow does for the records that were there before.
 
 ERPNext's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
-that edit in it (Workflow "Only Allow Edit For", which the edit guard enforces for the agent). The Workflow does
+that edit in it (Workflow "Only Allow Edit For"). The Workflow does
 not override the status either (`override_status`), so a list and a form show the real status; the screens say
 "Proposed" only while a draft waits (`warranty_claim_list.js`, `task_list.js`).
 
@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import frappe
 
 from hub_erp.access.choices import CLAIM_REVIEWERS, VISIT_REVIEWERS, roles_for
-from hub_erp.access.hub_roles import AGENT_ROLE
+from hub_erp.ai_agents.identity import agent_of
 from hub_erp.shared.ensure_document import ensure_document
 
 PROPOSED = "Proposed"
@@ -59,9 +59,9 @@ def workflow_name(document_type: str) -> str:
 
 
 def start_accepted(doc, method=None) -> None:
-	"""The `after_insert` hook of Warranty Claim and Task: a record a person made leaves "Proposed" at once. The agent's
-	stays. A company that replaced the Workflow with its own keeps its own first state."""
-	if AGENT_ROLE in frappe.get_roles() or doc.get(STATE_FIELD) != PROPOSED:
+	"""The `after_insert` hook of Warranty Claim and Task: a record a person made leaves "Proposed" at once. An AI
+	agent's stays. A company that replaced the Workflow with its own keeps its own first state."""
+	if agent_of(frappe.session.user) or doc.get(STATE_FIELD) != PROPOSED:
 		return
 	if doc.meta.get_workflow() != workflow_name(doc.doctype):
 		return

@@ -24,7 +24,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.access.hub_roles import AGENT_USER as AGENT
+from hub_erp.ai_agents.__tests__.live_agent import DRAFT, READ, make_agent
 from hub_erp.service.apply import apply_service_fields, seed_service
 from hub_erp.service.rma import actions
 
@@ -578,14 +578,18 @@ class TestRMALive(IntegrationTestCase):
 
 	def test_the_agent_opens_a_draft_and_a_person_authorizes_it_and_the_agent_cannot_record_a_unit(self):
 		units, _delivery = sell("RMA-A1")
-		with as_user(AGENT):
+		agent = make_agent(
+			"rma-test",
+			{"RMA": DRAFT, **dict.fromkeys(("RMA Type", "Serial No", "Customer", "Item", "Company"), READ)},
+		)
+		with as_user(agent):
 			rma = make_rma("Repair", units[0], submit=False)
 			with self.assertRaises(frappe.PermissionError):
 				rma.submit()
 		saved = frappe.db.get_value("RMA", rma.name, ["docstatus", "owner"], as_dict=True)
-		assert (saved.docstatus, saved.owner) == (0, AGENT)
+		assert (saved.docstatus, saved.owner) == (0, "hub-ai-rma-test@erp.invalid")
 		frappe.get_doc("RMA", rma.name).submit()
-		with as_user(AGENT), self.assertRaises(frappe.PermissionError):
+		with as_user(agent), self.assertRaises(frappe.PermissionError):
 			actions.mark_received(rma.name)
 
 	def test_a_clerk_with_write_but_no_submit_works_the_buttons_of_an_authorized_rma(self):

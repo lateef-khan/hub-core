@@ -24,7 +24,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
-from hub_erp.access.hub_roles import AGENT_USER as AGENT
+from hub_erp.ai_agents.__tests__.live_agent import DRAFT, READ, make_agent
 from hub_erp.service import claims, visits
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
@@ -32,6 +32,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	ITEM,
 	OTHER_UNIT,
 	PART,
+	SERVICE_AGENT_READS,
 	UNIT,
 	WORK_COMPONENT,
 	as_user,
@@ -306,7 +307,8 @@ class TestVisitsLive(IntegrationTestCase):
 
 	def test_the_agent_opens_a_visit_from_a_claim_as_a_draft_a_person_reviews(self):
 		claim = make_claim(serial_no=UNIT).insert()
-		with as_user(AGENT):
+		agent = make_agent("visits-test", {"Task": DRAFT, "Warranty Claim": READ, **SERVICE_AGENT_READS})
+		with as_user(agent):
 			saved = visits.make_task(claim.name).insert()
-		assert (saved.owner, saved.docstatus) == (AGENT, 0)
+		assert (saved.owner, saved.docstatus) == ("hub-ai-visits-test@erp.invalid", 0)
 		assert frappe.db.get_value("Task", saved.name, "workflow_state") == "Proposed"

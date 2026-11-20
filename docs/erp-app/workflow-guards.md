@@ -24,7 +24,7 @@ When **Submit only through the Workflow** is ticked, saving the Workflow is refu
 submitted state has no Submit right on the DocType, and the message names the roles (`workflow_guards/guarded_workflow.py`,
 an `extend_doctype_class` of Workflow). Such a role could press the button and only get Frappe's "not permitted".
 
-The AI agent keeps its own stricter rule on every Workflow, ticked or not ([AI agent access](agent-access.md)).
+An AI agent's user is held by these boxes like any user ([Review Workflows](review-workflows.md#what-holds-a-persons-final-say)).
 
 ## Conditions
 
@@ -74,7 +74,6 @@ States:
 | State | Doc Status | Only Allow Edit For |
 | --- | --- | --- |
 | Draft | 0 | Sales User |
-| Draft | 0 | Hub Agent (only if the AI agent drafts orders: its own rule needs an editor row) |
 | Pending Approval | 0 | Maintenance Manager |
 | Approved | 0 | Maintenance Manager |
 | Submitted | 1 | Sales User |

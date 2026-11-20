@@ -3,7 +3,7 @@
 
 The review Workflows were made with Allow Self Approval off and Don't Override Status off. A person who typed a
 claim could not press Approve (the button showed, then refused), and a Closed claim still read "Proposed" because
-the Workflow's state replaced the status in the title. The agent is not affected: it has none of the roles that
+the Workflow's state replaced the status in the title. An AI agent is not affected: it has none of the roles that
 move a record out of "Proposed".
 
 It changes only the two Workflows this app made ("Warranty Claim Review", "Task Review") and only the Approve
@@ -13,7 +13,7 @@ Frappe's Patch Log keeps it from running again.
 
 import frappe
 
-from hub_erp.access.agent.workflows import ACTION, PROPOSED, WORKFLOWS
+from hub_erp.service.review.workflows import ACTION, PROPOSED, WORKFLOWS
 
 WORKFLOW = "Workflow"
 

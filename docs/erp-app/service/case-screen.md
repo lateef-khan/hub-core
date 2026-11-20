@@ -37,7 +37,7 @@ tells the truth. No ERPNext field is hidden or changed.
   the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
   that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
 - **A person's own claim or visit starts accepted.** A Warranty Claim a person makes starts Open, and a visit Task starts Scheduled, so there
-  is no Approve step for one's own work (see [Agent access](../agent-access.md#agent-access)). The agent has none of the roles that approve, so its drafts stay Proposed for a person.
+  is no Approve step for one's own work (see [Review Workflows](../review-workflows.md#the-workflows)). An AI agent has no role that approves, so its drafts stay Proposed for a person.
 - **The title is the real status.** The Workflows do not override the status, so a Warranty Claim reads Open, Work In Progress, Closed or Cancelled, and a
   Task keeps ERPNext's own words. A draft that still waits reads **Proposed** (state Proposed, status Open), in the list and on the form. A claim that a
   visit closed before anyone accepted it reads Closed, not Proposed.
@@ -46,4 +46,4 @@ tells the truth. No ERPNext field is hidden or changed.
 
 **Checking it.** `service/__tests__/test_customer_summary.py`, `test_claims.py` and `test_visits.py` check the logic with Frappe mocked. The Desk
 scripts are checked with vitest (`public/js/__tests__/`, run through `node:vm`, so a test reads the file that ships; `npm test`). `service/__tests__/test_live_case_screen.py`
-and `access/agent/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.
+and `service/review/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.

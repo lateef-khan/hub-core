@@ -64,6 +64,6 @@ On a site that already has Issue Types, they have no parent and no `lft`/`rgt` u
   together with the Warranty Starts On default (while nobody has saved that one). A site that already had the service side gets the
   switch once on its next migrate, from the patch `hub_erp.service.patches.turn_on_sla_tracking` (`patches.txt`). After that the
   switch stays as the user leaves it. A Service Level Agreement is data a company makes: ERPNext lets one apply to Issue and to Warranty Claim.
-- **The AI agent** opens the claim as a draft: it starts in the review Workflow state **Proposed**, and a person
-  moves it on (see [Agent access](../agent-access.md#agent-access)). A claim a person makes starts Open. Its parts rows go with it.
+- **An AI agent** opens the claim as a draft: it starts in the review Workflow state **Proposed**, and a person
+  moves it on (see [Review Workflows](../review-workflows.md#the-workflows)). A claim a person makes starts Open. Its parts rows go with it.
 - A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.

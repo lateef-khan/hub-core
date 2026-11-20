@@ -3,8 +3,8 @@
 
 - The Warranty Approver Role of Support Settings (default: the table's `warranty_approver` row, `access/choices.py`) reads
   and writes them.
-- The roles of the table's `override_readers` row (default Maintenance User, the people who work claims) and the AI
-  agent's role read them, so they see why a line is free.
+- The roles of the table's `override_readers` row (default Maintenance User, the people who work claims) read them, so
+  they see why a line is free.
 
 Each right is setup data, given once per role (the site default `GRANTED`): a company that takes one away in Role
 Permissions Manager keeps it taken away. A new approver role named in Support Settings gets its rights when the settings
@@ -15,7 +15,6 @@ before; the gate itself asks for the role in the setting (`warranty_gate.py`).
 import frappe
 
 from hub_erp.access.choices import OVERRIDE_READERS, roles_for
-from hub_erp.access.hub_roles import AGENT_ROLE
 from hub_erp.access.rights import grant
 from hub_erp.service import settings
 from hub_erp.service.custom_fields import OVERRIDE_PERMLEVEL
@@ -31,8 +30,7 @@ def apply_override_rights() -> list[str]:
 	"""Gives each role its rights on the override fields, once. Returns the roles it changed."""
 	if not frappe.db.exists("DocType", WARRANTY_CLAIM):
 		return []
-	readers = (*roles_for(OVERRIDE_READERS), AGENT_ROLE)
-	wanted = dict.fromkeys(readers, READ) | {settings.approver_role(): READ_AND_WRITE}
+	wanted = dict.fromkeys(roles_for(OVERRIDE_READERS), READ) | {settings.approver_role(): READ_AND_WRITE}
 	granted = set(filter(None, (frappe.db.get_default(GRANTED) or "").split("\n")))
 	changed = []
 	for role, rights in wanted.items():

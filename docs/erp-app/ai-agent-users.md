@@ -34,8 +34,14 @@ The key name comes from the agent's id, so a typo cannot give one agent another 
 two agent ids that give the same key name (`mail-drafter` and `mail_drafter`), and an id with anything but
 lower-case letters, digits, `-` and `_`.
 
-These are not the people's roles (the Open WebUI groups in `groups:`). The shared AI reader user
-(`hub-ai@erp.invalid`, [AI reader user](ai-reader-user.md)) is not an agent user.
+These are not the people's roles (the Open WebUI groups in `groups:`).
+
+## The old shared users
+
+Hub Core up to v0.36.0 made two shared users, `hub-agent@erp.invalid` (role `Hub Agent`) and `hub-ai@erp.invalid`
+(role `Hub AI Reader`). They are not agent users. Site setup (`ai_agents/shared_users.py`) turns each off, so its
+key stops working; its key, roles and records stay, and no later run turns it on. Nothing reads
+`ERPNEXT_AI_READER_AUTH` in `secrets/<env>.env` now.
 
 ## Setup
 

@@ -14,7 +14,7 @@ from typing import NamedTuple
 import frappe
 
 from hub_erp.access.choices import SERVICE_DESK, SERVICE_DESK_HOME, roles_for
-from hub_erp.access.hub_roles import AGENT_USER
+from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX
 
 MODULE = "Hub ERP"
 # Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none (`code_only_modules` in hooks.py), so a
@@ -25,6 +25,7 @@ WORKSPACE = "Service Desk"
 # `/desk/<slug of the Workspace>`. Frappe sends a user whose role has a home page here after sign-in.
 HOME_PAGE = "desk/service-desk"
 
+AGENT_DRAFTS = "Agent drafts to review"
 OPEN_CASE = ["Open", "Replied"]
 OPEN_CLAIM = ["Open", "Work In Progress"]
 NOT_FINISHED = ["Completed", "Cancelled"]
@@ -53,11 +54,14 @@ CARDS = (
 		"Task",
 		[["Task", "warranty_claim", "is", "set"], ["Task", "status", "not in", NOT_FINISHED]],
 	),
-	# The human review queue of the AI phone line: drafts the agent made that no person has taken yet.
+	# The human review queue of the AI agents: drafts an agent's own user made that no person has taken yet.
 	Card(
-		"Agent drafts to review",
+		AGENT_DRAFTS,
 		"Warranty Claim",
-		[["Warranty Claim", "workflow_state", "=", "Proposed"], ["Warranty Claim", "owner", "=", AGENT_USER]],
+		[
+			["Warranty Claim", "workflow_state", "=", "Proposed"],
+			["Warranty Claim", "owner", "like", f"{USER_PREFIX}%{USER_DOMAIN}"],
+		],
 		width=4,
 	),
 )

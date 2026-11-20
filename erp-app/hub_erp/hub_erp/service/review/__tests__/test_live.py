@@ -1,11 +1,11 @@
 # License: MIT
-"""Checks of the AI agent's access on a real ERPNext site: the agent drafts, cannot submit, cannot move a
-record out of a person's first state, and cannot edit a record a person has taken over.
+"""Checks of the review of an AI agent's drafts on a real ERPNext site: a claim or a Task an agent's own user makes
+waits in "Proposed", only a person's role moves it on, and a record a person makes starts accepted.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
 Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
-    bench --site <site> run-tests --module hub_erp.access.agent.__tests__.test_live
+    bench --site <site> run-tests --module hub_erp.service.review.__tests__.test_live
 
 Everything the tests make is rolled back at the end.
 """
@@ -23,19 +23,50 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
 from frappe.desk.form import assign_to
-from frappe.model.workflow import WorkflowTransitionError, apply_workflow
+from frappe.model.workflow import WorkflowPermissionError, WorkflowTransitionError, apply_workflow
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.access.agent import workflows
-from hub_erp.access.agent.apply import apply_agent_access
-from hub_erp.access.hub_roles import AGENT_ROLE as ROLE
-from hub_erp.access.hub_roles import AGENT_USER as USER
+from hub_erp.ai_agents.__tests__.live_agent import DRAFT, READ, make_agent
 from hub_erp.service.patches import let_people_accept_their_own_review as patch
+from hub_erp.service.review import workflows
+from hub_erp.service.review.apply import apply_review
 
 COMPANY = "Test Company"
 PERSON = "ag-person@example.com"
 OTHER_PERSON = "ag-other@example.com"
+USER = "hub-ai-review-test@erp.invalid"
+AGENT_RIGHTS = {
+	"Warranty Claim": DRAFT,
+	"Task": DRAFT,
+	"Quotation": DRAFT,
+	"Comment": ("read", "create"),
+	# What a Quotation draft links to.
+	**dict.fromkeys(
+		(
+			"Customer",
+			"Customer Group",
+			"Item",
+			"Item Group",
+			"Item Price",
+			"Price List",
+			"Company",
+			"Account",
+			"Cost Center",
+			"Warehouse",
+			"UOM",
+			"Currency",
+			"Territory",
+			"Address",
+			"Contact",
+			"Selling Settings",
+			"Sales Taxes and Charges Template",
+			"Payment Terms Template",
+			"Terms and Conditions",
+		),
+		READ,
+	),
+}
 
 
 @contextmanager
@@ -76,6 +107,7 @@ def make_masters():
 		).insert()
 	for email in (PERSON, OTHER_PERSON):
 		make_user(email, ["Maintenance User", "Projects User", "Sales User"])
+	make_agent("review-test", AGENT_RIGHTS)
 
 
 def quotation():
@@ -107,78 +139,11 @@ def state_of(doc):
 	return frappe.db.get_value(doc.doctype, doc.name, "workflow_state")
 
 
-class TestAgentAccessLive(IntegrationTestCase):
+class TestReviewLive(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		make_masters()
-
-	def test_the_role_may_read_create_and_write_drafts_and_never_submit_cancel_amend_or_delete(self):
-		rows = frappe.get_all("Custom DocPerm", filters={"role": ROLE}, fields=["*"])
-		by_doctype = {row.parent: row for row in rows}
-		for doctype in ("Quotation", "Sales Order", "Task", "Issue", "Stock Entry"):
-			row = by_doctype[doctype]
-			assert (row.read, row.write, row.create) == (1, 1, 1), doctype
-		for doctype in ("Item", "Customer", "Serial No"):
-			row = by_doctype[doctype]
-			assert (row.read, row.write, row.create) == (1, 0, 0), doctype
-		assert "Timesheet" not in by_doctype
-		for row in rows:
-			assert (row.submit, row.cancel, row.amend, row.delete) == (0, 0, 0, 0), row.parent
-
-	def test_the_agent_makes_drafts_a_person_submits(self):
-		with as_user(USER):
-			draft = quotation().insert()
-			assert (draft.docstatus, draft.owner) == (0, USER)
-			draft.items[0].rate = 45
-			draft.save()
-		with as_user(PERSON):
-			draft.reload().submit()
-		assert frappe.db.get_value("Quotation", draft.name, ["docstatus", "owner"]) == (1, USER)
-
-	def test_the_agent_cannot_submit_cancel_or_delete(self):
-		with as_user(USER):
-			draft = quotation().insert()
-			with self.assertRaises(frappe.PermissionError):
-				frappe.get_doc("Quotation", draft.name).submit()
-			with self.assertRaises(frappe.PermissionError):
-				frappe.client.submit(frappe.get_doc("Quotation", draft.name).as_dict())
-			with self.assertRaises(frappe.PermissionError):
-				frappe.delete_doc("Quotation", draft.name)
-		assert frappe.db.get_value("Quotation", draft.name, "docstatus") == 0
-		with as_user(PERSON):
-			draft.reload().submit()
-		with as_user(USER), self.assertRaises(frappe.PermissionError):
-			draft.reload().cancel()
-		assert frappe.db.get_value("Quotation", draft.name, "docstatus") == 1
-
-	def test_the_agent_cannot_change_a_submitted_record_a_person_can(self):
-		if not frappe.db.exists("Letter Head", "AG Letter"):
-			frappe.get_doc({"doctype": "Letter Head", "letter_head_name": "AG Letter"}).insert()
-		with as_user(USER):
-			order = frappe.get_doc(
-				{
-					"doctype": "Sales Order",
-					"customer": "AG Customer",
-					"company": COMPANY,
-					"delivery_date": add_days(nowdate(), 7),
-					"items": [{"item_code": "AG-PART", "qty": 1, "rate": 10}],
-				}
-			).insert()
-		with as_user(PERSON):
-			order.reload().submit()
-		# Letter Head is one of the few fields Frappe lets anyone with Write change after Submit.
-		with as_user(USER):
-			late = frappe.get_doc("Sales Order", order.name)
-			late.letter_head = "AG Letter"
-			with self.assertRaises(frappe.PermissionError):
-				late.save()
-		assert frappe.db.get_value("Sales Order", order.name, "letter_head") != "AG Letter"
-		with as_user(PERSON):
-			edited = frappe.get_doc("Sales Order", order.name)
-			edited.letter_head = "AG Letter"
-			edited.save()
-		assert frappe.db.get_value("Sales Order", order.name, "letter_head") == "AG Letter"
 
 	def test_a_claim_and_a_task_the_agent_makes_wait_in_proposed(self):
 		with as_user(USER):
@@ -197,7 +162,7 @@ class TestAgentAccessLive(IntegrationTestCase):
 				with self.assertRaises(WorkflowTransitionError):
 					apply_workflow(doc, "Approve")
 				doc.workflow_state = accepted
-				with self.assertRaises(frappe.PermissionError):
+				with self.assertRaises(WorkflowPermissionError):
 					doc.save()
 			assert state_of(doc) == "Proposed", doc.doctype
 
@@ -257,30 +222,6 @@ class TestAgentAccessLive(IntegrationTestCase):
 			with self.assertRaises(WorkflowTransitionError):
 				apply_workflow(agent_draft, "Approve")
 
-	def test_the_agent_cannot_edit_an_accepted_claim_but_a_person_can(self):
-		with as_user(USER):
-			drafted = claim().insert()
-		with as_user(PERSON):
-			apply_workflow(drafted, "Approve")
-		with as_user(USER):
-			late = frappe.get_doc("Warranty Claim", drafted.name)
-			late.resolution_details = "Changed by the agent after approval"
-			with self.assertRaises(frappe.PermissionError):
-				late.save()
-		assert not frappe.db.get_value("Warranty Claim", drafted.name, "resolution_details")
-		with as_user(PERSON):
-			edited = frappe.get_doc("Warranty Claim", drafted.name)
-			edited.resolution_details = "Belt replaced"
-			edited.save()
-		assert frappe.db.get_value("Warranty Claim", drafted.name, "resolution_details") == "Belt replaced"
-
-	def test_the_agent_cannot_edit_a_claim_while_it_waits_for_a_person(self):
-		with as_user(USER):
-			drafted = claim().insert()
-			drafted.complaint = "Rewritten by the agent"
-			with self.assertRaises(frappe.PermissionError):
-				drafted.save()
-
 	def test_the_agent_can_comment_and_assign_the_draft_to_a_person(self):
 		with as_user(USER):
 			drafted = claim().insert()
@@ -315,12 +256,7 @@ class TestAgentAccessLive(IntegrationTestCase):
 		assert [row.owner for row in versions] == [USER]
 
 	def test_a_second_run_changes_nothing(self):
-		assert apply_agent_access() == []
-
-	def test_the_user_has_the_one_role_and_no_desk_access(self):
-		roles = frappe.get_all("Has Role", filters={"parent": USER, "parenttype": "User"}, pluck="role")
-		assert roles == [ROLE]
-		assert not frappe.db.get_value("Role", ROLE, "desk_access")
+		assert apply_review() == []
 
 
 class TestExistingRecordsLive(IntegrationTestCase):
