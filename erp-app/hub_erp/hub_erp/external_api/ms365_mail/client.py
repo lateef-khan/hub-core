@@ -10,8 +10,6 @@ call (an HTTP error, a JSON-RPC error, a result with `isError`) or an answer of 
 The session is closed at the end: each open session is a server process of about 100 MB.
 """
 
-from typing import TypeVar
-
 import requests
 from pydantic import BaseModel, ValidationError
 
@@ -20,8 +18,6 @@ from hub_erp.external_api.ms365_mail.types.mcp_reply import McpReply
 from hub_erp.external_api.ms365_mail.types.ms365_mail_error import Ms365MailError
 
 PROTOCOL_VERSION = "2025-03-26"
-
-Answer = TypeVar("Answer", bound=BaseModel)
 
 
 class Ms365MailClient:
@@ -72,7 +68,7 @@ class Ms365MailClient:
 
 		self.http.close()
 
-	def call(self, tool: str, arguments: dict, shape: type[Answer]) -> Answer:
+	def call[Answer: BaseModel](self, tool: str, arguments: dict, shape: type[Answer]) -> Answer:
 		"""Runs one tool of the mail server on the mailbox and gives back its JSON answer as `shape`."""
 		answered = self._post(
 			"tools/call", {"name": tool, "arguments": {"userId": self.mailbox, **arguments}}
