@@ -10,6 +10,8 @@ call (an HTTP error, a JSON-RPC error, a result with `isError`) or an answer of 
 The session is closed at the end: each open session is a server process of about 100 MB.
 """
 
+from typing import Self
+
 import requests
 from pydantic import BaseModel, ValidationError
 
@@ -35,7 +37,7 @@ class Ms365MailClient:
 		)
 		self.next_id = 0
 
-	def __enter__(self) -> "Ms365MailClient":
+	def __enter__(self) -> Self:
 		try:
 			opened = self._post(
 				"initialize",

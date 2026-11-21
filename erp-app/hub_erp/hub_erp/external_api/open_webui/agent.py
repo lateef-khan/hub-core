@@ -23,6 +23,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from typing import Self
 
 import requests
 from pydantic import ValidationError
@@ -54,7 +55,7 @@ class OpenWebUiAgent:
 		self.http.headers["Authorization"] = f"Bearer {token}"
 		self.tool_ids: list[str] | None = None
 
-	def __enter__(self) -> "OpenWebUiAgent":
+	def __enter__(self) -> Self:
 		return self
 
 	def __exit__(self, *_exc) -> None:
