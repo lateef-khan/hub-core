@@ -14,6 +14,7 @@ has its own folder.
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills Frappe's queue
 - [Phone numbers](phone.md): Every phone number saved in one form, the save hook for all DocTypes, Frappe's Phone control on each phone field, and the search it allows
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in ERPNext's Code List, checked again on every save
+- [External API clients](external-api.md): Python clients of Hub Core's mail server and of one Open WebUI agent, for a company app's own code
 - [Search](search.md): One search rule for each DocType, one engine for every Link box and Hub Core search box, the indexes it reads, and how to add a DocType
 
 ## Site setup
