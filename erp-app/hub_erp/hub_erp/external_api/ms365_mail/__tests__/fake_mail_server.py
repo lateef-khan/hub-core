@@ -20,6 +20,8 @@ class FakeMailServer:
 		# The arguments of each tool call, `userId` included.
 		self.calls: list[tuple[str, dict]] = []
 		self.sessions_open: set[str] = set()
+		# JSON-RPC methods the server answers with HTTP 500.
+		self.failing: set[str] = set()
 		outer = self
 
 		class Handler(BaseHTTPRequestHandler):
@@ -33,6 +35,8 @@ class FakeMailServer:
 					return self.reply(401, {"error": "unauthorized"})
 
 				outer.methods.append(body["method"])
+				if body["method"] in outer.failing:
+					return self.reply(500, {"error": "internal"})
 				if body["method"] == "initialize":
 					outer.sessions_open.add(SESSION)
 					result = {"jsonrpc": "2.0", "id": body["id"], "result": {"protocolVersion": "2025-03-26"}}

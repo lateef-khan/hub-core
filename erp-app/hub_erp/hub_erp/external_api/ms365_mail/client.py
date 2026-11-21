@@ -56,7 +56,10 @@ class Ms365MailClient:
 			self.http.headers["Mcp-Session-Id"] = session
 			self._post("notifications/initialized", None, notification=True)
 		except Ms365MailError:
-			self.http.close()
+			if "Mcp-Session-Id" in self.http.headers:
+				self.__exit__()
+			else:
+				self.http.close()
 			raise
 
 		return self

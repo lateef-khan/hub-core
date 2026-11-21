@@ -53,6 +53,15 @@ def test_the_session_is_closed_at_the_end(server):
 	assert server.sessions_open == set()
 
 
+def test_a_session_whose_handshake_fails_after_it_opened_is_closed(server):
+	server.failing.add("notifications/initialized")
+
+	with pytest.raises(Ms365MailError, match="HTTP 500"), Ms365MailClient(server.url, KEY, MAILBOX):
+		pass
+
+	assert server.sessions_open == set()
+
+
 def test_a_tool_the_server_refuses_raises_with_graphs_text(server):
 	server.answers["move-shared-mailbox-message"] = (NOT_FOUND, True)
 
