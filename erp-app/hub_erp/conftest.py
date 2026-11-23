@@ -19,6 +19,7 @@ FRAPPE_MODULES = (
 	"erpnext.buying.doctype.purchase_order.purchase_order",
 	"erpnext.controllers",
 	"erpnext.controllers.accounts_controller",
+	"erpnext.controllers.sales_and_purchase_return",
 	"erpnext.controllers.website_list_for_contact",
 	"erpnext.accounts",
 	"erpnext.accounts.doctype",

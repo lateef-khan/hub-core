@@ -5,6 +5,8 @@
 - Shipment `rma`: the RMA a parcel belongs to, in either direction.
 - Purchase Receipt `supplier_rma_no`: the supplier's own number for a return to them.
 - Support Settings `rma_receipt_stock_entry_type`: the Stock Entry Type that takes a replaced unit in.
+- Delivery Note and Sales Invoice `rma`: the RMA a return was made for, set when the return is built, so a hook of the
+  company can read it before the return is saved.
 - Sales Order Item `rma_item`: the RMA line a replacement line replaces, so the order checks that the old unit is covered
   when the line is free (`warranty_gate.check_order`). It is copied like `given_under_warranty`, so an amended order
   keeps it.
@@ -19,6 +21,8 @@ SHIPMENT = "Shipment"
 PURCHASE_RECEIPT = "Purchase Receipt"
 SUPPORT_SETTINGS = "Support Settings"
 SALES_ORDER_ITEM = "Sales Order Item"
+DELIVERY_NOTE = "Delivery Note"
+SALES_INVOICE = "Sales Invoice"
 
 
 def apply_rma_custom_fields() -> None:
@@ -29,6 +33,8 @@ def apply_rma_custom_fields() -> None:
 			PURCHASE_RECEIPT: after(purchase_receipt_fields(), "supplier_delivery_note"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), "warranty_starts_on"),
 			SALES_ORDER_ITEM: after(sales_order_item_fields(), "item_name"),
+			DELIVERY_NOTE: after(return_fields(), "return_against"),
+			SALES_INVOICE: after(return_fields(), "return_against"),
 		}
 	)
 
@@ -43,6 +49,22 @@ def claim_fields() -> list[dict]:
 			"no_copy": 1,
 			"search_index": 1,
 			"description": "The return this repair claim was made for.",
+		}
+	]
+
+
+def return_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "rma",
+			"fieldtype": "Link",
+			"options": "RMA",
+			"label": "RMA",
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": "eval:doc.rma",
+			"search_index": 1,
+			"description": "The RMA this return was made for.",
 		}
 	]
 

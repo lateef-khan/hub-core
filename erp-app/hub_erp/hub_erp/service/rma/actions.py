@@ -453,6 +453,7 @@ def _sales_return(rma, doctype: str, source_name: str, picked: list, extra: dict
 	doc = make_return_doc(doctype, source_name)
 	_keep_units(doc, source, picked, by_item=not received)
 	doc.update(extra)
+	doc.rma = rma.name
 	doc.insert()
 	for line in picked:
 		values = {"receipt_doctype": doctype, "receipt_name": doc.name}
