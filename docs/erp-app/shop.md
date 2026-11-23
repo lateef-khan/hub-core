@@ -43,11 +43,14 @@ How it works, in the order the guest meets it:
 3. **Place Order** (`checkout.py`, an override of Webshop's `place_order`). Signed-in customers get Webshop's method
    unchanged. A shopper's order also gets the guest's email as its contact email (so the Payment Request and the
    gateway see a real payer), a User for that email (no password, no welcome mail, so the email link works later), and
-   an email with the order and its link. The page then goes straight to the Pay step in the same session: paying
-   never depends on opening an email.
+   an email with the order and its link. No User is made when the email belongs to a Contact with no User that is linked
+   to a Customer that is not a guest Customer (one in the guest group, not disabled, with no price list and a guest
+   email): Frappe would write the guest's name over the Contact's. The page then goes straight to the Pay step in the
+   same session: paying never depends on opening an email.
 4. **Later** (`order_link.py`). The order page and the email carry `/guest-order?order=...&exp=...&_signature=...`,
-   signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret), and it expires after the number of days
-   in Webshop Settings (60). The link signs no one in. A guest sees that one order, read-only (status, items,
+   signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret). It works for a **guest order**: a Sales
+   Order whose Customer has `hub_erp_guest_email` set, whoever may sign in to that Customer. It expires after the
+   number of days in Webshop Settings (60). The link signs no one in. A guest sees that one order, read-only (status, items,
    totals), and a Pay button while the order is unpaid and Webshop Settings has checkout on. The Pay button posts
    to `shop/payment.py` `pay_guest_order`, which checks the signature again and makes the Payment Request for that
    order only; after the payment the gateway comes back to the link. Someone signed in who may read the order goes

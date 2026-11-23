@@ -9,7 +9,10 @@ and this email has not placed too many orders in the last hour), and after it:
   address and not the shopper's reserved one;
 - a User exists for that email, so the guest can sign in with the email link later (Frappe sends no link to an
   email without a User). The User has no password and gets no welcome email. Frappe caps new Users an hour
-  (`throttle_user_limit`); past the cap the order stands and the guest has the mailed link only;
+  (`throttle_user_limit`); past the cap the order stands and the guest has the mailed link only. When the email is
+  the email of a Contact of an account (a Customer that is not a guest Customer) and that Contact has no User, no
+  User is made: Frappe would write the guest's typed name over the Contact's name. The guest keeps the mailed link,
+  and staff invite the account's person the usual way;
 - the guest gets an email with the order and its signed link (`order_link.py`).
 
 Payment is not here. The page sends the guest straight on to the Pay step in the same session, and the Payment
@@ -25,6 +28,7 @@ from webshop.webshop.shopping_cart.cart import place_order as webshop_place_orde
 
 from hub_erp.shop.guest.custom_fields import GUEST_EMAIL
 from hub_erp.shop.guest.details import details_ready
+from hub_erp.shop.guest.guest_customer import is_guest_customer
 from hub_erp.shop.guest.order_link import order_link
 from hub_erp.shop.guest.settings import order_link_days
 from hub_erp.shop.guest.shopper import SHOPPER_ROLE, is_shopper, require_shopper, shopper_customer
@@ -73,8 +77,8 @@ def too_many_orders(email: str) -> bool:
 
 def ensure_account(email: str, full_name: str) -> None:
 	"""A Website User for the email when there is none, with no password and no welcome email. An existing user
-	is left as it is."""
-	if frappe.db.exists("User", email):
+	is left as it is, and so is an email that belongs to an account's Contact."""
+	if frappe.db.exists("User", email) or belongs_to_account_contact(email):
 		return
 	frappe.get_doc(
 		{
@@ -87,6 +91,28 @@ def ensure_account(email: str, full_name: str) -> None:
 			"roles": [{"role": SHOPPER_ROLE}],
 		}
 	).insert(ignore_permissions=True)
+
+
+def belongs_to_account_contact(email: str) -> bool:
+	"""True when a Contact with this email and no User is linked to a Customer that is not a guest Customer."""
+	contacts = frappe.get_all(
+		"Contact Email", filters={"parenttype": "Contact", "email_id": email}, pluck="parent"
+	)
+	if not contacts:
+		return False
+
+	without_user = frappe.get_all(
+		"Contact", filters={"name": ["in", contacts], "user": ["is", "not set"]}, pluck="name"
+	)
+	if not without_user:
+		return False
+
+	customers = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Contact", "parent": ["in", without_user], "link_doctype": "Customer"},
+		pluck="link_name",
+	)
+	return any(not is_guest_customer(customer) for customer in customers)
 
 
 def send_order_email(order: str, email: str) -> None:

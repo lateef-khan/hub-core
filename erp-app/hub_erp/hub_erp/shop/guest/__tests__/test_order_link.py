@@ -48,8 +48,9 @@ def sales_order(name="SO-1", **changes):
 
 @pytest.fixture
 def site():
-	"""A guest with a link for SO-1, whose Customer CUST-1 belongs to the shopper abc@guest.invalid, in a shop that
-	takes payment at checkout."""
+	"""A guest with a link for SO-1, whose Customer CUST-1 carries the email the guest typed and belongs to the
+	shopper abc@guest.invalid, in a shop that takes payment at checkout. The shopper has no Portal User row and the
+	Customer is in no Guest Customer Group: neither decides whether the order is a guest's."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "get_signed_params", side_effect=sign),
@@ -66,9 +67,12 @@ def site():
 		frappe.session = SimpleNamespace(user="Guest", data={})
 		frappe.local = SimpleNamespace(response={}, login_manager=mock.Mock())
 		frappe.form_dict = {"_signature": signature("SO-1", EXP)}
-		frappe.db.get_value.side_effect = lambda doctype, name, field: {"SO-1": "CUST-1"}.get(name)
+		frappe.db.get_value.side_effect = lambda doctype, name, field: {
+			("Sales Order", "SO-1", "customer"): "CUST-1",
+			("Sales Order", "SO-2", "customer"): "CUST-2",
+			("Customer", "CUST-1", "hub_erp_guest_email"): "ann@example.com",
+		}.get((doctype, name, field))
 		frappe.db.get_single_value.return_value = 1
-		frappe.get_all.return_value = ["buyer@example.com", "abc@guest.invalid"]
 		frappe.get_doc.side_effect = lambda doctype, name: sales_order(name)
 		yield SimpleNamespace(frappe=frappe)
 
@@ -150,18 +154,16 @@ def test_a_bad_signature_is_refused(site):
 
 
 def test_a_signature_for_one_order_does_not_open_another(site):
-	site.frappe.db.get_value.side_effect = lambda doctype, name, field: "CUST-2"
-
 	module.open_order("SO-2", EXP)
 
 	assert page(site)[0] == "Invalid Link"
 	site.frappe.get_doc.assert_not_called()
 
 
-def test_an_order_of_a_real_customer_is_refused_even_with_a_valid_signature(site):
-	site.frappe.get_all.return_value = ["buyer@example.com"]
+def test_an_order_of_a_customer_without_a_guest_email_is_refused_even_with_a_valid_signature(site):
+	site.frappe.form_dict["_signature"] = signature("SO-2", EXP)
 
-	module.open_order("SO-1", EXP)
+	module.open_order("SO-2", EXP)
 
 	assert page(site)[0] == "Invalid Link"
 
@@ -202,11 +204,16 @@ def test_someone_signed_in_who_may_not_read_the_order_stays_signed_in_and_is_tol
 
 
 def test_the_order_page_link_is_given_only_to_the_shopper_who_owns_the_order(site):
-	with mock.patch.object(module, "require_shopper", return_value="abc@guest.invalid"):
+	customers = {"abc@guest.invalid": "CUST-1", "zzz@guest.invalid": "CUST-3"}
+	with (
+		mock.patch.object(module, "require_shopper", return_value="abc@guest.invalid"),
+		mock.patch.object(module, "shopper_customer", side_effect=customers.get),
+	):
 		assert module.get_order_link("SO-1").startswith("https://shop.test/guest-order?order=SO-1")
 
 	with (
 		mock.patch.object(module, "require_shopper", return_value="zzz@guest.invalid"),
+		mock.patch.object(module, "shopper_customer", side_effect=customers.get),
 		pytest.raises(Denied),
 	):
 		module.get_order_link("SO-1")

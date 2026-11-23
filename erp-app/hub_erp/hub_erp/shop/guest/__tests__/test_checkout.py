@@ -35,6 +35,7 @@ def site():
 		}[field]
 		frappe.db.count.return_value = 0
 		frappe.db.exists.return_value = None
+		frappe.get_all.return_value = []
 		yield SimpleNamespace(frappe=frappe, webshop=webshop, ready=ready)
 
 
