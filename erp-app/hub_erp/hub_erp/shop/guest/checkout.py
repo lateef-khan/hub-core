@@ -10,9 +10,9 @@ and this email has not placed too many orders in the last hour), and after it:
 - a User exists for that email, so the guest can sign in with the email link later (Frappe sends no link to an
   email without a User). The User has no password and gets no welcome email. Frappe caps new Users an hour
   (`throttle_user_limit`); past the cap the order stands and the guest has the mailed link only. When the email is
-  the email of a Contact of an account (a Customer that is not a guest Customer) and that Contact has no User, no
-  User is made: Frappe would write the guest's typed name over the Contact's name. The guest keeps the mailed link,
-  and staff invite the account's person the usual way;
+  the email of a Contact of an account (a Customer that is not a guest Customer), no User is made: Frappe would
+  write the guest's typed name over the Contact's name, even when the Contact has a User under another email. The
+  guest keeps the mailed link, and staff invite the account's person the usual way;
 - the guest gets an email with the order and its signed link (`order_link.py`).
 
 Payment is not here. The page sends the guest straight on to the Pay step in the same session, and the Payment
@@ -94,22 +94,16 @@ def ensure_account(email: str, full_name: str) -> None:
 
 
 def belongs_to_account_contact(email: str) -> bool:
-	"""True when a Contact with this email and no User is linked to a Customer that is not a guest Customer."""
+	"""True when a Contact with this email is linked to a Customer that is not a guest Customer."""
 	contacts = frappe.get_all(
 		"Contact Email", filters={"parenttype": "Contact", "email_id": email}, pluck="parent"
 	)
 	if not contacts:
 		return False
 
-	without_user = frappe.get_all(
-		"Contact", filters={"name": ["in", contacts], "user": ["is", "not set"]}, pluck="name"
-	)
-	if not without_user:
-		return False
-
 	customers = frappe.get_all(
 		"Dynamic Link",
-		filters={"parenttype": "Contact", "parent": ["in", without_user], "link_doctype": "Customer"},
+		filters={"parenttype": "Contact", "parent": ["in", contacts], "link_doctype": "Customer"},
 		pluck="link_name",
 	)
 	return any(not is_guest_customer(customer) for customer in customers)
