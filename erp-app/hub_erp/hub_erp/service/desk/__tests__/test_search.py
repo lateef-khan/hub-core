@@ -7,6 +7,14 @@ from unittest import mock
 import pytest
 
 from hub_erp.service.desk import search as module
+from hub_erp.shared import property_setter_once
+
+
+def setter_doc(made, values):
+	"""A new Property Setter, which is kept under its name when it is inserted."""
+	name = f"{values['doc_type']}-{values['field_name'] or 'main'}-{values['property']}"
+	fields = {key: value for key, value in values.items() if key != "doctype"}
+	return mock.Mock(insert=lambda: made.update({name: fields}))
 
 
 @pytest.fixture
@@ -17,18 +25,17 @@ def site():
 	settings.append = lambda _table, row: settings.allowed_in_global_search.append(SimpleNamespace(**row))
 	settings.save = mock.Mock()
 	rebuild = mock.Mock()
+	frappe = mock.MagicMock()
 	with (
-		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(
-			module, "ensure_document", side_effect=lambda _doctype, name, values: made.update({name: values})
-		),
+		mock.patch.object(module, "frappe", frappe),
+		mock.patch.object(property_setter_once, "frappe", frappe),
 		mock.patch.dict(
 			sys.modules, {"frappe.utils.global_search": SimpleNamespace(rebuild_for_doctype=rebuild)}
 		),
 	):
 		frappe.db.exists.side_effect = lambda _doctype, name: name in made
 		frappe.get_meta.return_value.has_field.return_value = True
-		frappe.get_doc.return_value = settings
+		frappe.get_doc.side_effect = lambda doc: setter_doc(made, doc) if isinstance(doc, dict) else settings
 		yield SimpleNamespace(frappe=frappe, made=made, settings=settings, rebuild=rebuild)
 
 
