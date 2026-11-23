@@ -12,12 +12,11 @@ changes or clears the Default Email Template in Customize Form keeps that choice
 
 import frappe
 
+from hub_erp.shared.property_setter_once import make_property_setter_once
+
 EMAIL_TEMPLATE = "Email Template"
-PROPERTY_SETTER = "Property Setter"
 PURCHASE_ORDER = "Purchase Order"
 DEFAULT_TEMPLATE_PROPERTY = "default_email_template"
-# Frappe names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
-SETTER_NAME = f"{PURCHASE_ORDER}-main-{DEFAULT_TEMPLATE_PROPERTY}"
 TEMPLATE_NAME = "Purchase Order to Supplier"
 TEMPLATE_MADE = "hub_erp_po_email_template_made"
 # Jinja over the Purchase Order's fields (Frappe renders them with the PO as the context).
@@ -48,17 +47,7 @@ def apply_po_email_template() -> list[str]:
 		).insert()
 		done.append(f"made {TEMPLATE_NAME}")
 	# A Property Setter that is there is the user's choice from Customize Form: it stays.
-	if not frappe.db.exists(PROPERTY_SETTER, SETTER_NAME):
-		frappe.get_doc(
-			{
-				"doctype": PROPERTY_SETTER,
-				"doctype_or_field": "DocType",
-				"doc_type": PURCHASE_ORDER,
-				"property": DEFAULT_TEMPLATE_PROPERTY,
-				"property_type": "Data",
-				"value": TEMPLATE_NAME,
-			}
-		).insert()
+	if make_property_setter_once(PURCHASE_ORDER, None, DEFAULT_TEMPLATE_PROPERTY, "Data", TEMPLATE_NAME):
 		done.append(f"set {PURCHASE_ORDER} {DEFAULT_TEMPLATE_PROPERTY}")
 	frappe.db.set_default(TEMPLATE_MADE, "1")
 	return done

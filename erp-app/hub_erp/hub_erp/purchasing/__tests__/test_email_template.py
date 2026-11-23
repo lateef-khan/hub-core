@@ -5,6 +5,7 @@ from unittest import mock
 import pytest
 
 from hub_erp.purchasing import email_template as module
+from hub_erp.shared import property_setter_once
 
 NAME = "Purchase Order to Supplier"
 SETTER = "Purchase Order-main-default_email_template"
@@ -13,7 +14,10 @@ SETTER = "Purchase Order-main-default_email_template"
 @pytest.fixture
 def site():
 	"""A site holding the Email Templates, Property Setters and site defaults the test gives it."""
-	with mock.patch.object(module, "frappe") as frappe:
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(property_setter_once, "frappe", frappe),
+	):
 		state = {"docs": {}, "defaults": {}}
 		frappe.db.get_default.side_effect = lambda key: state["defaults"].get(key)
 		frappe.db.set_default.side_effect = lambda key, value: state["defaults"].__setitem__(key, value)

@@ -18,7 +18,7 @@ A flag is a Property Setter, made once, so a company that clears the flag in Cus
 
 import frappe
 
-from hub_erp.shared.ensure_document import ensure_document
+from hub_erp.shared.property_setter_once import make_property_setter_once
 
 # The DocTypes that Global Search finds by their number (`show_name_in_global_search`).
 FOUND_BY_NAME = ("RMA", "Warranty Claim")
@@ -59,31 +59,12 @@ def flag_field(doctype: str, fieldname: str) -> bool:
 	"""Makes the Property Setter that puts the field in global search, once. Returns True when it made it."""
 	if not frappe.get_meta(doctype).has_field(fieldname):
 		return False
-	return make_setter(doctype, fieldname, "in_global_search", "DocField")
+	return make_property_setter_once(doctype, fieldname, "in_global_search", "Check", "1")
 
 
 def flag_name(doctype: str) -> bool:
 	"""Makes the Property Setter that puts the DocType's number in global search, once."""
-	return make_setter(doctype, None, "show_name_in_global_search", "DocType")
-
-
-def make_setter(doctype: str, fieldname: str | None, prop: str, scope: str) -> bool:
-	name = f"{doctype}-{fieldname or 'main'}-{prop}"
-	if frappe.db.exists("Property Setter", name):
-		return False
-	ensure_document(
-		"Property Setter",
-		name,
-		{
-			"doctype_or_field": scope,
-			"doc_type": doctype,
-			"field_name": fieldname,
-			"property": prop,
-			"property_type": "Check",
-			"value": "1",
-		},
-	)
-	return True
+	return make_property_setter_once(doctype, None, "show_name_in_global_search", "Check", "1")
 
 
 def list_in_search_settings(doctype: str) -> None:
