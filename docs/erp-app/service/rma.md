@@ -80,7 +80,7 @@ Issue's **Connections** list its RMAs.
 | Shipment, after `shipment_delivery_note` | `rma` (Link RMA) | The return a parcel belongs to |
 | Purchase Receipt, after `supplier_delivery_note` | `supplier_rma_no` (Data, shown on a return) | The supplier's own number for a return to them |
 | Support Settings, after `warranty_starts_on` | `rma_receipt_stock_entry_type` (Link Stock Entry Type) | What takes a replaced unit in. Empty: Material Receipt |
-| Delivery Note and Sales Invoice, after `return_against` | `rma` (Link RMA, read-only) | The RMA a return was made for. The Receive and Make Credit Note buttons set it before the return is saved, so a company hook can read it. Not copied |
+| Delivery Note and Sales Invoice, after `return_against` | `rma` (Link RMA, read-only) | The RMA a return was made for. The Receive and Make Credit Note buttons set it before the return is saved, so a company hook can read it. The credit note ERPNext makes from a return Delivery Note gets it after it is submitted. Not copied |
 | Sales Order Item, after `item_name` | `rma_item` (Data, hidden) | The RMA line a replacement line replaces (see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)). It is copied like `given_under_warranty`, so an amended order keeps it |
 
 **Left for the other parts of the service side.** A free replacement line is marked `given_under_warranty` and its rate is 0; the Delivery Note and the Sales Invoice post its cost to the Company's

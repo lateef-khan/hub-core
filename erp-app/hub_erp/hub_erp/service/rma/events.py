@@ -11,6 +11,7 @@ document, the hook below tells the line, and the RMA works out its status again.
 - A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one ERPNext makes when a
   return Delivery Note is submitted with Issue Credit Note (it is found through the Delivery Note). A credit
   note that returns no unit voids the coverage of the unit, as a return that takes it back does.
+- The credit note ERPNext makes from a return Delivery Note takes the Delivery Note's `rma`.
 - A Delivery Note that delivers the order row a line's replacement button made sets `returned_on`,
   `replacement_serial_no` and `delivery_note`, and takes the coverage of the old unit over to the new one
   (`coverage.move`).
@@ -42,6 +43,7 @@ def on_delivery_note_submit(doc, method=None) -> None:
 	make a second one."""
 	if doc.is_return:
 		_received(doc)
+		_credit_note_remembers_rma(doc)
 	else:
 		_replacement_delivered(doc)
 
@@ -113,6 +115,25 @@ def _received(doc) -> None:
 	for line in lines.lines_where(receipt_doctype=doc.doctype, receipt_name=doc.name):
 		values = {"received_qty": line.qty, "received_on": doc.get("posting_date")}
 		lines.record(line, values, _("{0} {1} received the unit.").format(_(doc.doctype), doc.name))
+
+
+def _credit_note_remembers_rma(doc) -> None:
+	"""The credit note ERPNext makes from a return Delivery Note with Issue Credit Note does not copy `rma`
+	(`no_copy`), so it takes the RMA of the Delivery Note here, after ERPNext submitted it."""
+	if not doc.get("rma") or not doc.get("issue_credit_note"):
+		return
+	for name in frappe.get_all(
+		SALES_INVOICE,
+		filters=[
+			[SALES_INVOICE, "is_return", "=", 1],
+			[SALES_INVOICE, "docstatus", "=", 1],
+			[SALES_INVOICE, "rma", "is", "not set"],
+			["Sales Invoice Item", "delivery_note", "=", doc.name],
+		],
+		pluck="name",
+		distinct=True,
+	):
+		frappe.db.set_value(SALES_INVOICE, name, "rma", doc.rma)
 
 
 def _credit_noted(line, invoice) -> None:
