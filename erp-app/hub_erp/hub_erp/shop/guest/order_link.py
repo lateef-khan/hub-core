@@ -47,7 +47,10 @@ def is_guest_order(order: str) -> bool:
 	"""True when the order's Customer carries the email of a guest's checkout (`hub_erp_guest_email`). It does not
 	depend on who may sign in to the Customer, or on whether the Customer is still in the Guest Customer Group, so
 	a link keeps working after the shopper is gone and after the Customer is merged or promoted."""
-	customer = frappe.db.get_value("Sales Order", order, "customer")
+	return has_guest_email(frappe.db.get_value("Sales Order", order, "customer"))
+
+
+def has_guest_email(customer: str | None) -> bool:
 	return bool(customer and frappe.db.get_value("Customer", customer, GUEST_EMAIL))
 
 
@@ -80,7 +83,7 @@ def get_order_link(order: str) -> str:
 	"""The link for the order page, for the shopper who owns the order."""
 	user = require_shopper()
 	customer = frappe.db.get_value("Sales Order", order, "customer")
-	if not (customer and is_guest_order(order) and customer == shopper_customer(user)):
+	if customer != shopper_customer(user) or not has_guest_email(customer):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return order_link(order)
 
