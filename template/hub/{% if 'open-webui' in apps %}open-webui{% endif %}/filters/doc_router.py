@@ -323,6 +323,12 @@ class LiteLLMDecisions:
 
 class Filter:
     class Valves(BaseModel):
+        # Open WebUI v0.13.3 sorts filters by this (backend/open_webui/utils/filter.py,
+        # resolve_filter_pipeline.get_priority). It builds Valves(**(saved valves or {})), so with no
+        # saved valves this default -1 sorts the router before the filters at 0.
+        priority: int = Field(
+            default=-1, description="Runs before the other Filters, so it routes on the person's own words"
+        )
         seconds: float = Field(
             default=1.0, description="How long routing may take; after that it sets nothing for this turn"
         )
