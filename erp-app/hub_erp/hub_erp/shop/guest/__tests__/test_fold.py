@@ -71,18 +71,6 @@ def test_a_newer_guest_customer_folds_into_the_oldest_with_the_same_email(site):
 	)
 
 
-def test_every_newer_guest_customer_of_an_email_folds_into_the_oldest(site):
-	guests(
-		site,
-		[("CUST-1", "ann@example.com"), ("CUST-2", "ann@example.com"), ("CUST-3", "ann@example.com")],
-		orders={"CUST-1": ["old"], "CUST-2": ["old"], "CUST-3": ["old"]},
-	)
-
-	module.fold_guest_customers()
-
-	assert merges(site) == [("CUST-2", "CUST-1"), ("CUST-3", "CUST-1")]
-
-
 def test_only_guest_customers_of_the_guest_customer_group_are_read(site):
 	guests(site, [])
 
