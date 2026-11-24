@@ -63,10 +63,21 @@ class Docs:
 
 
 class Tools:
-    """The function names each agent's tools hold, as Open WebUI would give them."""
+    """The function names each agent's tools hold, as Open WebUI would give them; records who asked."""
+
+    def __init__(self):
+        self.asked = []
 
     async def names_for(self, model):
+        self.asked.append(model["id"])
         return TOOLS[model["id"]]
+
+
+class Models:
+    """The models of the agents with `serves`, as Open WebUI holds them."""
+
+    async def routed(self):
+        return [model_of(agent) for agent in SERVES]
 
 
 class Decide:
@@ -76,6 +87,10 @@ class Decide:
         self.probabilities = probabilities or {}
         self.error, self.delay = error, delay
         self.asked = []
+        self.connected = []
+
+    async def connect(self, connection):
+        self.connected.append(connection.model)
 
     async def decide(self, text, docs, connection):
         self.asked.append((text, dict(docs)))
@@ -230,11 +245,50 @@ def test_an_error_sets_nothing():
 
 def test_a_slow_answer_sets_nothing():
     filter_ = router(Decide({"my-unit": 0.9}, delay=0.5))
-    filter_.valves.seconds = 0.05
+    filter_.valves.seconds = filter_.valves.first_seconds = 0.05
 
     body = run(filter_, "my warranty")
 
     assert "skill_ids" not in body
+
+
+def test_a_chats_first_message_may_take_longer_than_a_later_one():
+    def slow_router():
+        filter_ = router(Decide({"my-unit": 0.9}, delay=0.2))
+        filter_.valves.seconds, filter_.valves.first_seconds = 0.05, 2.0
+        return filter_
+
+    first = run(slow_router(), "is my treadmill still in warranty")
+    later = run(slow_router(), "and my bike?", history=[{"role": "user", "content": "hi"}])
+    after_warm_up = run(
+        slow_router(),
+        "is my treadmill still in warranty",
+        model="phone",
+        history=[{"role": "user", "content": "Warm-up: the call has started."}],
+    )
+
+    assert first["skill_ids"] == ["my-unit"]
+    assert "skill_ids" not in later
+    assert after_warm_up["skill_ids"] == ["my-unit"]
+
+
+def test_the_warm_up_loads_each_routed_agents_tool_names_and_opens_the_connection_without_a_question():
+    decide, tools = Decide(), Tools()
+    filter_ = Filter(Docs(), decisions=decide, tools=tools, environ=KEY, models=Models())
+
+    asyncio.run(filter_.warm())
+
+    assert sorted(tools.asked) == sorted(SERVES)
+    assert decide.connected == ["openai/gpt-6-luna"]
+    assert decide.asked == []
+
+
+def test_without_a_key_there_is_no_warm_up():
+    decide, tools = Decide(), Tools()
+
+    asyncio.run(Filter(Docs(), decisions=decide, tools=tools, environ={}, models=Models()).warm())
+
+    assert tools.asked == [] and decide.connected == []
 
 
 def test_without_a_key_nothing_is_asked():
@@ -254,18 +308,31 @@ def test_the_phone_warm_up_is_not_routed():
 
 
 class DecisionsServer:
-    """A stand-in for a Decisions API on a local port. It answers every POST with a status and the body
-    `answer` makes from the request: like the API, one answer per question, in the order asked."""
+    """A stand-in for a Decisions API on a local port, with keep-alive. It answers every POST with a
+    status and the body `answer` makes from the request: like the API, one answer per question, in the
+    order asked. It answers a GET with an empty model list, and notes the client's port of each call,
+    which tells one connection from another."""
 
     def __init__(self, status, answer):
         server = self
         self.requests = []
+        self.calls = []
 
         class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 server.requests.append((self.path, self.headers["Authorization"], body))
-                data = json.dumps(answer(body)).encode()
+                server.calls.append(("POST", self.path, self.client_address[1]))
+                self.reply(status, answer(body))
+
+            def do_GET(self):
+                server.calls.append(("GET", self.path, self.client_address[1]))
+                self.reply(200, {"object": "list", "data": []})
+
+            def reply(self, status, body):
+                data = json.dumps(body).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
@@ -332,6 +399,31 @@ def test_litellm_sends_one_predicate_per_doc_and_the_probabilities_pick():
     assert body["skill_ids"] == ["my-unit"]
 
 
+def test_the_warm_up_opens_the_connection_the_decisions_call_then_uses():
+    server = DecisionsServer(200, answer({"my-unit": 0.9}))
+    filter_ = Filter(
+        Docs(),
+        tools=Tools(),
+        models=Models(),
+        environ={"DOC_ROUTER_API_BASE": server.base, "DOC_ROUTER_API_KEY": "sk-test"},
+    )
+    body = {"messages": [{"role": "user", "content": "is my treadmill still in warranty"}]}
+
+    async def warm_then_turn():
+        await filter_.warm()
+        return await filter_.inlet(body, {"id": "user-1"}, model_of("guest"))
+
+    try:
+        asyncio.run(warm_then_turn())
+    finally:
+        server.close()
+
+    (get, get_path, get_port), (post, post_path, post_port) = server.calls
+    assert (get, get_path, post, post_path) == ("GET", "/v1/models", "POST", "/v1/decisions")
+    assert post_port == get_port
+    assert body["skill_ids"] == ["my-unit"]
+
+
 def test_the_model_setting_names_the_decision_model():
     server = DecisionsServer(200, answer({"my-unit": 0.9}))
 
@@ -348,6 +440,48 @@ def test_a_refused_call_sets_nothing():
     body = run_on(server, {"DOC_ROUTER_API_KEY": "sk-test"})
 
     assert "skill_ids" not in body
+
+
+def test_names_past_their_time_are_used_once_more_while_fresh_ones_load():
+    answers = iter([{"search"}, {"search", "get_unit"}])
+
+    async def look_up(tool_ids):
+        return next(answers, {"search", "get_unit"})
+
+    tools = OpenWebUITools(seconds=0.0, look_up=look_up)
+    model = {"id": "staff", "info": {"meta": {"toolIds": ["server:mcp:dab-staff"]}}}
+
+    async def three_turns():
+        first = await tools.names_for(model)
+        second = await tools.names_for(model)
+        await asyncio.sleep(0)
+        third = await tools.names_for(model)
+        return first, second, third
+
+    first, second, third = asyncio.run(three_turns())
+
+    assert (first, second, third) == ({"search"}, {"search"}, {"search", "get_unit"})
+
+
+def test_a_failed_fresh_look_up_keeps_the_names_it_had():
+    answers = iter([{"search"}])
+
+    async def look_up(tool_ids):
+        answer = next(answers, None)
+        if answer is None:
+            raise ConnectionError("database gone")
+        return answer
+
+    tools = OpenWebUITools(seconds=0.0, look_up=look_up)
+    model = {"id": "staff", "info": {"meta": {"toolIds": ["server:mcp:dab-staff"]}}}
+
+    async def three_turns():
+        await tools.names_for(model)
+        await tools.names_for(model)
+        await asyncio.sleep(0)
+        return await tools.names_for(model)
+
+    assert asyncio.run(three_turns()) == {"search"}
 
 
 def test_an_agents_tool_names_come_from_its_mcp_connections_and_python_tools(monkeypatch):

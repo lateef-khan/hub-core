@@ -25,12 +25,29 @@ Setup turns it on for every model, like every Hub Core filter. It routes only an
 5. Each doc whose probability is 0.5 or more is chosen. Its parent and the docs in its `needs:` load with it, but
    only the ones this agent may use. The chosen docs are added to the `skill_ids` the body already has.
 
-The whole turn may take 1 second. After that, or on any error, the router sets nothing and logs
+The whole turn may take 2 seconds on a chat's first user message (the phone's warm-up does not count), and
+1 second on a later one. The first message needs the most docs, and nothing for its chat is loaded yet. After
+that time, or on any error, the router sets nothing and logs
 `doc router: <model> no pick (<error>)`. The model then reads docs itself with `view_skill`. A turn that picks
 logs `doc router: <model> [<doc ids>] in <seconds>s`.
 
 The router does not skip short replies ("yes", "ok", "thanks") or a message that repeats an earlier one.
 Production counts showed neither, and a "yes" can answer a question that needs a doc.
+
+## The warm-up
+
+Open WebUI makes the filter when it loads the filter's file. It does that at start when its model list cache
+is on, and else at the first model list or chat. The router then warms up in the background, and asks no
+question, so the warm-up costs nothing:
+
+- It loads the tool names of each agent with `serves:`. After that a turn never waits for them: names older
+  than 5 minutes are used once more while fresh ones load in the background.
+- It opens the connection to the decision model with `GET <provider>/models`, through the LiteLLM client the
+  Decisions call uses. That client keeps an idle connection for 15 seconds (LiteLLM's
+  `AIOHTTP_KEEPALIVE_TIMEOUT`), so this helps a turn soon after the load.
+
+It logs `doc router: warmed <n> agents in <seconds>s`, or `doc router: warm-up failed (<error>)`. With no key
+it does nothing.
 
 ## `serves:` in `agents.yaml`
 
@@ -54,7 +71,8 @@ The company sets these in `secrets/<env>.env`. `compose.yaml` passes them to Ope
 | `OPENWEBUI_DOC_ROUTER_API_BASE` | The provider's address, such as a LiteLLM proxy. Blank: the provider's own |
 | `OPENWEBUI_DOC_ROUTER_API_KEY` | The provider's key. Blank: `OPENAI_API_KEY`. With no key at all, the router is off |
 
-The filter's valves in Open WebUI hold `seconds` (1.0), `threshold` (0.5) and `priority` (-1). The router runs
+The filter's valves in Open WebUI hold `first_seconds` (2.0, a chat's first message), `seconds` (1.0, a later
+message), `threshold` (0.5) and `priority` (-1). The router runs
 before the other filters, so it routes on the person's own words.
 
 ## LiteLLM
