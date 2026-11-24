@@ -88,6 +88,12 @@ pub(super) async fn apply(
                 ..ModelCapabilities::default()
             }),
             compact_token_threshold: agent.compact_token_threshold,
+            serves: agent
+                .serves
+                .as_deref()
+                .map(str::trim)
+                .filter(|serves| !serves.is_empty())
+                .map(str::to_owned),
             reasoning_effort,
             terminal: match terminal {
                 Outcome::On if agent.terminal => ModelTerminal::Use(CONNECTION_ID.to_owned()),

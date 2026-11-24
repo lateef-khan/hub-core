@@ -37,4 +37,7 @@ pub struct ModelSpec {
     pub terminal: ModelTerminal,
     /// How much the model reasons before it answers.
     pub reasoning_effort: ModelReasoningEffort,
+    /// Who the model serves, in words the doc router puts before each message (`meta.serves`).
+    /// Setup owns it: `None` takes away one saved before.
+    pub serves: Option<String>,
 }

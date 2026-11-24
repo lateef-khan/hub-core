@@ -35,6 +35,9 @@ pub(crate) struct ModelMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub builtin_tools: Option<BuiltinTools>,
+    /// Who the model serves, which the doc router reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serves: Option<String>,
     /// Posted back with the record, so the image and description stay.
     #[serde(flatten)]
     pub extra: Map<String, Value>,

@@ -15,6 +15,7 @@ Start here, then open only the area and the page you need.
 ## Areas
 
 - [The ERP app](erp-app/index.md): `hub_erp`, the Frappe app that makes ERPNext the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
+- [Open WebUI files](open-webui/index.md): the filters and tools Hub Core gives every company's Open WebUI, the doc router and the doc head format it reads
 - [Rust](rust/index.md): the `hub-agents` program and its features (chat, phone, knowledge search, the call log, staff sign-in, setup), their settings and how each works
 
 How to write and split a doc is in [CLAUDE.md](CLAUDE.md).

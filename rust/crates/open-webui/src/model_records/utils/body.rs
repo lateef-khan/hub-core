@@ -14,6 +14,7 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     record.is_active = true;
     record.meta.tool_ids.clone_from(&spec.tool_ids);
     record.meta.hidden = spec.hidden;
+    record.meta.serves.clone_from(&spec.serves);
     if let Some(ids) = &spec.filter_ids
         && (!ids.is_empty() || record.meta.filter_ids.is_some())
     {
@@ -321,6 +322,34 @@ mod tests {
         let body = serde_json::to_value(model_body(None, &spec)).unwrap();
 
         assert_eq!(body["meta"].get("builtinTools"), None);
+    }
+
+    // The doc router reads `meta.serves`; setup owns the key, so a spec without it takes away the
+    // one saved before, and the rest of `meta` stays.
+    #[test]
+    fn who_the_model_serves_is_written_to_meta_and_a_spec_without_it_takes_it_away() {
+        let existing = || {
+            serde_json::from_value(json!({
+                "id": "guest", "name": "Guest",
+                "meta": {"description": "Public agent", "serves": "the public"},
+            }))
+            .unwrap()
+        };
+        let with = |serves: Option<&str>| ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            serves: serves.map(Into::into),
+            ..ModelSpec::default()
+        };
+
+        let changed =
+            serde_json::to_value(model_body(Some(existing()), &with(Some("dealers")))).unwrap();
+        let dropped = serde_json::to_value(model_body(Some(existing()), &with(None))).unwrap();
+
+        assert_eq!(changed["meta"]["serves"], "dealers");
+        assert_eq!(changed["meta"]["description"], "Public agent");
+        assert_eq!(dropped["meta"].get("serves"), None);
+        assert_eq!(dropped["meta"]["description"], "Public agent");
     }
 
     // Open WebUI v0.13.0 sends `params.reasoning_effort` (a string) on to a chat completions

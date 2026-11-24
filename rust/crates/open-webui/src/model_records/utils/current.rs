@@ -13,6 +13,7 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
         && saved.is_active
         && saved.meta.tool_ids == spec.tool_ids
         && saved.meta.hidden == spec.hidden
+        && saved.meta.serves == spec.serves
         && spec
             .filter_ids
             .as_ref()
@@ -234,6 +235,27 @@ mod tests {
         assert!(!is_current(&record(saved()), &with(false)));
         assert!(is_current(&record(saved()), &with(true)));
         assert!(is_current(&record(saved()), &spec()));
+    }
+
+    #[test]
+    fn who_the_model_serves_counts_and_a_saved_one_the_spec_drops_is_not_current() {
+        let with = |serves: Option<&str>| ModelSpec {
+            serves: serves.map(Into::into),
+            ..spec()
+        };
+        let mut serving = saved();
+        serving["meta"]["serves"] = json!("the public");
+
+        assert!(is_current(
+            &record(serving.clone()),
+            &with(Some("the public"))
+        ));
+        assert!(!is_current(
+            &record(serving.clone()),
+            &with(Some("dealers"))
+        ));
+        assert!(!is_current(&record(serving), &with(None)));
+        assert!(!is_current(&record(saved()), &with(Some("the public"))));
     }
 
     #[test]

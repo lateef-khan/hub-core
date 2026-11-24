@@ -69,6 +69,12 @@ pub struct Agent {
     /// model has. Blank leaves Open WebUI's limit.
     #[serde(default)]
     pub compact_token_threshold: Option<u64>,
+    /// Who the agent serves, in a few words ("dealers, signed in"). The doc router
+    /// (hub/open-webui/filters/doc_router.py) routes only an agent that has it, and puts it before
+    /// each message it asks about. Setup saves it on the agent's model (`meta.serves`); without it
+    /// the model has none.
+    #[serde(default)]
+    pub serves: Option<String>,
     /// Gives the agent the Hub terminal (Open Terminal), where it makes Excel files and charts with
     /// Python. Only the groups of the agents that have it may use the terminal.
     #[serde(default)]
