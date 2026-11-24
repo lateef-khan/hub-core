@@ -132,10 +132,15 @@ def fold(customer: str, oldest: str) -> bool:
 				"Portal User", {"parenttype": "Customer", "parent": oldest, "user": ["in", oldest_shoppers]}
 			)
 	except Exception:  # noqa: BLE001 - one fold that fails must not stop the others
-		frappe.db.rollback(save_point=SAVEPOINT)
+		# Read the traceback first: the rollback below may raise and replace it.
+		traceback = frappe.get_traceback()
+		try:
+			frappe.db.rollback(save_point=SAVEPOINT)
+		except Exception:  # noqa: BLE001 - a deadlock already rolled back the whole transaction, savepoint included
+			frappe.db.rollback()
 		frappe.log_error(
 			title=f"Guest Customer {customer} could not be folded into {oldest}",
-			message=frappe.get_traceback(),
+			message=traceback,
 		)
 		return False
 

@@ -174,6 +174,31 @@ def test_a_fold_that_fails_is_undone_and_logged_and_the_next_fold_still_runs(sit
 	site.frappe.log_error.assert_called_once()
 
 
+def test_a_fold_whose_savepoint_is_gone_is_rolled_back_in_full_and_logged_and_the_next_fold_still_runs(site):
+	guests(
+		site,
+		[
+			("CUST-1", "ann@example.com"),
+			("CUST-2", "ann@example.com"),
+			("CUST-3", "bob@example.com"),
+			("CUST-4", "bob@example.com"),
+		],
+		orders={name: ["old"] for name in ("CUST-1", "CUST-2", "CUST-3", "CUST-4")},
+	)
+	# A deadlock rolls the whole transaction back, so the savepoint no longer exists.
+	site.calls.rename_doc.side_effect = lambda doctype, old, new, **kwargs: (
+		(_ for _ in ()).throw(RuntimeError("deadlock")) if old == "CUST-2" else None
+	)
+	site.calls.rollback.side_effect = lambda **kwargs: (
+		(_ for _ in ()).throw(RuntimeError("SAVEPOINT does not exist")) if kwargs else None
+	)
+
+	assert module.fold_guest_customers() == [("CUST-4", "CUST-3")]
+
+	site.calls.rollback.assert_called_with()
+	site.frappe.log_error.assert_called_once()
+
+
 def test_a_run_folds_at_most_the_limit(site):
 	guests(
 		site,
