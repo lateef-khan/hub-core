@@ -71,6 +71,19 @@ def head_of(content: str) -> dict:
     return head if isinstance(head, dict) else {}
 
 
+def well_formed(head: dict) -> bool:
+    """Whether the keys the router reads hold what it needs: `tools:`, `tools_any:` and `needs:` are
+    lists of names, and `parent:` is a name."""
+
+    def names(value) -> bool:
+        return value is None or (isinstance(value, list) and all(isinstance(v, str) for v in value))
+
+    parent = head.get("parent")
+    return all(names(head.get(key)) for key in ("tools", "tools_any", "needs")) and (
+        parent is None or isinstance(parent, str)
+    )
+
+
 def usable(head: dict, tools: set[str]) -> bool:
     """Whether an agent with these tools may use a doc: it has every tool in the doc's `tools:`, and
     at least one in its `tools_any:` when the doc has that key. A head with neither key is not usable."""
@@ -126,7 +139,13 @@ class Tree:
         for doc_id, content in docs:
             if doc_id.startswith(PINNED):
                 continue
-            head = head_of(content)
+            try:
+                head = head_of(content)
+            except yaml.YAMLError:
+                head = None
+            if head is None or not well_formed(head):
+                log.warning("doc router: %s skipped, its head is not what the router reads", doc_id)
+                continue
             if usable(head, tools):
                 self.docs[doc_id] = {
                     "description": " ".join(str(head.get("description") or "").split()),
@@ -304,9 +323,6 @@ class LiteLLMDecisions:
 
 class Filter:
     class Valves(BaseModel):
-        priority: int = Field(
-            default=-1, description="Runs before the other Filters, so it routes on the person's own words"
-        )
         seconds: float = Field(
             default=1.0, description="How long routing may take; after that it sets nothing for this turn"
         )

@@ -72,8 +72,7 @@ The company sets these in `secrets/<env>.env`. `compose.yaml` passes them to Ope
 | `OPENWEBUI_DOC_ROUTER_API_KEY` | The provider's key. Blank: `OPENAI_API_KEY`. With no key at all, the router is off |
 
 The filter's valves in Open WebUI hold `first_seconds` (2.0, a chat's first message), `seconds` (1.0, a later
-message), `threshold` (0.5) and `priority` (-1). The router runs
-before the other filters, so it routes on the person's own words.
+message) and `threshold` (0.5).
 
 ## LiteLLM
 

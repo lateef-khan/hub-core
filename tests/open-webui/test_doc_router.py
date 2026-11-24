@@ -520,3 +520,21 @@ def test_an_agents_tool_names_come_from_its_mcp_connections_and_python_tools(mon
     names = asyncio.run(OpenWebUITools().names_for(model))
 
     assert names == {"find_model", "get_unit", "search", "open_now"}
+
+
+def test_a_doc_with_a_bad_head_is_left_out_and_the_others_are_still_routed():
+    decide = Decide({"my-unit": 0.9})
+    docs = Docs(
+        [
+            *DOCS,
+            ("not-yaml", "---\ndescription: [broken\ntools: []\n---\nTEXT\n"),
+            ("tools-of-dicts", "---\ndescription: A doc.\ntools: [{a: b}]\n---\nTEXT\n"),
+            ("needs-a-string", "---\ndescription: A doc.\ntools: []\nneeds: my-unit\n---\nTEXT\n"),
+            ("parent-a-list", "---\ndescription: A doc.\ntools: []\nparent: [service]\n---\nTEXT\n"),
+        ]
+    )
+
+    body = run(router(decide, docs=docs), "is my treadmill still in warranty")
+
+    assert sorted(decide.asked[0][1]) == ["company-contact", "my-unit", "service-parts", "service-symptom"]
+    assert body["skill_ids"] == ["my-unit"]

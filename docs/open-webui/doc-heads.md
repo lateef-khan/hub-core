@@ -32,6 +32,9 @@ Every other key is left to the model.
 A doc whose head has neither `tools:` nor `tools_any:` is never asked about. Hub Core's own skills are this
 kind. The model reads such a doc itself, with `view_skill`.
 
+A doc whose head is not YAML, or whose `tools:`, `tools_any:`, `needs:` or `parent:` is not a name or a list of
+names, is never asked about either. The router logs its id and goes on with the other docs.
+
 ## Pinned docs
 
 A doc whose id starts with `core-` (the folder `docs/core/`) is a pinned part. An agent lists it under
