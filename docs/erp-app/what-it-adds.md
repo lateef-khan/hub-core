@@ -64,6 +64,6 @@
 | `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); a "Web Shop" tile that opens `/all-products`; the external apps' tiles in `get_apps` |
 | `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see [External apps](external-apps.md#external-apps)) |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see [External apps](external-apps.md#external-apps)) |
-| `shared/` | `ensure_document`, `make_property_setter_once` (a Property Setter made once by name, never overwritten), `entry_point` (for `bench execute`), the environment reader, the hook reader and `phone.py` (a phone number in its one stored form) |
+| `shared/` | `ensure_document`, `make_property_setter_once` (a Property Setter made once by name, never overwritten, and not made again after staff delete it; a site default `hub_erp_property_setter_made:<name>` records it), `entry_point` (for `bench execute`), the environment reader, the hook reader and `phone.py` (a phone number in its one stored form) |
 
 Everything it changes in ERPNext is made by its code, never by hand, and a second run changes nothing.

@@ -33,7 +33,10 @@ def site():
 			sys.modules, {"frappe.utils.global_search": SimpleNamespace(rebuild_for_doctype=rebuild)}
 		),
 	):
+		defaults = {}
 		frappe.db.exists.side_effect = lambda _doctype, name: name in made
+		frappe.db.get_default.side_effect = defaults.get
+		frappe.db.set_default.side_effect = defaults.__setitem__
 		frappe.get_meta.return_value.has_field.return_value = True
 		frappe.get_doc.side_effect = lambda doc: setter_doc(made, doc) if isinstance(doc, dict) else settings
 		yield SimpleNamespace(frappe=frappe, made=made, settings=settings, rebuild=rebuild)
@@ -62,4 +65,15 @@ def test_a_second_run_changes_nothing_and_rebuilds_nothing(site):
 	site.rebuild.reset_mock()
 
 	assert module.apply_search() == []
+	site.rebuild.assert_not_called()
+
+
+def test_a_flag_staff_unticked_in_customize_form_is_not_made_again_by_the_next_run(site):
+	"""Customize Form deletes the setter when a flag goes back to 0, the field's own value."""
+	module.apply_search()
+	del site.made["RMA-customer-in_global_search"]
+	site.rebuild.reset_mock()
+
+	assert module.apply_search() == []
+	assert "RMA-customer-in_global_search" not in site.made
 	site.rebuild.assert_not_called()
