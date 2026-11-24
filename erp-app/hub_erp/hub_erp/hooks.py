@@ -551,10 +551,12 @@ scheduler_events = {
 		# An Address no address service answered for is asked again (geolocation/geocoding/address.py).
 		"hub_erp.geolocation.geocoding.address.retry_missing_points",
 	],
+	# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
+	"daily_long": ["hub_erp.shop.guest.fold.fold_guest_customers"],
 }
 
 # Guest checkout (shop/guest/): a guest is signed in as a throwaway Website User, so Webshop's cart, order and payment run unchanged.
-# A guest who later signs in with the same email gets the guest orders linked to their account (`on_session_creation`). The daily job deletes shoppers that never ordered.
+# A guest who later signs in with the same email gets the guest orders linked to their account (`on_session_creation`). The daily job deletes shoppers that never ordered; the daily_long fold merges the guest Customers of one email.
 on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 
 # Installed base (service/): an Installation Note records where a unit was installed. `hub_erp_service_history` lists the functions that build a unit's history; a company app adds its own.
