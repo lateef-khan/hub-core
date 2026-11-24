@@ -77,6 +77,7 @@ FRAPPE_MODULES = (
 	"frappe.installer",
 	"frappe.model",
 	"frappe.model.naming",
+	"frappe.model.rename_doc",
 	"frappe.model.workflow",
 	"frappe.permissions",
 	"frappe.rate_limiter",

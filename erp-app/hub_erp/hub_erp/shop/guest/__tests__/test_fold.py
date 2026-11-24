@@ -18,8 +18,8 @@ def site():
 		mock.patch.object(module, "now_datetime"),
 		mock.patch.object(module, "guest_customer_group", return_value="Guests") as group,
 		mock.patch.object(module, "clear_sessions", calls.clear_sessions),
+		mock.patch.object(module, "rename_doc", calls.rename_doc),
 	):
-		frappe.rename_doc = calls.rename_doc
 		frappe.delete_doc = calls.delete_doc
 		frappe.db.savepoint = calls.savepoint
 		frappe.db.rollback = calls.rollback

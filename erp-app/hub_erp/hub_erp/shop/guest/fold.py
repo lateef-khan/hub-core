@@ -25,6 +25,7 @@ old duplicates are folded a batch a day.
 """
 
 import frappe
+from frappe.model.rename_doc import rename_doc
 from frappe.sessions import clear_sessions
 from frappe.utils import add_days, now_datetime
 
@@ -113,7 +114,7 @@ def fold(customer: str, oldest: str) -> bool:
 
 	frappe.db.savepoint(SAVEPOINT)
 	try:
-		frappe.rename_doc(
+		rename_doc(
 			"Customer",
 			customer,
 			oldest,
