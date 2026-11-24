@@ -203,5 +203,8 @@ def test_a_match_that_cannot_be_written_does_not_undo_the_order_or_stop_its_mail
 
 	assert module.place_order() == "SO-1"
 
+	site.frappe.db.savepoint.assert_called_once_with(module.JOIN_SAVEPOINT)
+	site.frappe.db.rollback.assert_called_once_with(save_point=module.JOIN_SAVEPOINT)
+	site.frappe.clear_messages.assert_called_once()
 	site.frappe.log_error.assert_called_once()
 	site.frappe.sendmail.assert_called_once()

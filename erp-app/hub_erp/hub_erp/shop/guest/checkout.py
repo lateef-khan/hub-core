@@ -44,6 +44,7 @@ from hub_erp.shop.guest.shopper import SHOPPER_ROLE, is_shopper, require_shopper
 
 ORDERS_PER_HOUR_PER_IP = 20
 ORDERS_PER_HOUR_PER_EMAIL = 3
+JOIN_SAVEPOINT = "hub_erp_guest_join_email"
 
 
 @frappe.whitelist()
@@ -73,9 +74,12 @@ def place_shopper_order() -> str:
 		frappe.log_error(title="Guest account could not be made", message=frappe.get_traceback())
 
 	if guest_customer_group():
+		frappe.db.savepoint(JOIN_SAVEPOINT)
 		try:
 			join_email(order, customer, email, full_name)
 		except Exception:  # noqa: BLE001 - the order is placed; the failure goes to the Error Log
+			frappe.db.rollback(save_point=JOIN_SAVEPOINT)
+			frappe.clear_messages()
 			frappe.log_error(title="Guest order email could not be matched", message=frappe.get_traceback())
 
 	send_order_email(order, email)
