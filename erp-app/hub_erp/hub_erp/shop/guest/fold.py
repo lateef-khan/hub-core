@@ -25,6 +25,7 @@ old duplicates are folded a batch a day.
 """
 
 import frappe
+from frappe.model.rename_doc import rename_doc
 from frappe.sessions import clear_sessions
 from frappe.utils import add_days, now_datetime
 
@@ -113,7 +114,7 @@ def fold(customer: str, oldest: str) -> bool:
 
 	frappe.db.savepoint(SAVEPOINT)
 	try:
-		frappe.rename_doc(
+		rename_doc(
 			"Customer",
 			customer,
 			oldest,
@@ -131,10 +132,15 @@ def fold(customer: str, oldest: str) -> bool:
 				"Portal User", {"parenttype": "Customer", "parent": oldest, "user": ["in", oldest_shoppers]}
 			)
 	except Exception:  # noqa: BLE001 - one fold that fails must not stop the others
-		frappe.db.rollback(save_point=SAVEPOINT)
+		# Read the traceback first: the rollback below may raise and replace it.
+		traceback = frappe.get_traceback()
+		try:
+			frappe.db.rollback(save_point=SAVEPOINT)
+		except Exception:  # noqa: BLE001 - a deadlock already rolled back the whole transaction, savepoint included
+			frappe.db.rollback()
 		frappe.log_error(
 			title=f"Guest Customer {customer} could not be folded into {oldest}",
-			message=frappe.get_traceback(),
+			message=traceback,
 		)
 		return False
 
