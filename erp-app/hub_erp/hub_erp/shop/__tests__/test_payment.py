@@ -173,7 +173,7 @@ def authorized_request():
 
 @pytest.fixture
 def authorized(site):
-	"""Webshop's `on_payment_authorized` and `set_as_paid` as recorders, and SO-1 a guest shopper's order."""
+	"""Webshop's `on_payment_authorized` and `set_as_paid` as recorders, and SO-1 a guest's order."""
 	steps = []
 	base = module.WebshopPaymentRequest
 	with (
@@ -184,13 +184,13 @@ def authorized(site):
 			create=True,
 		),
 		mock.patch.object(base, "set_as_paid", lambda self: steps.append("set_as_paid")),
-		mock.patch.object(module, "shopper_of_order", side_effect=lambda order: "abc@guest.invalid"),
+		mock.patch.object(module, "is_guest_order", return_value=True) as is_guest_order,
 		mock.patch.object(
 			module, "order_link", side_effect=lambda order: f"https://shop.test/guest-order?order={order}"
 		),
 	):
 		site.frappe.local.session = SimpleNamespace(user="Guest")
-		yield SimpleNamespace(**vars(site), steps=steps)
+		yield SimpleNamespace(**vars(site), steps=steps, is_guest_order=is_guest_order)
 
 
 def test_a_guests_payment_in_a_guest_session_marks_the_order_paid_and_goes_back_to_the_link(authorized):
@@ -204,7 +204,7 @@ def test_a_guests_payment_in_a_guest_session_marks_the_order_paid_and_goes_back_
 def test_a_guests_payment_of_an_order_staff_asked_payment_for_marks_it_paid_and_shows_the_gateways_page(
 	authorized,
 ):
-	module.shopper_of_order.side_effect = lambda order: None
+	authorized.is_guest_order.return_value = False
 
 	assert authorized_request().on_payment_authorized("Completed") is None
 	assert authorized.steps == ["set_as_paid"]

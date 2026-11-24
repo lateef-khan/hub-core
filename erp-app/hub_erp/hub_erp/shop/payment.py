@@ -47,7 +47,7 @@ from frappe.rate_limiter import rate_limit
 from webshop.webshop.doctype.override_doctype.payment_request import PaymentRequest as WebshopPaymentRequest
 from webshop.webshop.shopping_cart.cart import system_permissions
 
-from hub_erp.shop.guest.order_link import can_pay, order_link, refuse, shopper_of_order, verified_order
+from hub_erp.shop.guest.order_link import can_pay, is_guest_order, order_link, refuse, verified_order
 
 # The order pages of the shop. A Purchase Order is also readable through the portal rule (by its
 # supplier) and must not get a customer's Payment Request.
@@ -128,7 +128,7 @@ class PaymentRequest(WebshopPaymentRequest):
 		if not self._is_guest_payment(status):
 			return super().on_payment_authorized(status)
 		self.set_as_paid()
-		if shopper_of_order(self.reference_name):
+		if is_guest_order(self.reference_name):
 			return order_link(self.reference_name)
 		return None
 

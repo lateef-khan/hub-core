@@ -14,8 +14,8 @@ Contact that Webshop's own `get_party` makes for any new user, with the shopper 
 It is limited per IP address, and by Frappe's own cap on new Users an hour (`throttle_user_limit` in the site
 config, 60 by default; a guest is sent to the login page while the cap is hit). The Customer is in the guest
 Customer Group from the start. The shopper has the Customer role only and sees only what the portal rule shows:
-the orders of its own Customer. The email a guest types later is never looked up against an existing Customer,
-Contact or User (`details.py`).
+the orders of its own Customer. The email a guest types later never links the order to an existing Customer,
+Contact or User (`details.py`); it is looked up only to decide whether the guest gets a User (`checkout.py`).
 
 The Customer and the Contact are made here, in the same request, and not left to the first cart change. Frappe
 makes a second Contact for a new User after the request, unless one with the User's email exists; if Webshop

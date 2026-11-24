@@ -27,8 +27,9 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, flt, get_url
 from frappe.utils.verified_command import get_signed_params
 
+from hub_erp.shop.guest.custom_fields import GUEST_EMAIL
 from hub_erp.shop.guest.settings import WEBSHOP_SETTINGS, order_link_days
-from hub_erp.shop.guest.shopper import is_shopper, require_shopper
+from hub_erp.shop.guest.shopper import require_shopper, shopper_customer
 
 LINK_PATH = "/guest-order"
 SIGNATURE = "_signature"
@@ -42,15 +43,15 @@ def order_link(order: str, now: float | None = None) -> str:
 	return get_url(f"{LINK_PATH}?{get_signed_params({'order': order, 'exp': expires})}")
 
 
-def shopper_of_order(order: str) -> str | None:
-	"""The shopper whose Customer owns the order, or None when the order is not a guest's."""
-	customer = frappe.db.get_value("Sales Order", order, "customer")
-	if not customer:
-		return None
-	users = frappe.get_all(
-		"Portal User", filters={"parent": customer, "parenttype": "Customer"}, pluck="user"
-	)
-	return next((user for user in users if is_shopper(user)), None)
+def is_guest_order(order: str) -> bool:
+	"""True when the order's Customer carries the email of a guest's checkout (`hub_erp_guest_email`). It does not
+	depend on who may sign in to the Customer, or on whether the Customer is still in the Guest Customer Group, so
+	a link keeps working after the shopper is gone and after the Customer is merged or promoted."""
+	return has_guest_email(frappe.db.get_value("Sales Order", order, "customer"))
+
+
+def has_guest_email(customer: str | None) -> bool:
+	return bool(customer and frappe.db.get_value("Customer", customer, GUEST_EMAIL))
 
 
 def verified_order(order, exp) -> bool:
@@ -62,7 +63,7 @@ def verified_order(order, exp) -> bool:
 	expected = get_signed_params({"order": order, "exp": exp}).rpartition(f"&{SIGNATURE}=")[2]
 	if not hmac.compare_digest(expected, signature) or int(exp) < time.time():
 		return False
-	return shopper_of_order(order) is not None
+	return is_guest_order(order)
 
 
 def can_pay(doc) -> bool:
@@ -81,7 +82,8 @@ def can_pay(doc) -> bool:
 def get_order_link(order: str) -> str:
 	"""The link for the order page, for the shopper who owns the order."""
 	user = require_shopper()
-	if shopper_of_order(order) != user:
+	customer = frappe.db.get_value("Sales Order", order, "customer")
+	if customer != shopper_customer(user) or not has_guest_email(customer):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return order_link(order)
 

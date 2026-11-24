@@ -8,10 +8,11 @@ A guest's details go on the guest's own records and nowhere else:
 - an Address for shipping and one for billing (a copy of the shipping one when billing is the same), linked to that
   Customer and set on the cart with Webshop's own `update_cart_address`.
 
-The email is never used to look up a Customer, a Contact or a User. A stranger who types a dealer's email must
-not get the dealer's price list or terms, or put an order on the dealer's account (Odoo makes a new partner for
-every guest checkout and never matches by email; Saleor attaches the order to the matching user, which is the
-behaviour to avoid). The email links to an account only when its owner signs in (`claim.py`).
+The email never links the order to a Customer, a Contact or a User. Its one lookup is at Place Order, and only
+decides whether a User is made for it (`checkout.py` `belongs_to_account_contact`). A stranger who types a dealer's
+email must not get the dealer's price list or terms, or put an order on the dealer's account (Odoo makes a new
+partner for every guest checkout and never matches by email; Saleor attaches the order to the matching user, which is
+the behaviour to avoid). The email links to an account only when its owner signs in (`claim.py`).
 """
 
 import frappe
