@@ -41,7 +41,7 @@ has its own folder.
 - [Typed attachments](typed-attachments.md): A kind and a language for any attached file
 - [Item Explorer](item-explorer.md): The Desk page that lists Items and BOM parts with stock and compare
 - [Exploded View](exploded-view.md): A machine drawing with hotspots, its importer and viewer
-- [Shop](shop.md): Frappe's Webshop made ready to sell parts
+- [Shop](shop/index.md): Frappe's Webshop made ready to sell parts
 - [Ship queue](ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
 - [Maps](maps.md): Address services, geocoding, tiles and the shared map
