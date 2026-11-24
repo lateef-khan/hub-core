@@ -91,6 +91,14 @@ services:
       CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "256"
       # The model provider.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Hub Core's doc router (filters/doc_router.py): the decision model it asks through LiteLLM, the
+      # provider's address (blank: the provider's own) and key. Without a key the router is off.
+      DOC_ROUTER_MODEL: ${DOC_ROUTER_MODEL:-openai/gpt-6-luna}
+      DOC_ROUTER_API_BASE: ${DOC_ROUTER_API_BASE:-}
+      DOC_ROUTER_API_KEY: ${DOC_ROUTER_API_KEY:-${OPENAI_API_KEY:-}}
+      # LiteLLM reads its model price list from the file it ships with, not from the internet, each
+      # time Open WebUI loads the router.
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
       # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path
       # is added here. ${VAR:+...} is empty when OTEL_ENDPOINT is empty, which leaves them off.
       # Only agent data is sent: the traces of the answers (model calls, tool calls). Open WebUI's

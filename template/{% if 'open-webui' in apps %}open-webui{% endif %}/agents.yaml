@@ -22,6 +22,14 @@
 #                 order, so it is there from the first turn. Write shared instructions once as a
 #                 part and pin it on every agent that needs it. A part is not also a skill of the
 #                 same agent.
+#   serves: ..    who the agent serves, in a few words ("dealers, signed in"). With it, Hub Core's doc
+#                 router asks a decision model before each turn which of the agent's docs the message
+#                 needs, and Open WebUI loads them before the model starts. It asks only about a doc
+#                 whose head names `tools:` or `tools_any:`, and only for an agent that has those
+#                 tools. Leave it out on an agent that a job asks, not a person. The head format and
+#                 the check of it (`just open-webui docs-check`) are in Hub Core's
+#                 docs/open-webui/doc-heads.md; the router's settings are OPENWEBUI_DOC_ROUTER_* in
+#                 secrets/<env>.env.
 
 # Open WebUI's own tools (`builtin_tools`). An agent that sets the key keeps on only the tools it lists
 # and has every other one switched off: time, web_search, memory, notes, chats, knowledge,
@@ -71,6 +79,7 @@ agents:
       kb: [search]                # one connection kb-guest, filtered to these tools
     python_tools: [chatwoot_handoff]
     builtin_tools: []             # no screen to click on: none of Open WebUI's own tools (`ask_user` waits for a click)
+    # serves: the public, in web chat  # the doc router picks this agent's docs before each turn
     # skills: [returns-policy]         # skills/returns-policy/SKILL.md, loaded on demand
     # pinned: [voice-and-tone]         # skills/voice-and-tone/SKILL.md, always in the prompt
     # compact_token_threshold: 60000   # optional: summarize a chat longer than this many tokens;

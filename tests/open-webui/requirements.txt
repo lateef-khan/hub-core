@@ -1,0 +1,6 @@
+# The tests' packages. pydantic is Open WebUI v0.13.3's pin (its pyproject.toml); litellm is the doc
+# router's `requirements:` line (template/hub/<open-webui>/filters/doc_router.py), so change both together.
+pytest==8.4.2
+pyyaml==6.0.3
+pydantic==2.13.4
+litellm==1.110.3

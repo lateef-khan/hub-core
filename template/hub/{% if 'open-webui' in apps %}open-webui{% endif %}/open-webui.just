@@ -99,6 +99,13 @@ agent-keys env="dev" name="":
         bash -c '{{dev}} --profile setup run --rm --no-deps -T setup agent-keys {{name}}'
     fi
 
+# Check the docs beside agents.yaml and the agents that have `serves:` against the doc head format the
+# doc router reads (Hub Core's docs/open-webui/doc-heads.md): one line per problem, and exit 1 when there
+# is one. It runs on this computer's python3, which needs PyYAML and pydantic. It reads files only.
+# Check the docs and agents.yaml against the doc head format.
+docs-check:
+    python3 ../hub/open-webui/docs_check.py agents.yaml
+
 # Prove Open WebUI and each feature of the hub program answer, the model list is there, and the
 # phone webhook refuses an unsigned POST. The administrator's API key goes to check.sh in its environment, never on a
 # command line, where anyone on the host could read it.

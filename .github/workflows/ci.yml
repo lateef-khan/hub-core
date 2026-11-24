@@ -30,6 +30,7 @@ jobs:
       ms365-mail-image: ${{ steps.areas.outputs.ms365-mail-image }}
       postgres-image: ${{ steps.areas.outputs.postgres-image }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
+      open-webui-python: ${{ steps.areas.outputs.open-webui-python }}
 
     steps:
       # Shared runner: tool state stays in the job temp folder (see the chatwoot-image job).
@@ -62,6 +63,7 @@ jobs:
             [ms365-mail-image]='^ms365-mail-image/'
             [postgres-image]='^postgres-image/'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
+            [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
           )
           if [ "$EVENT" = pull_request ]; then
             files="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
@@ -505,6 +507,41 @@ jobs:
       - name: Remove this job's image
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-postgres:ci || true
+
+  # Hub Core's Open WebUI Python files: the doc router filter and the doc check (tests/open-webui/). On Python
+  # 3.12, Open WebUI v0.13.3's, with the router's LiteLLM; the Decisions API is a stand-in on a local port.
+  open-webui-python:
+    needs: changes
+    if: needs.changes.outputs.open-webui-python == 'true'
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
+      - name: Python venv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install
+        run: pip install -r tests/open-webui/requirements.txt
+
+      - name: Tests
+        env:
+          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+        run: python -m pytest -q -p no:cacheprovider tests/open-webui
 
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on

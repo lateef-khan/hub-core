@@ -218,6 +218,31 @@ async fn a_python_tool_is_granted_to_the_groups_of_the_agents_that_name_it_and_t
     );
 }
 
+// The doc router (hub/open-webui/filters/doc_router.py) reads `meta.serves` of the model it runs for,
+// and routes only an agent that has it.
+#[tokio::test]
+async fn who_an_agent_serves_is_saved_on_its_model_and_its_fallback_copies() {
+    let agents = support::AGENTS
+        .replace(
+            "python_tools: [phone_call]",
+            "python_tools: [phone_call]\n    serves: callers on the phone\n    fallback_models: [gpt-6-sol]",
+        );
+    let world = World::with_agents(&agents).await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        world.fake.model("phone").unwrap()["meta"]["serves"],
+        "callers on the phone"
+    );
+    assert_eq!(
+        world.fake.model("phone-fallback-gpt-6-sol").unwrap()["meta"]["serves"],
+        "callers on the phone"
+    );
+    assert!(world.fake.model("guest").unwrap()["meta"]["serves"].is_null());
+}
+
 /// The agents of `AGENTS`, with the phone agent naming these company filters.
 fn agents_with_phone_filters(filters: &str) -> String {
     support::AGENTS.replace(
