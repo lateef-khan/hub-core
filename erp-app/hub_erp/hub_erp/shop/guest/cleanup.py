@@ -3,8 +3,9 @@
 
 Every guest who adds to the cart gets a User, a Customer, a Contact and a draft Quotation (`shopper.py`). Most of them
 leave. A shopper is deleted, with those records, when it is older than STALE_DAYS, its cart has not changed in that
-time, and it has no order, no submitted Quotation and no Payment Request. A shopper that has ordered is never
-deleted: its Customer owns the order.
+time, and it has no order, no submitted Quotation and no Payment Request. This job never deletes a shopper that has
+ordered: its Customer owns the order. The fold (`fold.py`) signs such a shopper out and deletes its User when it
+merges the shopper's Customer with another guest Customer of the same email.
 """
 
 import frappe

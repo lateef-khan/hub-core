@@ -10,6 +10,9 @@ With no Guest Customer Group set, no Customer is a guest Customer.
 
 This is not the same as a guest order (`order_link.is_guest_order`): an order stays a guest's order after its
 Customer is promoted, so that the order's signed link keeps working.
+
+Only a guest Customer is folded, and only into a guest Customer (`fold.py`), so a guest's order never reaches an
+account's ledger, credit limit, payment terms or prices.
 """
 
 import frappe
@@ -23,13 +26,14 @@ def is_guest_customer(customer: str) -> bool:
 	if not group:
 		return False
 
-	row = frappe.db.get_value(
-		"Customer", customer, [GUEST_EMAIL, "customer_group", "disabled", "default_price_list"], as_dict=True
-	)
-	return bool(
-		row
-		and row[GUEST_EMAIL]
-		and row.customer_group == group
-		and not row.disabled
-		and not row.default_price_list
-	)
+	return bool(frappe.db.exists("Customer", {"name": customer, **guest_customer_filters(group)}))
+
+
+def guest_customer_filters(group: str) -> dict:
+	"""The Customer filters of a guest Customer in this Guest Customer Group."""
+	return {
+		GUEST_EMAIL: ["is", "set"],
+		"customer_group": group,
+		"disabled": 0,
+		"default_price_list": ["is", "not set"],
+	}

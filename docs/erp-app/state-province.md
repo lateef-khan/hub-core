@@ -127,7 +127,7 @@ A table row's state box lists the states of the same row's country. A box outsid
 
 ## The shop's guest card (`public/js/state_select.js`)
 
-The guest checkout card (see [Shop](shop.md#guest-checkout-shopguest)) has the same drop-down as a plain `<select>`: the names of the country's states, the code as the value.
+The guest checkout card (see [Shop](shop/guest-checkout/index.md)) has the same drop-down as a plain `<select>`: the names of the country's states, the code as the value.
 It is a native select on purpose, because a phone opens its own picker and a keyboard jumps to a name by its first letters. The list is read again when the guest changes the country.
 A guest may leave the state empty, as before.
 

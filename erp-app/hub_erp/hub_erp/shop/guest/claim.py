@@ -7,6 +7,13 @@ A guest who gave an email at checkout can sign in with the email link later (the
 guest Customers are not merged into the user's own Customer and nothing on them changes: Odoo and WooCommerce
 also link only after a proof of the email (research: "Odoo eCommerce", "WooCommerce").
 
+This never merges. With a Guest Customer Group set, the guest's first checkout links the email's Contact to the guest
+Customer (`checkout.py`), so at sign-in Webshop's own `get_party` finds that Customer and makes the person its Portal
+User, and the daily fold (`fold.py`) merges the email's later guest Customers into it. This link covers the rest: the
+guest Customers not folded yet, and an email whose person signs in to an account (a Customer that is not a guest
+Customer). An account is never merged with a guest Customer by code; staff merge them by hand in Desk when they judge
+it right.
+
 It runs at every sign-in (`on_session_creation` in hooks.py), so it must never stop one: a failure is logged.
 """
 

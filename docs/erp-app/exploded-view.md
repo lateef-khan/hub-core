@@ -276,7 +276,7 @@ A customer opens a finished good's drawing in the shop, picks a number and buys 
 **Which drawings show.** A drawing shows only when both say yes:
 
 - **Show in shop** is ticked on the Exploded View. Staff tick it once the hotspots are checked. It is off by default.
-- Its finished good (`item`) is one the shop's **finished good filter** lists: Shop Finished Good Filter Settings (see [Finished good filter](shop.md#finished-good-filter-shopfinished_good_filterpy)). That is a default, active, submitted BOM and the filter's
+- Its finished good (`item`) is one the shop's **finished good filter** lists: Shop Finished Good Filter Settings (see [Finished good filter](shop/finished-good-filter/index.md)). That is a default, active, submitted BOM and the filter's
   conditions. So the filter decides which finished goods may have a drawing in the shop, and the box decides which drawings are ready.
   A drawing of a finished good the filter leaves out never shows, even when ticked. With no finished good filter, no drawing shows.
 
@@ -314,7 +314,7 @@ drawing gets shorter and keeps the callout in view. "Whole drawing" closes the s
 The price and stock are Webshop's own `get_product_info_for_website`, so the shop's price list, Pricing Rules, "Hide Price for
 Guest" and the website warehouse apply. Add to cart is Webshop's own `update_cart`. It sets the part's quantity in the cart,
 so the panel asks for what is in the cart plus the quantity picked, and shows "In your cart: N". A guest's first Add to cart
-starts guest checkout and reloads the page (see [Guest checkout](shop.md#guest-checkout-shopguest)). The address keeps the callout, so the drawing comes back at it
+starts guest checkout and reloads the page (see [Guest checkout](shop/guest-checkout/index.md)). The address keeps the callout, so the drawing comes back at it
 and the part is added. A signed-in customer adds in place: "Added to your cart · View cart".
 
 **Guest calls** (`allow_guest`). They read with no permission test, and they answer only drawings that show:

@@ -5,7 +5,8 @@
   works (`settings.py`).
 - Customer `hub_erp_guest_email`: the email a guest typed at checkout. It is set only on the Customer that the
   guest's own session made, and it is how a later sign-in with that email finds the guest's orders
-  (`claim.py`). It is indexed for that lookup.
+  (`claim.py`) and how the daily fold finds the guest Customers of one email (`fold.py`). It is indexed for those
+  lookups.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing.
