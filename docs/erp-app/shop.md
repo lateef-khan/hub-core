@@ -37,16 +37,17 @@ How it works, in the order the guest meets it:
 2. **Your details** (`details.py`). The cart page shows a card for the email, name, phone, optional company and the
    shipping (and billing) address, whose State / Province is a drop-down of the country's states that holds the code
    (see [State / Province](state-province.md)). It writes them on the shopper's own Customer (`hub_erp_guest_email`), its
-   Contact, and two Addresses, and sets them on the cart. **Nothing the guest types is looked up against an
-   existing Customer, Contact or User**, so a stranger who types a dealer's email gets the guest price list and
-   cannot see or change anything of the dealer's. An order from such an email stays on its own guest Customer.
+   Contact, and two Addresses, and sets them on the cart. **Nothing the guest types links the order to an existing
+   Customer, Contact or User**, so a stranger who types a dealer's email gets the guest price list and cannot see or
+   change anything of the dealer's. An order from such an email stays on its own guest Customer. The email's one
+   lookup, at Place Order, only decides whether a User is made for it (step 3).
 3. **Place Order** (`checkout.py`, an override of Webshop's `place_order`). Signed-in customers get Webshop's method
    unchanged. A shopper's order also gets the guest's email as its contact email (so the Payment Request and the
    gateway see a real payer), a User for that email (no password, no welcome mail, so the email link works later), and
    an email with the order and its link. No User is made when the email belongs to a Contact that is linked to a
    Customer that is not a guest Customer (one in the guest group, not disabled, with no price list and a guest email):
-   Frappe would write the guest's name over the Contact's, even when the Contact has a User under another email. The page then goes straight to the Pay step in the
-   same session: paying never depends on opening an email.
+   Frappe would write the guest's name over the Contact's, even when the Contact has a User under another email. The
+   page then goes straight to the Pay step in the same session: paying never depends on opening an email.
 4. **Later** (`order_link.py`). The order page and the email carry `/guest-order?order=...&exp=...&_signature=...`,
    signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret). It works for a **guest order**: a Sales
    Order whose Customer has `hub_erp_guest_email` set, whoever may sign in to that Customer. It expires after the
