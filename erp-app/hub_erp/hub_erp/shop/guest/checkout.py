@@ -30,9 +30,9 @@ Account Webshop Settings names.
 
 import frappe
 from frappe import _
+from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, now_datetime
-from frappe.contacts.doctype.contact.contact import get_contact_name
 from webshop.webshop.shopping_cart.cart import place_order as webshop_place_order
 
 from hub_erp.shop.guest.custom_fields import GUEST_EMAIL
