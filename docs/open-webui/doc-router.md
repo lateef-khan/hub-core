@@ -96,5 +96,4 @@ Two costs of LiteLLM:
 ## A company filter with the same name
 
 A company that has its own `filters/doc_router.py` must delete it, and take `doc_router` out of every
-agent's `filters:`. Setup refuses two filters with one id ([docs/rust/setup.md](../rust/setup.md), "Company
-filters").
+agent's `filters:`. Setup refuses two filters with one id ([docs/rust/setup/company-filters.md](../rust/setup/company-filters.md)).
