@@ -84,7 +84,7 @@ class TestCaseIssueTypesLive(IntegrationTestCase):
 
 		for name in (REFUND, SETUP):
 			assert issue.name in frappe.get_all(
-				"Issue", filters={"Case Issue Type": {"issue_type": name}}, pluck="name"
+				"Issue", filters=[["Case Issue Type", "issue_type", "=", name]], pluck="name"
 			)
 
 	def test_the_reports_count_a_two_type_case_under_both_types(self):
