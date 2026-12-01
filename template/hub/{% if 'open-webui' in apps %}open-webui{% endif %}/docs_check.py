@@ -156,7 +156,14 @@ def problems(agents_path: Path, hub_dir: Path = HERE) -> list[str]:
             if doc_id not in listed:
                 out.append(f"agents.yaml: {name} may use {doc_id} but does not list it under skills")
             for needed in tree.docs[doc_id]["needs"]:
-                if needed in heads and needed not in tree.docs and not needed.startswith(router.PINNED):
+                if needed not in heads or needed.startswith(router.PINNED):
+                    continue
+                if not for_agent(heads[needed], name):
+                    out.append(
+                        f"agents.yaml: {name} may use {doc_id}, which needs {needed}, "
+                        f"but {needed} is limited to other agents"
+                    )
+                elif needed not in tree.docs:
                     out.append(f"agents.yaml: {name} may use {doc_id} but not {needed}, which it needs")
         for doc_id in sorted(set(agent.get("skills") or [])):
             if doc_id.startswith(router.PINNED) or doc_id not in heads:

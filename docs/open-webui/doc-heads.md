@@ -60,7 +60,7 @@ For each agent with `serves:`, it checks that:
   docs their agents list, and the router asks only about docs the person may read. A doc whose head has
   `agents:` is used only by the agents it names, so an agent it does not name needs no line for it;
 - the agent lists no doc whose tools it lacks;
-- the agent may use every doc that a doc it may use needs.
+- the agent may use every doc that a doc it may use needs, so a doc it needs is not limited to other agents.
 
 A pinned `core-` doc is left out of these agent checks. Setup checks the rest: a listed name with no doc,
 and a doc with no description.

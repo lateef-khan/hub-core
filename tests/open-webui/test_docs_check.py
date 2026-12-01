@@ -172,3 +172,14 @@ def test_agents_is_a_list_of_names_of_agents_in_agents_yaml(tmp_path):
         "agents must be a list of names",
         "agents names gone, which is not an agent in agents.yaml",
     ]
+
+
+def test_an_agent_may_not_need_a_doc_limited_to_other_agents(tmp_path):
+    files = {
+        "docs/notes.md": head(tools="[]", needs="[mail]"),
+        "docs/mail.md": head(tools="[]", extra="agents: [drafter]"),
+    }
+
+    assert company(tmp_path, files=files) == [
+        "agents.yaml: guest may use notes, which needs mail, but mail is limited to other agents"
+    ]
