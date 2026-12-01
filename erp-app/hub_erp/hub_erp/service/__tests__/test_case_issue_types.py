@@ -17,13 +17,16 @@ class Row(dict):
 class FakeIssue:
 	"""The parts of an Issue the check reads: its old Link and the rows of its Table MultiSelect."""
 
-	def __init__(self, issue_type=None, picked=(), saved=None):
+	def __init__(self, issue_type=None, picked=(), saved=None, saved_issue_type=None):
 		self.values = {"issue_type": issue_type}
 		self.issue_types = [SimpleNamespace(issue_type=name) for name in picked]
 		self.saved = saved
+		self.saved_issue_type = saved_issue_type
 
 	def get_doc_before_save(self):
-		return None if self.saved is None else FakeIssue(picked=self.saved)
+		if self.saved is None and self.saved_issue_type is None:
+			return None
+		return FakeIssue(issue_type=self.saved_issue_type, picked=self.saved or ())
 
 	def get(self, fieldname):
 		return self.issue_types if fieldname == "issue_types" else self.values.get(fieldname)
@@ -130,6 +133,19 @@ def test_a_group_the_case_already_had_does_not_stop_it_saving(site):
 	site.frappe.get_all.assert_called_once_with(
 		"Issue Type", filters={"name": ["in", ["Refund"]], "is_group": 1}, pluck="name"
 	)
+
+
+def test_a_case_from_before_the_change_whose_saved_issue_type_is_a_group_still_saves(site):
+	site.frappe.get_all.side_effect = lambda doctype, filters, pluck: [
+		name for name in filters["name"][1] if name == "Billing"
+	]
+	issue = FakeIssue(issue_type="Billing", saved_issue_type="Billing")
+
+	module.check_case_issue_types(issue)
+
+	site.frappe.throw.assert_not_called()
+	assert issue.values["issue_type"] is None
+	assert issue.picked == ["Billing"]
 
 
 def test_a_value_written_to_the_hidden_field_moves_to_the_new_one(site):

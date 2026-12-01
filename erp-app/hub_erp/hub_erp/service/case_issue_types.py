@@ -71,7 +71,7 @@ def check_case_issue_types(doc, method=None) -> None:
 
 	# A group that the case had before is left alone, so a case from before the tree keeps saving until someone picks a leaf.
 	before = doc.get_doc_before_save()
-	had = {row.issue_type for row in before.get(FIELD) or []} if before else set()
+	had = {row.issue_type for row in before.get(FIELD) or []} | {before.get(OLD_FIELD)} if before else set()
 	new_types = [name for name in picked if name not in had]
 	if not new_types:
 		return
