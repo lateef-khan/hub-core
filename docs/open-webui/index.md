@@ -3,7 +3,7 @@
 The Python files Hub Core gives every company's Open WebUI: the filters in
 `template/hub/<open-webui>/filters/` (setup turns each one on for every model) and the tools in
 `template/hub/<open-webui>/tools/`. How setup installs them, and `agents.yaml`, are in
-[docs/rust/setup.md](../rust/setup.md). Their tests are in `tests/open-webui/`.
+[docs/rust/setup/index.md](../rust/setup/index.md). Their tests are in `tests/open-webui/`.
 
 | Page | What it holds |
 |---|---|

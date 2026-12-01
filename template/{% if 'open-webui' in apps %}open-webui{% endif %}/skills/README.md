@@ -20,4 +20,4 @@ Instructions the model follows when it loads the skill.
 A folder `docs/` beside `agents.yaml` is read in place of `skills/` when it is there, with the same rules.
 
 Hub Core ships skills of its own, in `hub/open-webui/skills/`. A name used in both places is an
-error. Read `docs/rust/setup.md` in Hub Core, "Skills and pinned parts".
+error. Read `docs/rust/setup/skills.md` in Hub Core.

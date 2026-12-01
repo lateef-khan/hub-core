@@ -42,7 +42,7 @@ with OpenWebUiAgent("http://open-webui:8080", token, "helper") as agent:
 ```
 
 - The token is a service account's API key, `OPENWEBUI_<ACCOUNT>_TOKEN`, which setup writes for each name
-  in `service_accounts` of `open-webui/agents.yaml` ([docs/rust/setup.md](../rust/setup.md)). The account
+  in `service_accounts` of `open-webui/agents.yaml` ([docs/rust/setup/index.md](../rust/setup/index.md)). The account
   must be allowed to use the agent's model.
 - Open WebUI (v0.13.3) runs an agent's tools itself only for a saved chat, a streamed request and the tool
   ids that the request names. So `ask` reads the agent's tool ids once from its model record, makes a chat,

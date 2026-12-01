@@ -19,15 +19,15 @@ files show the new values), then run `just open-webui setup`:
 6. `open-webui/kb.yaml`: the `qdrant:` key becomes `store:` with `kind: qdrant` added, and the `embeddings:`
    key becomes `provider:` with `kind: openai` added ([kb](kb.md)). A kind that is not built is refused.
 7. An agent with `terminal: true` lists `skills: [excel-and-charts]`: the skill moved out of the terminal
-   image into Open WebUI's skills ([setup](setup.md#skills-and-pinned-parts)).
+   image into Open WebUI's skills ([setup](setup/skills.md)).
 8. An agent that ran on another model than the others, or at a lower reasoning effort, in the old setup (set
    by hand in Open WebUI's admin screens): give it `base_model:` and `effort:` in `agents.yaml`
-   ([setup](setup.md#a-model-and-a-reasoning-effort-for-one-agent)), so the choice is kept in git and applied at every setup. A choice made by hand is not read: setup
+   ([setup](setup/model-and-effort.md)), so the choice is kept in git and applied at every setup. A choice made by hand is not read: setup
    puts back the model the file names, and takes away an effort the file does not name.
 9. Run `just open-webui setup` again after upgrading to a version that has `effort:` (v0.15.0 wrote it as
    `reasoning_effort` on every connection). On a connection whose API type is Responses the provider
    refused that param and the agent failed with "Unsupported parameter: 'reasoning_effort'". Setup now
-   writes the form the connection takes ([setup](setup.md#a-model-and-a-reasoning-effort-for-one-agent)) and removes the old param from a model that had it. No change to `agents.yaml` is needed.
+   writes the form the connection takes ([setup](setup/model-and-effort.md)) and removes the old param from a model that had it. No change to `agents.yaml` is needed.
 
 Every name that changed, so nothing is missed in the company's files (`secrets/<env>.env`,
 `compose.override.yaml`, `agents.yaml`, `kb.yaml`, the tunnel and the callers' addresses):

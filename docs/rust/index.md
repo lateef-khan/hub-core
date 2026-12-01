@@ -14,7 +14,7 @@ Each page holds one topic. Open only the one you need.
 | [kb](kb.md) | Knowledge search settings and `kb.yaml` |
 | [calls](calls.md) | The call log and GoTo settings |
 | [desk](desk.md) | Staff sign-in to Chatwoot settings |
-| [setup](setup.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
+| [setup](setup/index.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
 | [telemetry](telemetry.md) | Logs, traces and metrics settings |
 | [upgrading](upgrading.md) | Upgrading from the five programs |
 | [sdk-crates](sdk-crates.md) | The rules for an SDK crate (`chatwoot`, `open-webui`, `goto`): resource groups, wire models, one `Error` enum, no app logic |

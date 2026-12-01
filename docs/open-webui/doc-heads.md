@@ -2,7 +2,7 @@
 
 The [doc router](doc-router.md) reads the head of each doc: the YAML between the doc's first two `---` lines.
 This page is the contract between a company's docs and Hub Core. How a doc's id comes from its path, and the
-`name:` and `description:` keys, are in [docs/rust/setup.md](../rust/setup.md), "Skills and pinned parts".
+`name:` and `description:` keys, are in [docs/rust/setup/skills.md](../rust/setup/skills.md).
 
 ```markdown
 ---

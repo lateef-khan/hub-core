@@ -31,8 +31,7 @@ router = _router()
 
 
 def tree_docs(root: Path) -> dict[str, Path]:
-    """Each doc and skill under `root` by id, the way setup names them (docs/rust/setup.md, "Skills and
-    pinned parts"): a folder with a SKILL.md is one skill; any other folder's `.md` files are docs, its
+    """Each doc and skill under `root` by id, the way setup names them (docs/rust/setup/skills.md): a folder with a SKILL.md is one skill; any other folder's `.md` files are docs, its
     `index.md` is the folder's own doc, and a file whose id is not a name (README.md) is left out."""
     found: dict[str, Path] = {}
 
