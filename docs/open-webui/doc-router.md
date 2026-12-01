@@ -81,17 +81,21 @@ The call goes through the LiteLLM library (`litellm.adecisions`). The request ke
 `model`, `input` and the `questions`. LiteLLM sends it to the provider the model names, so another decision
 model needs only a new `OPENWEBUI_DOC_ROUTER_MODEL`, not new code.
 
-The filter's head has `requirements: litellm==1.110.3`. Open WebUI installs it with pip each time it starts
-and each time setup saves the filter. So Open WebUI needs to reach the Python package index when it starts.
-Change the version in `tests/open-webui/requirements.txt` at the same time.
+LiteLLM is already in the Open WebUI image: compose runs `hub-open-webui`, the stock image plus LiteLLM
+([open-webui-image/README.md](../../open-webui-image/README.md)), so a new container downloads nothing. The
+filter's head still has `requirements: litellm==1.110.3`. Open WebUI runs `pip install` on that line each time
+it starts and each time setup saves the filter, and pip finds the same version installed and skips it.
+That line is the one place the version is written: the image build reads it. A stock Open WebUI image
+without LiteLLM still works, because pip then downloads it from the Python package index. Change the
+version in `tests/open-webui/requirements.txt` at the same time.
 
 Two costs of LiteLLM:
 
 - The first import takes about 5 seconds. It happens when Open WebUI first loads the filter, before any turn,
   so it is outside the 1-second limit. `LITELLM_LOCAL_MODEL_COST_MAP=True` keeps LiteLLM from fetching its
   price list from the internet at that moment.
-- LiteLLM 1.110.3 needs `boto3` 1.43.117 or newer. Open WebUI v0.13.3 ships 1.42.62, so pip updates `boto3`
-  in the Open WebUI container.
+- LiteLLM 1.110.3 needs `boto3` 1.43.117 or newer. Open WebUI v0.13.3 ships 1.42.62, so the image build
+  updates `boto3`.
 
 ## A company filter with the same name
 

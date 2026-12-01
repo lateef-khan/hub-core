@@ -244,7 +244,7 @@ printf '\n_mail-missing:\n    {{prod}} config --quiet\n    @../hub/open-webui/ms
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the services with the mail server off: $(just open-webui _services)"
 # A company that does not use it never pulls or creates its image: `pull` and `up` take the images of the
 # services in the command, and the mail profile is not in it.
-# The Open WebUI pin is checked once, in the production names below; here it is read from compose.
+# The Open WebUI image is checked once, in the production names below; here it is read from compose.
 printf '\n_images:\n    {{prod}} --profile setup config --images | sort -u | tr %s " "\n' "'\\n'" >> open-webui/justfile
 printf '\n_webui-image:\n    {{prod}} config --images open-webui\n' >> open-webui/justfile
 webui_image=$(just open-webui _webui-image)
@@ -484,8 +484,8 @@ run_configurator() {
     || fail "the configurator changed a webserver_host and webserver_port the company set"
 printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
-# Open WebUI v0.13.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
-[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.13.3-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
+# Open WebUI v0.13.3 stores uploads in S3 in prod; Open WebUI and the programs are Hub Core's images at the Hub Core release.
+[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/lateef-khan/hub-open-webui:0.0.1 ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
     || fail "the production Open WebUI names: $(just open-webui _names)"
 # How the Hub uses files and memories, and the two ports of the hub program with the address Open WebUI
 # reaches its knowledge search at. Open WebUI v0.13.0 reads the first two only on a new database, so

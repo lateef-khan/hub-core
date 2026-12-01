@@ -1,5 +1,6 @@
-# The hub-agents image (rust/Dockerfile) builds from the repository root. It needs only rust/ and the
-# template/hub folder of the ops kit, so the rest is not sent.
+# The hub-agents image (rust/Dockerfile) and the Open WebUI image (open-webui-image/Dockerfile) build from
+# the repository root. They need only rust/, the template/hub folder of the ops kit and open-webui-image/,
+# so the rest is not sent.
 .git
 .claude
 .github
