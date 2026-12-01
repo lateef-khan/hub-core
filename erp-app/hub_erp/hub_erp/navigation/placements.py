@@ -83,6 +83,8 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			(
 				Row("Report", "Installed Base", "Installed Base"),
 				Row("Report", "Service History", "Service History"),
+				Row("Report", "Issue Summary by Issue Type", "Issue Summary by Issue Type"),
+				Row("Report", "Issue Analytics by Issue Type", "Issue Analytics by Issue Type"),
 			),
 		),
 		Placement(

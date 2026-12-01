@@ -9,6 +9,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
+- Issue `issue_types`: the types of a case, a Table MultiSelect labelled "Issue Type" that takes the place of ERPNext's single
+  `issue_type`, which is hidden (`case_issue_types.py`). The Issue fields below follow it.
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
   chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
   was solved (`solve_remotely.py`).
@@ -28,13 +30,15 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   (`completion_status`, `work_done`, `signed_by`, `customer_signature`).
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+declaration, so a second run changes nothing. No ERPNext field is changed or made read-only; the one it hides is Issue's
+`issue_type` (`case_issue_types.py`).
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.access.choices import WARRANTY_APPROVER, role_for
 from hub_erp.purchasing.custom_fields import after, last_native_field
+from hub_erp.service.case_issue_types import CASE_ISSUE_TYPE, FIELD as CASE_ISSUE_TYPES_FIELD
 from hub_erp.service.settings import (
 	APPROVER_ROLE,
 	DEFAULT_STARTS_ON,
@@ -72,7 +76,8 @@ def apply_custom_fields() -> None:
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
-			ISSUE: after(issue_fields(), "issue_type")
+			ISSUE: after(issue_type_fields(), "issue_type")
+			+ after(issue_fields(), CASE_ISSUE_TYPES_FIELD)
 			+ after(issue_resolution_fields(), "resolution_details"),
 			ISSUE_TYPE: after(issue_type_tree_fields(), "description"),
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
@@ -81,6 +86,21 @@ def apply_custom_fields() -> None:
 			TASK: after(task_fields(), TASK_ANCHOR),
 		}
 	)
+
+
+def issue_type_fields() -> list[dict]:
+	"""The case's issue types, where ERPNext's `issue_type` is. The label is the old field's, so the form reads as before."""
+	return [
+		{
+			"fieldname": CASE_ISSUE_TYPES_FIELD,
+			"fieldtype": "Table MultiSelect",
+			"options": CASE_ISSUE_TYPE,
+			"label": "Issue Type",
+			# The box of a Table MultiSelect is Frappe's Link box with the field's own filters (the child's are not read).
+			"link_filters": '[["Issue Type", "is_group", "=", 0]]',
+			"description": "What the case is about. Pick one or more types that have no types under them.",
+		},
+	]
 
 
 def issue_type_tree_fields() -> list[dict]:

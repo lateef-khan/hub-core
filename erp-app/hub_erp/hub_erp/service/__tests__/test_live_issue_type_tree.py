@@ -99,7 +99,13 @@ class TestIssueTypeTreeLive(IntegrationTestCase):
 	def test_an_issue_names_a_type_in_the_tree_and_the_list_filters_on_it(self):
 		make_type(BILLING, is_group=1)
 		make_type(REFUND, parent=BILLING)
-		issue = frappe.get_doc({"doctype": "Issue", "subject": "Refund asked", "issue_type": REFUND}).insert()
+		issue = frappe.get_doc(
+			{"doctype": "Issue", "subject": "Refund asked", "issue_types": [{"issue_type": REFUND}]}
+		).insert()
 
-		assert frappe.get_all("Issue", filters={"issue_type": REFUND}, pluck="name") == [issue.name]
-		assert frappe.get_all("Issue", filters={"issue_type": BILLING}, pluck="name") == []
+		assert frappe.get_all("Issue", filters={"Case Issue Type": {"issue_type": REFUND}}, pluck="name") == [
+			issue.name
+		]
+		assert (
+			frappe.get_all("Issue", filters={"Case Issue Type": {"issue_type": BILLING}}, pluck="name") == []
+		)

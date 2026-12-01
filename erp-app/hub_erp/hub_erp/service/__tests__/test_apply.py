@@ -8,6 +8,7 @@ from hub_erp.service import apply as module
 
 FIELDS = (
 	"apply_custom_fields",
+	"apply_case_issue_types",
 	"apply_rma_custom_fields",
 	"apply_billing_custom_fields",
 	"apply_dealer_fields",

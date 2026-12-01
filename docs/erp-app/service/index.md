@@ -5,6 +5,8 @@ the bill. One file for each topic.
 
 - [Warranty coverage](warranty-coverage.md): The Warranty Coverage record and its API
 - [Intake and order](intake-and-order.md): The Issue, the Warranty Claim and the coverage they show
+- [Issue types of a case](issue-types.md): Several issue types on a case, the Issue Type tree, the two reports and the list filter
+- [Warranty Claim Part](warranty-claim-part.md): The repair line of a Warranty Claim
 - [The warranty gate](warranty-gate.md): When a part or labor is free, and the approver's override
 - [Installed base](installed-base.md): Installed units and the service history reports
 - [The visit](visit.md): A technician's trip to a unit, as an ERPNext Task

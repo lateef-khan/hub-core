@@ -19,6 +19,7 @@ import frappe
 from hub_erp.access.override_rights import apply_override_rights
 from hub_erp.maps.map_view import seed_row
 from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
+from hub_erp.service.case_issue_types import apply_case_issue_types
 from hub_erp.service.contractors.custom_fields import apply_contractor_fields
 from hub_erp.service.contractors.dispatcher_rule import apply_dispatcher_rule
 from hub_erp.service.contractors.offer_notification import apply_offer_notifications
@@ -43,6 +44,8 @@ def apply_service_fields() -> None:
 		return
 
 	apply_custom_fields()
+	# After the field that replaces it, which `apply_custom_fields` makes.
+	apply_case_issue_types()
 	# After the tree fields it needs, which `apply_custom_fields` makes.
 	apply_issue_type_tree()
 	apply_rma_custom_fields()

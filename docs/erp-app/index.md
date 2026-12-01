@@ -7,6 +7,7 @@ has its own folder.
 ## Start here
 
 - [What it adds](what-it-adds.md): The table of every folder of the app and what it does
+- [Upgrading](upgrading.md): What a company does by hand when a version of `hub_erp` changes data it already has
 - [Install it in the ERPNext image](install.md): The files-only image, the Dockerfile lines, a release and local development
 - [Run the front door](run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
