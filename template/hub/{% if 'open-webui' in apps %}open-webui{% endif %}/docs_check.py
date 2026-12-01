@@ -87,16 +87,27 @@ def routed(head: dict) -> bool:
     return "tools" in head or "tools_any" in head
 
 
-def head_problems(path: Path, head: dict, ids: set[str], folder_doc: str | None) -> list[str]:
+def for_agent(head: dict, agent: str) -> bool:
+    """Whether an agent may use a doc by its `agents:` key: a head without `agents:` is for every agent."""
+    names = head.get("agents")
+    return not isinstance(names, list) or agent in names
+
+
+def head_problems(
+    path: Path, head: dict, ids: set[str], folder_doc: str | None, agent_names: set[str]
+) -> list[str]:
     """What is wrong with the keys the router reads in one doc's head. Setup checks the description."""
     out = []
-    for key in ("tools", "tools_any", "needs"):
+    for key in ("tools", "tools_any", "needs", "agents"):
         value = head.get(key)
         if value is not None and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
             out.append(f"{path}: {key} must be a list of names")
     for needed in head.get("needs") or []:
         if isinstance(needed, str) and needed not in ids:
             out.append(f"{path}: needs {needed}, which is not a doc")
+    for named in head["agents"] if isinstance(head.get("agents"), list) else []:
+        if isinstance(named, str) and named not in agent_names:
+            out.append(f"{path}: agents names {named}, which is not an agent in agents.yaml")
     if head.get("parent") != folder_doc:
         wanted = f"parent: {folder_doc}" if folder_doc else "no parent"
         out.append(f"{path}: has parent {head.get('parent')}; its folder's place in the tree says {wanted}")
@@ -110,6 +121,8 @@ def problems(agents_path: Path, hub_dir: Path = HERE) -> list[str]:
     docs = tree_docs(root)
     ids = set(docs)
     out = []
+
+    agents = (yaml.safe_load(agents_path.read_text()) or {}).get("agents") or {}
 
     heads = {}
     for doc_id, path in docs.items():
@@ -130,9 +143,8 @@ def problems(agents_path: Path, hub_dir: Path = HERE) -> list[str]:
         folder_doc = next(
             (i for i, p in docs.items() if p == own_folder / "index.md" and own_folder != root), None
         )
-        out += head_problems(path, heads[doc_id], ids, folder_doc)
+        out += head_problems(path, heads[doc_id], ids, folder_doc, set(agents))
 
-    agents = (yaml.safe_load(agents_path.read_text()) or {}).get("agents") or {}
     tool_folders = [company / "tools", hub_dir / "tools"]
     for name, agent in agents.items():
         if not (agent.get("serves") or "").strip():
@@ -140,7 +152,7 @@ def problems(agents_path: Path, hub_dir: Path = HERE) -> list[str]:
         tools = tools_of(agent, tool_folders)
         tree = router.Tree([(doc_id, docs[doc_id].read_text()) for doc_id in heads], tools)
         listed = set(agent.get("skills") or []) | set(agent.get("pinned") or [])
-        for doc_id in sorted(tree.docs):
+        for doc_id in sorted(d for d in tree.docs if for_agent(heads[d], name)):
             if doc_id not in listed:
                 out.append(f"agents.yaml: {name} may use {doc_id} but does not list it under skills")
             for needed in tree.docs[doc_id]["needs"]:
