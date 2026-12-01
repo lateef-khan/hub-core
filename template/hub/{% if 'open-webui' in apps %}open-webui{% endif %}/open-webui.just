@@ -4,8 +4,8 @@
 #
 # Local dev and production use different compose projects, so `down` can never touch the production
 # volume. Open WebUI keeps its data in the shared Postgres server (postgres/databases.tsv), so
-# `up` starts that first. The program is the hub-agents image at the Hub Core release in
-# .copier-answers.yml (_commit).
+# `up` starts that first. The program is the hub-agents image, and Open WebUI is Hub Core's hub-open-webui
+# image (the stock one plus LiteLLM), both at the Hub Core release in .copier-answers.yml (_commit).
 #
 # Order on a server: `just erpnext setup`, `just open-webui up`, `just open-webui setup`. Setup makes
 # the hub account's API key, and the chats and phone come on once it is in secrets/<env>.env. A feature
@@ -129,14 +129,14 @@ prod-up: _edge _db
 
 # Production: pull the images again and restart, logged in to ghcr.io with Hub Core's key only
 # (hub/registry/with-registry.sh).
-# Then removes the other versions of the hub-agents, hub-terminal and hub-ms365-mail images that no container uses.
+# Then removes the other versions of the hub-agents, hub-open-webui, hub-terminal and hub-ms365-mail images that no container uses.
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
     ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} --profile setup pull && just _up prod'
 
     # docker rmi refuses an image that a container, running or stopped, still uses. A failed removal does not fail the update.
-    for repo in ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-terminal ghcr.io/lateef-khan/hub-ms365-mail; do
+    for repo in ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-open-webui ghcr.io/lateef-khan/hub-terminal ghcr.io/lateef-khan/hub-ms365-mail; do
         docker images --format '{{{{.Repository}} {{{{.Tag}}' "$repo"
     done \
         | awk -v now="$HUB_CORE_VERSION" '$2 != now { print $1 ":" $2 }' \

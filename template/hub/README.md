@@ -153,6 +153,11 @@ next to a Hub Core checkout: it builds that folder under the same name, with no 
 builds it: `prod-up`, `prod-update` and `prod-restore` refuse `HUB_CORE_LOCAL=1`, because the server
 never builds.
 
+Open WebUI is Hub Core's image too, `ghcr.io/lateef-khan/hub-open-webui` (`open-webui-image/` in Hub
+Core): the stock Open WebUI plus LiteLLM, so the doc router needs no download when Open WebUI starts.
+`just open-webui prod-up` and `prod-update` download the one at your pin like `hub-agents`, and
+`prod-update` deletes the server's older `hub-open-webui` images that no container uses.
+
 A company that needs more in its Postgres server (an extension, a tool) adds its own layer,
 `postgres/Dockerfile`, on Hub Core's image at the pin:
 
@@ -282,7 +287,7 @@ ERPNext schema change, also restore the backup that `prod-update` took before th
 host, `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, and both hosts can be `ghcr.io`, so each
-command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, and
+command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, `hub-open-webui` and
 the builds' `hub-chatwoot` and `hub-erp`) uses Hub Core's host (`--hub-core-only`), and whatever pulls or
 pushes the company's images uses the company's host (`--company-only`). A key missing from
 `secrets/<env>.env` is read from the environment, which is how CI passes them.

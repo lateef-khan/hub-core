@@ -34,7 +34,9 @@ x-program: &program
 
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.13.3-slim
+    # Hub Core's Open WebUI: the stock v0.13.3 image plus LiteLLM for the doc router
+    # (open-webui-image/ in Hub Core), at the release in .copier-answers.yml.
+    image: ghcr.io/lateef-khan/hub-open-webui:${HUB_CORE_VERSION:?run compose through the app's justfile}
     # The sign-in button and the app name, when the brand has a name (env.sh). Without one the file is
     # empty and Open WebUI keeps its own.
     env_file:

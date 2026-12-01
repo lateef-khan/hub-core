@@ -14,11 +14,12 @@ Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index
 |---|---|
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): the chats, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
+| `hub-open-webui` (image) | The Hub's Open WebUI on GHCR: the stock Open WebUI image plus LiteLLM for the doc router, so a new container downloads nothing; built from [open-webui-image/](open-webui-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
 files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
-`hub_erp` Frappe app for its ERPNext image), `hub-terminal`, `hub-ms365-mail` and `hub-postgres`. So does the ops kit, the server tooling
+`hub_erp` Frappe app for its ERPNext image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres` and `hub-open-webui`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
 `hub-*` image on GHCR.
@@ -76,8 +77,8 @@ ERPNext, Open WebUI and the Cloudflare tunnel, the secrets scripts, the brand re
 branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
 build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), the server
 monitoring (`monitoring`, see `template/hub/README.md`), and two CI checks.
-Chatwoot and ERPNext stay stock images plus these files, built by the company's CI; Postgres runs
-Hub Core's own `hub-postgres` image (`postgres-image/`).
+Chatwoot and ERPNext stay stock images plus these files, built by the company's CI; Postgres and Open WebUI run
+Hub Core's own `hub-postgres` image (`postgres-image/`) and `hub-open-webui` image (`open-webui-image/`).
 
 A company starts it once, from the root of its own repo, at a release tag:
 

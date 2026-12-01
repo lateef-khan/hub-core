@@ -29,6 +29,7 @@ jobs:
       terminal-image: ${{ steps.areas.outputs.terminal-image }}
       ms365-mail-image: ${{ steps.areas.outputs.ms365-mail-image }}
       postgres-image: ${{ steps.areas.outputs.postgres-image }}
+      open-webui-image: ${{ steps.areas.outputs.open-webui-image }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
       open-webui-python: ${{ steps.areas.outputs.open-webui-python }}
 
@@ -62,6 +63,7 @@ jobs:
             [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
             [ms365-mail-image]='^ms365-mail-image/'
             [postgres-image]='^postgres-image/'
+            [open-webui-image]='^(open-webui-image/|\.dockerignore$|template/hub/[^/]*open-webui[^/]*/filters/doc_router\.py$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
           )
@@ -507,6 +509,38 @@ jobs:
       - name: Remove this job's image
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-postgres:ci || true
+
+  # The Hub's Open WebUI (open-webui-image/README.md). The release job pushes this image. Here it must build
+  # from the repository root, and open-webui-image/test/test.sh must find the doc router's requirements
+  # already installed, with no network.
+  open-webui-image:
+    needs: changes
+    if: needs.changes.outputs.open-webui-image == 'true'
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck
+        run: shellcheck open-webui-image/test/test.sh
+
+      - name: Build the Open WebUI image
+        run: docker build -f open-webui-image/Dockerfile -t ghcr.io/lateef-khan/hub-open-webui:ci .
+
+      - name: Test the Open WebUI image
+        run: open-webui-image/test/test.sh ghcr.io/lateef-khan/hub-open-webui:ci
+
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-open-webui:ci || true
 
   # Hub Core's Open WebUI Python files: the doc router filter and the doc check (tests/open-webui/). On Python
   # 3.12, Open WebUI v0.13.3's, with the router's LiteLLM; the Decisions API is a stand-in on a local port.
