@@ -144,3 +144,42 @@ def test_an_agent_that_serves_no_one_is_not_routed_and_not_checked(tmp_path):
     agents = AGENTS.replace("    serves: the public, in web chat\n", "")
 
     assert company(tmp_path, agents, {"docs/company/hours.md": head(tools="[open_now, transfer]")}) == []
+
+
+def test_a_doc_limited_to_other_agents_is_not_asked_of_an_agent_it_does_not_name(tmp_path):
+    files = {"docs/mail.md": head(tools="[]", extra="agents: [drafter]")}
+
+    assert company(tmp_path, files=files) == []
+
+
+def test_a_doc_limited_to_agents_must_still_be_listed_by_an_agent_it_names(tmp_path):
+    files = {"docs/mail.md": head(tools="[]", extra="agents: [guest, drafter]")}
+
+    assert company(tmp_path, files=files) == [
+        "agents.yaml: guest may use mail but does not list it under skills"
+    ]
+
+
+def test_agents_is_a_list_of_names_of_agents_in_agents_yaml(tmp_path):
+    files = {
+        "docs/notes.md": head(tools="[]", extra="agents: drafter"),
+        "docs/service/parts.md": head(parent="service", extra="agents: [guest, gone]"),
+    }
+
+    found = company(tmp_path, files=files)
+
+    assert [line.split(": ", 1)[1] for line in found] == [
+        "agents must be a list of names",
+        "agents names gone, which is not an agent in agents.yaml",
+    ]
+
+
+def test_an_agent_may_not_need_a_doc_limited_to_other_agents(tmp_path):
+    files = {
+        "docs/notes.md": head(tools="[]", needs="[mail]"),
+        "docs/mail.md": head(tools="[]", extra="agents: [drafter]"),
+    }
+
+    assert company(tmp_path, files=files) == [
+        "agents.yaml: guest may use notes, which needs mail, but mail is limited to other agents"
+    ]
