@@ -38,7 +38,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.access.choices import WARRANTY_APPROVER, role_for
 from hub_erp.purchasing.custom_fields import after, last_native_field
-from hub_erp.service.case_issue_types import CASE_ISSUE_TYPE, FIELD as CASE_ISSUE_TYPES_FIELD
+from hub_erp.service.case_issue_types import CASE_ISSUE_TYPE
+from hub_erp.service.case_issue_types import FIELD as CASE_ISSUE_TYPES_FIELD
 from hub_erp.service.settings import (
 	APPROVER_ROLE,
 	DEFAULT_STARTS_ON,
