@@ -103,9 +103,10 @@ class TestIssueTypeTreeLive(IntegrationTestCase):
 			{"doctype": "Issue", "subject": "Refund asked", "issue_types": [{"issue_type": REFUND}]}
 		).insert()
 
-		assert frappe.get_all("Issue", filters={"Case Issue Type": {"issue_type": REFUND}}, pluck="name") == [
-			issue.name
-		]
+		assert frappe.get_all(
+			"Issue", filters=[["Case Issue Type", "issue_type", "=", REFUND]], pluck="name"
+		) == [issue.name]
 		assert (
-			frappe.get_all("Issue", filters={"Case Issue Type": {"issue_type": BILLING}}, pluck="name") == []
+			frappe.get_all("Issue", filters=[["Case Issue Type", "issue_type", "=", BILLING]], pluck="name")
+			== []
 		)
