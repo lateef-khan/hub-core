@@ -287,7 +287,7 @@ ERPNext schema change, also restore the backup that `prod-update` took before th
 host, `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, and both hosts can be `ghcr.io`, so each
-command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, and
+command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, `hub-open-webui` and
 the builds' `hub-chatwoot` and `hub-erp`) uses Hub Core's host (`--hub-core-only`), and whatever pulls or
 pushes the company's images uses the company's host (`--company-only`). A key missing from
 `secrets/<env>.env` is read from the environment, which is how CI passes them.
