@@ -283,7 +283,10 @@ doc_events = {
 	},
 	"Issue": {
 		"before_validate": "hub_erp.service.claims.fill_customer_from_unit",
-		"validate": "hub_erp.service.claims.check_conversation_url",
+		"validate": [
+			"hub_erp.service.claims.check_conversation_url",
+			"hub_erp.service.case_issue_types.check_case_issue_types",
+		],
 	},
 	"Warranty Claim": {
 		"validate": [
@@ -422,6 +425,7 @@ doctype_js = {
 }
 doctype_list_js = {
 	"Customer": "public/js/customer_list.js",
+	"Issue": "public/js/issue_list.js",
 	"Purchase Order": "public/js/purchase_order_list.js",
 	"Sales Order": "public/js/sales_order_list.js",
 	"Warranty Claim": "public/js/warranty_claim_list.js",

@@ -1,8 +1,8 @@
 # License: MIT
 """Issue Type as a tree, like Warehouse, so the types of cases can sit in groups (Billing > Refund, Technical > Setup).
 
-ERPNext's Issue Type is a flat list with a `description`. Issue keeps its one `issue_type` Link to it, so nothing about
-an Issue changes; only the Issue Type DocType gains a tree. A site that installs Hub Core gets it:
+ERPNext's Issue Type is a flat list with a `description`. The Issue Type DocType gains a tree; a case picks its types from
+it (`case_issue_types.py`). A site that installs Hub Core gets it:
 
 - the fields of a tree (`service/custom_fields.py`): `parent_issue_type`, `is_group`, and the hidden `lft`, `rgt` and
   `old_parent` that Frappe's nested set keeps;
