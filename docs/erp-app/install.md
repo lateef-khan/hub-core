@@ -31,7 +31,7 @@ COPY --from=hub-core hub_erp /hub_erp
 
 FROM hub-erp-${HUB_ERP_SOURCE} AS hub-erp
 
-# The company's frappe_docker image: Frappe and the apps in its apps.json. hub_erp requires webshop, which
+# The company's frappe_docker image: the framework and apps in its apps.json. hub_erp requires webshop, which
 # requires payments, so apps.json lists both (on their version-16 branches), after erpnext.
 FROM frappe
 
@@ -44,7 +44,7 @@ USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
-# hub_erp's Python packages that Frappe lacks: Avalara's SDK, for the tax service's Avalara provider, and pybreaker, the
+# hub_erp's Python packages the framework lacks: Avalara's SDK, for the tax service's Avalara provider, and pybreaker, the
 # circuit breaker of the address services. The same versions as hub_erp's pyproject.toml.
 RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1" "pybreaker==1.4.1"
 
@@ -53,7 +53,7 @@ COPY --chown=frappe:root acme_custom apps/acme_custom
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/acme_custom
 
 # frappe_docker wrote sites/apps.txt and built the assets before these apps were here. List every app
-# again, and run Frappe's asset build for each new app: it links the app's public folder into assets/.
+# again, and run the framework's asset build per new app: it links the app's public folder into assets/.
 # The assets live in /home/frappe/frappe-bench/assets, and the entrypoint links sites/assets to them on
 # every start, so link it the same way for the build.
 RUN ls -1 apps > sites/apps.txt \

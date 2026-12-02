@@ -20,7 +20,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 4a | `service/review/` | On an ERP site: the review Workflows of Warranty Claim and Task, once, and Track Changes where the ERP has it off (see [Review Workflows](review-workflows.md#review-workflows)). The Workflows read the company app's [role choices](access.md#role-choices), which `after_install` cannot see yet, so they are made here |
 | 4b | `service/desk/` | On an ERP site: the Service Desk Workspace and its home page, once, with the company app's [role choices](access.md#role-choices), and the front door's links and search flags (see [Service: the front door](service/front-door.md#service-the-front-door)) |
 | 5 | `shop/` | On a site with Webshop: the shop's site defaults, the Website Theme "Hub Shop", the catalog rule's mark on Website Item and the order of the installed apps (see [Shop](shop/index.md)) |
-| 6 | `help_menu/` | Hides the Help menu rows that open framework's About dialog or a framework or ERP page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
+| 6 | `help_menu/` | Hides Help menu rows that open the framework's About dialog or a framework or ERP page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 7 | `branding/` | The brand (see [Brand](brand.md#brand)) |
 | 8 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see [External apps](external-apps.md#external-apps)). Without it: the record holds no app |
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |

@@ -10,7 +10,7 @@ versions Hub Core pins, a site with the setup wizard done on neutral sample data
 worker's apps on it and migrates. That takes a few minutes.
 
 ```
-test-site.sh snapshot [--force]      build the starter snapshot (once per ERPNext/Frappe version)
+test-site.sh snapshot [--force]      build the starter snapshot (once per ERP and framework version)
 test-site.sh start <name> [app...]   a new, separate site from the snapshot
 test-site.sh bench <name> <args...>  run `bench --site erp <args>` in that site
 test-site.sh stop <name>             delete that site

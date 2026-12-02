@@ -205,7 +205,7 @@ until the list is closed, as on a note. The form is saved first when it has chan
 saved).
 
 Any step that the ERP refuses (the list, the note, the customer who must pay first, a note without a customer) undoes
-the whole request: the message says "Could not <step>: <ERPNext's reason>. Nothing was submitted. Fix it and finish
+the whole request: the message says "Could not <step>: <the ERP's reason>. Nothing was submitted. Fix it and finish
 again." So the packer never finds a submitted list with no note, or a note without its tracking. When it works, the
 packer sees "Done. <list> and Delivery Note <notes> are submitted. Scan the next sheet." The Delivery Notes made this
 way are ordinary notes: they are not marked as pick sheets, because the list was scanned.

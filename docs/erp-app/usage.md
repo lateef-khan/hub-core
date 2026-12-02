@@ -86,8 +86,8 @@ request type Purchase and a warehouse inside the stock warehouse.
 
 In the reorder mode "From usage", an Item with Allow Purchase off gets its usage, but the job deletes
 the rows it owns for it, so no reorder rule picks the part. An Item whose End of Life is today or earlier is
-left alone in both modes: nothing is written to it, and its rows stay as they are. In the mode "ERPNext
-default" the job never touches a row, so a retiring part keeps the rows the user typed; the ordering job
+left alone in both modes: nothing is written to it, and its rows stay as they are. In "Typed by hand"
+mode the job never touches a row, so a retiring part keeps the rows the user typed; the ordering job
 leaves it out.
 
 The lead time stays the ERP's `lead_time_days`, and `safety_stock` is read, not changed. Stock Settings'
