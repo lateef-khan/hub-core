@@ -29,6 +29,13 @@ describe("the coverage list", () => {
 		]);
 	});
 
+	it("keeps a date on one line, so 11-22-2028 does not break at its dash", async () => {
+		const wrapper = await show(ROWS);
+		const dates = wrapper.findAll('[role="row"]').slice(1).map((row) => row.findAll('[role="cell"]')[1]);
+
+		expect(dates.map((cell) => cell.classes("whitespace-nowrap"))).toEqual([true, true, true]);
+	});
+
 	it("draws an ended row grey", async () => {
 		const wrapper = await show(ROWS);
 		const rows = wrapper.findAll('[role="row"]').slice(1);
