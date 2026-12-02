@@ -1,6 +1,6 @@
 #!/bin/bash
-# Writes nginx's security headers, makes the realtime proxy's Origin match the visitor's Host, then runs
-# frappe_docker's nginx-entrypoint.sh. Only ERPNext itself may frame ERPNext.
+# Writes nginx's security headers, makes the realtime proxy's Origin match the visitor's Host, adds the /api/ext
+# addresses, then runs frappe_docker's nginx-entrypoint.sh. Only ERPNext itself may frame ERPNext.
 #
 # Frappe's realtime server drops a browser whose Host and Origin host names differ ("Invalid origin"), and then
 # nothing new, such as a comment, shows on an open page until it is refreshed. frappe_docker's template sends
@@ -20,6 +20,11 @@
 # inside Docker and reaches the right site however the visitor's address resolves, even a name behind a login
 # page or one with no route out of Docker. Frappe 16.52 and older do not read them, which is why Hub Core pins 16.54.
 #
+# /api/ext/<name>/v<N>/<job> is an internal rewrite to /api/method/<name>.v<N>.<job>, so a company's partner API has
+# an address without /api/method/ (docs/erp-app/partner-api.md). Each part is lowercase letters, digits and `_`, and
+# the middle one must be v and a number, so the rule reaches only a versioned alias and never one of Frappe's own
+# methods. Anything else under /api/ext is passed on unchanged, and Frappe answers 404.
+#
 # This runs as frappe, who cannot change the root-owned /templates, so it changes a copy of the template and
 # runs a copy of the stock entrypoint that reads it. HUB_NGINX_ROOT (empty in the image) is for the ops kit's test.
 set -euo pipefail
@@ -36,11 +41,17 @@ work="$(mktemp -d)"
 # The single quotes are on purpose: nginx reads $proxy_x_forwarded_proto and $host, not this shell.
 # shellcheck disable=SC2016
 origin='proxy_set_header Origin $proxy_x_forwarded_proto://$host;'
-sed "/location \/socket\.io {/,/proxy_pass/ s|proxy_set_header Origin .*;|$origin|" "$root$stock_template" >"$work/frappe.conf.template"
+# shellcheck disable=SC2016
+api_ext='rewrite ^/api/ext/([a-z0-9_]+)/(v[0-9]+)/([a-z0-9_]+)$ /api/method/$1.$2.$3 last;'
+# The rewrite goes in the server block, above /socket.io: nginx runs it there before it picks a location.
+sed "/location \/socket\.io {/,/proxy_pass/ s|proxy_set_header Origin .*;|$origin|" "$root$stock_template" \
+    | awk -v rule="$api_ext" '/^[[:space:]]*location \/socket\.io \{/ { print "\t" rule "\n" } { print }' \
+    >"$work/frappe.conf.template"
 
 # A new frappe_docker may word this line differently: refuse to start then, so nobody runs the old behaviour.
 sed -n '/location \/socket\.io {/,/proxy_pass/p' "$work/frappe.conf.template" | grep -qF "$origin" \
     || fail "the /socket.io block of $stock_template has no Origin line to change"
+grep -qxF "	$api_ext" "$work/frappe.conf.template" || fail "$stock_template has no /socket.io block to put the /api/ext rule before"
 
 stock_entrypoint="$(command -v nginx-entrypoint.sh)"
 sed "s|<$stock_template|<$work/frappe.conf.template|" "$stock_entrypoint" >"$work/nginx-entrypoint.sh"

@@ -611,3 +611,7 @@ jobs:
       # The monitoring app's error filter, in the Alloy image, on real log lines.
       - name: Alloy's error filter
         run: tests/ops-kit/alloy-errors-test.sh
+
+      # ERPNext's frontend in nginx: /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job>.
+      - name: ERPNext's /api/ext addresses
+        run: tests/ops-kit/api-ext-test.sh
