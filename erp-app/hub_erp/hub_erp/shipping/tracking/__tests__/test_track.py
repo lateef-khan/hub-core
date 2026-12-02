@@ -66,10 +66,10 @@ class Company(Stand):
 
 
 @pytest.fixture
-def site():
+def site(monkeypatch):
 	"""A site where Stand has a key, the person may read Delivery Notes, and nothing is asked yet."""
-	Stand.asked = []
-	Stand.answer = None
+	monkeypatch.setattr(Stand, "asked", [])
+	monkeypatch.setattr(Stand, "answer", None)
 	frappe = mock.MagicMock()
 	frappe.PermissionError = Refused
 	frappe.throw.side_effect = lambda message, **_kwargs: (_ for _ in ()).throw(Thrown(message))
@@ -93,8 +93,8 @@ def site():
 		mock.patch.object(carriers, "frappe", frappe),
 		mock.patch.object(registry, "frappe", frappe),
 		mock.patch.object(keys, "frappe", frappe),
-		mock.patch.object(carriers, "hook_settings", lambda key: frappe.transporters),
-		mock.patch.object(lookup, "now_datetime", lambda: NOW),
+		mock.patch.object(carriers, "hook_settings", return_value=frappe.transporters),
+		mock.patch.object(lookup, "now_datetime", return_value=NOW),
 	):
 		yield frappe
 
@@ -143,13 +143,15 @@ def test_a_number_of_no_known_carrier_has_no_carrier_and_no_link(site):
 	assert Stand.asked == []
 
 
-def test_a_provider_that_finds_the_carrier_itself_is_asked_for_a_number_of_no_known_carrier(site):
-	Stand.tracks = lambda self, carrier: True
-	Stand.answer = Tracking(tracking_number="ABC123", carrier="fedex", status="delivered")
-	try:
-		answer = api.track("ABC123")
-	finally:
-		del Stand.tracks
+def test_a_provider_that_finds_the_carrier_itself_is_asked_for_a_number_of_no_known_carrier(
+	site, monkeypatch
+):
+	monkeypatch.setattr(Stand, "tracks", lambda self, carrier: True)
+	monkeypatch.setattr(
+		Stand, "answer", Tracking(tracking_number="ABC123", carrier="fedex", status="delivered")
+	)
+
+	answer = api.track("ABC123")
 
 	assert (answer["carrier"], answer["carrier_name"]) == ("fedex", "FedEx")
 	assert answer["link"] == "https://www.fedex.com/fedextrack/?trknbr=ABC123"
@@ -172,7 +174,7 @@ def test_the_carrier_the_caller_names_is_used_over_the_numbers_shape(site, carri
 
 
 def test_a_transporter_is_read_through_the_companys_carrier_texts(site):
-	site.transporters = {"FedEx": "SUP-0007"}
+	site.transporters["FedEx"] = "SUP-0007"
 
 	api.track(UPS_NUMBER, "SUP-0007")
 
@@ -228,9 +230,13 @@ def test_a_text_that_is_not_a_tracking_number_is_refused_before_any_call(site, n
 	assert Stand.asked == []
 
 
-def test_each_call_asks_the_provider_again_so_refresh_right_after_an_open_gets_the_new_status(site):
+def test_each_call_asks_the_provider_again_so_refresh_right_after_an_open_gets_the_new_status(
+	site, monkeypatch
+):
 	api.track(UPS_NUMBER)
-	Stand.answer = Tracking(tracking_number=UPS_NUMBER, carrier="ups", status="delivered")
+	monkeypatch.setattr(
+		Stand, "answer", Tracking(tracking_number=UPS_NUMBER, carrier="ups", status="delivered")
+	)
 
 	again = api.track(UPS_NUMBER)
 
@@ -238,8 +244,10 @@ def test_each_call_asks_the_provider_again_so_refresh_right_after_an_open_gets_t
 	assert again["status"] == "delivered"
 
 
-def test_a_provider_that_cannot_answer_gives_its_reason_and_the_link(site):
-	Stand.answer = TrackingError(FailureCode.NOT_FOUND, "Stand has no parcel with this number yet.")
+def test_a_provider_that_cannot_answer_gives_its_reason_and_the_link(site, monkeypatch):
+	monkeypatch.setattr(
+		Stand, "answer", TrackingError(FailureCode.NOT_FOUND, "Stand has no parcel with this number yet.")
+	)
 
 	answer = api.track(UPS_NUMBER)
 
@@ -247,8 +255,8 @@ def test_a_provider_that_cannot_answer_gives_its_reason_and_the_link(site):
 	assert (answer["status"], answer["link"]) == ("unknown", UPS_LINK)
 
 
-def test_a_providers_own_bug_is_logged_for_the_admins_and_the_caller_gets_a_plain_sentence(site):
-	Stand.answer = KeyError("trackers")
+def test_a_providers_own_bug_is_logged_for_the_admins_and_the_caller_gets_a_plain_sentence(site, monkeypatch):
+	monkeypatch.setattr(Stand, "answer", KeyError("trackers"))
 
 	answer = api.track(UPS_NUMBER)
 

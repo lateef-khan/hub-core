@@ -48,7 +48,7 @@ def easypost():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module.requests, "request") as request,
-		mock.patch.object(module, "get_system_timezone", lambda: "America/Chicago"),
+		mock.patch.object(module, "get_system_timezone", return_value="America/Chicago"),
 		mock.patch.object(module.EasyPost, "key", KEY),
 	):
 		kept = {}

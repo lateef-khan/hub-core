@@ -15,7 +15,13 @@ const STATUS = {
 
 // `formatDate` writes a day (`YYYY-MM-DD`), `formatDateTime` a time (`YYYY-MM-DD HH:MM:SS`), as the user's.
 export function trackingView(answer, __, formatDate, formatDateTime) {
-	const when = (value) => (!value ? "" : value.length <= 10 ? formatDate(value) : formatDateTime(value));
+	const when = (value) => {
+		if (!value) return "";
+
+		if (value.length <= 10) return formatDate(value);
+
+		return formatDateTime(value);
+	};
 	const event = (found) => ({ when: when(found.time), place: found.place || "", description: found.description });
 	const status = STATUS[answer.status] || STATUS.unknown;
 	const carrierName = answer.carrier_name || "";
