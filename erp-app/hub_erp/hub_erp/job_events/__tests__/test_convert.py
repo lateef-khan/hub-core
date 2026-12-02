@@ -128,9 +128,10 @@ def test_the_run_starts_at_the_lines_utc_timestamp_in_either_framework_form(time
 def test_converting_a_line_again_gives_the_same_spans():
 	items = [{"name": "acme_custom.mail.draft_reply", "start": 1, "end": 2, "status": "OK", "attributes": {}}]
 
-	assert list(convert([_line(hub_core_items=items)], RESOURCE)) == list(
-		convert([_line(hub_core_items=items)], RESOURCE)
-	)
+	first = list(convert([_line(hub_core_items=items)], RESOURCE))
+	again = list(convert([_line(hub_core_items=items)], RESOURCE))
+
+	assert first == again
 
 
 def test_request_lines_other_lines_and_a_job_line_written_twice_give_one_request():
