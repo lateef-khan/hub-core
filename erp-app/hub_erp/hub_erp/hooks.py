@@ -4,14 +4,14 @@ app_name = "hub_erp"
 app_title = "Hub ERP"
 app_publisher = "Hub Core"
 app_description = (
-	"The ERP side of the Hub: ERPNext as the front door, the Person id, the Hub's API user, and site setup"
+	"The ERP side of the Hub: the ERP as the front door, the Person id, the Hub's API user, and site setup"
 )
 app_email = ""
 app_license = "mit"
 
-# Purchasing (purchasing/) puts custom fields on ERPNext's Contact, Purchase Order and Buying Settings, and
-# its list script must load after ERPNext's own, so ERPNext installs first. The shop (shop/) overrides Webshop's
-# Payment Request class and search, and Frappe lets the app that comes last in the installed apps win, so
+# Purchasing (purchasing/) puts custom fields on the ERP's Contact, Purchase Order and Buying Settings, and
+# its list script must load after the ERP's own, so the ERP installs first. The shop (shop/) overrides Webshop's
+# Payment Request class and search, and the framework lets the app that comes last in the installed apps win, so
 # Webshop and the Payments app it sits on install first too.
 required_apps = ["erpnext", "payments", "webshop"]
 
@@ -27,7 +27,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_hide_contractor_hours  True: Field Service's Finish form has no "Hours on site" for a contractor, as when the
 #                         company pays a flat rate (service/contractors/portal.py)
-#   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
+#   hub_erp_external_apps  the apps the drawer opens in a frame inside the ERP (external_apps/)
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_partner_send  the functions that send a Partner point's reserved lines to its partner (shipping/partner_send.py);
 #                         none: nothing is sent
@@ -46,17 +46,17 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_address_services  the address services Geolocation Settings offers, for suggestions and geocoding, a name
 #                         and the dotted path of an `AddressService` class (geolocation/registry.py); hub_erp's own are
 #                         named below
-#   hub_erp_ask_first      the questions a person answers before a Hub Core action runs, by the action's name: Frappe
+#   hub_erp_ask_first      the questions a person answers before a Hub Core action runs, by the action's name: the framework
 #                         dialog fields, each with an optional `options_method` (ask_first/, public/js/data/ask_first.js)
 #   hub_erp_state_fields   the State / Province boxes, each with where its country comes from (state_list/fields.py);
 #                         hub_erp's own are named below
 #   hub_erp_sign_in_page   the company's own sign-in page at /login: its `script` and `style` (front_door/sign_in_page.py);
-#                         none: Frappe's own /login
+#                         none: the framework's own /login
 
-# The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
+# The "Login with email link" email carries `/signin?key=...`, not the framework's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
-# key and all, to Frappe's `login_via_key`, so Frappe checks the key and does the redirect after sign-in.
-# The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
+# key and all, to the framework's `login_via_key`, so the framework checks the key and does the redirect after sign-in.
+# The old address works as before. A 302, so no browser keeps it. The framework's `login_via_key` is overridden below,
 # so a person whose role has a home page lands there after the link, as after a password.
 # `contractor_offer_links(doc)` gives a Notification on a contractor's Assignment Offer the signed Accept and Decline links
 # (service/contractors/offer_link.py).
@@ -100,12 +100,12 @@ hub_erp_state_fields = {
 	"Opportunity": {"state": "country"},
 	"Tax Rule": {"billing_state": "billing_country", "shipping_state": "shipping_country"},
 	"Warehouse": {"state": "System Settings"},
-	# Frappe's own settings of the Contact Us page. Its country is plain text, so the list and the check work when it names a Country.
+	# The framework's own settings of the Contact Us page. Its country is plain text, so the list and the check work when it names a Country.
 	"Contact Us Settings": {"state": "country"},
 }
 
-# Every user gets a Person id (front_door/person_id.py). The username rule runs before Frappe's own `validate`;
-# the module-access rule runs after Frappe copies a Role Profile's roles into the user.
+# Every user gets a Person id (front_door/person_id.py). The username rule runs before the framework's own `validate`;
+# the module-access rule runs after the framework copies a Role Profile's roles into the user.
 doc_events = {
 	"User": {
 		"before_validate": [
@@ -229,7 +229,7 @@ doc_events = {
 			"hub_erp.shipping.partner_send.make_backorder",
 		],
 		"before_discard": "hub_erp.shipping.partner_send.check_note_discard",
-		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		# Read before the ERP's own on_cancel drops the serial and batch bundles of the lines.
 		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.service.sales.on_cancel",
@@ -255,7 +255,7 @@ doc_events = {
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
 			"hub_erp.service.billing.on_shipment_submit",
 		],
-		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		# Read before the ERP's own on_cancel drops the serial and batch bundles of the lines.
 		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.tax_service.reporting.report_cancel",
@@ -305,7 +305,7 @@ doc_events = {
 	},
 	# A new Warranty Approver Role gets its rights on the claim's override at once (access/override_rights.py).
 	"Support Settings": {"on_update": "hub_erp.access.override_rights.on_support_settings_update"},
-	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
+	# The ERP's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
 	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
 	"Installation Note": {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
@@ -340,7 +340,7 @@ doc_events = {
 		],
 		"before_submit": "hub_erp.workflow_guards.submit_guard.refuse_skipped_submit",
 		"on_update": [
-			# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing
+			# After the framework's own attach hook, and before the Version is written: the Exploded View puts back the Drawing
 			# (PDF) it hid from that hook.
 			"hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
 			# A record whose DocType has an "Offer in Turn" Assignment Rule starts its offers (service/offer_rules/runner.py).
@@ -349,7 +349,7 @@ doc_events = {
 	},
 }
 # A state or province is kept to the ISO 3166-2 list, as its code, on each DocType of `hub_erp_state_fields` above
-# (state_list/validate.py). The names start with `_`, so Frappe does not read them as hooks.
+# (state_list/validate.py). The names start with `_`, so the framework does not read them as hooks.
 for _doctype in hub_erp_state_fields:
 	doc_events.setdefault(_doctype, {})["validate"] = "hub_erp.state_list.validate.check_states"
 
@@ -359,8 +359,8 @@ auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 
 # Purchasing (purchasing/): the Supplier Quotation form gets an "Apply" button for a supplier's PI, the
 # Purchase Order form gets a "Send to supplier" button, and the list and form show "Sent" for a draft that
-# was sent. Frappe loads a DocType's list script from each app in install order, so this one runs after
-# ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
+# was sent. The framework loads a DocType's list script from each app in install order, so this one runs after
+# the ERP's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
 	"BOM": "public/js/bom.js",
 	"Issue": [
@@ -435,7 +435,7 @@ doctype_list_js = {
 doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 
 # Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults. The service's seeds
-# (`service.apply.seed_service`) need ERPNext's setup wizard to have run, so only `after_migrate` runs them here; on a
+# (`service.apply.seed_service`) need the ERP's setup wizard to have run, so only `after_migrate` runs them here; on a
 # new site, site setup runs them right after the wizard (site_setup/run.py).
 # The records made once from the role choices (the review Workflows, the Service Desk Workspace, the draft-PO Notification)
 # are not made in `after_install`: the company app, whose rows they read, installs after hub_erp. Site setup makes them
@@ -492,7 +492,7 @@ after_migrate = [
 	"hub_erp.branding.brand_fields.apply_brand_fields",
 ]
 
-# The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after ERPNext's own, so it checks the lines last.
+# The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after the ERP's own, so it checks the lines last.
 
 # Intake and order (service/claims.py), and the warranty gate (service/warranty_gate.py).
 # The gate's `validate` hooks refuse a free line that the coverage does not cover, unless the approver role ticked the claim's Coverage Override.
@@ -502,7 +502,7 @@ after_migrate = [
 
 # Each AI agent is a user of its own (ai_agents/). Its draft Warranty Claim or Task waits in "Proposed" for a person (service/review/).
 
-# The visit (service/visits.py) is ERPNext's Task. A claim cannot be Cancelled while a Task of it is open, and a Timesheet row on it is billable unless the claim's labor is covered.
+# The visit (service/visits.py) is the ERP's Task. A claim cannot be Cancelled while a Task of it is open, and a Timesheet row on it is billable unless the claim's labor is covered.
 
 # Contractors (service/contractors/): a Supplier in the contractor group, with its area, skills and labor pricing.
 # An "Offer in Turn" Assignment Rule can offer a visit to one contractor at a time (service/offer_rules/, service/contractors/offers.py). The hourly job below expires an offer past its reply time and moves on.
@@ -513,7 +513,7 @@ after_migrate = [
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The usage and ordering jobs below leave it, and one past its End of Life, alone.
 
-# The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
+# The ship queue (shipping/): each submitted Sales Order has a stage, worked out from the ERP's own records and never set by hand.
 # Each line of a Sales Order goes to a Fulfillment Point on save (shipping/fulfillment_points.py); each point has its own tabs,
 # and the stage is worked out for each point's lines (shipping/orders.py). A point's warehouse fills the draft order's lines
 # (shipping/point_warehouses.py). A Pickup point's pick sheet waits for Hand over, which submits it (shipping/actions.py).
@@ -521,8 +521,8 @@ after_migrate = [
 # The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 # The Short button on a pick sheet line (shipping/short.py) unreserves the line, submits a Material Issue and follows Stock Settings.
-# A Pick List in ERPNext's Scan Mode keeps ERPNext's own check on submit; its finish (shipping/finish.py) submits the list, makes
-# the Delivery Note with ERPNext's own create_delivery, puts the tracking on it and submits it.
+# A Pick List in the ERP's Scan Mode keeps the ERP's own check on submit; its finish (shipping/finish.py) submits the list, makes
+# the Delivery Note with the ERP's own create_delivery, puts the tracking on it and submits it.
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.
 
@@ -575,7 +575,7 @@ hub_erp_service_history = [
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
-# One way in to Field Service for everyone: ERPNext's own portal (`/portal`, its sidebar is the portal menu), with a "Field Service" row
+# One way in to Field Service for everyone: the ERP's own portal (`/portal`, its sidebar is the portal menu), with a "Field Service" row
 # in that menu. The app drawer's tile opens the portal for those the menu shows that row to (service/field_service.py).
 # The desk's own app list reads only an app's first entry here, so this stays the only one.
 add_to_apps_screen = [
@@ -588,16 +588,16 @@ add_to_apps_screen = [
 	}
 ]
 
-# A contractor user (service/contractors/contractor_user.py) is a website user with the role Supplier, so ERPNext's portal menu
+# A contractor user (service/contractors/contractor_user.py) is a website user with the role Supplier, so the ERP's portal menu
 # gets a "Field Service" row for that role. Portal Settings adds the row on migrate (its `sync_menu`); it drops a row whose
-# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay. A technician's row
+# DocType does not exist, so the row names Task, the DocType the page serves. The ERP's own Supplier rows stay. A technician's row
 # is not a hook row: the company names the technician role (the `field_service` row of access/choices.py), so
 # `service/field_service.add_field_service_row` (below) adds it to the menu, once, for a person with that role.
 standard_portal_menu_items = [
 	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
 ]
 
-# The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
+# The app drawer (the apps screen and the app switcher) shows the ERP as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/erp-app/app-drawer.md and docs/erp-app/s3.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
 # The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py). The fourth is the list of State /
@@ -617,7 +617,7 @@ update_website_context = [
 ]
 override_whitelisted_methods = {
 	# One door for every Link box search (search/router.py, docs/erp-app/search.md): an Item box with no query of its own runs the
-	# system's Item search, a DocType with a search rule runs the rule, everything else runs Frappe's own search unchanged.
+	# system's Item search, a DocType with a search rule runs the rule, everything else runs the framework's own search unchanged.
 	"frappe.desk.search.search_link": "hub_erp.search.router.search_link",
 	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
@@ -627,7 +627,7 @@ override_whitelisted_methods = {
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
 	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",
 	"frappe.www.login.login_via_key": "hub_erp.front_door.sign_in_link.login_via_key",
-	# Frappe's own "New Address" search asks Hub ERP's address services, in their order (geolocation/autocomplete/).
+	# The framework's own "New Address" search asks Hub ERP's address services, in their order (geolocation/autocomplete/).
 	"frappe.integrations.doctype.geolocation_settings.geolocation_settings.autocomplete": "hub_erp.geolocation.autocomplete.frappe_search.autocomplete",
 }
 
@@ -639,7 +639,7 @@ override_doctype_class = {
 	"Payment Request": "hub_erp.shop.payment.PaymentRequest",
 	# TODO(paypal-nvp): works around frappe/payments issue #256 / PR #259. Remove this line, shop/paypal_nvp.py and its test when the payments app ships that fix.
 	"PayPal Settings": "hub_erp.shop.paypal_nvp.HubPayPalSettings",
-	# Issue Type is a tree like Warehouse: ERPNext's controller plus Frappe's nested set (service/issue_type_tree.py).
+	# Issue Type is a tree like Warehouse: the ERP's controller plus the framework's nested set (service/issue_type_tree.py).
 	"Issue Type": "hub_erp.service.issue_type_tree.IssueTypeTree",
 }
 web_include_js = [
@@ -655,7 +655,7 @@ web_include_js = [
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/cart_address_state.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
-	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
+	# The scrolling product list is a Vue bundle: the framework names it by its built (hashed) file. The finished good filter script mounts it.
 	"shop_grid.bundle.js",
 	# The one search box (docs/erp-app/search.md), for the finished good filter's box.
 	"/assets/hub_erp/js/search/search_box.js",
@@ -670,27 +670,27 @@ website_route_rules = [
 	# Field Service (www/field_service.py): `/field-service` is the job list, `/field-service/<job>` one job.
 	{"from_route": "/field-service/<path:job>", "to_route": "field-service"},
 ]
-# ERPNext's Supplier rows "Purchase Orders" (`/purchase-orders`) and "Purchase Invoices" (`/purchase-invoices`) stay in the portal menu as
+# The ERP's Supplier rows "Purchase Orders" (`/purchase-orders`) and "Purchase Invoices" (`/purchase-invoices`) stay in the portal menu as
 # they are. For a contractor user the pages they open, and the page of one record under each, are Hub Core's Vue pages
-# (service/contractors/money_page.py). A route rule here would lose: ERPNext's rules for those addresses come first. A page renderer is
-# asked before Frappe's own, and answers only for a contractor user.
+# (service/contractors/money_page.py). A route rule here would lose: the ERP's rules for those addresses come first. A page renderer is
+# asked before the framework's own, and answers only for a contractor user.
 # The second renderer draws a company's own sign-in page at `/login`, when its app names one in `hub_erp_sign_in_page`
 # (front_door/sign_in_page.py, docs/erp-app/sign-in-page.md).
 page_renderer = [
 	"hub_erp.service.contractors.money_page.ContractorMoneyPage",
 	"hub_erp.front_door.sign_in_page.CompanySignInPage",
 ]
-# The last stylesheet is the theme's frappe-ui layer, empty with no Brand Color (branding/theme.py, docs/erp-app/brand.md).
+# The last stylesheet is the theme's framework UI kit layer, empty with no Brand Color (branding/theme.py, docs/erp-app/brand.md).
 web_include_css = [
 	"/assets/hub_erp/css/shop_finished_good_filter.css",
 	"/assets/hub_erp/css/shop_grid.css",
 	"/hub_web_theme.css",
 ]
-# Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
+# The framework fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
 # translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).
 
-# The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
-# drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
+# The apps the ERP opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
+# drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after the framework reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
 # The second one gives the Customer list the origin of Chatwoot's Desk, for its Dashboard App tab (service/chatwoot_tab.py).
 extend_bootinfo = [
@@ -719,21 +719,21 @@ override_doctype_dashboards = {
 	"Task": ["hub_erp.service.contractors.offers.task_dashboard"],
 }
 
-# Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
+# Typed attachments (typed_attachments/): two Custom Fields on the framework's File, `document_type` (a Link to the list
 # `File Document Type`) and `file_language`, made by the `after_install` and `after_migrate` hooks above. The form
 # sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
 
-# Frappe's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
+# The framework's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
 # drawing PDFs do. The first mixin checks the bytes from the header on (exploded_view/pdf_file.py). The second keeps
 # an S3 object another File still uses when a File is deleted, in every process (s3/shared_objects.py). The third
-# deletes the copy Frappe wrote on the disk of a File the S3 app moved to S3 (s3/local_copies.py).
+# deletes the copy the framework wrote on the disk of a File the S3 app moved to S3 (s3/local_copies.py).
 extend_doctype_class = {
 	"File": [
 		"hub_erp.exploded_view.pdf_file.PdfWithTextInFront",
 		"hub_erp.s3.shared_objects.KeepsSharedObject",
 		"hub_erp.s3.local_copies.DropsLocalCopy",
 	],
-	# The rule type "Offer in Turn": Frappe skips such a rule on a save, and Hub Core runs it (service/offer_rules/offer_rule.py).
+	# The rule type "Offer in Turn": the framework skips such a rule on a save, and Hub Core runs it (service/offer_rules/offer_rule.py).
 	"Assignment Rule": ["hub_erp.service.offer_rules.offer_rule.OfferInTurn"],
 	# A Workflow with "Submit only through the Workflow" ticked needs every role on a submit transition to have Submit (workflow_guards/).
 	"Workflow": ["hub_erp.workflow_guards.guarded_workflow.GuardedWorkflow"],
@@ -741,16 +741,16 @@ extend_doctype_class = {
 	"Shipping Rule": ["hub_erp.shipping_percent.percent_shipping_rule.PercentShippingRule"],
 }
 
-# One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).
+# One module, "Hub ERP", holds every DocType, page and report. The framework's `code_only_modules` puts its screens inside the ERP's own sidebars (navigation/).
 code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 
 # The pack flow opens a pick sheet by its scanned number: a scanner anywhere in the Desk (public/js/scan_to_open.js) or
 # the camera button in a phone's page header (public/js/scan_camera_button.js, in `app_include_js` below).
-# Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
-# signs the user out (see docs/erp-app/external-apps.md). The other hides Frappe's own links (About, Frappe
+# Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before the ERP
+# signs the user out (see docs/erp-app/external-apps.md). The other hides the framework's own links (About, the framework
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/erp-app/frappe-links.md. The BOM box
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/erp-app/item-explorer.md).
-# The second stylesheet is the Desk theme, empty with no Brand Color, so Frappe's own look stays (branding/theme.py,
+# The second stylesheet is the Desk theme, empty with no Brand Color, so the framework's own look stays (branding/theme.py,
 # docs/erp-app/brand.md). It is a page made for each request, not a file: it carries the site's color.
 app_include_css = ["/assets/hub_erp/css/hub_page.css", "/hub_desk_theme.css"]
 app_include_js = [
@@ -761,13 +761,13 @@ app_include_js = [
 	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
-	# HACK(payreq-pencil): ERPNext's payment schedule picker sets in_place_edit false, so Frappe shows a pencil that
-	# opens a broken row editor. Remove this line and the file when ERPNext fixes make_payment_request_with_schedule.
+	# HACK(payreq-pencil): the ERP's payment schedule picker sets in_place_edit false, so the framework shows a pencil that
+	# opens a broken row editor. Remove this line and the file when the ERP fixes make_payment_request_with_schedule.
 	"/assets/hub_erp/js/payment_schedule_dialog.js",
 	"/assets/hub_erp/js/typed_attachments.js",
 	"/assets/hub_erp/js/scan_to_open.js",
 	"/assets/hub_erp/js/scan_camera_button.js",
-	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
+	# The framework's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
 	# The State / Province drop-down (state_list/, docs/erp-app/state-province.md): the one helper, then the forms and Quick Entry dialogs
 	# of every DocType of `hub_erp_state_fields`, which reach the browser in the boot.
@@ -777,7 +777,7 @@ app_include_js = [
 	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",
-	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
+	# The framework's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
 	"address_map_view.bundle.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
@@ -787,7 +787,7 @@ app_include_js = [
 ]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
-# Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
+# The framework serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
 # The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py
 # and ai_agents/own_rights.py (no shared record counts for an AI agent user).
 before_request = [
@@ -807,7 +807,7 @@ before_job = [
 	"hub_erp.ai_agents.own_rights.install",
 ]
 
-# An AI agent user may do only what its own roles allow: Frappe's automatic roles `All` and `Desk User` give it nothing
+# An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.
 has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
 permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
@@ -818,7 +818,7 @@ permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_que
 # under the same key in its own hooks.py.
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 
-# Retry on Frappe's Integration Request (integration_request/): each service that is tried again names the function that
+# Retry on the framework's Integration Request (integration_request/): each service that is tried again names the function that
 # retries one of its requests. Hub Core's partner send and cancel (shipping/partner_send.py) send or cancel the note again
 # under the same reference. Another app adds its service under the same key in its own hooks.py.
 hub_erp_integration_retry = {

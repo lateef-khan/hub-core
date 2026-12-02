@@ -1,6 +1,6 @@
 # License: MIT
 """The Assignment Rule that sends each Needs a Person visit to a dispatcher. The rule is made on a fake site, and the
-dispatcher's ToDo is kept in a small stand-in for the site's ToDos. Frappe's own `do_assignment` is a stand-in too."""
+dispatcher's ToDo is kept in a small stand-in for the site's ToDos. The framework's own `do_assignment` is a stand-in too."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -58,7 +58,7 @@ def test_the_rule_may_run_on_every_day_of_the_week(site):
 	module.apply_dispatcher_rule()
 
 	(rule,) = site.rules
-	# Frappe refuses a rule with no days.
+	# The framework refuses a rule with no days.
 	assert [row["day"] for row in rule["assignment_days"]] == [
 		"Monday",
 		"Tuesday",
@@ -70,16 +70,16 @@ def test_the_rule_may_run_on_every_day_of_the_week(site):
 	]
 
 
-# What Frappe runs
-# Frappe never runs this rule on a save: it is kept turned off (`refuse_enabling` stops anyone turning it on), because a rule
-# that is on closes or reopens every ToDo of a Task, not only its own. Only the text of the dispatcher's ToDo is Frappe's.
+# What framework runs
+# the framework never runs this rule on a save: it is kept turned off (`refuse_enabling` stops anyone turning it on), because a rule
+# that is on closes or reopens every ToDo of a Task, not only its own. Only the text of the dispatcher's ToDo is the framework's.
 
 
 def test_the_todo_names_the_visit_and_why_it_needs_a_person(site):
 	module.apply_dispatcher_rule()
 
 	(rule,) = site.rules
-	# Frappe renders the description with the visit's fields as the names.
+	# The framework renders the description with the visit's fields as the names.
 	text = jinja2.Environment().from_string(rule["description"])
 	assert text.render(subject="Fix belt", assignment_note="No contractor is free.") == (
 		"Needs a Person: Fix belt. No contractor is free."
@@ -88,7 +88,7 @@ def test_the_todo_names_the_visit_and_why_it_needs_a_person(site):
 
 
 # What the app does
-# Frappe's own save-time run is off, so the app hands a visit to the rule itself, when the visit needs a person, and closes
+# the framework's own save-time run is off, so the app hands a visit to the rule itself, when the visit needs a person, and closes
 # the rule's ToDo when the visit does not any more.
 
 DISPATCHER = "dispatch@example.com"
@@ -110,7 +110,7 @@ class FakeTodo:
 @pytest.fixture
 def desk():
 	"""A site where visit TASK-1 and project Task TASK-2 exist, and the dispatcher rule is made with one dispatcher.
-	`desk.todos` is each ToDo's fields by name; `desk.assign` is Frappe's `do_assignment` for the rule, which adds the
+	`desk.todos` is each ToDo's fields by name; `desk.assign` is the framework's `do_assignment` for the rule, which adds the
 	dispatcher's ToDo; `desk.rule.users` is the rule's dispatchers; `desk.visit.assignment_status` is the visit's."""
 	todos = {}
 	visit = SimpleNamespace(name="TASK-1", assignment_status=None)
@@ -301,7 +301,7 @@ class Refused(Exception):
 
 @pytest.fixture
 def save_rule():
-	"""Runs the Assignment Rule `validate` hook on a rule named `name`, turned off or on. Returns what Frappe shows when it throws."""
+	"""Runs the Assignment Rule `validate` hook on a rule named `name`, turned off or on. Returns what framework shows when it throws."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -319,7 +319,7 @@ def test_the_dispatcher_rule_cannot_be_turned_on_and_the_message_says_why(save_r
 		save_rule("Visits that need a person", 0)
 
 	assert str(refused.value) == (
-		"Hub Core runs the rule Visits that need a person itself, so keep it turned off. Frappe would run it on every save of "
+		"Hub Core runs the rule Visits that need a person itself, so keep it turned off. The ERP would run it on every save of "
 		"every Task, close the ToDos of a technician and open again the ToDos a person closed. Add dispatchers to the rule: the "
 		"visit goes to one of them as soon as the rule has a user."
 	)

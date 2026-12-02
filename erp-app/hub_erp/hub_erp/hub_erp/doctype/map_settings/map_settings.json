@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "description": "Each DocType here gets Frappe's Map view in its list, with a pin at the Address of each record.",
+   "description": "Each DocType here gets the ERP's Map view in its list, with a pin at the Address of each record.",
    "fieldname": "map_doctypes",
    "fieldtype": "Table",
    "label": "DocTypes on the map",

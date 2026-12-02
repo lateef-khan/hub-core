@@ -1,5 +1,5 @@
 //! The two doors a signed-out member of staff goes through. `GET /desk/open` sends them to
-//! ERPNext to sign in. `GET /desk/callback` is where ERPNext sends them back: the program links
+//! the ERP to sign in. `GET /desk/callback` is where the ERP sends them back: the program links
 //! them to a Chatwoot user and sends them on to Chatwoot with a one-time sign-in link.
 
 mod handlers;
@@ -58,7 +58,7 @@ impl SignIn {
             .public_url
             .join("/desk/callback")
             .expect("a public URL can take a path");
-        // ERPNext reads a Basic header as an API key, so the secret goes in the body.
+        // The ERP reads a Basic header as an API key, so the secret goes in the body.
         let oauth = BasicClient::new(ClientId::new(settings.client_id.clone()))
             .set_client_secret(ClientSecret::new(
                 settings.client_secret.expose_secret().to_owned(),
@@ -102,7 +102,7 @@ impl SignIn {
 fn erp_url(base: &Url, segments: [&str; 3]) -> Url {
     let mut url = base.clone();
     url.path_segments_mut()
-        .expect("an ERPNext URL can hold a path")
+        .expect("an ERP URL can hold a path")
         .pop_if_empty()
         .extend(segments);
     url

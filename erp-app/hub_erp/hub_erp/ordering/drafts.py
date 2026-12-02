@@ -1,15 +1,15 @@
 # License: MIT
-"""Turns the due lines of a Supplier Group into draft Purchase Orders, with ERPNext's own code.
+"""Turns the due lines of a Supplier Group into draft Purchase Orders, with the ERP's own code.
 
-1. ERPNext's `create_material_request` (the function its own automatic reorder uses) makes one submitted
+1. The ERP's `create_material_request` (the function its own automatic reorder uses) makes one submitted
    Material Request of type Purchase for the company. It rounds the quantity up in the purchase UOM when that
    UOM cannot be split, and sets each line's Required By to today + the item's `lead_time_days`. The request
    shows in the Bins' `indented_qty` until a Purchase Order is submitted, so the next run counts it as on the way.
 2. Each supplier's lines go to a draft Purchase Order. A supplier with an open draft that was not yet sent
-   (no `sent_to_supplier_on`) gets the lines added to its newest one, with ERPNext's `make_purchase_order`
+   (no `sent_to_supplier_on`) gets the lines added to its newest one, with the ERP's `make_purchase_order`
    (the mapping behind the Material Request's "Purchase Order" button). A sent draft is never changed. Every
-   other supplier gets a new draft from ERPNext's `make_purchase_orders_by_supplier`, one per supplier.
-3. A part the open draft already holds is not added as a second row: ERPNext refuses the same item twice in
+   other supplier gets a new draft from the ERP's `make_purchase_orders_by_supplier`, one per supplier.
+3. A part the open draft already holds is not added as a second row: the ERP refuses the same item twice in
    one Purchase Order ("Same item cannot be entered multiple times."). Its quantity is added to the row it has,
    in that row's UOM, and the row keeps its warehouse and Required By. Such a part is left out of the new
    Material Request. If the row came from a Material Request line, that line is raised by the same stock
@@ -136,12 +136,12 @@ def _material_request(company: str, lines: list[OrderLine]):
 	]
 	made = create_material_request({"Purchase": {company: items}})
 	if not made:
-		# ERPNext logs the reason in the Error Log and returns nothing. The caller rolls that log back.
+		# The ERP logs the reason in the Error Log and returns nothing. The caller rolls that log back.
 		reason = frappe.db.get_value(
 			"Error Log", {"reference_doctype": "Material Request"}, "error", order_by="creation desc"
 		)
 		last_line = (reason or "").strip().splitlines()[-1:]
-		frappe.throw(_("ERPNext could not make the Material Request: {0}").format("".join(last_line)))
+		frappe.throw(_("The ERP could not make the Material Request: {0}").format("".join(last_line)))
 	return made[0]
 
 
@@ -230,8 +230,8 @@ def _add_to_row(draft, line: OrderLine, inside: set[str]) -> None:
 def _raise_request_line(line_name: str, stock_extra: float, order: str) -> None:
 	"""Raises a submitted Material Request line by `stock_extra` in the stock UOM, so the Purchase Order row made from it can grow.
 
-	ERPNext has no "Update Items" for a Material Request, so this saves the submitted request with the flag
-	ERPNext sets to save a submitted document, then works out again what a save does not: the Bin's
+	The ERP has no "Update Items" for a Material Request, so this saves the submitted request with the flag
+	the ERP sets to save a submitted document, then works out again what a save does not: the Bin's
 	`indented_qty`, and the request's `per_ordered` and status. A comment on the request says what was done.
 	"""
 	parent = frappe.db.get_value("Material Request Item", line_name, "parent")

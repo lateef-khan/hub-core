@@ -14,7 +14,7 @@ use super::utils::{cookie, pages};
 use crate::link::Person;
 use crate::open_guard::OpenGuard;
 
-/// ERPNext's one scope that gives the profile the program reads. `openid` would make it sign an
+/// The ERP's one scope that gives the profile the program reads. `openid` would make it sign an
 /// ID token that has no key to check it with.
 const SCOPE: &str = "all";
 
@@ -24,7 +24,7 @@ pub(super) struct CallbackQuery {
     state: Option<String>,
 }
 
-/// Sends the browser to ERPNext's sign-in, with a fresh `state` kept in a cookie.
+/// Sends the browser to the ERP's sign-in, with a fresh `state` kept in a cookie.
 pub(super) async fn open(State(sign_in): State<Arc<SignIn>>) -> Response {
     let (url, state) = sign_in
         .oauth
@@ -45,7 +45,7 @@ pub(super) async fn open(State(sign_in): State<Arc<SignIn>>) -> Response {
         .into_response()
 }
 
-/// ERPNext sends the browser back with a `code`: trade it for the person's profile, link them
+/// The ERP sends the browser back with a `code`: trade it for the person's profile, link them
 /// to a Chatwoot user, and send them to Chatwoot signed in.
 pub(super) async fn callback(
     State(sign_in): State<Arc<SignIn>>,
@@ -75,11 +75,11 @@ pub(super) async fn callback(
         Ok(Ok(person)) => person,
         Ok(Err(refusal)) => return refuse(&sign_in, StatusCode::FORBIDDEN, refusal),
         Err(error) => {
-            tracing::warn!(%error, "could not read the person from ERPNext");
+            tracing::warn!(%error, "could not read the person from the ERP");
             return refuse(
                 &sign_in,
                 StatusCode::BAD_GATEWAY,
-                "ERPNext did not answer. Try again in a minute.",
+                "The ERP did not answer. Try again in a minute.",
             );
         }
     };
@@ -150,7 +150,7 @@ impl SignIn {
             return Ok(Err("Your account may not use the Desk."));
         }
         let Some(email) = info.email.filter(|email| !email.is_empty()) else {
-            return Ok(Err("ERPNext gave no email for your account."));
+            return Ok(Err("The ERP gave no email for your account."));
         };
         Ok(Ok(Person {
             name: info
@@ -164,9 +164,9 @@ impl SignIn {
 
 #[derive(Debug, thiserror::Error)]
 enum SignInError {
-    #[error("ERPNext refused the code: {0}")]
+    #[error("the ERP refused the code: {0}")]
     Token(String),
-    #[error("ERPNext gave no profile: {0}")]
+    #[error("the ERP gave no profile: {0}")]
     Userinfo(reqwest::Error),
 }
 

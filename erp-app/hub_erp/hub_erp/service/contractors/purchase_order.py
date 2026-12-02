@@ -1,5 +1,5 @@
 # License: MIT
-"""The Purchase Order of an accepted visit (ERPNext's own buying flow: the order when the contractor accepts, the invoice
+"""The Purchase Order of an accepted visit (the ERP's own buying flow: the order when the contractor accepts, the invoice
 from the order).
 
 When a contractor accepts a visit, `offers.answer` makes a native Purchase Order for it and submits it at once, as
@@ -7,17 +7,17 @@ Administrator. It is a record of what was agreed, not a payment: the contractor 
 Accounts makes from the order. The lines follow the contractor's labor pricing (`pricing.order_lines`): the Visit Fee Item
 once, and the Labor Hour Item for the hours estimated for this visit (the offer's `estimate_hours`), each at the price on
 the contractor's Price List (`explorer.read_prices`: a price made for this contractor wins over one for every supplier).
-The order takes the visit's company and project, and ERPNext's default cost center. It is not emailed.
+The order takes the visit's company and project, and the ERP's default cost center. It is not emailed.
 
-The order is made before anything else of the Accept is written, in the same request, so an order ERPNext refuses leaves the
+The order is made before anything else of the Accept is written, in the same request, so an order the ERP refuses leaves the
 offer Offered and the visit as it was. No order can be made when the pricing is not set or a price it needs is missing
 (`order_values` gives None): the Accept is then refused (`CannotAcceptOnline`).
 
 When the office approves the contractor's result (`review.py`), the hours worked replace the estimated hours on the order's Labor
-Hour line, with ERPNext's own Update Items (`update_child_qty_rate`), for the hourly pay types (`change_labor_hours`).
+Hour line, with the ERP's own Update Items (`update_child_qty_rate`), for the hourly pay types (`change_labor_hours`).
 
 When the visit is cancelled, or goes to another contractor, the order of the contractor that lost it is cancelled if
-nothing is billed on it. Otherwise, or when ERPNext refuses the cancel, it stays, and the visit's timeline says so
+nothing is billed on it. Otherwise, or when the ERP refuses the cancel, it stays, and the visit's timeline says so
 (`release`); the visit's save never fails because of the order.
 """
 
@@ -46,7 +46,7 @@ NOTHING = "nothing"
 class CannotAcceptOnline(Exception):
 	"""The visit cannot be accepted in Field Service, a link or a button: the contractor has no price to order."""
 
-	# Frappe's status for a refused call (ValidationError's). Without it Frappe would log the refusal as a server error.
+	# The framework's status for a refused call (ValidationError's). Without it the framework would log the refusal as a server error.
 	http_status_code = 417
 
 
@@ -91,7 +91,7 @@ def order_values(contractor: str, visit, hours: float) -> dict | None:
 
 
 def schedule_date(visit):
-	"""The day the visit is wanted by: its planned end, else its planned start, and never before today (ERPNext refuses an
+	"""The day the visit is wanted by: its planned end, else its planned start, and never before today (the ERP refuses an
 	order wanted before it is made)."""
 	planned = visit.get("exp_end_date") or visit.get("exp_start_date")
 	now = getdate(today())
@@ -195,7 +195,7 @@ def release(task: str, holder: str | None, why: str) -> None:
 			if refusal is None:
 				text = _("Purchase Order {0} was cancelled. {1} Nothing was billed on it.").format(order, why)
 			else:
-				text = _("Purchase Order {0} was kept because ERPNext could not cancel it: {1} {2}").format(
+				text = _("Purchase Order {0} was kept because the ERP could not cancel it: {1} {2}").format(
 					order, refusal, why
 				)
 		elif action == KEEP:
@@ -207,7 +207,7 @@ def release(task: str, holder: str | None, why: str) -> None:
 
 
 def cancel(order: str) -> str | None:
-	"""Cancels the order as Administrator. Returns None, or why ERPNext refused (the order is Closed or On Hold, a payment
+	"""Cancels the order as Administrator. Returns None, or why the ERP refused (the order is Closed or On Hold, a payment
 	is linked to it, ...). A refusal must not stop the visit's save: what the cancel wrote is rolled back, and its error
 	message is dropped, so the person sees no error dialog."""
 	frappe.db.savepoint(SAVEPOINT)

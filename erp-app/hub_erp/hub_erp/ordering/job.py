@@ -6,13 +6,13 @@ It runs once a day (`hooks.py`) for every Supplier Group whose `next_order_date`
 
 For one group (`make_group_drafts`): the parts are the enabled stock Items whose default supplier is an enabled
 supplier of the group (`parts.py`). `rule.py` says which are due and how much to order. `drafts.py` makes the
-Material Request and the draft Purchase Orders with ERPNext's own code. Then the group's `last_order_date` is
+Material Request and the draft Purchase Orders with the ERP's own code. Then the group's `last_order_date` is
 set to today and its `next_order_date` is worked out again (`purchasing/order_cycle.py`). The save fires the
 "Draft Purchase Orders Ready" Notification (`purchasing/reminder_notification.py`). A company app can leave
 parts out of the drafts (`exclusions.py`). A run that ordered nothing
 sets the two dates without saving the group, so no reminder says drafts are ready when none were made.
 
-ERPNext's own automatic reorder (Stock Settings `auto_indent`) orders the same parts from the same Item
+The ERP's own automatic reorder (Stock Settings `auto_indent`) orders the same parts from the same Item
 Reorder rows. With it on, each part would be ordered twice, so this job refuses to run while it is on.
 """
 
@@ -39,7 +39,7 @@ JOB_ID = "hub_erp_make_drafts"
 def make_due_drafts() -> int:
 	"""The daily job. Returns how many draft Purchase Orders it made or added lines to."""
 	today = getdate(nowdate())
-	# Frappe reads an empty date as 0001-01-01 in a "<=" filter, so a group with no order cycle needs the "is set".
+	# The framework reads an empty date as 0001-01-01 in a "<=" filter, so a group with no order cycle needs the "is set".
 	groups = frappe.get_all(
 		SUPPLIER_GROUP,
 		filters=[["next_order_date", "is", "set"], ["next_order_date", "<=", today]],
@@ -67,7 +67,7 @@ def refusal() -> str | None:
 	"""Why the job must not run now, or None."""
 	if frappe.db.get_single_value("Stock Settings", "auto_indent"):
 		return _(
-			"Stock Settings > Auto Material Request is on. ERPNext's own reorder would order the same parts "
+			"Stock Settings > Auto Material Request is on. The ERP's own reorder would order the same parts "
 			"again, so no draft Purchase Orders were made. Turn it off, then run this again."
 		)
 	if read_usage_settings().stock_warehouse is None:

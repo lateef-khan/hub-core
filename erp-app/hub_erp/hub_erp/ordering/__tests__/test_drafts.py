@@ -119,7 +119,7 @@ def test_no_material_request_from_erpnext_is_an_error_that_carries_erpnexts_reas
 	site.by_supplier.assert_not_called()
 	(message,) = site.frappe.throw.call_args.args
 	assert message == (
-		"ERPNext could not make the Material Request: "
+		"The ERP could not make the Material Request: "
 		"frappe.exceptions.ValidationError: Row 1: Item P1 is disabled"
 	)
 

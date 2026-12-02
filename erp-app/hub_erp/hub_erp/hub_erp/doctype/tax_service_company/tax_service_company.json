@@ -27,7 +27,7 @@
   },
   {
    "default": "0",
-   "description": "On: a Quotation, Sales Order or Sales Invoice of this company with a row on its Tax Account gets its tax from the provider. Off: it keeps ERPNext's own taxes.",
+   "description": "On: a Quotation, Sales Order or Sales Invoice of this company with a row on its Tax Account gets its tax from the provider. Off: it keeps the ERP's own taxes.",
    "fieldname": "enabled",
    "fieldtype": "Check",
    "in_list_view": 1,

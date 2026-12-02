@@ -1,11 +1,11 @@
 # License: MIT
 """The finish of a Pick List in the pack flow (`public/js/pack_finish.js` calls it).
 
-A Delivery Note pick sheet finishes by submitting the note. ERPNext's own Pick List finishes in three steps, so the
+A Delivery Note pick sheet finishes by submitting the note. The ERP's own Pick List finishes in three steps, so the
 packer's one scan or click (the last part, the tracking, or the "No tracking" code) does all of them:
 
-1. Submit the Pick List. ERPNext's own Scan Mode check stays the gate: it refuses a list with a part not picked.
-2. Make the Delivery Note with ERPNext's own `create_delivery`, the same as Create > Delivery Note. It makes one
+1. Submit the Pick List. The ERP's own Scan Mode check stays the gate: it refuses a list with a part not picked.
+2. Make the Delivery Note with the ERP's own `create_delivery`, the same as Create > Delivery Note. It makes one
    draft note for each customer and address set of the list.
 3. Put the tracking on each new note (Transport Receipt No, and the Transporter the packer chose on the list), and
    submit it. With "No tracking" the note gets no number. A note for a Pickup point is not submitted: the buyer has not
@@ -50,7 +50,7 @@ def finish_pick_list(name: str, no_tracking: int = 0) -> dict:
 	if not (tracking or cint(no_tracking)):
 		frappe.throw(_("Scan the tracking number, or the No tracking code, first."))
 
-	# ERPNext's own checks are the gate for each step, so a refusal says what ERPNext says.
+	# The ERP's own checks are the gate for each step, so a refusal says what ERP says.
 	step(_("submit the Pick List"), pick_list.submit)
 
 	notes = step(_("make the Delivery Note"), lambda: make_delivery_notes(name))
@@ -95,7 +95,7 @@ def wait_for_hand_over(note, types: set[str]) -> None:
 
 
 def make_delivery_notes(name: str) -> list[str]:
-	"""ERPNext's own `create_delivery` for the list. It answers the note only when it made one, so the notes are the
+	"""The ERP's own `create_delivery` for the list. It answers the note only when it made one, so the notes are the
 	new drafts that name the list on a line."""
 	from erpnext.stock.doctype.pick_list.pick_list import create_delivery
 
@@ -103,7 +103,7 @@ def make_delivery_notes(name: str) -> list[str]:
 	create_delivery(name, target="Delivery Note")
 	made = sorted(set(delivery_notes_of(name)) - set(before))
 	if not made:
-		raise frappe.ValidationError(_("ERPNext made no Delivery Note from this Pick List."))
+		raise frappe.ValidationError(_("The ERP made no Delivery Note from this Pick List."))
 
 	return made
 
@@ -118,7 +118,7 @@ def delivery_notes_of(pick_list: str) -> list[str]:
 
 
 def step(what: str, run):
-	"""Runs one step. When ERPNext refuses it, the whole request is undone and the packer is told which step failed."""
+	"""Runs one step. When the ERP refuses it, the whole request is undone and the packer is told which step failed."""
 	try:
 		return run()
 	except frappe.ValidationError as refusal:

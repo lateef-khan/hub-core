@@ -1,9 +1,9 @@
 # License: MIT
-"""The "AI agents" step of site setup: each AI agent's own ERPNext user, role and key (docs/erp-app/ai-agent-users.md).
+"""The "AI agents" step of site setup: each AI agent's own ERP user, role and key (docs/erp-app/ai-agent-users.md).
 
-The setup script passes the agents of the company's `agents.yaml` that sign in to ERPNext (`AI_AGENTS`, one
+The setup script passes the agents of the company's `agents.yaml` that sign in to the ERP (`AI_AGENTS`, one
 `<agent> <variable>` line each) and, under each variable, the `token <key>:<secret>` line secrets/<env>.env holds
-for that agent. ERPNext owns the rest: what the role may read and whether the user is on are set by an admin, live,
+for that agent. The ERP owns the rest: what the role may read and whether the user is on are set by an admin, live,
 and this step never resets them.
 """
 
@@ -30,7 +30,7 @@ def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
 	rotate = environ.get(ROTATE_KEY, "").strip()
 	if rotate and rotate not in (agents or {}):
 		raise SetupError(
-			f"{ROTATE_KEY} names {rotate}, which is not an agent in agents.yaml that signs in to ERPNext."
+			f"{ROTATE_KEY} names {rotate}, which is not an agent in agents.yaml that signs in to the ERP."
 		)
 
 	if rotate:
@@ -40,7 +40,7 @@ def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
 
 
 def ensure_agent_users(known: Mapping[str, ApiPair | None]) -> dict[str, ApiPair]:
-	"""Makes each agent's role (with desk access, which ERPNext's MCP endpoint needs) and user (with that one role,
+	"""Makes each agent's role (with desk access, which ERP's MCP endpoint needs) and user (with that one role,
 	on, no welcome mail) when the site lacks them. A role or user that is there is left as it is. Returns a new
 	pair for each agent whose known pair is not its user's; any old pair stops working."""
 	make_missing_roles(role_of(agent) for agent in known)

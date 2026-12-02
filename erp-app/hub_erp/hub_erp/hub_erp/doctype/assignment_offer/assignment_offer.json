@@ -129,7 +129,7 @@
    "label": "Purchase Order",
    "read_only": 1,
    "no_copy": 1,
-   "description": "The order ERPNext made when the contractor accepted. It is a record of what was agreed; the contractor is paid on the Purchase Invoice.",
+   "description": "The order the ERP made when the contractor accepted. It is a record of what was agreed; the contractor is paid on the Purchase Invoice.",
    "depends_on": "eval:doc.party_type==\"Supplier\""
   },
   {

@@ -1,11 +1,11 @@
 # License: MIT
 """The company's main color: a Color field on Website Settings, next to the site's name and logo.
 
-Why there. Frappe has no setting that colors the Desk: Navbar Settings' only color is the announcement bar's, and
+Why there. The framework has no setting that colors the Desk: Navbar Settings' only color is the announcement bar's, and
 Website Theme's `primary_color` reaches only website pages, through a whole compiled Bootstrap theme that would also
-restyle the shop. Website Settings already holds the brand Frappe shows (`app_name`, `app_logo`, set by
-`apply_brand.py`), and Frappe's own Color field gives the picker. The field is made on every install and migrate
-(`hooks.py`); Frappe's `create_custom_fields` brings it back to this declaration, so a second run changes nothing.
+restyle the shop. Website Settings already holds the brand the framework shows (`app_name`, `app_logo`, set by
+`apply_brand.py`), and the framework's own Color field gives the picker. The field is made on every install and migrate
+(`hooks.py`); the framework's `create_custom_fields` brings it back to this declaration, so a second run changes nothing.
 
 Saving Website Settings checks the color (its `validate` hook): white text must read on it, and a color close to a
 status color is saved with a warning.
@@ -32,7 +32,7 @@ def brand_color_field() -> dict:
 		"fieldtype": "Color",
 		"label": "Brand Color",
 		"description": "The one main color of the Desk and the sign-in page: the sidebar, primary buttons, links and "
-		"the focus ring. White text must read on it. Empty: Frappe's own look.",
+		"the focus ring. White text must read on it. Empty: the ERP's own look.",
 		"insert_after": "app_logo",
 	}
 
