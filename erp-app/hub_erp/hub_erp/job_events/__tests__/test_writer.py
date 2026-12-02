@@ -31,7 +31,7 @@ def test_a_span_is_one_otlp_json_line_in_the_process_file_of_its_day(tmp_path):
 
 	with tracer.start_as_current_span("hub_erp.coverage.restamp_all") as parent:
 		parent.set_attribute("code.function.name", "hub_erp.coverage.restamp_all")
-		parent.set_attribute("com.hubcore.items", 7)
+		parent.set_attribute("hub_core.items", 7)
 		with tracer.start_as_current_span("step"):
 			pass
 		parent.set_status(Status(StatusCode.ERROR))
@@ -49,7 +49,7 @@ def test_a_span_is_one_otlp_json_line_in_the_process_file_of_its_day(tmp_path):
 	assert child["scopeSpans"][0]["spans"][0]["parentSpanId"] == span["spanId"]
 	assert span["kind"] == 1
 	assert span["status"] == {"code": 2}
-	assert {"key": "com.hubcore.items", "value": {"intValue": "7"}} in span["attributes"]
+	assert {"key": "hub_core.items", "value": {"intValue": "7"}} in span["attributes"]
 	assert int(span["endTimeUnixNano"]) >= int(span["startTimeUnixNano"]) > 0
 
 
@@ -67,7 +67,7 @@ def test_a_new_day_starts_a_new_file(tmp_path):
 	]
 
 
-def test_a_full_file_drops_and_counts_the_spans_it_cannot_take(tmp_path):
+def test_a_full_file_takes_no_more_lines_and_stays_under_the_cap(tmp_path):
 	exporter = OtlpJsonFileExporter(tmp_path, max_file_bytes=1000, now=lambda: DAY)
 	tracer = _tracer(exporter)
 
@@ -78,8 +78,12 @@ def test_a_full_file_drops_and_counts_the_spans_it_cannot_take(tmp_path):
 	path = exporter.path()
 	written = len(_lines(path))
 	assert 0 < written < 10
+
+	with tracer.start_as_current_span("job"):
+		pass
+
+	assert len(_lines(path)) == written
 	assert path.stat().st_size <= 1000
-	assert exporter.dropped == {path: 10 - written}
 
 
 def test_a_file_that_cannot_be_written_fails_the_export_without_raising(tmp_path):

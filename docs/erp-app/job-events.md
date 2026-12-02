@@ -13,7 +13,7 @@ Nothing to add. Every background job run is one span, from the app's `before_job
 
 - The span's name and `code.function.name` are the job's dotted method, such as `hub_erp.coverage.restamp_all`.
   The page filters on it. A job with no dotted name (a lambda) is `unnamed job`.
-- `com.hubcore.site` is the site the job ran for.
+- `hub_core.site` is the site the job ran for.
 - The status is OK, or ERROR with `error.type` when the job raised. `error.type` is the exception's class, such as
   `KeyError` or `frappe.exceptions.ValidationError`. The exception's message is never recorded.
 - A try that the framework retries after a deadlock is not recorded. The last try is.
@@ -28,7 +28,7 @@ from hub_erp.job_events import job_span
 for message in messages:
 	with job_span("acme_custom.mail.draft_reply", {"gen_ai.request.model": model}) as span:
 		reply = draft(message)
-		span.set_attribute("com.acme.mail.outcome", "drafted")
+		span.set_attribute("acme.mail.outcome", "drafted")
 ```
 
 - The span ends OK, or ERROR with `error.type` when the block raises. The error still reaches the job.
@@ -47,18 +47,19 @@ The day files go to a bucket and then to a browser, so the allow-list keeps pers
 
 Attribute names follow OpenTelemetry. A semantic convention key is used where one applies: `error.type`,
 `code.function.name`, and the `gen_ai.*` keys of the GenAI conventions for a model call (those keys are still in
-development and may be renamed). Our own keys start with a reverse domain, as OpenTelemetry's naming guidance asks.
-The prefix names whoever defines the attribute:
+development and may be renamed). Our own keys start with the application's name, as OpenTelemetry's naming
+guidance asks of an application (a reverse domain is only for names shared across companies and vendors). The
+prefix names whoever defines the attribute:
 
-- Hub Core's own keys start with `com.hubcore.`. The prefix is one constant, `PREFIX` in `job_events/names.py`.
+- Hub Core's own keys start with `hub_core.`. The prefix is one constant, `PREFIX` in `job_events/names.py`.
   Hub Core's allow-list is the `ATTRIBUTES` dict in the same file: `*` lists the keys every span may carry, and
   each other entry lists the keys of one span name.
-- A company app that defines keys of its own uses its own reverse domain (for example `com.acme.`), and adds its
+- A company app that defines keys of its own prefixes them with its own app name (for example `acme.`), and adds its
   span names and keys in its `hooks.py`, with no change to Hub Core:
 
 ```python
 hub_erp_job_span_attributes = {
-	"acme_custom.mail.draft_reply": ["com.acme.mail.outcome", "gen_ai.request.model"],
+	"acme_custom.mail.draft_reply": ["acme.mail.outcome", "gen_ai.request.model"],
 }
 ```
 
@@ -72,8 +73,8 @@ The company itself is never in an attribute name. It is in the resource, `servic
   the OTLP JSON encoding says.
 - Each span is written when it ends, at once (`SimpleSpanProcessor`). A batch in memory dropped spans in a burst,
   and a killed worker would lose it.
-- A file holds at most 50 MB. Past that, the process's spans of that day are dropped and counted, and the first
-  drop is logged.
+- A file holds at most 50 MB. Past that, the process's spans of that day are dropped and logged once (the
+  first drop of each file is logged).
 - A span that cannot be written is logged. Nothing here raises into the job.
 
 ## The resource

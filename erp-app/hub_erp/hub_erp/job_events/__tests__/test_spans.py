@@ -16,7 +16,7 @@ class Refused(Exception):
 def written(tmp_path, monkeypatch):
 	"""The spans written under a bench at `tmp_path`, as `{name: span}` in OTLP JSON. The site's apps add the
 	allow-list entries in `hooked`."""
-	hooked = {"hub_erp.test.draft": ["com.example.outcome", "gen_ai.request.model"]}
+	hooked = {"hub_erp.test.draft": ["acme.outcome", "gen_ai.request.model"]}
 	frappe = SimpleNamespace(
 		local=SimpleNamespace(site="erp"),
 		get_hooks=lambda key: hooked if key == "hub_erp_job_span_attributes" else [],
@@ -48,12 +48,12 @@ def _attributes(span):
 
 
 def test_a_block_that_ends_is_an_ok_span_with_its_allowed_attributes(written):
-	with job_span("hub_erp.test.draft", {"com.example.outcome": "drafted"}) as span:
+	with job_span("hub_erp.test.draft", {"acme.outcome": "drafted"}) as span:
 		span.set_attribute("gen_ai.request.model", "a-model")
 
 	drafted = written()["hub_erp.test.draft"]
 	assert drafted["status"] == {"code": 1}
-	assert _attributes(drafted) == {"com.example.outcome": "drafted", "gen_ai.request.model": "a-model"}
+	assert _attributes(drafted) == {"acme.outcome": "drafted", "gen_ai.request.model": "a-model"}
 
 
 def test_a_block_that_raises_is_an_error_span_with_the_error_type_and_never_the_message(written):
@@ -67,8 +67,8 @@ def test_a_block_that_raises_is_an_error_span_with_the_error_type_and_never_the_
 
 
 def test_an_email_address_never_reaches_the_file(written):
-	with job_span("hub_erp.test.draft", {"com.example.outcome": "someone@example.com"}) as span:
-		span.set_attributes({"com.example.to": "Someone <someone@example.com>"})
+	with job_span("hub_erp.test.draft", {"acme.outcome": "someone@example.com"}) as span:
+		span.set_attributes({"acme.to": "Someone <someone@example.com>"})
 
 	drafted = written()["hub_erp.test.draft"]
 	assert "@" not in json.dumps(drafted)
@@ -76,10 +76,10 @@ def test_an_email_address_never_reaches_the_file(written):
 
 
 def test_an_unlisted_key_is_dropped_and_a_long_text_is_cut_to_128_characters(written):
-	with job_span("hub_erp.test.draft", {"email.subject": "Order", "com.example.outcome": "x" * 300}):
+	with job_span("hub_erp.test.draft", {"email.subject": "Order", "acme.outcome": "x" * 300}):
 		pass
 
-	assert _attributes(written()["hub_erp.test.draft"]) == {"com.example.outcome": "x" * 128}
+	assert _attributes(written()["hub_erp.test.draft"]) == {"acme.outcome": "x" * 128}
 
 
 def test_a_span_name_not_on_the_allow_list_is_not_recorded(written):
@@ -100,7 +100,7 @@ def test_a_job_run_is_a_span_named_by_its_method_and_a_span_inside_it_is_its_chi
 	assert run["status"] == {"code": 1}
 	assert _attributes(run) == {
 		"code.function.name": "hub_erp.coverage.restamp_all",
-		"com.hubcore.site": "erp",
+		"hub_core.site": "erp",
 	}
 	assert "parentSpanId" not in run
 	assert found["hub_erp.test.draft"]["parentSpanId"] == run["spanId"]
@@ -133,13 +133,13 @@ def test_a_span_that_cannot_be_written_does_not_reach_the_job(written, monkeypat
 
 	spans.start_job_run(method="hub_erp.coverage.restamp_all")
 	with job_span("hub_erp.test.draft") as span:
-		span.set_attribute("com.example.outcome", "drafted")
+		span.set_attribute("acme.outcome", "drafted")
 	spans.end_job_run()
 
 
 def test_an_app_hook_of_the_wrong_shape_is_ignored(written, monkeypatch):
 	monkeypatch.setattr(
-		privacy.frappe, "get_hooks", lambda key: {"hub_erp.test.draft": "com.example.outcome"}
+		privacy.frappe, "get_hooks", lambda key: {"hub_erp.test.draft": "acme.outcome"}
 	)
 
 	spans.start_job_run(method="hub_erp.coverage.restamp_all")

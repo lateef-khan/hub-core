@@ -14,7 +14,7 @@ stable `SpanExporter` interface. The encoding uses only stable, public pieces:
 One file per process per day, `<folder>/<YYYY-MM-DD>/<host>-<pid>.otlp.jsonl` (UTC day). A worker that forks a
 process per job makes one file per job run. Each export opens the file, appends one line and closes it, so a forked
 process never writes through its parent's file. A file that has reached the size cap takes no more lines: the spans
-are dropped and counted (`dropped`), and the first drop of a file is logged. An export never raises.
+are dropped, and the first drop of each file is logged once. An export never raises.
 """
 
 import base64
@@ -53,8 +53,8 @@ class OtlpJsonFileExporter(SpanExporter):
 		self.folder = Path(folder)
 		self.max_file_bytes = max_file_bytes
 		self.now = now
-		# The spans dropped per file, by its path.
-		self.dropped: dict[Path, int] = {}
+		# The files that are full, so that the first drop of each is logged once.
+		self._full: set[Path] = set()
 		self._lock = threading.Lock()
 
 	def path(self) -> Path:
@@ -80,18 +80,18 @@ class OtlpJsonFileExporter(SpanExporter):
 			path.parent.mkdir(parents=True, exist_ok=True)
 			size = path.stat().st_size if path.exists() else 0
 			if size + len(line) > self.max_file_bytes:
-				return self._drop(path, len(spans))
+				return self._drop(path)
 
 			with path.open("ab") as file:
 				file.write(line)
 
 		return SpanExportResult.SUCCESS
 
-	def _drop(self, path: Path, count: int) -> SpanExportResult:
-		if path not in self.dropped:
+	def _drop(self, path: Path) -> SpanExportResult:
+		if path not in self._full:
+			self._full.add(path)
 			logger.warning("Job spans file %s is full; spans are dropped until the next day", path)
 
-		self.dropped[path] = self.dropped.get(path, 0) + count
 		return SpanExportResult.FAILURE
 
 	def shutdown(self) -> None:
