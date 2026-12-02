@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hintCounts, pickHint, pickHintText, rowHint, rowHintText } from "../stock_hint.js";
 
-// BOLT has an alternative, BOLT-SS, in ERPNext's Item Alternative. Available is Stock - Reserved.
+// BOLT has an alternative, BOLT-SS, in the ERP's Item Alternative. Available is Stock - Reserved.
 const z1 = { item_code: "BOLT-SS", item_name: "BOLT-SS name", stock_uom: "Nos", available: 12 };
 const z9 = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 2 };
 const row = (extra) => ({ kind: "line", item_code: "BOLT", stock_qty: 1, available: 0, alternatives_in_stock: [z1], ...extra });

@@ -1,18 +1,18 @@
 # License: MIT
-"""The address in the "Login with email link" email: `<site>/signin?key=...`, not Frappe's own.
+"""The address in the "Login with email link" email: `<site>/signin?key=...`, not the framework's own.
 
-Frappe 16 mails `<site>/api/method/frappe.www.login.login_via_key?key=...`. The email template
+The framework version 16 mails `<site>/api/method/frappe.www.login.login_via_key?key=...`. The email template
 (`templates/emails/login_with_email_link.html`) calls `short_sign_in_link` on that link. The short
-address is a `website_redirects` rule in `hooks.py` that forwards, key and all, to Frappe's
-`login_via_key`, so the key check and the expiry stay Frappe's. The old
+address is a `website_redirects` rule in `hooks.py` that forwards, key and all, to the framework's
+`login_via_key`, so the key check and the expiry stay the framework's. The old
 address keeps working, so a link sent before this app was installed stays valid.
 
-After the link signs a person in, Frappe sends them to the first app's home (ERPNext's Setup Home), not to the
+After the link signs a person in, the framework sends them to the first app's home (the ERP's Setup Home), not to the
 home page of their role, which only its password sign-in reads. `login_via_key` (hook
-`override_whitelisted_methods`) lets Frappe do the sign-in, then sends a person whose role has a home page there,
-as the password sign-in does. Anyone else, a contractor user included, keeps Frappe's landing.
+`override_whitelisted_methods`) lets the framework do the sign-in, then sends a person whose role has a home page there,
+as the password sign-in does. Anyone else, a contractor user included, keeps the framework's landing.
 
-A bad or expired key gets Frappe's plain "Not Permitted" message page. When `/login` is a company's sign-in page
+A bad or expired key gets the framework's plain "Not Permitted" message page. When `/login` is a company's sign-in page
 (sign_in_page.py), the person goes to `/login?link=expired` instead, so that page shows its "link no longer works"
 state and a way to get a new link.
 """
@@ -33,7 +33,7 @@ LINK_EXPIRED_PATH = "/login?link=expired"
 def short_sign_in_link(link: str | None) -> str | None:
 	"""Jinja method (hook `jinja`). The same site, scheme and key as `link`, on the short path.
 
-	Returns `link` unchanged when it holds no single key, so a Frappe upgrade that changes the link
+	Returns `link` unchanged when it holds no single key, so a framework upgrade that changes the link
 	still sends a link that works.
 	"""
 	if not link:
@@ -47,7 +47,7 @@ def short_sign_in_link(link: str | None) -> str | None:
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 def login_via_key(key: str) -> None:
-	"""Frappe's `login_via_key`, with its key check and rate limit, then the role's home page for a desk user, or the
+	"""The framework's `login_via_key`, with its key check and rate limit, then the role's home page for a desk user, or the
 	company sign-in page's "link expired" state for a key that signed no one in."""
 	frappe_login_via_key(key)
 	if frappe.local.response.get("type") != "redirect" or frappe.session.user == "Guest":

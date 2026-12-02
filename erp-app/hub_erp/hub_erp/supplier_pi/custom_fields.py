@@ -1,12 +1,12 @@
 # License: MIT
-"""The custom fields of the supplier's PI, on ERPNext's Supplier Quotation and its lines.
+"""The custom fields of the supplier's PI, on the ERP's Supplier Quotation and its lines.
 
 - Supplier Quotation `purchase_order`: the PO the PI is for. A quotation with it is a PI and gets the check.
 - Supplier Quotation Item `po_qty`, `list_rate`, `change_pct`, `result`, `decision` and `note`: the check
   columns (`check.py`). The check writes the first four and `result`; a person writes `decision` and `note`.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -19,7 +19,7 @@ SUPPLIER_QUOTATION_ITEM = "Supplier Quotation Item"
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of both doctypes. The check columns go after the last field ERPNext declares on a line."""
+	"""Makes the fields of both doctypes. The check columns go after the last field the ERP declares on a line."""
 	create_custom_fields(
 		{
 			SUPPLIER_QUOTATION: after(quotation_fields(), "supplier_name"),

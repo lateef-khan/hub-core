@@ -1,17 +1,17 @@
-# Paying on Frappe 16 (`shop/payment.py`)
+# Paying on the framework version 16 (`shop/payment.py`)
 
-Three of Webshop's steps fail for a customer on Frappe 16. All three are carried here as overrides. They are not
+Three of Webshop's steps fail for a customer on the framework version 16. All three are carried here as overrides. They are not
 sent upstream: the captain decided the shop's payment code stays in Hub Core.
 
-1. **The Pay button gives 403.** Webshop's order page links to ERPNext's `make_payment_request`
-   (`webshop/templates/pages/order.html:41`). Since ERPNext commit `a5c83dd11e` (2026-02-16, "fix: better
+1. **The Pay button gives 403.** Webshop's order page links to the ERP's `make_payment_request`
+   (`webshop/templates/pages/order.html:41`). Since the ERP commit `a5c83dd11e` (2026-02-16, "fix: better
    permissions on make payment request") the method needs the Create right on Payment Request and the Read
    right on the order (`erpnext/accounts/doctype/payment_request/payment_request.py:589-590`). A customer has
    neither: the Customer role has no Payment Request right, and customers see orders through the portal rule
    (`has_website_permission`), not through Desk rights. Desk read rights on Sales Order are not safe to give,
    since a customer could then read orders through the REST API.
-   `hub_erp.shop.payment.make_payment_request` stands in for ERPNext's method
-   (`override_whitelisted_methods`). A user who passes ERPNext's two checks gets ERPNext's method with all
+   `hub_erp.shop.payment.make_payment_request` stands in for the ERP's method
+   (`override_whitelisted_methods`). A user who passes the ERP's two checks gets the ERP's method with all
    their arguments. Anyone else gets a Payment Request only for a Sales Order or Sales Invoice that the portal
    rule lets them read, made with raised rights, with these arguments and no others: `dt`, `dn`,
    `submit_doc=1`, `order_type="Shopping Cart"`, and `recipient_id` from the order's contact email (not from the
@@ -26,7 +26,7 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
    Payment Entry (frappe/payments issue 204). `hub_erp.shop.payment.PaymentRequest` extends Webshop's class
    (`override_doctype_class`) and runs `set_as_paid` with raised rights.
 3. **A payment made while not signed in stays unpaid.** Webshop's `on_payment_authorized` returns at once for a Guest
-   session (`webshop/webshop/doctype/override_doctype/payment_request.py:18-19`), and ERPNext 16's own Payment Request
+   session (`webshop/webshop/doctype/override_doctype/payment_request.py:18-19`), and the Payment Request of the ERP version 16
    has no `on_payment_authorized`. So a customer who opens a Payment Request's email and pays without signing in is
    charged, sees the gateway's "Payment Success" page, and the request stays "Requested". `PaymentRequest` marks such
    a payment paid itself, with raised rights, for any Payment Request against a Sales Order: a guest's shop order
@@ -39,7 +39,7 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
 All three raise rights the way Webshop's `place_order` does: `system_permissions()`
 (`webshop/webshop/shopping_cart/cart.py:25-48`, used at `:125`).
 
-Frappe lets the app that comes last in the installed apps win a hook that two apps set, so Webshop's own
+The framework lets the app that comes last in the installed apps win a hook that two apps set, so Webshop's own
 `Payment Request` class would win over this one on a site that got `hub_erp` first and Webshop later. Each
 install and migrate puts `payments` and `webshop` just before `hub_erp` in that list when they are after it
 (`shop/app_order.py`; Desk's "Update Hooks Resolution Order" button writes the same list). The other apps

@@ -26,7 +26,7 @@ NEWER = [
 	bom_line("n2", "NUT", 2),
 	bom_line("n4", "MOTOR", 1),
 ]
-# What ERPNext's get_bom_diff(older, newer) says. The values are the text it formats for the screen.
+# What the ERP's get_bom_diff(older, newer) says. The values are the text it formats for the screen.
 DIFF = {
 	"added": [["items", {"name": "n4", "item_code": "MOTOR"}], ["operations", {"name": "x1"}]],
 	"removed": [["items", {"name": "o3", "item_code": "WASHER"}]],
@@ -68,7 +68,7 @@ def test_a_changed_sub_bom_is_named_by_the_column_that_shows_it():
 
 
 def test_a_part_listed_twice_marks_the_line_at_the_place_the_diff_gives():
-	# ERPNext diffs each newer line with the last older line of its part: line A (1) with o1 (2) changed,
+	# The ERP diffs each newer line with the last older line of its part: line A (1) with o1 (2) changed,
 	# line B (2) with o1 (2) is the same. The diff gives line A's place, 0.
 	older = [bom_line("o1", "BOLT", 2)]
 	newer = [bom_line("nA", "BOLT", 1), bom_line("nB", "BOLT", 2)]

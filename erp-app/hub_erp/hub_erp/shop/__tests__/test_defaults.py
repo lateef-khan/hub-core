@@ -9,7 +9,7 @@ from hub_erp.shop import defaults as module
 
 
 class Site:
-	"""The three Single DocTypes the defaults write, with Frappe's own values, and the site defaults table."""
+	"""The three Single DocTypes the defaults write, with the framework's own values, and the site defaults table."""
 
 	def __init__(self, menu):
 		self.singles = {
@@ -104,7 +104,7 @@ def test_a_default_role_staff_chose_before_the_first_run_stays(site):
 
 
 def test_a_menu_with_no_rows_yet_is_slimmed_by_a_later_run(site):
-	"""Frappe fills the portal menu in its migrate step, after an install."""
+	"""The framework fills the portal menu in its migrate step, after an install."""
 	rows = site.portal.menu[:]
 	site.portal.menu = []
 	module.apply_shop_defaults()

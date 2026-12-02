@@ -2,13 +2,13 @@
 """Which "Offer in Turn" Assignment Rule to a contractor a job takes, and whether the rule may offer the job to a
 contractor by itself.
 
-The rule is Frappe's Assignment Rule with the rule type "Offer in Turn" (`service/offer_rules`). Its contractor conditions
+The rule is the framework's Assignment Rule with the rule type "Offer in Turn" (`service/offer_rules`). Its contractor conditions
 are fixed fields: the brand of the job's model, the Item Group the model is in (or under), the territory the job is in
 (or under), and whether the job has a dealer. A blank condition holds for every job. Its Assign Condition, when it has
 one, is checked before (`rules.rule_for`). A job takes the enabled rule of the highest priority whose conditions it meets;
 two of the same priority go by name.
 
-No Frappe here, so the rules can be tested without a site.
+No framework here, so the rules can be tested without a site.
 """
 
 from dataclasses import dataclass, field

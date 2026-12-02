@@ -8,8 +8,8 @@ nothing. They are Odoo's no-variant attributes (`product.template.attribute.line
 - Item Group `spec_attributes` (Item Group Spec Attribute: `attribute`): the attributes every Item of the group
   and of its sub-groups is expected to have (`expected.py`). It is a setting: users change it at any time.
 
-The attributes themselves, and their value lists or ranges, are ERPNext's Item Attribute.
-It does nothing on a site without ERPNext, which has no Item.
+The attributes themselves, and their value lists or ranges, are the ERP's Item Attribute.
+It does nothing on a site without the ERP, which has no Item.
 """
 
 import frappe
@@ -22,7 +22,7 @@ ERPNEXT_APP = "erpnext"
 ITEM = "Item"
 ITEM_GROUP = "Item Group"
 # The last field of Item's Details tab, before the Accounting tab opens. The Item table goes in that field's
-# section with no Section Break of its own: Frappe moves a custom Section Break after the next field that is
+# section with no Section Break of its own: the framework moves a custom Section Break after the next field that is
 # not a Section Break, and there that is the Accounting Tab Break, so the section would open the Accounting tab.
 ITEM_ANCHOR = "description"
 

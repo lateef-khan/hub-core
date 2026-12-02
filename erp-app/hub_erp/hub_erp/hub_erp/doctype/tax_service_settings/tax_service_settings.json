@@ -16,7 +16,7 @@
    "description": "Shared by every company. Needed when a company below is on."
   },
   {
-   "description": "One row for each company that uses the tax service. A company with no row, or with its row off, keeps ERPNext's own taxes.",
+   "description": "One row for each company that uses the tax service. A company with no row, or with its row off, keeps the ERP's own taxes.",
    "fieldname": "companies",
    "fieldtype": "Table",
    "label": "Companies",

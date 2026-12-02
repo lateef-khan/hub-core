@@ -1,12 +1,12 @@
 # Service: warranty coverage
 
 The first part of the service side (warranty, warranty claims, field service, RMA). A company starts from it
-and adds its own rules. ERPNext keeps a unit's warranty in two dates on the **Serial No**, and they do not
+and adds its own rules. The ERP keeps a unit's warranty in two dates on the **Serial No**, and they do not
 last: any return erases them, a second delivery starts them again, and nothing records an extended warranty.
 So the coverage is its own record, a submitted **Warranty Coverage**, and the Serial No's fields are only a
-copy of it. ERPNext's own Warranty Claim reads that copy and keeps working. No ERPNext field is hidden or
+copy of it. The Warranty Claim reads that copy and keeps working. No ERP field is hidden or
 changed. Its DocTypes and reports are in the module **Hub ERP**, with the rest of the app; its screens are rows in
-ERPNext's Quality, Stock and Setup sidebars (see [Where the screens are](../screens.md#where-the-screens-are)).
+the ERP's Quality, Stock and Setup sidebars (see [Where the screens are](../screens.md#where-the-screens-are)).
 
 **Warranty Coverage** (submittable, `WC-.YYYY.-`). Submit makes it active; cancel voids it, with a reason; a submitted
 coverage is never deleted (see "Drafts" below), and Amend works.
@@ -19,7 +19,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | `start_date` | The day the coverage starts |
 | `components` | Table of **Warranty Coverage Component**: `component`, `end_date`, `lifetime`. Until when the coverage covers each component of the unit; a row with no `component` covers the whole unit. Filled when empty from the `coverage_item`'s terms for the `use`, counted from `start_date`. A coverage with no component row is refused |
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
-| `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like ERPNext's `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
+| `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
 | `status` | Read-only: Active until the latest end date of all its components has passed, then Expired (the daily job); a lifetime component keeps it Active. Void after a cancel |
 | `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you. A draft has none, so an amended coverage asks for a new reason |
 
@@ -46,7 +46,7 @@ company's data.
 | **Warranty Component** (`component_name`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms (a frame, a motor, a battery...). Hub Core names none: a component is the company's data, and a component lists the Items it covers, spare parts or a service Item such as the labor, in **Items** and **Item Groups** (see "The parts of a component") |
 | **Warranty Component Item** (rows of `items`) | `item_code`, `item_name` (fetched), `is_excluded` |
 | **Warranty Component Item Group** (rows of `item_groups`) | `item_group`, `is_excluded` |
-| **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |
+| **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as Customer Type) is the buyer this use is for. Hub Core makes none |
 | **Item Warranty Term** (rows of Item `warranty_terms`) | `component`, `use` (empty: any use), `days` (Int) or `lifetime`. A component has one row for each use and one for any use (`terms.check_terms`, a `validate` hook of Item) |
 
 - **The terms of a use** (`rule.terms_of`). A coverage for a use takes that use's rows and, for a component the use has no row of
@@ -57,7 +57,7 @@ company's data.
   user. A delivery or an invoice to a dealer makes no coverage; the owner's coverage starts when they register the unit, with the
   use they pick. A coverage made for a dealer (a plan sold to a dealer, or one made by hand) keeps the first use and stays the
   dealer's when the owner registers. The Register dialog asks for the use.
-- **An Item with no terms** gives ERPNext's own `warranty_period` to the **whole unit**, as plain ERPNext does: the coverage has one
+- **An Item with no terms** gives the ERP's `warranty_period` to the **whole unit**, as the ERP alone does: the coverage has one
   Components row with no component. Such a row covers every component, so a claim line or the labor is covered while it lasts. A
   warranty plan (`is_warranty_plan`) with no terms gives no coverage: a plan's coverage is its terms.
 - **Components are rows.** A coverage keeps no end date of its own: what it says is what its Components rows say. Every reader
@@ -68,8 +68,8 @@ company's data.
   over any date. `rule.covers(answer, component)` asks whether a component is covered: it is named and covered, or the whole unit is.
 - **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
   Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
-  "Partly covered: 6 of 8 components" or "Not covered". Under it a frappe-ui list (`frontend/src/pages/coverage_list/`, see [The
-  frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life), Days left and Status, a badge (Covered green,
+  "Partly covered: 6 of 8 components" or "Not covered". Under it a UI-kit list (`frontend/src/pages/coverage_list/`, see [The
+  UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life), Days left and Status, a badge (Covered green,
   Lifetime blue, Ended grey); an ended row is grey, and the covered rows come first. On the claim the list is folded under
   "See components". Days left counts from today, whatever day the status is for, to the covered-until day, that day counted (1 on
   the last day); it is empty for life and a dash when today is past that day, so a claim's row can say Covered with a dash. On a
@@ -86,16 +86,16 @@ company's data.
   by the same rule. The **labor** is the Labor Item of Support Settings, covered by the same rule (a component that lists it):
   visit time is not billable while it is covered.
 - **The parts of a component** (`service/components.py`, the rule in `component_rule.py`). A component lists the Items it covers
-  (spare parts, or a service Item such as the labor) as ERPNext's Pricing Rule does, in two tables, **Items** and **Item Groups**,
+  (spare parts, or a service Item such as the labor) as Pricing Rule does, in two tables, **Items** and **Item Groups**,
   each row with **Is Excluded**. An Item listed in a component's Items is in that component, whatever its group. Else it is in the
   component that lists its Item Group or a group above it, unless that component excludes the Item, its group or a group above
   it. An Item in no component is covered by Support Settings' Component for Unlisted Parts, or not covered when that is blank, so
   the list can be filled bit by bit. An Item is in **one** component at most: the save of a component is refused when it would
   list an Item another component lists, or an Item Group another component reaches (the same group, or one above or below it
   that is not excluded), and the message names the other component. No field is added to Item.
-- **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is one date for all
+- **Known limit: the Serial No copy.** A Serial No has one `warranty_expiry_date`. It is one date for all
   components (see **The Serial No copy** below): the latest end of any component, and a coverage with a component for life is
-  copied as its start date plus 365000 days, so the unit stays Under Warranty; ERPNext's one date cannot say which component. The
+  copied as its start date plus 365000 days, so the unit stays Under Warranty; the one date cannot say which component. The
   coverage view says it.
 
 **What makes and voids coverage** (`service/sales.py`):
@@ -114,7 +114,7 @@ company's data.
 - The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
 - A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
   units it takes back, standard and plan: a refund ends the coverage. A credit note for a plan line voids the plan coverage
-  that line made: a credit row's `sales_invoice_item` (ERPNext fills it when the credit note is made from the invoice) is the
+  that line made: a credit row's `sales_invoice_item` (the ERP fills it when the credit note is made from the invoice) is the
   coverage's `source_detail`. A credit row with no `sales_invoice_item` (a credit note typed by hand) refunds **every** plan of
   that Item on the invoice, whatever unit it covers.
   A unit that was not returned keeps its coverage when it changes hands: coverage follows the serial (a support user moves it on purpose with "A second owner", below).
@@ -123,17 +123,17 @@ company's data.
   Coverage out (`auto_cancel_exempted_doctypes`), since the cancel voids it with a reason.
 - **Drafts.** A submitted coverage is never deleted; it is voided with a reason. A *draft* coverage never became coverage: when
   its document is cancelled, or a credit note refunds its plan line (by the same rule as above, so a row with no
-  `sales_invoice_item` takes every draft of that plan on the invoice), the draft is deleted. Frappe keeps it in **Deleted
+  `sales_invoice_item` takes every draft of that plan on the invoice), the draft is deleted. The framework keeps it in **Deleted
   Document**, where it can be restored.
 - A coverage is made by the system whatever the user's rights are, so a Stock User's delivery still makes it.
 
 **The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
-`doc_events` hook on Stock Ledger Entry, which runs after ERPNext's own update of the Serial No), and in a daily job
+`doc_events` hook on Stock Ledger Entry, which runs after the update of the Serial No), and in a daily job
 (`coverage.restamp_all`, which also ends the coverage whose last day has passed), the Serial No gets
 `warranty_expiry_date` (the latest end date of any component of its submitted coverage; a coverage with any component covered for life counts as its start date plus 365000 days, so the unit stays Under Warranty, while the coverage rows keep the real lifetime; empty when none is left), `maintenance_status` (by
-ERPNext's own rule, so it is never blank or stale) and `customer` (the customer of the coverage that started last). A unit that has
-never had a coverage is left as ERPNext has it, so units delivered before this app was installed keep their dates. `modified`
-of the Serial No does not change. So a unit that is received into stock and sent back (ERPNext erases its dates on any move that is not a
+the ERP's rule, so it is never blank or stale) and `customer` (the customer of the coverage that started last). A unit that has
+never had a coverage is left as the ERP has it, so units delivered before this app was installed keep their dates. `modified`
+of the Serial No does not change. So a unit that is received into stock and sent back (the ERP erases its dates on any move that is not a
 delivery) gets its dates back.
 
 **The API for a company app** (`hub_erp.service.coverage`):

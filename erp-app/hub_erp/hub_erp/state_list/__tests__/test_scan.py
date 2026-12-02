@@ -1,6 +1,6 @@
 # License: MIT
 """The seam is `forgotten`: the Data fields of a site and the list of state boxes in, the boxes nobody listed out. The fields
-are real ones: Frappe's and ERPNext's own state-like Data fields (Address, Token Cache, Workflow Action, Tax Rule, Warehouse),
+are real ones: the framework's and the ERP's own state-like Data fields (Address, Token Cache, Workflow Action, Tax Rule, Warehouse),
 plus custom fields a company could add."""
 
 from hub_erp.state_list.scan import forgotten

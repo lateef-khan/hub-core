@@ -162,7 +162,7 @@ def save_details(details: str) -> dict:
 	try:
 		_write_details(party, data)
 	except frappe.QueryDeadlockError:
-		# Sent right after `start`, the save races Frappe's own create_contact job for the new User. The database
+		# Sent right after `start`, the save races the framework's own create_contact job for the new User. The database
 		# has rolled the save back, so one more try runs against the finished Contact.
 		frappe.db.rollback()
 		_write_details(party, data)

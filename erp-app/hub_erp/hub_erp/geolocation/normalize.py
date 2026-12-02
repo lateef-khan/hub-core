@@ -3,8 +3,8 @@
 geocoded text read the same whichever service answered.
 
 - Text: no spaces at the ends, one space between words.
-- Country: ERPNext's own Country name, found by the 2-letter code (or by the name the service gave).
-- State: the code of the country's ISO 3166-2 list that Hub Core keeps in ERPNext (`state_list/`), whichever country: "Texas" is
+- Country: the ERP's own Country name, found by the 2-letter code (or by the name the service gave).
+- State: the code of the country's ISO 3166-2 list that Hub Core keeps in the ERP (`state_list/`), whichever country: "Texas" is
   "TX", "Bayern" is "BY". A state the list has no one row for is kept as the service gave it.
 - A US address, by the USPS rules (Publication 28, https://pe.usps.com/text/pub28/welcome.htm):
   - zip: 5 digits, or ZIP+4 as 12345-6789;
@@ -69,7 +69,7 @@ def normalize(
 	country_name: Callable[[str, str], str],
 	state_code: Callable[[str, str], str | None],
 ) -> Place:
-	"""`place` cleaned, marked as `service`'s. `country_name(code, name)` gives ERPNext's Country name, or blank.
+	"""`place` cleaned, marked as `service`'s. `country_name(code, name)` gives the ERP's Country name, or blank.
 	`state_code(country_code, state)` gives the code the list stores for the state, or None."""
 	text = {field: tidy(getattr(place, field)) for field in TEXT_FIELDS}
 	code = text["country_code"].upper()

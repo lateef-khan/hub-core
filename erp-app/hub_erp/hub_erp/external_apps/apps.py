@@ -1,9 +1,9 @@
 # License: MIT
-"""The apps the drawer opens in a frame inside ERPNext (such as Desk): which ones a user sees, and
+"""The apps the drawer opens in a frame inside the ERP (such as Desk): which ones a user sees, and
 the one whitelisted call the framed page makes.
 
 An entry shows only while the site config has the addresses its frame needs, and only for a user with
-one of its roles. The boot entries are added in `extend_bootinfo`, which Frappe runs on every page
+one of its roles. The boot entries are added in `extend_bootinfo`, which the framework runs on every page
 load after it has read the cached boot, so a change to the record or to the site config reaches a
 signed-in user on the next load. Nothing here depends on the boot cache.
 """
@@ -31,7 +31,7 @@ def visible_apps(apps: list[ExternalApp], site_urls: SiteUrls, user: str, user_r
 
 
 def boot_entries(apps: list[ExternalApp]) -> list[dict]:
-	"""Entries for `bootinfo.app_data`, shaped like Frappe's own. Empty `dock` and `desk_route`: no sidebar."""
+	"""Entries for `bootinfo.app_data`, shaped like the framework's own. Empty `dock` and `desk_route`: no sidebar."""
 	return [
 		{
 			"on_apps_screen": True,

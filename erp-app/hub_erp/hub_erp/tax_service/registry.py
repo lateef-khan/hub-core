@@ -26,5 +26,5 @@ def build_provider(name: str, settings: ProviderSettings) -> TaxProvider:
 	paths = frappe.get_hooks(HOOK).get(name)
 	if not paths:
 		raise TaxServiceError(_("{0} is not a tax provider an installed app lists.").format(name))
-	# An app that lists a name another app also lists comes later, and the last one wins, as Frappe's hooks do.
+	# An app that lists a name another app also lists comes later, and the last one wins, as the framework's hooks do.
 	return frappe.get_attr(paths[-1])(settings)

@@ -7,7 +7,7 @@ There are three kinds of write, and each caller keeps the one it had:
 - `set_rights`: the role's row on one DocType and level holds exactly the given rights; every other right is off.
 - `keep_only`: the role has rows on one DocType only, one for each level, each with exactly its rights. Every other
   row of the role is deleted.
-- `grant`: adds rights to the role's row and takes none away. A new row keeps the rights Frappe gives it.
+- `grant`: adds rights to the role's row and takes none away. A new row keeps the rights the framework gives it.
 """
 
 from collections.abc import Iterable, Mapping
@@ -15,7 +15,7 @@ from collections.abc import Iterable, Mapping
 import frappe
 from frappe.permissions import add_permission
 
-# Every right of a permission row. Frappe's own `frappe.permissions.rights` leaves out `mask`, `impersonate` and
+# Every right of a permission row. The framework's own `frappe.permissions.rights` leaves out `mask`, `impersonate` and
 # `if_owner`, so an exact write with it would not reset those.
 ALL_RIGHTS = (
 	"select",

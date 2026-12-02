@@ -107,7 +107,7 @@ def test_install_does_nothing_when_the_s3_app_is_not_on_the_bench():
 
 
 def hook_functions(name: str):
-	"""Resolves the dotted paths hooks.py lists under `name`, as Frappe does when it runs the hook."""
+	"""Resolves the dotted paths hooks.py lists under `name`, as the framework does when it runs the hook."""
 	from hub_erp import hooks
 
 	functions = []

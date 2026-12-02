@@ -12,7 +12,7 @@ PATH = b"\\\\192.168.71.3\\shelton2\\B1_Files\\GT85-YT101-01-X.pdf"
 
 
 class Core:
-	"""What File does when there is no text in front of the header: Frappe's own check."""
+	"""What File does when there is no text in front of the header: the framework's own check."""
 
 	checked_by_frappe = False
 

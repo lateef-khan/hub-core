@@ -6,7 +6,7 @@ AUTH_SCHEME = "token "
 
 
 class ApiPair(NamedTuple):
-	"""A Frappe API key and its secret. The Hub calls ERPNext with them."""
+	"""A framework API key and its secret. The Hub calls the ERP with them."""
 
 	key: str
 	secret: str

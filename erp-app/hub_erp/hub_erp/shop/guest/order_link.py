@@ -4,7 +4,7 @@
 Paying at checkout never depends on this link: the guest pays in the browser session they checked out in. The link
 is for later, on the order page and in the order email, to look at the order or to pay it after a failed payment.
 
-The link is `/guest-order?order=SAL-ORD-...&exp=<unix time>&_signature=<hmac>`. The signature is Frappe's
+The link is `/guest-order?order=SAL-ORD-...&exp=<unix time>&_signature=<hmac>`. The signature is the framework's
 `get_signed_params` (HMAC-SHA512 with the site's secret over the order and the expiry), so nothing is stored, a
 link cannot be made for another order, and a link past its expiry is refused. The signature is checked against the
 order and expiry the method gets, so a request that sends another order next to a valid signature is refused.
@@ -137,7 +137,7 @@ def order_html(doc, exp: str) -> str:
 	)
 	if can_pay(doc):
 		fields = {"order": doc.name, "exp": exp, SIGNATURE: frappe.form_dict.get(SIGNATURE)}
-		# A Guest session with a CSRF token must send it back with the POST (Frappe's `validate_csrf_token`).
+		# A Guest session with a CSRF token must send it back with the POST (the framework's `validate_csrf_token`).
 		csrf_token = frappe.session.data.get("csrf_token")
 		if csrf_token:
 			fields["csrf_token"] = csrf_token

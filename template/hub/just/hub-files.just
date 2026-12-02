@@ -1,5 +1,5 @@
 # What an app that uses a Hub Core image or Hub Core's files needs: the Chatwoot image copies them from
-# ghcr.io/lateef-khan/hub-chatwoot, the ERPNext image from ghcr.io/lateef-khan/hub-erp. Both are
+# ghcr.io/lateef-khan/hub-chatwoot, the ERP image from ghcr.io/lateef-khan/hub-erp. Both are
 # files-only images, and both are tagged with the Hub Core release. The company's Dockerfile takes
 # the version and the source as build arguments, which Hub Core's compose files pass in. The Postgres app
 # runs ghcr.io/lateef-khan/hub-postgres at the same release.

@@ -9,8 +9,8 @@
 - Quotation Item and Sales Order Item `quick_price_list`: a price list to pick for the line. Picking it fills the
   line's Rate with the item's price on that list (`list_price.line_price`). Rate stays a field a person types in.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -23,7 +23,7 @@ PRICED_LINES = ("Quotation Item", "Sales Order Item")
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each follows an ERPNext field."""
+	"""Makes the fields of every doctype. Each follows an ERP field."""
 	fields = {
 		PRICE_LIST: after(price_list_fields(), "currency"),
 		SELLING_SETTINGS: after(settings_fields(), "role_to_override_stop_action"),

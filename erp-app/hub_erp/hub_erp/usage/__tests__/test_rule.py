@@ -45,7 +45,7 @@ def test_the_item_safety_stock_is_added_to_the_level_and_not_to_the_quantity():
 
 
 def test_the_generic_defaults_give_erpnexts_report_level_and_an_order_of_30_days():
-	"""ERPNext's report: level = average daily outgoing x lead time days + safety stock = 120 / 180 x 14 + 10."""
+	"""The ERP's report: level = average daily outgoing x lead time days + safety stock = 120 / 180 x 14 + 10."""
 	usage = item_usage(Outflow(120, FIRST_OUTFLOW), 14, 10, settings())
 	assert figures(usage) == (round(120 / 180, 9), 19.333333333, 20)
 	assert usage.usage_from == FIRST_OUTFLOW
@@ -74,7 +74,7 @@ def test_an_item_with_no_outflow_and_no_safety_stock_gets_zero_and_no_start_day(
 
 
 def test_an_item_with_no_outflow_but_a_safety_stock_gets_that_stock_as_level_and_quantity():
-	"""ERPNext's Item validate refuses a level with no quantity, so the quantity is the level."""
+	"""The ERP's Item validate refuses a level with no quantity, so the quantity is the level."""
 	usage = item_usage(None, 30, 10, settings())
 	assert figures(usage) == (0, 10, 10)
 
@@ -82,7 +82,7 @@ def test_an_item_with_no_outflow_but_a_safety_stock_gets_that_stock_as_level_and
 @pytest.mark.parametrize(
 	("days", "expected"),
 	[
-		# Both ends count, as in ERPNext's report: 2026-04-28 to 2026-10-27 is the report example's 183 days.
+		# Both ends count, as in the ERP's report: 2026-04-28 to 2026-10-27 is the report example's 183 days.
 		(183, date(2026, 4, 28)),
 		(180, date(2026, 5, 1)),
 		(1, date(2026, 10, 27)),

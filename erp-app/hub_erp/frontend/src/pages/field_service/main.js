@@ -1,5 +1,5 @@
 // License: MIT
-// Field Service: the website page `/field-service` (hub_erp/www/field-service.html), a Vue app built with frappe-ui, inside ERPNext's portal. The page has
+// Field Service: the website page `/field-service` (hub_erp/www/field-service.html), a Vue app built with the framework's UI kit, inside the ERP's portal. The page has
 // the element `field-service` and the boot data `field-service-boot`; this starts the app on them. `window.hub_erp.field_service.mount`
 // is the same start, for a test: `options` is what shared/host.js lists (`call`, `request`, `user`, `boot`, `storage`, `go`,
 // `now`), and `history` the router's (the browser's by default, under /field-service).
@@ -20,7 +20,7 @@ export function mount(host, options) {
 window.hub_erp = window.hub_erp || {};
 window.hub_erp.field_service = { mount };
 
-// Frappe's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
+// The framework's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
 // refuses a call without it (HTTP 400). So the app starts when the page has been read, not when this script runs. A call also reads
 // the token as it goes out (lib/page_options.js). Returns `destroy`.
 export function start(doc = document) {

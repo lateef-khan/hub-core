@@ -7,7 +7,7 @@ use chatwoot::models::{Agent, AttributeValue};
 /// link are left alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Marker {
-    /// The ERPNext user's email, in lower case.
+    /// The ERP user's email, in lower case.
     pub erp_user: String,
     /// Whether the user is set up and may sign in; the sweep turns it off before it takes the
     /// user out of the account.

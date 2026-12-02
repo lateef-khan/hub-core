@@ -1,15 +1,15 @@
 # License: MIT
 """The usage rule: an item's daily usage and reorder level and quantity from what left the stock warehouse.
 
-It is ERPNext's own rule (the report "Itemwise Recommended Reorder Level", and the help text of the Item's
+It is the ERP's own rule (the report "Itemwise Recommended Reorder Level", and the help text of the Item's
 Auto re-order section) with one company setting added, Safety Days:
 
     daily usage    = outflow in the window / window days
     reorder level  = daily usage x (lead time days, if Add Lead Time Demand is on, + safety days) + safety stock
     reorder qty    = daily usage x cover days
 
-With safety days at 0 and Add Lead Time Demand on, the level is exactly ERPNext's. Plain functions with no
-Frappe in them, so the job (`job.py`) and the tests use the same rule.
+With safety days at 0 and Add Lead Time Demand on, the level is exactly the ERP's. Plain functions with no
+framework in them, so the job (`job.py`) and the tests use the same rule.
 """
 
 from datetime import date, timedelta
@@ -24,7 +24,7 @@ FLOAT_PRECISION = 9
 
 
 def window_start(today: date, days: int) -> date:
-	"""The first day of a window of `days` days that ends today. Both ends count, as in ERPNext's report."""
+	"""The first day of a window of `days` days that ends today. Both ends count, as in the ERP's report."""
 	return today - timedelta(days=days - 1)
 
 
@@ -33,7 +33,7 @@ def item_usage(
 ) -> ItemUsage:
 	"""The usage of one item. `outflow` is None when nothing left the stock warehouse in the window.
 
-	ERPNext's Item `validate` refuses a row that has a level and no quantity, so a quantity of 0 above a level
+	The ERP's Item `validate` refuses a row that has a level and no quantity, so a quantity of 0 above a level
 	is the level instead. It happens for an item with a safety stock and no usage.
 	"""
 	daily_usage = outflow.quantity / settings.usage_days if outflow else 0.0

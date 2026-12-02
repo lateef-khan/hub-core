@@ -10,7 +10,7 @@
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
-  ERPNext's own Maintenance Visit closes a claim with no hooks, so its submit asks the same question afterwards
+  The ERP's own Maintenance Visit closes a claim with no hooks, so its submit asks the same question afterwards
   (`on_maintenance_visit_submit`).
   A claim that its parts closed opens again when a cancelled shipment leaves a part unshipped; its Resolved Issue is
   open again with it (`reopen_issue`).
@@ -98,7 +98,7 @@ def fill_customer_from_unit(doc, method=None) -> None:
 
 
 def check_conversation_url(doc, method=None) -> None:
-	"""The `validate` hook of Issue: the Conversation is empty or an http or https web address. Frappe shows a stored
+	"""The `validate` hook of Issue: the Conversation is empty or an http or https web address. The framework shows a stored
 	URL as a link, so a `javascript:` value would run when a person clicks it."""
 	url = (doc.get("conversation_url") or "").strip()
 	if not url:
@@ -110,7 +110,7 @@ def check_conversation_url(doc, method=None) -> None:
 
 @frappe.whitelist()
 def make_warranty_claim(source_name: str, target_doc=None):
-	"""Opens a Warranty Claim for an Issue, like ERPNext's "Task" button. The claim keeps the `issue` link."""
+	"""Opens a Warranty Claim for an Issue, like the ERP's "Task" button. The claim keeps the `issue` link."""
 	issue = frappe.get_doc(ISSUE, source_name)
 	issue.check_permission("read")
 	frappe.has_permission(WARRANTY_CLAIM, "create", throw=True)
@@ -174,7 +174,7 @@ def resolve_issue_of_rma(rma_name: str, status: str = "Completed") -> None:
 
 def resolve_issue(issue_name: str, doctype: str, name: str, note: str) -> None:
 	"""The Issue becomes Resolved when no work of it other than `name` is still open: no Warranty Claim that is not
-	Closed or Cancelled, and no RMA past Draft that is not Completed or Cancelled. ERPNext then closes a Resolved Issue by itself
+	Closed or Cancelled, and no RMA past Draft that is not Completed or Cancelled. The ERP then closes a Resolved Issue by itself
 	after the days in Support Settings. An Issue that is already Resolved or Closed stays. The Issue is saved with the
 	system's rights, since the person who finishes the work may not edit Issues."""
 	if has_open_work(issue_name, doctype, name):
@@ -220,7 +220,7 @@ def has_open_work(issue_name: str, doctype: str, name: str) -> bool:
 
 
 def on_maintenance_visit_submit(doc, method=None) -> None:
-	"""The `on_submit` hook of Maintenance Visit. ERPNext's visit writes its result to each Warranty Claim it serves
+	"""The `on_submit` hook of Maintenance Visit. The ERP's visit writes its result to each Warranty Claim it serves
 	with `db_update`, which runs no hook of the claim, so a claim it closed would leave its Issue open. This runs after
 	that write and resolves the Issue of each claim it closed, as a Task visit does."""
 	for purpose in doc.get("purposes") or []:

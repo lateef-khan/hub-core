@@ -2,7 +2,7 @@
 """The check when Geolocation Settings is saved (its `validate` hook in hooks.py): a row of the Address services table
 whose service needs an API key and has none is refused, since it could never answer, and so is no fallback.
 
-Frappe checks a field's "mandatory depends on" only in the browser, and the services that need a key come from the
+The framework checks a field's "mandatory depends on" only in the browser, and the services that need a key come from the
 installed apps (registry.py), so the check is here."""
 
 import frappe

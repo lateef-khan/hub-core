@@ -1,9 +1,9 @@
 # License: MIT
-"""The seams of a merged job: `run_soon` (a request) and `run_pieces` (the job Frappe's worker runs).
+"""The seams of a merged job: `run_soon` (a request) and `run_pieces` (the job the framework's worker runs).
 
-Redis is a small in-memory stand-in with the commands the module uses. Frappe's queue is a list of the jobs it was asked to
+Redis is a small in-memory stand-in with the commands the module uses. The framework's queue is a list of the jobs it was asked to
 run: a test starts one by calling `run_pieces` with the arguments it was queued with, and fails one by calling the
-`on_failure` it was queued with, as RQ does. Frappe's scheduler is a test calling `move_due_keys` after moving the clock.
+`on_failure` it was queued with, as RQ does. The framework's scheduler is a test calling `move_due_keys` after moving the clock.
 
 The waits before a failed key's next try are the ones the captain chose: 1, 5 and 30 minutes.
 """
@@ -114,7 +114,7 @@ class Clock:
 
 
 class World:
-	"""Frappe's job queue as the module sees it: the jobs asked for, and the state each is in."""
+	"""The framework's job queue as the module sees it: the jobs asked for, and the state each is in."""
 
 	def __init__(self):
 		self.clock = Clock()
@@ -165,7 +165,7 @@ class World:
 		self.state[asked["job_id"]] = "failed"
 
 	def tick(self, minutes):
-		"""`minutes` go by, and Frappe's scheduler runs its every-minute event."""
+		"""`minutes` go by, and the framework's scheduler runs its every-minute event."""
 		self.clock.now += minutes * 60
 		module.move_due_keys()
 

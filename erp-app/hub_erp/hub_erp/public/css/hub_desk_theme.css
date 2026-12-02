@@ -1,15 +1,15 @@
 /* The Hub Core Desk theme (level 2, one color), as approved. branding/theme.py imports it, through `/hub_desk_theme.css`
  * (`app_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it there; with no color
- * this file is not loaded and Frappe's own look stays. Nothing here names a company color.
+ * this file is not loaded and the framework's own look stays. Nothing here names a company color.
  *
- * It sets Frappe 16's own design tokens (Espresso names and their legacy aliases), so every Desk screen changes in one
- * place. Frappe's own shadows and border colors stay: no shadow is set and no line is colored except the active form
+ * It sets the design tokens of the framework version 16 (Espresso names and their legacy aliases), so every Desk screen changes in one
+ * place. The framework's own shadows and border colors stay: no shadow is set and no line is colored except the active form
  * tab's 1px underline. Each value set for light is set for dark too: the light block matches :root, so a token missing
  * from the dark block would keep its light value in dark mode (branding/__tests__/test_theme.py checks it). */
 
 :root,
 [data-theme="light"] {
-	/* Cool slate grays in place of Frappe's neutral grays. Every Desk gray (lines, fills, text) follows. */
+	/* Cool slate grays in place of the framework's neutral grays. Every Desk gray (lines, fills, text) follows. */
 	--gray-50: #f4f6f9;
 	--gray-100: #eceff4;
 	--gray-200: #dce2ea;
@@ -23,7 +23,7 @@
 	--gray-950: #111a25;
 
 	/* The page is tinted and cards, forms, dialogs and pop-ups stay white.
-	 * Frappe 16 gives all of them --surface-base, so the page needs its own value. */
+	 * The framework version 16 gives all of them --surface-base, so the page needs its own value. */
 	--bg-color: var(--gray-50);
 	--fg-color: var(--surface-base);
 	--card-bg: var(--surface-base);
@@ -48,10 +48,10 @@
 	--focus-default: 0 0 0 2px color-mix(in srgb, var(--hub-brand) 38%, transparent);
 	--focus-outline-default: 2px solid color-mix(in srgb, var(--hub-brand) 38%, transparent);
 
-	/* Frappe's placeholder (gray-400) is below AA; use the second-text gray. */
+	/* The framework's placeholder (gray-400) is below AA; use the second-text gray. */
 	--placeholder-color: var(--gray-600);
 
-	/* Status badges: soft tint, dark text of the same hue. Frappe's indicator pills read --bg-<c> / --text-on-<c>,
+	/* Status badges: soft tint, dark text of the same hue. The framework's indicator pills read --bg-<c> / --text-on-<c>,
 	 * which alias these Espresso tokens, and its badges read them directly. */
 	--surface-green-2: #e3f4ea;
 	--ink-green-8: #1d6b43;
@@ -68,7 +68,7 @@
 	--surface-violet-2: #ede8fb;
 	--ink-violet-8: #5b3fa8;
 
-	/* Shape: 6px on inputs and buttons (--radius), 10px on dialogs (--radius-md, Frappe's own value). */
+	/* Shape: 6px on inputs and buttons (--radius), 10px on dialogs (--radius-md, the framework's own value). */
 	--radius: 6px;
 	--border-radius: 6px;
 	--border-radius-sm: 6px;
@@ -90,7 +90,7 @@
 }
 
 [data-theme="dark"] {
-	/* Dark keeps Frappe's mapping (surface-base = gray-950, text = gray-100), so this scale runs dark to light. */
+	/* Dark keeps the framework's mapping (surface-base = gray-950, text = gray-100), so this scale runs dark to light. */
 	--gray-50: #f3f6fa;
 	--gray-100: #e1e7ef;
 	--gray-200: #c3ccd8;
@@ -167,7 +167,7 @@ body {
 	font-feature-settings: "tnum" 1;
 }
 
-/* Workspace cards: 10px like dialogs, in place of Frappe's 12px. Frappe's own shadows stay. */
+/* Workspace cards: 10px like dialogs, in place of the framework's 12px. The framework's own shadows stay. */
 .widget {
 	border-radius: var(--radius-md);
 }
@@ -237,7 +237,7 @@ body {
 .body-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
 .body-sidebar .sidebar-header .header-logo { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
 
-/* Primary buttons. Frappe 16 draws a form's primary action (Save, Submit) as an Espresso solid button, which reads its
+/* Primary buttons. The framework version 16 draws a form's primary action (Save, Submit) as an Espresso solid button, which reads its
  * own --bt-solid-* and not --btn-primary. This sets them for the default (gray) theme only: Espresso's red theme and
  * `.btn-danger` are more specific and keep red. */
 .es-button {
@@ -247,9 +247,9 @@ body {
 	--bt-solid-fg: var(--hub-brand-on);
 }
 
-/* Workspace links and the active form tab's underline (Frappe's own 1px line, in the company color). The focus ring
- * (--focus-default above) is tinted with it too. The selectors are Frappe's own (desk/desktop.scss, desk/form.scss),
- * so these rules, loaded later, win over Frappe's gray. */
+/* Workspace links and the active form tab's underline (the framework's own 1px line, in the company color). The focus ring
+ * (--focus-default above) is tinted with it too. The selectors are the framework's own (desk/desktop.scss, desk/form.scss),
+ * so these rules, loaded later, win over the framework's gray. */
 .widget.links-widget-box .link-item { color: var(--hub-brand-text); }
 .form-tabs-list .form-tabs .nav-item .nav-link.active { border-bottom-color: var(--hub-brand-line); }
 

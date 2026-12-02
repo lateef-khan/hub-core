@@ -1,7 +1,7 @@
 # License: MIT
 """What the viewer's panel shows about a part, and which drawings show a part.
 
-The panel gets a part's price and stock from ERPNext when a callout is picked, never from the drawing record: the
+The panel gets a part's price and stock from the ERP when a callout is picked, never from the drawing record: the
 price is the Item Price in the Selling Settings price list that holds today, and the stock is the Bin quantity in the
 stock warehouse of Buying Settings (every warehouse when none is set), the same count the Item Explorer uses.
 """
@@ -109,7 +109,7 @@ def read_part_info(item_codes: list[str], today) -> dict[str, dict]:
 
 def view_boms(views: list[dict]) -> dict[str, str]:
 	"""The BOM each view's callouts name, `{view name: bom}`: its own, else its Item's default (a view with neither is
-	left out). The default BOMs come from one query; an Item that has none there asks ERPNext, which also tries the
+	left out). The default BOMs come from one query; an Item that has none there asks the ERP, which also tries the
 	Item's template."""
 	items = list({view["item"] for view in views if not view.get("bom")})
 	defaults = {}

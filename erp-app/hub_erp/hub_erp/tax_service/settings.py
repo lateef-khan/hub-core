@@ -2,7 +2,7 @@
 """Tax Service Settings, read as plain values for one company.
 
 The Provider and the Shipping Tax Group are shared. The rest is one row for each company in the Companies table (the
-way ERPNext keeps a value for each company, as Mode of Payment does with its accounts), so every company has its
+way the ERP keeps a value for each company, as Mode of Payment does with its accounts), so every company has its
 own provider account, its own company code and its own Tax Account. This module is the one place that reads them.
 """
 

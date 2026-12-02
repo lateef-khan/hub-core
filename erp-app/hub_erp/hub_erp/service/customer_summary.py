@@ -89,7 +89,7 @@ def summary_of(customer: str, open_limit: int = OPEN_LIMIT) -> dict:
 
 
 def contact_of(customer: str, hidden: list[str]) -> dict:
-	"""The customer's name, phone, email and address as ERPNext keeps them on the Customer. A site where the
+	"""The customer's name, phone, email and address as the ERP keeps them on the Customer. A site where the
 	Customer's own copies are empty (they are filled when the Customer form is saved) gets them from the primary
 	Contact and Address, when the caller may read those."""
 	if not frappe.has_permission(CUSTOMER, "read", doc=customer):
@@ -130,7 +130,7 @@ def contact_of(customer: str, hidden: list[str]) -> dict:
 
 
 def one_line(address: str | None) -> str | None:
-	"""ERPNext keeps the Customer's `primary_address` as HTML, one line of the address to each `<br>`."""
+	"""The ERP keeps the Customer's `primary_address` as HTML, one line of the address to each `<br>`."""
 	return re.sub(r"\s*<br\s*/?>\s*", ", ", address).strip(", ") or None if address else None
 
 

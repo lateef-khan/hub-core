@@ -84,7 +84,7 @@ setup env="dev":
 # The agents of agents.yaml that sign in to a server as themselves: one "<agent> <variable>" line for each
 # agent that uses a server whose agent_headers names NAME, or any agent_headers name when NAME is empty
 # (the hub program's `agent-keys`). It reads agents.yaml only, so it needs no Open WebUI and no
-# administrator key. `just erpnext setup` calls it with ERPNEXT_AGENT_AUTH to make each agent's ERPNext
+# administrator key. `just erpnext setup` calls it with ERPNEXT_AGENT_AUTH to make each agent's ERP
 # user, and `setup` calls it to pass each agent's key to the program. In production it is logged in to
 # ghcr.io with Hub Core's key only (hub/registry/with-registry.sh), because the hub-agents image is
 # private and may not be on the server yet. Only the lines go to stdout.

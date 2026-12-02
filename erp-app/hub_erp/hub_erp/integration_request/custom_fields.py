@@ -1,7 +1,7 @@
 # License: MIT
-"""The custom fields of Frappe's Integration Request, made on every install and migrate.
+"""The custom fields of the framework's Integration Request, made on every install and migrate.
 
-Integration Request is Frappe's log of one call to another system: its service, Request ID, status (Queued,
+Integration Request is the framework's log of one call to another system: its service, Request ID, status (Queued,
 Authorized, Completed, Cancelled, Failed), data, output, error and reference document. Hub Core's calls that are
 tried again by themselves (the partner send, `shipping/partner_send.py`) need two things it lacks:
 
@@ -12,9 +12,9 @@ tried again by themselves (the partner send, `shipping/partner_send.py`) need tw
 It also gets one database index it lacks, on its own `request_id`: a person's action on a partner send locks that
 send's calls (`partner_send.lock_calls`), and with the index the lock takes only those rows, not the whole table.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, and `frappe.db.add_index` does nothing when the index is there, so a second run changes nothing. No
-Frappe field is changed.
+framework field is changed.
 """
 
 import frappe

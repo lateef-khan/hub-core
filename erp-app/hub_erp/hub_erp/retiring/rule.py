@@ -1,7 +1,7 @@
 # License: MIT
-"""The rules for a retiring part: an Item with ERPNext's Allow Purchase (`is_purchase_item`) off and Allow Sales on.
+"""The rules for a retiring part: an Item with the ERP's Allow Purchase (`is_purchase_item`) off and Allow Sales on.
 
-ERPNext lets a retiring part be sold and refuses to buy it, but it does not stop the reorder rules from
+The ERP lets a retiring part be sold and refuses to buy it, but it does not stop the reorder rules from
 picking it, and it sells it past its stock. These functions hold what Hub Core adds: which parts the order
 and usage jobs leave alone, and which Sales Order lines take more than the stock that is free.
 """
@@ -16,7 +16,7 @@ QUANTITY_PRECISION = 6
 
 
 def is_past_end_of_life(end_of_life: date | str | None, today: date) -> bool:
-	"""ERPNext's own test (`validate_end_of_life`): the End of Life is set, and is today or earlier."""
+	"""The ERP's own test (`validate_end_of_life`): the End of Life is set, and is today or earlier."""
 	if not end_of_life or end_of_life == "0000-00-00":
 		return False
 	if isinstance(end_of_life, datetime):

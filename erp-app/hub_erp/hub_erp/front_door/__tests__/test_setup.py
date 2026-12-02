@@ -13,7 +13,7 @@ SECRET = "s" * 48
 ERP = "https://hub.example.com"
 HUB = "https://chat.example.com"
 DESK = "https://desk.example.com"
-# The company's own roles, and ERPNext's Support Team, which the site has already.
+# The company's own roles, and the ERP's Support Team, which the site has already.
 OWN_ROLES = ["Hub-Admin", "Hub-Guest", "Hub-Staff"]
 SUPPORT_TEAM = "Support Team"
 ROLES = sorted([*OWN_ROLES, SUPPORT_TEAM])

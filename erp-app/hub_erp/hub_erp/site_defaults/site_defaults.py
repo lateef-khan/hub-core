@@ -1,7 +1,7 @@
 # License: MIT
 """Site defaults every Hub company wants, applied on every install and migrate of hub_erp (`hooks.py`):
 
-- System Settings: Frappe's "New updates are available" pop-up is off (`disable_system_update_notification`).
+- System Settings: the framework's "New updates are available" pop-up is off (`disable_system_update_notification`).
 - Print Settings: the PDF Generator is "chrome", once. A site default records it, so a company that picks
   another generator later keeps its choice. The ship queue's pick sheets need it (`docs/erp-app/ship-queue.md`).
 - Frappe CRM, only when the app is installed: its standard "About" item is hidden in the user menu.
@@ -37,7 +37,7 @@ def apply_site_defaults() -> None:
 def turn_off_update_notification() -> bool:
 	"""Turns off the update pop-up. Returns True when it wrote. It writes the one field, not the whole
 	document: before the setup wizard System Settings has no language or time_zone, and a save of the
-	document fails Frappe's mandatory check."""
+	document fails the framework's mandatory check."""
 	if frappe.db.get_single_value(SYSTEM_SETTINGS, UPDATE_NOTIFICATION_OFF):
 		return False
 	frappe.db.set_single_value(SYSTEM_SETTINGS, UPDATE_NOTIFICATION_OFF, 1)
@@ -45,7 +45,7 @@ def turn_off_update_notification() -> bool:
 
 
 def make_chrome_the_pdf_generator() -> bool:
-	"""Sets the PDF Generator to Chrome the first time only. Returns True when it wrote. Frappe's download_multi_pdf
+	"""Sets the PDF Generator to Chrome the first time only. Returns True when it wrote. The framework's download_multi_pdf
 	with no format uses this setting, and a print format made for Chrome comes out cut off under wkhtmltopdf."""
 	if frappe.db.get_default(CHROME_MADE):
 		return False

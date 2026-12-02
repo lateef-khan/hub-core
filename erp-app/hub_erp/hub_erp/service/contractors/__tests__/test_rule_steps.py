@@ -12,7 +12,7 @@ from hub_erp.service.contractors.ranking import RankingSteps
 
 @pytest.fixture(autouse=True)
 def numbers():
-	"""Frappe's `cint` and `flt`, for the numbers a rule holds."""
+	"""The framework's `cint` and `flt`, for the numbers a rule holds."""
 	with (
 		mock.patch.object(module, "cint", lambda value: int(value or 0)),
 		mock.patch.object(module, "flt", lambda value: float(value or 0)),

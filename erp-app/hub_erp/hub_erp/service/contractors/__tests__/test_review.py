@@ -223,7 +223,7 @@ def approved_task(site):
 	site.doc.completed_by = "mia@hub.example"
 
 	def reopen():
-		# ERPNext clears Completed On and Completed By when a Completed Task is reopened.
+		# The ERP clears Completed On and Completed By when a Completed Task is reopened.
 		site.doc.completed_on = None
 		site.doc.completed_by = None
 
@@ -299,7 +299,7 @@ def test_a_waiting_job_moved_to_working_by_hand_is_not_waiting_once_erpnext_turn
 	doc = Saved(status="Working", contractor="Acme Repair", review_date=date(2026, 11, 5))
 
 	module.drop_review_date(doc)
-	# ERPNext's daily job writes Overdue straight to the database: no hook runs.
+	# The ERP's daily job writes Overdue straight to the database: no hook runs.
 	doc.status = "Overdue"
 
 	assert doc.review_date is None

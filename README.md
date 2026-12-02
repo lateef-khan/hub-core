@@ -19,14 +19,14 @@ Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
 files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
-`hub_erp` Frappe app for its ERPNext image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres` and `hub-open-webui`. So does the ops kit, the server tooling
+`hub_erp` framework app for its ERP image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres` and `hub-open-webui`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
 `hub-*` image on GHCR.
 
 ## Develop Hub Core
 
-To check an ERPNext change in a live site of your own, see [erp-app/test-site](erp-app/test-site/README.md): one ready-made starter snapshot, copied into a separate site per branch in a few minutes.
+To check an ERP change in a live site of your own, see [erp-app/test-site](erp-app/test-site/README.md): one ready-made starter snapshot, copied into a separate site per branch in a few minutes.
 
 The Rust workspace is in `rust/` (see [rust/README.md](rust/README.md)). The ops kit's test is
 `tests/ops-kit/self-test.sh`; it needs copier, just, docker, shellcheck and jq.
@@ -36,7 +36,7 @@ The Rust workspace is in `rust/` (see [rust/README.md](rust/README.md)). The ops
 ### Locally, next to the Implementation
 
 Check this repo out beside the Implementation (`../hub-core`) and set `HUB_CORE_LOCAL=1`: the Chatwoot
-and ERPNext image builds then copy the Hub files from the checkout, with no pack and no login.
+and the ERP image builds then copy the Hub files from the checkout, with no pack and no login.
 
 ### From the private feeds
 
@@ -56,16 +56,16 @@ Chatwoot inside) that each release pushes. The same `read:packages` token logs i
 
 ## The ERP app
 
-The ERP's side of staff sign-in is a Frappe app, `hub_erp`: a UUID Person id for every ERP user, the
+The ERP's side of staff sign-in is a framework app, `hub_erp`: a UUID Person id for every ERP user, the
 ERP as the OpenID Connect issuer with the Hub's OAuth Client, email-link sign-in at a short `/signin`
 address, and the Hub's API user. It also sets up the rest of the site from code: the setup wizard, the
-brand, Frappe's own links hidden, each user's modules by role, first-name usernames, the S3 bucket, the
-app drawer and the external apps (Desk and the like, framed in ERPNext for their roles), then the company
+brand, the framework's own links hidden, each user's modules by role, first-name usernames, the S3 bucket, the
+app drawer and the external apps (Desk and the like, framed in the ERP for their roles), then the company
 app's own setup steps. It adds a Contact mark for who gets the PO email and a draft Purchase Order's "Send to
-supplier" button, which mails the supplier an Excel with no prices. The company's own Frappe app sets the company values (the roles, the client id
+supplier" button, which mails the supplier an Excel with no prices. The company's own framework app sets the company values (the roles, the client id
 and name, the email account name, the Company, the module map, its external apps, its setup steps) as
 `hub_erp_*` keys in its `hooks.py`. The company's
-ERPNext image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each
+ERP image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each
 release pushes, with the same `read:packages` token. See
 [erp-app/hub_erp/README.md](erp-app/hub_erp/README.md).
 
@@ -73,11 +73,11 @@ release pushes, with the same `read:packages` token. See
 
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
 `template/`): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
-ERPNext, Open WebUI and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
-branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
-build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), the server
+the ERP, Open WebUI and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
+branding, the ERP's site setup, the ssh deploy to the company server, the registry logins, the one
+build script of each of the Chatwoot and the ERP images (`hub/<app>/build.sh`), the server
 monitoring (`monitoring`, see `template/hub/README.md`), and two CI checks.
-Chatwoot and ERPNext stay stock images plus these files, built by the company's CI; Postgres and Open WebUI run
+Chatwoot and the ERP stay stock images plus these files, built by the company's CI; Postgres and Open WebUI run
 Hub Core's own `hub-postgres` image (`postgres-image/`) and `hub-open-webui` image (`open-webui-image/`).
 
 A company starts it once, from the root of its own repo, at a release tag:
@@ -123,9 +123,9 @@ The company's CI runs `hub/ci/check-version.sh` (every part takes the pinned ver
 
 Every image the server runs is built by CI. A company cuts a release tag such as `v2026.11.1`
 (`vYYYY.MM.N`); its `deploy.yml` runs `just images-release`, which builds and pushes the Chatwoot and
-ERPNext images to `image_registry`, tagged with the release, and removes old versions. The server
+the ERP images to `image_registry`, tagged with the release, and removes old versions. The server
 never builds: `just server deploy <app> v2026.11.1` ships the code at the tag, and the app's
-`prod-update` pulls that release's image (and, for ERPNext, takes a backup before the migrate). The
+`prod-update` pulls that release's image (and, for the ERP, takes a backup before the migrate). The
 laptop builds only for local dev. `hub/README.md` in the company repo has the whole flow.
 
 Hub Core's CI tests the template with `tests/ops-kit/self-test.sh`: it makes a company repo from sample

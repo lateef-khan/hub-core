@@ -18,23 +18,23 @@ pub use roles::Roles;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// ERPNext's address.
+    /// The ERP's address.
     pub erp_url: Url,
-    /// The address a browser reaches ERPNext at, when it differs from `erp_url` (which may be an
+    /// The address a browser reaches the ERP at, when it differs from `erp_url` (which may be an
     /// address only the containers can reach). Only the sign-in page it is sent to uses it.
     #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
     pub erp_public_url: Option<Url>,
-    /// The id of the ERPNext OAuth client staff sign in with.
+    /// The id of the ERP OAuth client staff sign in with.
     pub client_id: String,
     pub client_secret: SecretString,
-    /// The ERPNext roles that give access to Chatwoot; a user with any one of them may come in.
+    /// The ERP roles that give access to Chatwoot; a user with any one of them may come in.
     /// Set as `OPENWEBUI_DESK_ROLE`, a comma-separated list.
     #[serde(rename = "role")]
     pub roles: Roles,
-    /// Where staff reach this program from outside; ERPNext sends them back to
+    /// Where staff reach this program from outside; the ERP sends them back to
     /// `<public url>/desk/callback`.
     pub public_url: Url,
-    /// The key and secret of the ERPNext API user the sweep reads users with.
+    /// The key and secret of the ERP API user the sweep reads users with.
     pub erp_api_key: String,
     pub erp_api_secret: SecretString,
     /// Minutes between two sweeps. The first runs at start.

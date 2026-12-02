@@ -29,7 +29,7 @@ def contractors_of(user: str | None = None) -> list[str]:
 	if user == GUEST or not group or frappe.db.get_value(USER, user, "user_type") == DESK_USER:
 		return []
 
-	# The Portal User rows behind the Supplier form's Portal Users: ERPNext's own documents read them this way.
+	# The Portal User rows behind the Supplier form's Portal Users: the ERP's own documents read them this way.
 	suppliers = frappe.get_all(PORTAL_USER, filters={"user": user, "parenttype": SUPPLIER}, pluck="parent")
 	if not suppliers:
 		return []

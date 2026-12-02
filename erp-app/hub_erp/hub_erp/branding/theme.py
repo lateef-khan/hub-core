@@ -1,9 +1,9 @@
 # License: MIT
-"""The theme: one main color, Website Settings' Brand Color (`brand_fields.py`), drives Frappe 16's own design tokens.
+"""The theme: one main color, Website Settings' Brand Color (`brand_fields.py`), drives the design tokens of the framework version 16.
 
-Frappe loads two stylesheets on every page: `/hub_desk_theme.css` on the Desk (`app_include_css`) and
+The framework loads two stylesheets on every page: `/hub_desk_theme.css` on the Desk (`app_include_css`) and
 `/hub_web_theme.css` on website pages (`web_include_css`). Each is a `www` page, so it is made for each request.
-With no color set each is empty and Frappe's own look stays. With a color, each imports its theme file
+With no color set each is empty and the framework's own look stays. With a color, each imports its theme file
 (`public/css/`) and sets `--hub-brand`; every other shade is made from it in the browser. The theme files never name
 a color of their own for the brand. See docs/erp-app/brand.md, "Theme".
 """

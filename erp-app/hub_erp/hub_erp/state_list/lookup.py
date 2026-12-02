@@ -9,7 +9,7 @@ from hub_erp.state_list.states import Row, prefix, resolve
 
 
 def country_code(country: str | None) -> str:
-	"""The ISO alpha-2 code of the Country (Frappe keeps it in lower case, `us`), upper case; blank when there is none."""
+	"""The ISO alpha-2 code of the Country (the framework keeps it in lower case, `us`), upper case; blank when there is none."""
 	if not country:
 		return ""
 

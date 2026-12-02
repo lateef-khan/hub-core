@@ -14,7 +14,7 @@ class Denied(Exception):
 
 @pytest.fixture
 def site():
-	"""A customer in a session, ERPNext's Pay method as a mock, and a portal rule that lets them read SO-1 only."""
+	"""A customer in a session, the ERP's Pay method as a mock, and a portal rule that lets them read SO-1 only."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "erpnext_make_payment_request") as erpnext,

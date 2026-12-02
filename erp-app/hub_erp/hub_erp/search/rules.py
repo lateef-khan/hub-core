@@ -16,7 +16,7 @@ HOOK = "hub_erp_search_rules"
 REQUEST_KEY = "hub_erp_search_rules"
 
 # Each DocType below has an index on its name and on the fields named. Each one found by `words` is in Global Search
-# (ERPNext's list, and `global_search_doctypes` in hooks.py for RMA and Warranty Claim) and shows its name there.
+# (the ERP's list, and `global_search_doctypes` in hooks.py for RMA and Warranty Claim) and shows its name there.
 HUB_CORE_RULES = (
 	# A serial is found by the start of its number only. The model and the customer are shown under it (`search_fields`).
 	SearchRule("Serial No"),
@@ -28,7 +28,7 @@ HUB_CORE_RULES = (
 	SearchRule("Sales Order", fields_prefix=("customer",), words=True),
 	SearchRule("Delivery Note", fields_prefix=("customer",), words=True),
 	SearchRule("Sales Invoice", fields_prefix=("customer",), words=True),
-	# An Item, by its code or its name, the middle of a word too, through ERPNext's Item Search Index (Global Defaults,
+	# An Item, by its code or its name, the middle of a word too, through the ERP's Item Search Index (Global Defaults,
 	# turned on by `indexes.py`). When the index cannot answer (not built yet, or a text that 25,000 Items hold), the Item
 	# table is read for the page only. The rule needs three characters. The index leaves out templates and disabled Items,
 	# so they are found by their code from its start.

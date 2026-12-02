@@ -7,7 +7,7 @@ use crate::agents_file::AgentsFile;
 
 /// The `agent-keys` command: one line `<agent> <variable>` for each agent that sends its own
 /// value of an `agent_headers` header named `name`, or of any such header without a name. It reads only `agents.yaml` and changes
-/// nothing, so ERPNext's setup can make a user for each agent before Open WebUI is up.
+/// nothing, so the ERP's setup can make a user for each agent before Open WebUI is up.
 #[derive(Debug)]
 pub struct AgentKeysCommand;
 

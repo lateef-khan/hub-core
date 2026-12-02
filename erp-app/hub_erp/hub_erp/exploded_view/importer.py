@@ -1,5 +1,5 @@
 # License: MIT
-"""The import: a drawing PDF in, the web drawing and the callouts out. Plain functions, with no Frappe in them.
+"""The import: a drawing PDF in, the web drawing and the callouts out. Plain functions, with no framework in them.
 
 `run` reads the PDF's first page and gives back the SVG, the motion PNG and the callouts, each with its box, its
 leader ends and a suggested number. The vector data comes first: the text layer when the numbers are text, else the

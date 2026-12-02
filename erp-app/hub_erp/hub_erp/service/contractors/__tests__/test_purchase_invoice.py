@@ -32,7 +32,7 @@ def invoice(*orders, name="PINV-NEW", is_return=0):
 
 
 class Column:
-	"""A column of `frappe.qb.DocType(...)`: the comparisons and `&` that Frappe's query builder lets a query use."""
+	"""A column of `frappe.qb.DocType(...)`: the comparisons and `&` that the framework's query builder lets a query use."""
 
 	def __eq__(self, other):
 		return Column()
@@ -50,7 +50,7 @@ class Table:
 
 
 class Reading:
-	"""`frappe.qb`'s query as the read of the invoices uses it: only the steps Frappe's query builder has. `run` gives the
+	"""`frappe.qb`'s query as the read of the invoices uses it: only the steps the framework's query builder has. `run` gives the
 	names of the Purchase Invoices that bill PO-1, and tells `hooks["read"]` whether the query locks (`for_update`)."""
 
 	def __init__(self, names, hooks):
@@ -88,7 +88,7 @@ class Reading:
 @pytest.fixture
 def site():
 	"""PO-1 is the order of T1, which Acme Repair holds and the office approved (Completed). `site.visit` is T1's status and
-	contractor; `site.billing` lists the Purchase Invoices that bill PO-1 and are not cancelled; `site.mapper` is ERPNext's
+	contractor; `site.billing` lists the Purchase Invoices that bill PO-1 and are not cancelled; `site.mapper` is the ERP's
 	mapper, which gives `site.draft`. The person may create a Purchase Invoice and read T1."""
 	visit = {"status": "Completed", "contractor": "Acme Repair"}
 	billing = []
@@ -96,7 +96,7 @@ def site():
 	hooks = {"read": lambda locking: None}
 
 	def get_all(doctype, filters=None, fields=None, order_by=None, limit=None, pluck=None):
-		"""Frappe 16's `get_all`: it has no `for_update`, so a call with one fails as it does on a site."""
+		"""`get_all` of the framework version 16: it has no `for_update`, so a call with one fails as it does on a site."""
 		assert doctype == "Assignment Offer"
 		order = filters["purchase_order"]
 		return [offers[order]] if order in offers else []

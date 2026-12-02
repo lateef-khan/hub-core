@@ -2,10 +2,10 @@
 """Gives users the username `username_rule.py` decides, when the company app turns the rule on.
 
 The rule is on when the company app's `hooks.py` sets `hub_erp_first_name_usernames = True`. With it
-off, Frappe names users its own way (`alan_rice`) and this changes nothing.
+off, the framework names users its own way (`alan_rice`) and this changes nothing.
 
 `give_username` is the User `before_validate` hook: a new user whose username was not typed gets one.
-Frappe makes `alan_rice` from the first name in `User.validate`, which runs later and finds the field
+The framework makes `alan_rice` from the first name in `User.validate`, which runs later and finds the field
 filled. `apply_to_all_users` and `split_existing_names` fix the users that exist. hub_erp never runs
 them itself: a company that turns the rule on for a site that already has users runs them once, from
 a patch of its own app.

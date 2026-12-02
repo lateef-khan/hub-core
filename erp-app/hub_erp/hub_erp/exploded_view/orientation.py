@@ -8,7 +8,7 @@ turn whose read names the most of the BOM's numbers is the drawing's way up. The
 turned that way, and their boxes and leader ends are turned back: a hotspot is always in the page's own space, as the
 viewer draws the PDF as it lies on the page; the viewer turns it upright by the same turn (`view.turn`).
 
-A turn is in degrees clockwise, as a PDF's /Rotate is. Plain functions, with no Frappe in them.
+A turn is in degrees clockwise, as a PDF's /Rotate is. Plain functions, with no framework in them.
 """
 
 from collections.abc import Callable

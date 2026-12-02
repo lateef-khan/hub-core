@@ -1,16 +1,16 @@
 # License: MIT
-"""The rule type "Offer in Turn" of Frappe's Assignment Rule, made on every install and migrate with the service fields.
+"""The rule type "Offer in Turn" of the framework's Assignment Rule, made on every install and migrate with the service fields.
 
 An "Offer in Turn" rule offers a record (any DocType) to one party at a time, with a time to reply, as an Assignment Offer.
-Frappe gives the rule its header (DocType, priority, on/off, description, Assign Condition) and its list. This adds:
+The framework gives the rule its header (DocType, priority, on/off, description, Assign Condition) and its list. This adds:
 
-- The rule type itself: a Property Setter puts "Offer in Turn" after Frappe's own rule types. It is written again from
-  Frappe's own list on each migrate, so a rule type a Frappe update adds is not hidden.
+- The rule type itself: a Property Setter puts "Offer in Turn" after the framework's own rule types. It is written again from
+  the framework's own list on each migrate, so a rule type a framework update adds is not hidden.
 - The fields of the section "Offer in Turn" (`FIELDS`): who gets the offers, the time to reply, what happens when no
   reply comes, and how many offers.
-- Assign Condition and Assignment Days are not required of an offer rule (Property Setters). Frappe checks
-  `mandatory_depends_on` in the browser only, so `offer_rule.OfferInTurn.validate` requires both of Frappe's own rules on
-  the server, as Frappe's form does.
+- Assign Condition and Assignment Days are not required of an offer rule (Property Setters). The framework checks
+  `mandatory_depends_on` in the browser only, so `offer_rule.OfferInTurn.validate` requires both of the framework's own rules on
+  the server, as the framework's form does.
 
 The contractors add their own fields, the ranking steps among them, after it (`service/contractors/custom_fields.py`).
 """
@@ -31,7 +31,7 @@ from hub_erp.service.offer_rules.names import (
 
 OFFER_ONLY = f'eval:doc.rule === "{OFFER_IN_TURN}"'
 NOT_OFFER = f'eval:doc.rule !== "{OFFER_IN_TURN}"'
-# Frappe's last field of the rule's "Assign To Users" section: the offer section follows it.
+# The framework's last field of the rule's "Assign To Users" section: the offer section follows it.
 ANCHOR = "current_index"
 
 
@@ -54,7 +54,7 @@ def apply_offer_rule_fields() -> None:
 
 
 def add_rule_type() -> None:
-	"""Frappe's own rule types, from its DocField row (what the DocType's JSON says), then "Offer in Turn"."""
+	"""The framework's own rule types, from its DocField row (what the DocType's JSON says), then "Offer in Turn"."""
 	own = frappe.db.get_value("DocField", {"parent": RULE, "fieldname": "rule"}, "options") or ""
 	options = rule_options(own)
 	make_property_setter(RULE, "rule", "options", options, "Text", validate_fields_for_doctype=False)

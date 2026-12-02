@@ -1,6 +1,6 @@
 # License: MIT
-"""The seam is `state_fields`: what Frappe's `get_hooks` gathers from the `hub_erp_state_fields` key of every installed app,
-in install order (Frappe makes each field of a dict hook a list of every app's values for it), in; one country for each
+"""The seam is `state_fields`: what the framework's `get_hooks` gathers from the `hub_erp_state_fields` key of every installed app,
+in install order (the framework makes each field of a dict hook a list of every app's values for it), in; one country for each
 state box, out. The rule is the repo's other company hooks' (docs/erp-app/company-hooks.md): the last installed app wins."""
 
 from unittest import mock

@@ -16,14 +16,14 @@ import { watchChanges } from "./changes.js";
 import { keyOf } from "./keys.js";
 
 // An answer nobody shows is dropped after this long. A read asks the server again each time (`staleTime` 0) unless it names
-// a longer `staleTime`; an answer on screen is cleared early by `act` and by Frappe's change messages (changes.js).
+// a longer `staleTime`; an answer on screen is cleared early by `act` and by the framework's change messages (changes.js).
 export const KEEP_MS = 5 * 60 * 1000;
 
 export const DEFAULTS = {
 	queries: {
 		staleTime: 0,
 		gcTime: KEEP_MS,
-		// Frappe's change messages and `act` clear what changed; a read again on each return to the tab would ask the server
+		// The framework's change messages and `act` clear what changed; a read again on each return to the tab would ask the server
 		// for every grid page on screen.
 		refetchOnWindowFocus: false,
 		// Desk's call already showed the refusal: a retry would show it again.

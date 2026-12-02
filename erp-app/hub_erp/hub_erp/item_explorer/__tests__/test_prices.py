@@ -32,7 +32,7 @@ def setting(name, label, source, price_list="", roles=""):
 
 @pytest.fixture
 def site():
-	"""What the money columns read from ERPNext, made up. `site.rows` are the settings rows."""
+	"""What the money columns read from the ERP, made up. `site.rows` are the settings rows."""
 	site = SimpleNamespace(rows=[], readable={"Item Price", "Bin"}, roles=["Stock User", "All"])
 	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(stock, "frappe") as stock_frappe:
 		frappe.get_cached_doc.return_value.get.side_effect = lambda field: site.rows

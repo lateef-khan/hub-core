@@ -2,14 +2,14 @@
 """Typed attachments: every file attached to any document can say what kind of file it is and what language
 it is in. Applied on every install and migrate of hub_erp (`hooks.py`); a second run saves nothing.
 
-Frappe's own File record already holds the link to its document: `attached_to_doctype`, `attached_to_name`
+The framework's own File record already holds the link to its document: `attached_to_doctype`, `attached_to_name`
 and `attached_to_field` (frappe/core/doctype/file/file.json), which the form sidebar lists by
 (`frappe.desk.form.load.get_attachments`). So the type is two Custom Fields on File, and no new record links
 a file to a document:
 
 - File `document_type`: a Link to the staff-extendable list `File Document Type`.
-- File `file_language`: a Link to Frappe's Language. Blank means the file is not in one language. It is not
-  named `language`: Frappe fills a new record's field of that name from the user's language default (`en`).
+- File `file_language`: a Link to the framework's Language. Blank means the file is not in one language. It is not
+  named `language`: the framework fills a new record's field of that name from the user's language default (`en`).
 
 The list starts with a few common types, once. A type that staff delete or rename is not made again.
 The dialog that picks the type before a file is attached is `public/js/typed_attachments.js`.

@@ -18,7 +18,7 @@ PARTY = object()
 
 
 class Dict(dict):
-	"""A row as Frappe gives it: its fields read and set as attributes too."""
+	"""A row as the framework gives it: its fields read and set as attributes too."""
 
 	__getattr__ = dict.get
 	__setattr__ = dict.__setitem__
@@ -358,7 +358,7 @@ ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
 
 
 def listed_parts(term, *, built=True, item_codes=None):
-	"""The codes of the Website Items that Webshop's own read lists for a search of `term` (its `filters`, read by Frappe),
+	"""The codes of the Website Items that Webshop's own read lists for a search of `term` (its `filters`, read by the framework),
 	on a shop of three published parts, and an unpublished one, and with `item_codes` as the field filter on `item_code`
 	that Webshop turns a picked finished good into."""
 	site = FakeSite()

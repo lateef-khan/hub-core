@@ -65,6 +65,6 @@ class ExplodedView(Document):
 
 def show_drawing(doc, method=None) -> None:
 	"""Every document's `on_update` (hooks.py): puts back the Drawing (PDF) that `job.hide_unreadable_drawing` hid from
-	Frappe's attach hook, so the Version and the later hooks see it."""
+	the framework's attach hook, so the Version and the later hooks see it."""
 	if doc.flags.hidden_drawing:
 		doc.drawing = doc.flags.pop("hidden_drawing")

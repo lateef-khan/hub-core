@@ -6,7 +6,7 @@ Supplier) names a supplier and that supplier's part number, so a PI line with a 
 the one Item that supplier sells under that number.
 
 When no Item has the number, or more than one does, the line is left with no Item and the save stops with a
-message that names the rows: ERPNext does not accept a line without an Item, so a person picks it in the row.
+message that names the rows: the ERP does not accept a line without an Item, so a person picks it in the row.
 """
 
 import frappe

@@ -29,7 +29,7 @@ async function openCard() {
 	});
 	const attach = vi.fn();
 	const hub_erp = { address_autocomplete: { attach } };
-	// `frappe.provide` makes the namespace and gives it back, as Frappe's does; hub_erp is the page's own object.
+	// `frappe.provide` makes the namespace and gives it back, as the framework's does; hub_erp is the page's own object.
 	const root = { hub_erp };
 	const reload = vi.fn();
 	runDeskScript(["state_select.js", "guest_checkout.js"], {

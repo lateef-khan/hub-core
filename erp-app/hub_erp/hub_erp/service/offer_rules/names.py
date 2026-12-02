@@ -1,5 +1,5 @@
 # License: MIT
-"""The names of an "Offer in Turn" rule that code with no Frappe reads too (`service/contractors/offer_flow.py`)."""
+"""The names of an "Offer in Turn" rule that code with no framework reads too (`service/contractors/offer_flow.py`)."""
 
 RULE = "Assignment Rule"
 OFFER = "Assignment Offer"

@@ -18,7 +18,7 @@
 #      the server's prod-update only pulls, backs up and prunes, Postgres is Hub Core's image, and
 #      `just server sync` and `setup` refuse a ref that is not a release tag before they touch the
 #      server, and write RELEASE for a release tag (a fake ssh);
-#   5. the ERPNext base hash changes with exactly its inputs;
+#   5. the ERP base hash changes with exactly its inputs;
 #   6. the drift check passes, and fails on an edited or added hub file;
 #   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
 #      company-owned file as the company left it; the version check fails on a part at another version;
@@ -285,7 +285,7 @@ printf '\n_mail-network:\n    {{prod}} config --format json | jq -c %s\n' \
 hub/secrets/set.sh prod OPENWEBUI_MS365_MAIL_ENABLED ""
 [ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the mail server is on with the switch off: $(just open-webui _services)"
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
-# shared network, and desk reaches ERPNext at the internal address when one is set. Every feature
+# shared network, and desk reaches the ERP at the internal address when one is set. Every feature
 # finds its inboxes in the company's chatwoot/inboxes.tsv, which the program reads where the setting
 # says.
 printf '\n_programs:\n    {{dev}} config --format json | jq -r %s\n' \
@@ -429,14 +429,14 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
 [ "$(just postgres _backup-image)" = "ghcr.io/lateef-khan/hub-postgres:0.0.1" ] || fail "the backup container's image: $(just postgres _backup-image)"
 [ "$(just chatwoot _names)" = "acme-chatwoot-prod ghcr.io/acme/acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
-# Every ERPNext service runs the one image, which compose never pulls.
+# Every ERP service runs the one image, which compose never pulls.
 printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.services.configurator.image, .services.backend.image, .services.scheduler.image, .services.backend.pull_policy] | join(\" \")'" >> erpnext/justfile
 [ "$(just erpnext _image)" = "ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local never" ] \
     || fail "the ERPNext image: $(just erpnext _image)"
-# The configurator points Frappe's PDF maker at the image's Chromium (chromium_path in
+# The configurator points the framework's PDF maker at the image's Chromium (chromium_path in
 # sites/common_site_config.json) when the program is there and the key is empty, and leaves a value the
-# company set. Frappe 16 reads the key as `frappe.get_common_site_config().get("chromium_path")`
+# company set. The framework version 16 reads the key as `frappe.get_common_site_config().get("chromium_path")`
 # (frappe/utils/print_utils.py). The command runs here with a fake bench that records its arguments.
 printf '\n_configurator:\n    {{prod}} config --format json | jq -r %s\n' \
     "'.services.configurator | [.environment.HUB_CHROMIUM_PATH, (.command | join(\" \"))] | join(\"|\")'" >> erpnext/justfile
@@ -476,7 +476,7 @@ run_configurator() {
 [ -z "$(run_configurator no '{"db_host":"db"}')" ] \
     || fail "the configurator set chromium_path with no Chromium in the image"
 # The same command points the realtime server's sign-in call at the backend, for every site on the bench, unless the
-# company already set the keys. Frappe 16.54 (frappe/frappe#40312) reads webserver_host and webserver_port in
+# company already set the keys. The framework version 16.54 (frappe/frappe#40312) reads webserver_host and webserver_port in
 # realtime/utils.js and sends the socket's X-Frappe-Site-Name, which gunicorn uses to pick the site.
 [ "$(run_configurator no '{"db_host":"db"}' webserver)" = "$(printf 'set-config -g webserver_host backend\nset-config -gp webserver_port 8000')" ] \
     || fail "the configurator should point webserver_host and webserver_port at the backend"
@@ -658,7 +658,7 @@ hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL ""
 rm -f -- */.secrets.env
 
 step "just erpnext setup drops a gone AI agent's key line, and agent-key-rotate writes one agent's new key"
-# A fake docker plays the ERPNext container and the hub program. `agent-keys` prints FAKE_AGENT_KEYS;
+# A fake docker plays the ERP container and the hub program. `agent-keys` prints FAKE_AGENT_KEYS;
 # site setup prints FAKE_SITE_SETUP and logs the agent it was asked to give a new key.
 erp_bin="$work/erp-bin" erp_log="$work/erp.log"
 mkdir -p "$erp_bin" brand/logos
@@ -833,7 +833,7 @@ echo 2026.11.1 > RELEASE
 [ "$(cd chatwoot && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-chatwoot:2026.11.1 ] || fail "the server's Chatwoot image is not the RELEASE file's"
 line_of() { grep -n -- "$1" "$log" | head -1 | cut -d: -f1; }
 
-# ERPNext: pull, then back up the running site, then migrate and start, then remove old images.
+# The ERP: pull, then back up the running site, then migrate and start, then remove old images.
 : > "$log"
 FAKE_DOCKER_TAGS="local 2026.9.9 2026.9.10 2026.10.1 2026.11.1 base-abc" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.10.1" fake just erpnext prod-update >/dev/null
 [ "$(logins)" = "login ghcr.io --username server-user --password-stdin token=server-token|logout ghcr.io|" ] || fail "the server's pull must log in to the company's host only: $(cat "$log")"
@@ -999,7 +999,7 @@ fi
 
 step "just images-release builds, labels, pushes, and cleans up the registry"
 # The registry's package list for each image, as GitHub's API answers: two releases past the 5 kept,
-# an untagged version, and for the ERPNext base three versions of which one is no kept image's.
+# an untagged version, and for the ERP base three versions of which one is no kept image's.
 ids_for() { printf '[%s]' "$1"; }
 version_json() { printf '{"id":%s,"metadata":{"container":{"tags":%s}}}' "$1" "$2"; }
 releases="$(version_json 11 '["2026.5.1"]'),$(version_json 12 '["2026.6.1"]'),$(version_json 13 '["2026.7.1"]'),$(version_json 14 '["2026.8.1"]'),$(version_json 15 '["2026.9.1"]'),$(version_json 16 '["2026.10.1"]'),$(version_json 17 '["2026.11.1"]'),$(version_json 18 '[]')"

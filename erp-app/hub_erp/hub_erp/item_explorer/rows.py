@@ -4,7 +4,7 @@
 What the top rows are depends on the filters:
 
 - **A BOM is chosen:** its lines. A line that has a sub-BOM opens to that BOM's lines, with the quantity multiplied
-  down. With an Item Group or text under a column heading, every level is searched (the way ERPNext's BOM
+  down. With an Item Group or text under a column heading, every level is searched (the way the ERP's BOM
   Explorer walks them): a line that passes is kept, and the rows above it.
 - **No BOM:** every Item, or with an Item Group or text under the Item or Item Name heading the Items that match. An
   Item with a default BOM is a *machine*; it opens to that BOM.

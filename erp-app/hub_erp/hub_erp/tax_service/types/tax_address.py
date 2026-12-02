@@ -10,7 +10,7 @@ class TaxAddress:
 	line1: str = ""
 	line2: str = ""
 	city: str = ""
-	# The two-letter code of a US state, as the tax services take it (ERPNext's Address may hold the name).
+	# The two-letter code of a US state, as the tax services take it (the ERP's Address may hold the name).
 	region: str = ""
 	postal_code: str = ""
 	# ISO 3166-1 alpha-2, upper case ("US").

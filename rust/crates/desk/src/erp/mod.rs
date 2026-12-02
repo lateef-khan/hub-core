@@ -1,4 +1,4 @@
-//! ERPNext's REST API, as the program's own API user.
+//! The ERP's REST API, as the program's own API user.
 
 mod erp_error;
 mod erp_user;
@@ -22,7 +22,7 @@ pub struct ErpClient {
     token: HeaderValue,
 }
 
-/// One ERPNext filter, `[field, operator, value]`, which serializes as a JSON array.
+/// One ERP filter, `[field, operator, value]`, which serializes as a JSON array.
 #[derive(Serialize)]
 struct Filter<'a>(&'a str, &'a str, &'a str);
 
@@ -73,7 +73,7 @@ impl ErpClient {
     }
 
     /// The user whose email is `email`. `None` when there is no such user. The email is looked
-    /// up rather than used as the user's name, because ERPNext keeps the first name a user got:
+    /// up rather than used as the user's name, because the ERP keeps the first name a user got:
     /// `Administrator`, or the old address of a user whose email was changed.
     pub async fn user(&self, email: &str) -> Result<Option<ErpUser>, ErpError> {
         let mut url = self.url(&["api", "resource", "User"]);
@@ -99,7 +99,7 @@ impl ErpClient {
     fn url(&self, segments: &[&str]) -> Url {
         let mut url = self.base.clone();
         url.path_segments_mut()
-            .expect("an ERPNext URL can hold a path")
+            .expect("an ERP URL can hold a path")
             .pop_if_empty()
             .extend(segments);
         url

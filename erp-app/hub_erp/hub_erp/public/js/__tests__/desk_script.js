@@ -1,5 +1,5 @@
 // Runs one of the classic Desk scripts of public/js/ (or several, in the order given, as `doctype_js` loads them) as the
-// browser does, against a small fake of Frappe, so a test reads the file that ships. `form_handlers[doctype]` holds what the script registered with `frappe.ui.form.on`.
+// browser does, against a small fake of the framework, so a test reads the file that ships. `form_handlers[doctype]` holds what the script registered with `frappe.ui.form.on`.
 // The scripts ask the server through `hub_erp.data` (data/): here `call`, `read`, `act` and `askFirst` all go to
 // `overrides.server(method, args)`, a fake of the server that a test gives (or a `vi.fn()`), and `act` also records its options
 // (`hub_erp.data.act.mock`). `askFirst` asks nothing: a test of a closed box replaces it.

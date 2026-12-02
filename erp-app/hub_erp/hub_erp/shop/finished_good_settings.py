@@ -1,7 +1,7 @@
 # License: MIT
 """The finished good filter's values as a page: Shop Finished Good Filter Settings (a Single).
 
-`finished_good_filter.finished_good_setup` reads it when it is enabled. `filters` is in Frappe's own filter format, the
+`finished_good_filter.finished_good_setup` reads it when it is enabled. `filters` is in the framework's own filter format, the
 same as the filters of Shop Catalog Settings (`catalog_filters.py`): a JSON list of `[doctype, fieldname, operator, value]`.
 """
 
@@ -14,7 +14,7 @@ ITEM = "Item"
 
 
 def is_item_field(fieldname: str) -> bool:
-	"""Whether Item has a column of this name: a field that holds a value, or one of Frappe's own (`name`, `creation`)."""
+	"""Whether Item has a column of this name: a field that holds a value, or one of the framework's own (`name`, `creation`)."""
 	if fieldname in frappe.model.default_fields:  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 		return True
 	field = frappe.get_meta(ITEM).get_field(fieldname)

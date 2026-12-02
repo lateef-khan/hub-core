@@ -4,12 +4,12 @@
 mode "Typed by hand" it writes the usage only and leaves every Item Reorder row as the user has it.
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
-function in the background. An item with no outflow in the window gets a usage of 0 and, as ERPNext's report
+function in the background. An item with no outflow in the window gets a usage of 0 and, as the ERP's report
 does, a level of its Safety Stock; with a Safety Stock above 0 its quantity is that level too, so it can be
 ordered. Only an item whose values change is written, and its `modified` stays as it was.
 
 An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage; in the reorder mode "From
-usage" the job also deletes the Purchase row it keeps for it, since ERPNext would otherwise reorder it (see
+usage" the job also deletes the Purchase row it keeps for it, since the ERP would otherwise reorder it (see
 `retiring/rule.py`).
 """
 

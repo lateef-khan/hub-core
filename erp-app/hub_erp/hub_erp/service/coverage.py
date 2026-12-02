@@ -2,10 +2,10 @@
 """The coverage of a unit: who is covered, and until when.
 
 Coverage is its own record, a submitted Warranty Coverage (`doctype/warranty_coverage/`), because the dates
-on a Serial No do not last: ERPNext erases them on any return and starts them again on a second delivery.
+on a Serial No do not last: the ERP erases them on any return and starts them again on a second delivery.
 So the Serial No's `warranty_expiry_date`, `maintenance_status` and `customer` are only a copy, written
 back by `restamp` after every coverage change and every stock movement of the serial (`stock.py`), and
-once a day (`restamp_all`). ERPNext's Warranty Claim, which reads those fields, then keeps working.
+once a day (`restamp_all`). The ERP's Warranty Claim, which reads those fields, then keeps working.
 
 A company app uses these functions:
 
@@ -18,7 +18,7 @@ A company app uses these functions:
 `view(answer)` is what the coverage screens draw of an answer: a short status and a row per component.
 
 A unit is "managed" once it has had a coverage that was submitted or voided. Only a managed unit is
-restamped, so a unit delivered before this app was installed keeps the dates ERPNext wrote.
+restamped, so a unit delivered before this app was installed keeps the dates the ERP wrote.
 """
 
 from datetime import date
@@ -231,7 +231,7 @@ def void_by_source(
 	source_detail: str | None = None,
 ) -> list[str]:
 	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item` and the
-	document's line `source_detail`. The drafts it matches never became coverage: they are deleted, and Frappe
+	document's line `source_detail`. The drafts it matches never became coverage: they are deleted, and the framework
 	keeps them in Deleted Document."""
 	filters = {"source_doctype": source_doctype, "source_name": source_name}
 	if coverage_item:
@@ -321,7 +321,7 @@ def _moved_before(serial_no: str, reason: str) -> list:
 def restamp(serial_no: str) -> bool:
 	"""Writes the Serial No's copy of its coverage. Returns True when it changed the Serial No.
 
-	A unit that has never had a coverage is left as ERPNext has it.
+	A unit that has never had a coverage is left as the ERP has it.
 	"""
 	rows = _rows(serial_no, (1, 2))
 	if not rows:
@@ -414,7 +414,7 @@ def _write_stamp(serial, submitted: list) -> bool:
 	if stamp.customer:
 		values["customer"] = stamp.customer
 	elif serial.warehouse:
-		# ERPNext clears the customer of a unit that is in stock. With no coverage left to name one, so do we.
+		# The ERP clears the customer of a unit that is in stock. With no coverage left to name one, so do we.
 		values["customer"] = None
 	changed = {field: value for field, value in values.items() if serial.get(field) != value}
 	if changed:
@@ -423,7 +423,7 @@ def _write_stamp(serial, submitted: list) -> bool:
 
 
 def _maintenance_status(warranty_expiry_date: date | None, amc_expiry_date: date | None) -> str | None:
-	"""ERPNext's own rule for the status, so the copy and a saved Serial No agree."""
+	"""The ERP's own rule for the status, so the copy and a saved Serial No agree."""
 	from erpnext.stock.doctype.serial_no.serial_no import SerialNo
 
 	unit = frappe._dict(

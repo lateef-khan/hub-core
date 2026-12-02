@@ -1,7 +1,7 @@
 // License: MIT
 // When a part is short, the grid and the Picked tray point to an alternative that has stock, so the order does not go on
 // backorder. Available is Stock - Reserved, in the grid's warehouse. A row's `alternatives_in_stock` (from the server)
-// are the part's alternatives as ERPNext's Item Alternative gives them, with Available above 0, the most first. Nothing
+// are the part's alternatives as the ERP's Item Alternative gives them, with Available above 0, the most first. Nothing
 // here swaps a part: the user does. No Vue here, so the rules can be tested without a browser.
 import { fill, firstQty } from "./picks.js";
 

@@ -4,8 +4,8 @@
 - Portal Settings: the default role of a portal user is Customer, and the portal menu is cut to what a shop
   customer uses. The rows for Projects, Quotations, Issues, Timesheets and Material Requests are ticked off; Orders,
   Invoices, Shipments, Addresses and the supplier rows stay.
-- Website Settings: sign-ups are on (Frappe ships them off), so a customer can make an account.
-- System Settings: "Login with email link" is on (Frappe ships it on), so a customer signs in with a link and
+- Website Settings: sign-ups are on (the framework ships them off), so a customer can make an account.
+- System Settings: "Login with email link" is on (the framework ships it on), so a customer signs in with a link and
   needs no password.
 
 Guest checkout (shop/guest/) is a field on Webshop Settings that is on until someone unticks it, so it needs no
@@ -68,7 +68,7 @@ def _set_settings() -> bool:
 
 
 def _slim_portal_menu() -> bool | None:
-	"""Ticks off the rows a shop does not use. None while the menu has no rows: Frappe fills it in its own
+	"""Ticks off the rows a shop does not use. None while the menu has no rows: the framework fills it in its own
 	migrate step, after an install."""
 	settings = frappe.get_single(PORTAL_SETTINGS)
 	rows = settings.get("menu") or []

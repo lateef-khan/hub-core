@@ -816,7 +816,7 @@ def test_a_finished_job_is_locked(site):
 
 
 def add_waiting_jobs(site):
-	"""T7 is Pending Review. T9 was too, and ERPNext's daily job has turned it Overdue since: it still has its Review Date."""
+	"""T7 is Pending Review. T9 was too, and the ERP's daily job has turned it Overdue since: it still has its Review Date."""
 	site.tables["Task"] += [
 		task(
 			"T7",

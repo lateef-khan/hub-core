@@ -21,7 +21,7 @@ settings.
 | `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards. `kb.yaml` names the store (Qdrant) and the embeddings provider (OpenAI), the only ones built |
 | `phone` | Feature: answers a phone call through a voice provider (OpenAI's GPT-Live, the only one built), asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Feature: copies each ended GoTo call into the company's phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
-| `desk` | Feature: signs staff in to Chatwoot with ERPNext, puts them in the account and the company's inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
+| `desk` | Feature: signs staff in to Chatwoot with the ERP, puts them in the account and the company's inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
 | `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, skills, the Hub terminal's connection) and sets the Open WebUI defaults |
 
 A feature is a library crate with one public type (`ChatFeature`, `PhoneFeature`, `KbFeature`,

@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of Register a serial on a real ERPNext site: the Serial No and its coverage made in one step, a serial that
+"""Checks of Register a serial on a real ERP site: the Serial No and its coverage made in one step, a serial that
 exists with no owner taken over, and what is refused. They run as a person with the roles of a person who takes the call (see ROLES in test_live_send_items.py).
 
-They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
+They need a bench, so they are skipped where the framework is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_registration
@@ -196,7 +196,7 @@ class TestRegistrationLive(IntegrationTestCase):
 				"warehouse": warehouse,
 			}
 		)
-		# ERPNext refuses a new Serial No with a warehouse unless the stock ledger makes it.
+		# The ERP refuses a new Serial No with a warehouse unless the stock ledger makes it.
 		serial.via_stock_ledger = True
 		serial.insert()
 		with self.assertRaises(frappe.ValidationError):

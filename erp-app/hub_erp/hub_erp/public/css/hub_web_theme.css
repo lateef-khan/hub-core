@@ -1,9 +1,9 @@
-/* The theme's layer for frappe-ui pages on the website: the company's sign-in page, and Hub Core's own website pages
+/* The theme's layer for the framework's UI kit pages on the website: the company's sign-in page, and Hub Core's own website pages
  * (Field Service, the contractor money pages). branding/theme.py imports it, through `/hub_web_theme.css`
  * (`web_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it on :root there.
  *
- * Every frappe-ui class reads a Frappe 16 Espresso name (`--surface-*`, `--ink-*`, `--outline-*`), the names the Desk
- * theme (hub_desk_theme.css) sets on the Desk. A website page has none of them, so this sets them, light only (Frappe's
+ * Every framework UI kit class reads a framework version 16 Espresso name (`--surface-*`, `--ink-*`, `--outline-*`), the names the Desk
+ * theme (hub_desk_theme.css) sets on the Desk. A website page has none of them, so this sets them, light only (the framework's
  * website pages have no dark mode), on the element that holds a page: `.hub-ui` (`frontend/src/shared/mount.js`, and the
  * sign-in page's shell, www/hub_sign_in.html). The Webshop pages are not inside it and keep their look.
  * The main-color shades use the same formulas as the Desk theme. */
@@ -18,7 +18,7 @@
 }
 
 .hub-ui {
-	/* The Desk theme's cool slate grays, on frappe-ui's names. */
+	/* The Desk theme's cool slate grays, on the framework's UI kit's names. */
 	--surface-base: #ffffff;
 	--surface-white: #ffffff;
 	--surface-gray-1: #f4f6f9;
@@ -30,7 +30,7 @@
 	--ink-gray-7: #2e3a4a;
 	--ink-gray-6: #445163;
 	--ink-gray-5: #5a6779;
-	/* frappe-ui's placeholder ink (gray-4) is below AA; the second-text gray, as in the Desk theme. */
+	/* The framework's UI kit's placeholder ink (gray-4) is below AA; the second-text gray, as in the Desk theme. */
 	--ink-gray-4: #5a6779;
 	--outline-gray-1: #dce2ea;
 	/* Field and outline-button lines: 3:1 or more on white (WCAG 1.4.11, non-text contrast), so a field shows where to
@@ -39,7 +39,7 @@
 	--outline-gray-3: #5a6779;
 	--outline-gray-4: #445163;
 
-	/* frappe-ui's solid "blue" button is the page's primary button: it takes the main color. */
+	/* The framework's UI kit's solid "blue" button is the page's primary button: it takes the main color. */
 	--surface-blue-6: var(--hub-brand);
 	--surface-blue-7: var(--hub-brand-hover);
 	--surface-blue-8: var(--hub-brand-press);

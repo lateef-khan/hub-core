@@ -10,7 +10,7 @@ LEVELS = {0: {"read": 1, "write": 1, "create": 1}, 1: {"read": 1}}
 
 
 def test_an_exact_row_names_every_right_and_turns_off_the_ones_not_given():
-	# The rights of a DocPerm row in Frappe v16 (frappe/core/doctype/docperm/docperm.json).
+	# The rights of a DocPerm row in the framework version 16 (frappe/core/doctype/docperm/docperm.json).
 	every_right = {
 		"select", "read", "write", "create", "delete", "submit", "cancel", "amend",
 		"mask", "report", "export", "import", "share", "print", "email", "impersonate", "if_owner",
@@ -80,7 +80,7 @@ def test_keep_only_sets_again_a_right_changed_by_hand(site, permlevel, on):
 	rights.keep_only("User", "Hub User Manager", LEVELS)
 	(written,) = row.update.call_args.args
 	assert {right for right, value in written.items() if value} == on
-	assert len(written) == 17  # every right of a Frappe v16 DocPerm row, the ones off too
+	assert len(written) == 17  # every right of a framework version 16 DocPerm row, the ones off too
 	row.save.assert_called_once_with()
 
 

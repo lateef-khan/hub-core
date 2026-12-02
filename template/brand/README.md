@@ -8,7 +8,7 @@ logo is one edit here and one `setup` run per app.
   error when a key is missing, so a typo cannot blank an app's name.
 - `logos/`: the logo files. `BRAND_LOGO_FILE` in `brand.env` names the one the apps use.
 
-| Key | Chatwoot (`just chatwoot setup`, the image) | ERPNext (`just erpnext setup`) |
+| Key | Chatwoot (`just chatwoot setup`, the image) | the ERP (`just erpnext setup`) |
 | --- | --- | --- |
 | `BRAND_NAME` | `BRAND_NAME` | System, Website and CRM settings |
 | `BRAND_SHORT_NAME` | `INSTALLATION_NAME`, as "<short> Desk"; the bot "<short> AI" and the Platform App "<short> Hub" | |
@@ -18,4 +18,4 @@ logo is one edit here and one `setup` run per app.
 
 A new logo in Chatwoot needs a new image before `setup`: `just chatwoot up` on a laptop, or a new release tag for production (CI builds the image, then `prod-update` pulls it).
 
-`BRAND_COLOR` is one `#RRGGBB` colour, and it is optional. Left out, Chatwoot keeps its widget colour and ERPNext keeps its Brand Color.
+`BRAND_COLOR` is one `#RRGGBB` colour, and it is optional. Left out, Chatwoot keeps its widget colour and the ERP keeps its Brand Color.

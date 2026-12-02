@@ -1,6 +1,6 @@
 // License: MIT
-// Frappe's Map view of a DocType whose place is a Link to an Address (hub_erp/public/js/address_map_view.bundle.js), as the
-// List Client Script of Map Settings turns it on, with a map as Frappe's Map view makes it (`setup_map` in
+// The framework's Map view of a DocType whose place is a Link to an Address (hub_erp/public/js/address_map_view.bundle.js), as the
+// List Client Script of Map Settings turns it on, with a map as the framework's Map view makes it (`setup_map` in
 // frappe/public/js/frappe/views/map/map_view.js) and the points as `get_points` sends them.
 import { flushPromises } from "@vue/test-utils";
 import L from "leaflet";

@@ -1,9 +1,9 @@
 <!-- License: MIT -->
 <!-- The list under a tree Link field's box (panel.js holds its state). Each row is our own small part drawn with the look of
-frappe-ui's Tree (32 px rows, a 20 px chevron, 20 px steps, connector lines, Desk's Espresso colors), in one flat list that the
+The framework's UI kit's Tree (32 px rows, a 20 px chevron, 20 px steps, connector lines, Desk's Espresso colors), in one flat list that the
 shared VirtualList draws a window of, so a tree of any size puts about 20 rows in the page. The arrow opens or closes a group;
-the name picks it. The list ends with Frappe's own rows ("Create a new ...", "Advanced Search"), and has no key hints, as
-Frappe's list has none. A mousedown in the list keeps the focus in the box, so the box's blur means the person left. -->
+the name picks it. The list ends with the framework's own rows ("Create a new ...", "Advanced Search"), and has no key hints, as
+the framework's list has none. A mousedown in the list keeps the focus in the box, so the box's blur means the person left. -->
 <template>
 	<div v-if="state.shown" class="hub-tree-panel" @mousedown.prevent>
 		<VirtualList
@@ -110,7 +110,7 @@ function rowClass(entry) {
 	];
 }
 
-// The connector lines of frappe-ui's Tree, drawn by each row: the lines of the levels above that go on past it, and its
+// The connector lines of the framework's UI kit's Tree, drawn by each row: the lines of the levels above that go on past it, and its
 // own elbow (a "└" for the last row of a group).
 function guides(entry) {
 	if (!entry.level) return [];

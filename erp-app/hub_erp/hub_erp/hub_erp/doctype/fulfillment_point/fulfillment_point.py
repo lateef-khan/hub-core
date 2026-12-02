@@ -16,9 +16,9 @@ class FulfillmentPoint(Document):
 
 	Its type fixes its stages (`shipping/stage.py`). It chooses its steps (the part scan check of its pick sheets), and
 	which stages show as tabs, their names and their order (`shipping/layouts.py`). Saving it makes its tabs again.
-	Only a System Manager may change it, because Frappe lets only a System Manager change the layouts every user sees.
+	Only a System Manager may change it, because the framework lets only a System Manager change the layouts every user sees.
 
-	It can be renamed in Desk with Frappe's own rename: Frappe moves every Link to it (the lines, the orders' Set
+	It can be renamed in Desk with the framework's own rename: the framework moves every Link to it (the lines, the orders' Set
 	Fulfillment Point, the Shipping Rules), and `after_rename` moves its tabs."""
 
 	def validate(self):

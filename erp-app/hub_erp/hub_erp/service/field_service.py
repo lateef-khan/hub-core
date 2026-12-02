@@ -44,7 +44,7 @@ def has_app_permission() -> bool:
 def add_field_service_row(context) -> None:
 	"""`update_website_context` hook: a technician, a person with a role of the table's `field_service` row, gets the
 	"Field Service" row last in the portal menu, unless the menu has one already (a contractor's). A static hook row could
-	name one fixed role only, and Frappe caches each person's menu, so the row is added here, after Frappe builds the
+	name one fixed role only, and the framework caches each person's menu, so the row is added here, after the framework builds the
 	sidebar (frappe/website/page_renderers/base_template_page.py), to a new list: the cached menu is left as it is. A page
 	with no sidebar, or with a Website Sidebar of its own in place of the portal menu, is left alone."""
 	rows = context.get("sidebar_items")

@@ -5,8 +5,8 @@ and migrate.
 A band with a Shipping % above 0 charges that percent of the net total instead of its Shipping Amount
 (`percent_shipping_rule.py`). The field sits next to the Shipping Amount in the band's grid.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields

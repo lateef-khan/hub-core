@@ -1,6 +1,6 @@
 // License: MIT
 // The Maintenance Schedule form (hooks.py `doctype_js`): Create > "Task" opens a planned visit for one of the pending
-// rows (hub_erp.service.visits.make_task_from_schedule). ERPNext's own "Maintenance Visit" button stays.
+// rows (hub_erp.service.visits.make_task_from_schedule). The ERP's own "Maintenance Visit" button stays.
 frappe.ui.form.on("Maintenance Schedule", {
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) return;

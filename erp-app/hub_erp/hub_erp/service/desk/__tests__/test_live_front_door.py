@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the service front door on a real ERPNext site: the Service Desk Workspace and its cards, the Role
+"""Checks of the service front door on a real ERP site: the Service Desk Workspace and its cards, the Role
 Profile, the Connections of Customer and Serial No, the Task form's tabs, what Ctrl+K finds, the rights of Support
 Team, the Issue form, and where the email link signs a person in.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework
 mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.desk.__tests__.test_live_front_door
@@ -199,7 +199,7 @@ class TestFrontDoorLive(IntegrationTestCase):
 
 
 class TestSupportTeamPersonLive(FrappeAPITestCase):
-	"""Frappe commits when it makes a User, and the email link's sign-in runs on its own connection, so the users are
+	"""The framework commits when it makes a User, and the email link's sign-in runs on its own connection, so the users are
 	committed here and deleted again; what the tests make besides is rolled back first."""
 
 	@classmethod

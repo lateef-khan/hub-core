@@ -50,7 +50,7 @@ def service_row(name):
 
 
 class Site:
-	"""The parts of Frappe the module uses: one Address, Geolocation Settings, the cache and the merged job."""
+	"""The parts of the framework the module uses: one Address, Geolocation Settings, the cache and the merged job."""
 
 	def __init__(self):
 		self.saved = {

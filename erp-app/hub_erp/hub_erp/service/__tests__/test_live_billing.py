@@ -1,10 +1,10 @@
 # License: MIT
-"""Checks of parts and billing on a real ERPNext site: the Quotation, Sales Order and Sales Invoice made from a Warranty
+"""Checks of parts and billing on a real ERP site: the Quotation, Sales Order and Sales Invoice made from a Warranty
 Claim, the free lines of covered parts and where their cost goes, the labor of a visit's Timesheet, the totals line,
 and the Stock Entry of the parts that came out.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_billing
 

@@ -1,17 +1,17 @@
 # License: MIT
 """The one door of every Link box search (docs/erp-app/search.md, "One door").
 
-A Link box asks Frappe's `frappe.desk.search.search_link` over HTTP; the Advanced Search and Add Multiple dialogs ask
+A Link box asks the framework's `frappe.desk.search.search_link` over HTTP; the Advanced Search and Add Multiple dialogs ask
 `frappe.desk.search.search_widget`. hooks.py `override_whitelisted_methods` sends both calls here. The router only picks
-the query the search runs, then hands the call to Frappe's own function with every other argument as it came:
+the query the search runs, then hands the call to the framework's own function with every other argument as it came:
 
 - A box of a DocType with a search rule (`rules.py`) and no query of its own runs the rule (`link_query`). An Item box
   with no query runs the Item rule, which also finds templates and disabled Items by the start of their code.
-- Every other box, every box that names its own query, and Frappe's check that a typed value is one the box allows
+- Every other box, every box that names its own query, and the framework's check that a typed value is one the box allows
   (`for_link_validation`) run as they would without Hub Core.
 
-The signatures copy Frappe's (v16.54). Frappe drops an argument the router does not name before it calls the router, so
-a new argument in a later Frappe needs a line here.
+The signatures copy the framework's (v16.54). The framework drops an argument the router does not name before it calls the router, so
+a new argument in a later the framework needs a line here.
 """
 
 import frappe
@@ -35,7 +35,7 @@ def search_link(
 	*,
 	link_fieldname: str | None = None,
 ):
-	"""Frappe's `search_link`, with the query `query_for` picks."""
+	"""The framework's `search_link`, with the query `query_for` picks."""
 	return frappe_search.search_link(
 		doctype=doctype,
 		txt=txt,
@@ -67,7 +67,7 @@ def search_widget(
 	for_link_validation: bool = False,
 	query_filters_as_dict: bool = False,
 ):
-	"""Frappe's `search_widget`, with the query `query_for` picks."""
+	"""The framework's `search_widget`, with the query `query_for` picks."""
 	return frappe_search.search_widget(
 		doctype=doctype,
 		txt=txt,
@@ -87,7 +87,7 @@ def search_widget(
 
 
 def query_for(doctype: str, query: str | None, for_link_validation: bool = False) -> str | None:
-	"""The query a box's search runs: its own when it names one, the DocType's rule when it names none, and None (Frappe's
+	"""The query a box's search runs: its own when it names one, the DocType's rule when it names none, and None (the framework's
 	own search) for everything else."""
 	if query or for_link_validation:
 		return query

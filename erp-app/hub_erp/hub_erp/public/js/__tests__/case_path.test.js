@@ -63,7 +63,7 @@ describe("case_path_html", () => {
 });
 
 describe("the Claim step when the Issue has more than one claim", () => {
-	// Frappe's `__` fills `{0}` and `{1}` from the list; the shared fake does not.
+	// The framework's `__` fills `{0}` and `{1}` from the list; the shared fake does not.
 	const fill = (text, args) => (args ? text.replace(/{(\d+)}/g, (_, index) => args[index]) : text);
 	const loadFilled = () => runDeskScript(["form_section.js", "case_path.js"], { globals: { __: fill } }).hub_erp.service;
 	const claimStep = (path) => {

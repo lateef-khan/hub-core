@@ -1,12 +1,12 @@
 # Service: dealers
 
-A **dealer** is a Customer that buys units from the company to sell on, kept the way ERPNext keeps any buyer: a **Customer** in the
-**dealer group** of Support Settings (section "Dealers", `dealer_group`), or in a group under it. The group also carries what ERPNext
-keeps on a Customer Group, such as a default price list. ERPNext's Sales Partner is a commission record and is not used. A dealer that
-also repairs is a Supplier of the contractor group, tied to its Customer with ERPNext's Party Link.
+A **dealer** is a Customer that buys units from the company to sell on, kept the way the ERP keeps any buyer: a **Customer** in the
+**dealer group** of Support Settings (section "Dealers", `dealer_group`), or in a group under it. The group also carries what the ERP
+keeps on a Customer Group, such as a default price list. The ERP's Sales Partner is a commission record and is not used. A dealer that
+also repairs is a Supplier of the contractor group, tied to its Customer with the ERP's Party Link.
 
 **The starting setup** (`service/dealers/seeds.py`): the Customer Group **Dealers** (a group, so a company can add child groups such as
-one for each sales channel), under ERPNext's root Customer Group, named in `dealer_group`. Site setup makes it right after the wizard (`service.apply.seed_service`); a migrate runs it again, with no change when it is there. It is made once, the first time the setting
+one for each sales channel), under the ERP's root Customer Group, named in `dealer_group`. Site setup makes it right after the wizard (`service.apply.seed_service`); a migrate runs it again, with no change when it is there. It is made once, the first time the setting
 has never been saved. A setting the company cleared stays clear, and with none, no Customer is a dealer.
 
 **On the unit** (Serial No custom fields, made by `service.apply.apply_service_fields`):

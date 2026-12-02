@@ -6,18 +6,18 @@ module Hub ERP). The code is in `item_explorer/`: one row builder behind the whi
 the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see [Where the screens are](screens.md#where-the-screens-are)). The page replaced a Script Report of the
 same name.
 
-**The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
+**The page.** `hub_erp/page/item_explorer/` has Desk's page head and filter controls (Item Group,
 Warehouse, BOM, Compare with, and the **Filter** button with its clear **x**, in one row, as a list view has them). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. Its scrolling part, with the paging, is the shared
-list `public/js/virtual_list/VirtualList.vue` (see [the frappe-ui pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
+list `public/js/virtual_list/VirtualList.vue` (see [the UI-kit pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
 which Field Service uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps the answers it has read in the page's one data store (see
 [Getting data](frappe-ui-pages.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
 the server nothing. Refresh forgets them, and a saved change to an Item marks them old, so the rows on screen are read again. A column header sorts on the server, for the Item's own
-columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
-does not use Frappe UI.
+columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's CSS variables, so it follows light and dark mode. It
+does not use the framework's UI.
 
 - **Loading.** The grid has no "Loading..." line, so the rows never move when it loads. While it loads (first rows, a sort, a
   filter change, Refresh, the next page), the icon of the page's Refresh button turns and the button says `aria-busy`
@@ -33,7 +33,7 @@ does not use Frappe UI.
   in the part's stock UOM; an alternative takes the quantity of the line it stands for; a part with no BOM line starts
   at 1. The bar's **Make** menu (Sales Order, Material Request, Purchase Order; on the page only)
   opens a new order with the picks, through `public/js/item_explorer/add_to_table.js`: each part goes in through
-  ERPNext's own `item_code` trigger (the price, warehouse and the rest fill in as when a person types the part), then
+  the ERP's `item_code` trigger (the price, warehouse and the rest fill in as when a person types the part), then
   its row's UOM is set to the stock UOM and the quantity written, so the Item's Sales UOM or Purchase UOM does not turn
   a tray quantity of 10 Nos into 10 Boxes. A Sales Order asks for the Customer first. A quantity of 0 or less is
   refused, and a part that is on two rows of the order is left alone and named. `hub_erp.item_explorer.make_order` is on
@@ -45,7 +45,7 @@ does not use Frappe UI.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
   of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
   is a plain button, several are a group of buttons, one for each, and the one in the pane is marked. The button opens the viewer (`hub_erp.exploded_view.mount`,
-  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's own header
+  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's header
   has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
   button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
   default BOM has a drawing (and a BOM line whose sub-BOM has one) has a drawing icon after its BOM pill: a click chooses
@@ -74,15 +74,15 @@ does not use Frappe UI.
   `frontend/src/desk/item_explorer_grid.test.js`, because the `frontend` package has Vue: `npm ci` here, then `npm test`
   in `frontend`.
 - **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual`, `@tanstack/vue-query` and `@tanstack/query-core` (the shared store), pinned in
-  `package.json` and `package-lock.json`. Vue is Frappe's own copy (`frappe/node_modules`, 3.3.x), so `package.json`
+  `package.json` and `package-lock.json`. Vue is the framework's copy (`frappe/node_modules`, 3.3.x), so `package.json`
   does not list it, and `.npmrc` stops npm from installing a second one as a peer. TanStack Query's build uses
-  `for await`, which Frappe's default es2017 target can not compile, so hub_erp is built with `ESBUILD_TARGET=es2020`
-  (every browser Frappe v16 supports runs it). Frappe installs an app's npm packages only when the app has a build script,
-  so the image installs them itself (see [Install it in the ERPNext image](install.md#install-it-in-the-erpnext-image)).
+  `for await`, which the framework's default es2017 target can not compile, so hub_erp is built with `ESBUILD_TARGET=es2020`
+  (every browser the framework version 16 supports runs it). The framework installs an app's npm packages only when the app has a build script,
+  so the image installs them itself (see [Install it in the ERP image](install.md#install-it-in-the-erp-image)).
 
 **Alternative in stock.** When a part is short, the grid and the Picked tray point to an alternative that has stock, so
 the order need not go on backorder. Hub Core decides nothing for the user: it never swaps a part by itself. A part's
-alternatives are ERPNext's Item Alternative, as the grid's Alt rows show them (from the part to its alternative, and back
+alternatives are the ERP's Item Alternative, as the grid's Alt rows show them (from the part to its alternative, and back
 only when Two-way is ticked); every enabled alternative is offered, whatever the Filter button lists, and a disabled Item never is, also when the Filter button lists it. Stock is Available (Stock -
 Reserved), in the warehouse of the stock columns. Each row (`Row.alternatives_in_stock`) carries the part's alternatives
 with Available above 0, the most first, as `{item_code, item_name, stock_uom, available}`; they are read with the page's
@@ -110,7 +110,7 @@ with no Item Alternative never sees a hint.
   `2026-10-15`; several words must all match). In the BOM, Compare with and the picker's BOM boxes, each choice has the
   item code and name as its title and, under it, the BOM number, Version, Created and State: `FG-001 Example part` over
   `BOM-FG-001-002 · v002 · 2026-10-15 · Default` (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js`
-  draws them). ERPNext's BOM has no date field, so the grid shows the **Version** (the number in ERPNext's name
+  draws them). A BOM has no date field, so the grid shows the **Version** (the number in its name
   `BOM-<item>-<NNN>`; an amended BOM is `001 (amended 1)`), **Created** (the BOM's `creation` day) and **State** (Default,
   Active, Inactive, Draft or Cancelled). Each item's BOMs are listed newest Created first: Created is always right, even
   for a BOM that was renamed. Only submitted BOMs are listed.
@@ -134,24 +134,24 @@ with no Item Alternative never sees a hint.
 - **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as a supplier part number): see "Filters under
   the column headings" below.
 - **Compare with**: see "Compare two BOMs" below.
-- **Filter** (Desk's own Filter button and its **x**, in the row of the boxes, as in a list view; on Item): the user adds a filter on any Item field, a custom field
+- **Filter** (Desk's Filter button and its **x**, in the row of the boxes, as in a list view; on Item): the user adds a filter on any Item field, a custom field
   too, or a field of a table of Item, as in the Item list. It starts as `Disabled = No`; removing that filter lists the
-  disabled items; the **x** clears every filter. The page sends the filters as `item_filters`, Frappe's `[doctype, fieldname, operator, value]` list.
+  disabled items; the **x** clears every filter. The page sends the filters as `item_filters`, the framework's `[doctype, fieldname, operator, value]` list.
   The server reads them with `shop/catalog_filters.parse`, which refuses a doctype that is not Item or a table of Item and a
-  field that doctype does not have, and Frappe turns every value into a bound parameter, so no filter text is SQL. They apply
+  field that doctype does not have, and the framework turns every value into a bound parameter, so no filter text is SQL. They apply
   to the Item of every row: the Item list (also its total), the lines of a BOM and of a compare, the rows under an opened
   row, and the alternatives (`items.read_matching`, `items._item_filters`). The boxes under the column headings stay; both
   apply.
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
-the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group and the text under the column headings keep a line
+the quantity multiplied down (as BOM Explorer does). Item Group and the text under the column headings keep a line
 that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and the text under Item and Item Name; an Item with a
 default BOM is a *machine* and its row opens to that BOM. With nothing chosen, `get_page` lists every Item,
 a page at a time, at most the site's **Max rows per call** (see "Paged rows") in one call.
 
 **Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
 above the grid). The grid then shows what changed *from* the second BOM *to* the first, in the same columns, with a
-**Change** column first. ERPNext's own `get_bom_diff` (the BOM Comparison Tool's call) says what differs; the grid
+**Change** column first. `get_bom_diff` (the BOM Comparison Tool's call) says what differs; the grid
 reads each line's values from the two BOMs themselves. A line that is the same in both BOMs is not listed. A compare is paged like any list (the user's page size, cut to
 the site's **Max rows per call**; the next page comes as the user scrolls, with stock worked out for that page only). It
 keeps the order below across pages, and is not sorted by a column header.
@@ -171,7 +171,7 @@ says that no line that passes the filters differs.
 The previous version of a BOM is the same item's newest *submitted* BOM that was made before it, by its Created time (not
 the number in its name; two BOMs made at the same moment go by name). When the chosen BOM changes, **Compare with** starts
 over at the previous version of the new BOM. A saved **BOM** form has a **Compare with previous version** button that
-opens the page this way. Limits: ERPNext matches lines on the item code, so a part listed twice in one BOM is diffed
+opens the page this way. Limits: the ERP matches lines on the item code, so a part listed twice in one BOM is diffed
 against the last line of the other BOM that has the part (the line that changed is the one marked); and a compare reads
 the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs read permission on both BOMs.
 
@@ -179,7 +179,7 @@ the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs rea
 no code here; Customize Form turns one off), Qty, the company's money columns (see "Money columns" below), Item Group, UOM,
 Brand, then:
 
-| Column | Is | From ERPNext |
+| Column | Is | From the ERP |
 | --- | --- | --- |
 | Stock | What is on the shelf | Bin `actual_qty` |
 | Reserved | Customer Sales Orders not yet delivered | Bin `reserved_qty`: submitted orders, not on hold or closed, undelivered quantity |
@@ -202,23 +202,23 @@ alternative an **Alt** mark in the Item column, and an arrow opens a row that ha
 ## Item picture thumbnails
 
 `item_explorer/thumbnails.py`. The File hook `after_insert` asks for the **merged job** (see [Merged jobs](merged-jobs.md);
-short queue, after the commit, so an upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
+short queue, after the commit, so an upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's image. The job reads the
 bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `<hash>_small.jpg` (or
 `.png`; the hash is of the File's id) and sets `File.thumbnail_url`. The small file has the same scope as the original.
 
-- **S3.** Frappe's `make_thumbnail` cannot read a `/s3/` picture, so the job reads the bytes with the S3 app's
+- **S3.** The framework's `make_thumbnail` cannot read a `/s3/` picture, so the job reads the bytes with the S3 app's
   `S3Client().download_as_stream`. It does not use `File.get_content`, which turns bytes that decode as text into a string.
-- **Public pictures.** The small file is `public/files/<hash>_small.jpg`, as Frappe's own `File.make_thumbnail` does, not in
+- **Public pictures.** The small file is `public/files/<hash>_small.jpg`, as `File.make_thumbnail` does, not in
   S3: `/files/...` is served by the web server with no redirect and no presigned link, which is the point of a grid
-  thumbnail. Frappe deletes it with the File.
+  thumbnail. The framework deletes it with the File.
 - **Private pictures** (`is_private`, `/private/files/...` or a private S3 key). The small file is
-  `private/files/<hash>_small.jpg`. Frappe serves `/private/files/` only for a File with that exact `file_url`, so
+  `private/files/<hash>_small.jpg`. The framework serves `/private/files/` only for a File with that exact `file_url`, so
   `thumbnail_url` is `/api/method/hub_erp.item_explorer.api.get_thumbnail?file=<File>`. That call refuses Guest and any user
   who may not read the File, and sends the small file to the others (the grid's `<img>` sends the session cookie). The
-  File hook `on_trash` deletes the small file, which Frappe's own delete cannot find.
+  File hook `on_trash` deletes the small file, which the framework's delete cannot find.
 - **A File that turns private or public.** The File hook `on_update` deletes the small file in the old scope, clears
   `thumbnail_url` and queues the job again, so the small file is made in the new scope. It does the same for the
-  Item pictures with the same `content_hash`: Frappe moves them with the File, with no hook of their own.
+  Item pictures with the same `content_hash`: the framework moves them with the File, with no hook of their own.
 - The site's volume must be shared by the web and worker containers (it is in frappe_docker).
 - A burst of uploads shares one running job and one waiting job. A picture whose small version fails 3 times goes to the
   Error Log. If the job queue Redis loses its list, a picture that has no small version shows full size until the picture
@@ -251,13 +251,13 @@ Who sees a money column:
 
 The server decides it: a column the user may not see is not in `get_columns`, is never read, and the rows carry no value
 for it. Example: Cost with Roles *Purchase Manager* and *Stock Manager*, Dealer and Retail with Roles set to every role
-that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its own setup; a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
+that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its setup; a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
 
 **Filters under the column headings.** A box under the heading of **Item**, **Item Name** and each **text field of BOM
 Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Only fields, such as a company's supplier part number:
 no name of a company's field is in this app) filters the grid. The server does it (the call sends `filters.columns`,
 `{column: text}`, a moment after the last key): a row stays when its value has the text in it, whatever the case, and a row
-must pass every box. Item and Item Name find the text through the Item rule's index (ERPNext's Item Search Index, see
+must pass every box. Item and Item Name find the text through the Item rule's index (Item Search Index, see
 [Search](search.md#items)): they filter nothing until the third character, and read the Item table for the text when the index cannot answer. The Item box also finds a template or a disabled Item by the start of its code, which the index leaves out. Item and Item Name filter the plain list of Items too; a BOM Item field has a value only on the lines
 of a BOM, so with text under it and no BOM chosen the grid says to choose a BOM. With a BOM, the matching lines come with
 the lines above them, as with Item Group. A name in `filters.columns` that is not one of those columns is ignored.
@@ -278,7 +278,7 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   one and no BOM the page is empty. The Items
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
   An Item with a default BOM is a *machine*.
-- **A BOM chosen:** the BOM's own lines. With an Item Group or text under a column heading, each top line comes with
+- **A BOM chosen:** the BOM's lines. With an Item Group or text under a column heading, each top line comes with
   the matching lines under it (`expanded` is true); `total` and `next_start` count top lines. A row
   with matching lines under it in such a page has its sub-BOM open, so it opens only to the alternatives of its part:
   its `has_children` is true only for a part with alternatives, and `alternatives_only` is true. Send that to
@@ -302,17 +302,17 @@ itself**: Item (`item_code`), Item Name (`item_name`), Item Group (`item_group`)
 (`stock_uom`). Sorting by a stock column or a count would mean working it out for every Item first, which is what
 paging avoids. `sort_by` is checked against that list, never put in the query as text; any other column is refused
 (`sort_order` is `asc` or `desc`). A client sorts those other columns only among the rows it has loaded, or turns their
-sort off. With no `sort_by` the Items come by code and the lines of a BOM in the BOM's own order; with a BOM, `sort_by`
+sort off. With no `sort_by` the Items come by code and the lines of a BOM in the BOM's order; with a BOM, `sort_by`
 sorts the top lines on the server too.
 
 **Item Explorer Settings** (a Single, System Manager): **Max rows per call**, default 2000. No call sends more rows than
-that. There is no fixed row cap in the code. Each user's own page size is a user setting that the page stores; it can not go
+that. There is no fixed row cap in the code. Each user's page size is a user setting that the page stores; it can not go
 above this limit. The table **Money columns** adds columns (see "Money columns").
 
 **Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the page is for the roles in its
 record (Stock, Purchase and Manufacturing users and managers, and System Manager).
 
 **Checking it on a site.** `item_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
-Orders, BOMs, an amended BOM and three versions of one BOM to compare, on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
+Orders, BOMs, an amended BOM and three versions of one BOM to compare, on a real ERP site and checks the numbers worked out by hand. It is skipped where the framework is
 not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`, then
 `bench --site erp run-tests --module hub_erp.item_explorer.__tests__.test_live`.

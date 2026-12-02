@@ -26,7 +26,7 @@ def expected_attributes(item_group: str | None) -> list[str]:
 	if not item_group:
 		return []
 	left, right = frappe.db.get_value(ITEM_GROUP, item_group, ["lft", "rgt"])
-	# The group itself and every group whose range holds it, nearest first (a nested set: ERPNext's tree).
+	# The group itself and every group whose range holds it, nearest first (a nested set: the ERP's tree).
 	groups = frappe.get_all(
 		ITEM_GROUP, filters={"lft": ["<=", left], "rgt": [">=", right]}, pluck="name", order_by="lft desc"
 	)

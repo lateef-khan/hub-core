@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class ExternalApp(BaseModel):
-	"""One app the drawer opens in a frame inside ERPNext: one entry of the company app's `hub_erp_external_apps`,
+	"""One app the drawer opens in a frame inside the ERP: one entry of the company app's `hub_erp_external_apps`,
 	and one row of the External Apps Settings record. docs/erp-app/external-apps.md is its spec. Hub Core owns this
 	shape, so an unknown field is refused: a typo would otherwise drop a field with no word.
 

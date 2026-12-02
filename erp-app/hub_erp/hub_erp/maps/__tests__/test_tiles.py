@@ -3,7 +3,7 @@
 website) and the save of Geolocation Settings (`clear_boot`).
 
 Geoapify's free plan asks for "Powered by Geoapify" on a map that shows its results (its terms of use), and LocationIQ's for
-"Search by LocationIQ.com" (https://locationiq.com/pricing); Frappe keeps the Desk boot of each user in the cache hash
+"Search by LocationIQ.com" (https://locationiq.com/pricing); the framework keeps the Desk boot of each user in the cache hash
 "bootinfo" (frappe/sessions.py)."""
 
 from unittest import mock
@@ -20,7 +20,7 @@ TILE_URL = "https://tiles.example.org/{z}/{x}/{y}.png"
 
 
 class Doc(dict):
-	"""A Frappe record as the module reads it: `doc.field` and `doc.get("field")`."""
+	"""A framework record as the module reads it: `doc.field` and `doc.get("field")`."""
 
 	__getattr__ = dict.get
 

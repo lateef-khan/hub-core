@@ -105,7 +105,7 @@ describe("a contractor user's frame", () => {
 	});
 });
 
-// Frappe's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
+// The framework's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
 // refuses a call without it with HTTP 400. So the app starts when the page has been read, and a refused call ends in the error state.
 describe("the page's start", () => {
 	let page;
@@ -127,7 +127,7 @@ describe("the page's start", () => {
 			readyState: "loading",
 			getElementById: (id) => page.querySelector(`#${id}`),
 			addEventListener: (type, listener) => waiting.push([type, listener]),
-			// The browser reads the rest of the page, runs Frappe's token script, and then fires this.
+			// The browser reads the rest of the page, runs the framework's token script, and then fires this.
 			finishReading() {
 				waiting.filter(([type]) => type === "DOMContentLoaded").forEach(([, listener]) => listener());
 			},

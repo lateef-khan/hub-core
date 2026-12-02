@@ -2,12 +2,12 @@
 """The dated prices Apply writes to the Item Price list.
 
 An accepted price never overwrites one. It is a new Item Price row that starts on the PI's date, and the row
-the supplier had until then ends the day before. ERPNext's price lookup takes the newest row valid on the
+the supplier had until then ends the day before. The ERP's price lookup takes the newest row valid on the
 date asked (`erpnext/stock/get_item_details.py`, `get_item_price`), so a date before the PI still finds the
 old price and a date from the PI on finds the new one. Stock Settings' `update_existing_price_list_rate`,
 which overwrites a price in place, is left alone.
 
-ERPNext's Item Price `before_save` puts the supplier in `reference` on every buying row, so the PI goes in
+The ERP's Item Price `before_save` puts the supplier in `reference` on every buying row, so the PI goes in
 `note`.
 """
 

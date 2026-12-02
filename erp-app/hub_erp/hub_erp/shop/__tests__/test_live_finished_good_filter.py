@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the shop's finished good filter on a real ERPNext site, with numbers worked out by hand.
+"""Checks of the shop's finished good filter on a real ERP site, with numbers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_finished_good_filter
 
@@ -146,7 +146,7 @@ class TestFinishedGoodFilterLive(IntegrationTestCase):
 				make_bom(code, parts)
 			else:
 				make_bom(code, parts)
-		# ERPNext refuses a BOM on a disabled Item, so the finished good is disabled after its BOM is made.
+		# The ERP refuses a BOM on a disabled Item, so the finished good is disabled after its BOM is made.
 		frappe.db.set_value("Item", "MF-OLD", "disabled", 1)
 
 	def setUp(self):

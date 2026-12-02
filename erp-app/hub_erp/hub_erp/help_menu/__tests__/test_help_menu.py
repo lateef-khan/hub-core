@@ -7,7 +7,7 @@ import pytest
 
 from hub_erp.help_menu import help_menu
 
-# The six rows Frappe 16 and ERPNext 16 put in Navbar Settings' Help items, plus a local one.
+# The six rows the framework version 16 and the ERP version 16 put in Navbar Settings' Help items, plus a local one.
 ABOUT = ("About", "Action", None, "frappe.ui.toolbar.show_about()")
 SYSTEM_HEALTH = ("System Health", "Route", "/desk/system-health-report", None)
 FRAPPE_SUPPORT = ("Frappe Support", "Route", "https://frappe.io/support", None)

@@ -94,7 +94,7 @@ expects calls 404 POST "$public/calls/goto/webhook/not-the-secret" "the GoTo web
 if up desk; then
     status="$(status_of GET "$public/desk/open")"
     case "$status" in
-        3??) pass "desk sends a signed-out visit on to ERPNext ($status)" ;;
+        3??) pass "desk sends a signed-out visit on to the ERP ($status)" ;;
         *) miss "desk /desk/open answered $status, expected a redirect" ;;
     esac
 fi

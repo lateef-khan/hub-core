@@ -1,6 +1,6 @@
 # License: MIT
-"""Frappe's Geolocation Settings, with the fields Hub ERP adds there (custom_fields.py): the Address services table, in
-order, "Geocode addresses", the Distance Unit and the map tiles. Frappe's own "Enable Address Autocompletion" turns the
+"""The framework's Geolocation Settings, with the fields Hub ERP adds there (custom_fields.py): the Address services table, in
+order, "Geocode addresses", the Distance Unit and the map tiles. The framework's own "Enable Address Autocompletion" turns the
 suggestions under address boxes on and off."""
 
 import frappe

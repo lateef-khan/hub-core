@@ -6,7 +6,7 @@ another. A contractor has skills (Supplier `contractor_skills`). A job needs ski
 (the visit's `required_skills`). A skill with a Model is a model skill: a visit of that model, or of a variant of that
 template, needs it.
 
-No Frappe here, so the rules can be tested without a site.
+No framework here, so the rules can be tested without a site.
 """
 
 from dataclasses import dataclass, field

@@ -3,7 +3,7 @@
 
 The Workspace is setup data, made once (`service/desk/workspace.py`), so this adds the one shortcut, after "Installed
 base", when the Workspace is there and holds no shortcut to Warranty Coverage. A company that deleted the Workspace, or
-took the shortcut out of its layout, is not put back; Frappe's Patch Log keeps it from running again.
+took the shortcut out of its layout, is not put back; the framework's Patch Log keeps it from running again.
 """
 
 import json

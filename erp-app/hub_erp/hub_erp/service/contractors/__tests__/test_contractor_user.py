@@ -1,6 +1,6 @@
 # License: MIT
 """Who is a contractor user, on a small fake database. That `contractors_of` reads the real Portal User table of a real
-ERPNext is checked on a test site, in `test_live_contractor_sign_in.py`."""
+ERP is checked on a test site, in `test_live_contractor_sign_in.py`."""
 
 from unittest import mock
 

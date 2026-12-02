@@ -1,5 +1,5 @@
 # License: MIT
-"""The order values are ERPNext 16's own Sales Order fields; the rule they meet is `stage.awaiting_payment`."""
+"""The order values are the ERP version 16's own Sales Order fields; the rule they meet is `stage.awaiting_payment`."""
 
 from unittest import mock
 

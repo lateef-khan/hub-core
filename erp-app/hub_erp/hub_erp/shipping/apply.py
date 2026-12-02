@@ -1,5 +1,5 @@
 # License: MIT
-"""Sets up the ship queue on every install and migrate of a site with ERPNext (`hooks.py`).
+"""Sets up the ship queue on every install and migrate of a site with the ERP (`hooks.py`).
 
 It makes the custom fields (`custom_fields.py`) on every run, and once each: the default fulfillment point "Ship
 queue", whose tabs are the queue's tabs (`fulfillment_points.py`, `layouts.py`), the Pick List print format with the list's name as a barcode (`pick_list_format.py`), and the

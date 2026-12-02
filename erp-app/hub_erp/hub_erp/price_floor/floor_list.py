@@ -13,7 +13,7 @@ FLOOR_FIELD = "floor_price_list"
 
 def of(doc) -> str | None:
 	"""The floor price list of the order's own price list, or None: the order has no floor. A disabled floor list is
-	no floor, as ERPNext reads no price from a disabled list."""
+	no floor, as the ERP reads no price from a disabled list."""
 	if not doc.get("selling_price_list"):
 		return None
 

@@ -1,18 +1,18 @@
 // License: MIT
 // The tree picker on every Link field of a Desk form whose list is a tree (Warehouse, Item Group, Territory, Customer
 // Group, Issue Type...), and on every Table MultiSelect field of a form whose child table's Link field points at a tree (a
-// case's Issue Type). It changes only the list under the box: the field is still Frappe's own Link or Table MultiSelect
+// case's Issue Type). It changes only the list under the box: the field is still the framework's Link or Table MultiSelect
 // control, so its value, its chips, its check, its link title, `fetch_from`, `set_query`, "Create a new ..." and "Advanced
-// Search" are Frappe's own. No Frappe file changes.
+// Search" are the framework's own. No framework file changes.
 //
 // This leans on `frappe.ui.form.make_control` choosing the control by the field type, and on a form and the rows of
-// its tables passing `frm` to it (Frappe 16, public/js/frappe/form/controls/control.js), as phone_control.js does. A
-// box outside a form (the list's filter row, a dialog) keeps the flat list. When Frappe is upgraded, open an Issue,
+// its tables passing `frm` to it (the framework version 16, public/js/frappe/form/controls/control.js), as phone_control.js does. A
+// box outside a form (the list's filter row, a dialog) keeps the flat list. When the framework is upgraded, open an Issue,
 // click its Warehouse field and its Issue Type field, and check the tree opens under each.
 //
 // `makePanel(control)` makes the list under the box (panel.js); a test passes a fake one.
 
-// The Frappe control each kind of field is, by field type.
+// The framework control each kind of field is, by field type.
 const BASES = { Link: "ControlLink", "Table MultiSelect": "ControlTableMultiSelect" };
 
 export function install(frappe, makePanel) {
@@ -32,7 +32,7 @@ export function install(frappe, makePanel) {
 	};
 }
 
-// The DocType a field picks from: a Link's options, or a Table MultiSelect's child table's Link field's, read as Frappe's own
+// The DocType a field picks from: a Link's options, or a Table MultiSelect's child table's Link field's, read as the framework's own
 // control reads it (table_multiselect.js `get_link_field`).
 function pickedDoctype(frappe, df) {
 	if (df.fieldtype === "Link") return df.options;
@@ -46,9 +46,9 @@ function defineControl(frappe, makePanel, Base) {
 		make_input() {
 			super.make_input();
 
-			// Before Frappe's own keys on the box (Awesomplete's), which do nothing while its list is closed.
+			// Before the framework's own keys on the box (Awesomplete's), which do nothing while its list is closed.
 			this.input.addEventListener("keydown", (event) => this.tree_key(event), true);
-			// Frappe's own handler opens its list only when the box is empty, and only after a 500 ms wait.
+			// The framework's own handler opens its list only when the box is empty, and only after a 500 ms wait.
 			this.$input.on("focus", () => this.uses_tree() && this.open_tree());
 			this.$input.on("input", () => this.uses_tree() && this.open_tree());
 			this.$input.on("blur", () => {
@@ -57,7 +57,7 @@ function defineControl(frappe, makePanel, Base) {
 			});
 		}
 
-		// A field whose `set_query` names a server method keeps Frappe's flat list: only that method knows its rows.
+		// A field whose `set_query` names a server method keeps the framework's flat list: only that method knows its rows.
 		uses_tree() {
 			const args = this.get_search_args("");
 			return !!args && !args.query;
@@ -94,7 +94,7 @@ function defineControl(frappe, makePanel, Base) {
 			return typeof this.value === "string" ? this.value || null : null;
 		}
 
-		// What a pick does, as Frappe's own list does on a pick (link.js "awesomplete-select"). A Table MultiSelect's own
+		// What a pick does, as the framework's own list does on a pick (link.js "awesomplete-select"). A Table MultiSelect's own
 		// `parse` adds the name as a new row (a chip) and empties the box (table_multiselect.js).
 		pick_tree_value(name) {
 			if (this.df.remember_last_selected_value) frappe.boot.user.last_selected_values[this.get_options()] = name;
@@ -105,7 +105,7 @@ function defineControl(frappe, makePanel, Base) {
 			this.show_link_and_clear_buttons();
 		}
 
-		// The rows under the tree, the same as Frappe's list ends with (link.js `on_input`), in the same order.
+		// The rows under the tree, the same as the framework's list ends with (link.js `on_input`), in the same order.
 		tree_actions() {
 			const doctype = this.get_options();
 			const actions = [];
@@ -125,7 +125,7 @@ function defineControl(frappe, makePanel, Base) {
 			return actions;
 		}
 
-		// Frappe's line that says which filters the list has, or null.
+		// The framework's line that says which filters the list has, or null.
 		async tree_filter_note(filters) {
 			if (this.df.filter_description) return this.df.filter_description;
 			return filters && Object.keys(filters).length ? this.get_filter_description(filters) : null;

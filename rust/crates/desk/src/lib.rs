@@ -1,6 +1,6 @@
 //! The staff sign-in feature. Chatwoot sends a signed-out member of staff here; they sign in
-//! with ERPNext, get a Chatwoot user (made if they have none) and land in Chatwoot signed in. A
-//! sweep takes out of Chatwoot the people whose ERPNext user was switched off.
+//! with the ERP, get a Chatwoot user (made if they have none) and land in Chatwoot signed in. A
+//! sweep takes out of Chatwoot the people whose ERP user was switched off.
 
 mod alerts;
 mod desk_feature;

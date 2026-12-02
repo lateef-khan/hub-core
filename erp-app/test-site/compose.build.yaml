@@ -1,4 +1,4 @@
-# Builds the starter image for `test-site.sh snapshot`: frappe_docker's image (Frappe and the apps in
+# Builds the starter image for `test-site.sh snapshot`: frappe_docker's image (the framework and the apps in
 # apps.json), then the Solufy S3 app on top. test-site.sh sets every ${...} here from the pins in
 # Hub Core's ops kit (template/), so this file holds no version of its own.
 
@@ -9,7 +9,7 @@ services:
     image: hubcore-erp-starter-base:${TAG:?run it through test-site.sh}
     pull_policy: never
     build:
-      # The pinned frappe_docker commit. Its Containerfile installs Frappe, then every app in apps.json.
+      # The pinned frappe_docker commit. Its Containerfile installs the framework, then every app in apps.json.
       context: ${FRAPPE_DOCKER_CONTEXT:?}
       dockerfile: images/custom/Containerfile
       args:

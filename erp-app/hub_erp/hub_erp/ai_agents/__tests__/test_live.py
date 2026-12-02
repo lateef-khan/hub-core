@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of an AI agent's user on a real ERPNext site: the "AI agents" setup step makes the agent's user, role and
+"""Checks of an AI agent's user on a real ERP site: the "AI agents" setup step makes the agent's user, role and
 key, and the key reads a record its role may read and is refused one it may not.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework
 mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.ai_agents.__tests__.test_live

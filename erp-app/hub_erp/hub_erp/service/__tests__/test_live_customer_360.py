@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the Customer 360 summary's and search's calls on a real ERPNext site: the search that picks a customer, the summary's data for a
+"""Checks of the Customer 360 summary's and search's calls on a real ERP site: the search that picks a customer, the summary's data for a
 customer with no units and for one with open work, the draft each step makes, and what a user with fewer roles sees.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_customer_360
 
@@ -263,7 +263,7 @@ class TestCustomer360Live(IntegrationTestCase):
 	def test_a_user_who_may_not_read_customers_is_shown_the_customers_id(self):
 		world = make_world("Support")
 		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
-		# Support Team alone cannot read Customer or Serial No (ERPNext's rights), but reads Issue.
+		# Support Team alone cannot read Customer or Serial No (the ERP's rights), but reads Issue.
 		support = "c360-support@example.com"
 		if not frappe.db.exists("User", support):
 			frappe.get_doc(

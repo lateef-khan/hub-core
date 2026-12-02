@@ -49,7 +49,7 @@ def test_the_order_and_a_tracking_number_are_enough():
 		# No tracking number, or a blank one.
 		{"sales_order": "SO-1"},
 		{"sales_order": "SO-1", "tracking_number": "  "},
-		# Longer than ERPNext's Transport Receipt No (140 characters).
+		# Longer than the ERP's Transport Receipt No (140 characters).
 		{"sales_order": "SO-1", "tracking_number": "1" * 141},
 		# A weight with no unit, a unit Hub Core does not know, a weight of 0.
 		{"sales_order": "SO-1", "tracking_number": "1Z999", "weight": 4},

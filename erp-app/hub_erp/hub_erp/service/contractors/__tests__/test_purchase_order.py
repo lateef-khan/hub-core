@@ -261,7 +261,7 @@ def test_a_cancelled_visit_cancels_every_unbilled_order_and_keeps_the_billed_one
 
 
 def test_an_order_erpnext_will_not_cancel_is_kept_and_the_visit_is_still_saved(released):
-	"""ERPNext refuses to cancel a Closed order (`check_on_hold_or_closed_status`)."""
+	"""The ERP refuses to cancel a Closed order (`check_on_hold_or_closed_status`)."""
 	released.refused["PUR-ORD-1"] = "Purchase Order PUR-ORD-1 is Closed"
 
 	module.release("VISIT-1", "Bolt Service", "The visit was given to Bolt Service.")
@@ -269,7 +269,7 @@ def test_an_order_erpnext_will_not_cancel_is_kept_and_the_visit_is_still_saved(r
 	assert released.cancelled == []
 	assert released.comments == [
 		(
-			"Purchase Order PUR-ORD-1 was kept because ERPNext could not cancel it: Purchase Order PUR-ORD-1 is Closed "
+			"Purchase Order PUR-ORD-1 was kept because the ERP could not cancel it: Purchase Order PUR-ORD-1 is Closed "
 			"The visit was given to Bolt Service."
 		)
 	]
@@ -302,7 +302,7 @@ POI_HOURS = Row(
 
 
 def changed(site, order, hours=2.25):
-	"""Changes the hours of PO-1, which is `order`. Returns whether it did, who ERPNext's Update Items ran as, and the rows it was
+	"""Changes the hours of PO-1, which is `order`. Returns whether it did, who the ERP's Update Items ran as, and the rows it was
 	given."""
 	site.frappe.get_doc.return_value = order
 	site.frappe.session.user = "mia@hub.example"

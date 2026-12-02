@@ -1,5 +1,5 @@
 # License: MIT
-"""The username rule: a user's first name, in lower case, letters only (`alan`, not Frappe's `alan_rice`).
+"""The username rule: a user's first name, in lower case, letters only (`alan`, not the framework's `alan_rice`).
 
 When two or more users share that first name, each gets the first name plus the first letter of the
 last name (`timw`, `timt`). If that still clashes, the next letters of the last name follow (`timwr`),

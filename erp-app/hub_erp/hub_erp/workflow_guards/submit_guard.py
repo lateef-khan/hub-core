@@ -1,8 +1,8 @@
 # License: MIT
 """Submit only through the Workflow: the `doc_events` "*" `before_submit` hook.
 
-Frappe checks a Workflow when a record's state changes. A plain Submit (the form's Submit, `frappe.client.submit`,
-`Document.submit()`) leaves the state as it is, so that check passes, and then Frappe moves the record to the first
+The framework checks a Workflow when a record's state changes. A plain Submit (the form's Submit, `frappe.client.submit`,
+`Document.submit()`) leaves the state as it is, so that check passes, and then the framework moves the record to the first
 submitted state of the Workflow (`set_workflow_state_on_action`). So a record waiting for approval could be submitted
 around it.
 
@@ -10,13 +10,13 @@ When the record's active Workflow has "Submit only through the Workflow" ticked,
 Workflow's transitions from the saved state: into the submitted state the record names (the Workflow's button,
 `apply_workflow`, or a call that sets the state itself), or else into any submitted state. It is the first that this
 user may take (role, condition, self approval), with the condition run on the record being submitted, not the saved
-one that Frappe's own check reads. None open: refused. A plain Submit gets that transition's state and Update Field
-here, as if the user had pressed its button; Frappe then checks the move as it checks any state change. A record
-inserted already submitted is checked from the first state, but its state is left for Frappe to set, as Frappe
+one that the framework's own check reads. None open: refused. A plain Submit gets that transition's state and Update Field
+here, as if the user had pressed its button; the framework then checks the move as it checks any state change. A record
+inserted already submitted is checked from the first state, but its state is left for the framework to set, as the framework
 refuses a new record whose state is not the first one.
 
 Code that submits with `ignore_permissions` (a web shop order, a job) is held to the condition only, and the state
-is left for Frappe to set as before, so code that never took a role keeps working when the condition holds.
+is left for the framework to set as before, so code that never took a role keeps working when the condition holds.
 
 A plain Submit taken this way does not run the transition's Transition Tasks: those run only from `apply_workflow`.
 """
@@ -67,7 +67,7 @@ def refuse_skipped_submit(doc, method=None) -> None:
 
 def _saved_state(doc, workflow) -> str:
 	"""The state the record has in the database. A record not saved yet, or saved before the Workflow, is in the first
-	state, as Frappe's own checks count it."""
+	state, as the framework's own checks count it."""
 	before = doc.get_doc_before_save()
 	state = before.get(workflow.workflow_state_field) if before else None
 	return state or workflow.states[0].state

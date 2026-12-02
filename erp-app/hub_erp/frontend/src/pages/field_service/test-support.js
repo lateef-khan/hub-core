@@ -115,7 +115,7 @@ export function offerOf(values = {}) {
 	};
 }
 
-// Frappe's `__` puts its arguments in the {0}, {1} of the text; the tests read the sentence the person reads.
+// The framework's `__` puts its arguments in the {0}, {1} of the text; the tests read the sentence the person reads.
 export function installTranslation() {
 	globalThis.__ = (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]);
 }

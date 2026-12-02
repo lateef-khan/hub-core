@@ -1,6 +1,6 @@
 [package]
 name = "desk"
-description = "Chatwoot staff sign-in through ERPNext: links staff to Chatwoot users, turns their alerts on, and removes those who lose access"
+description = "Chatwoot staff sign-in through the ERP: links staff to Chatwoot users, turns their alerts on, and removes those who lose access"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,8 +1,8 @@
 # License: MIT
 """The starting label Print Formats, made once: a part label for Item and a bin label for Warehouse.
 
-Each draws its code with the same `<svg data-barcode-value>` tag that Frappe's own Barcode field prints, and
-Frappe's print page draws it as Code 128 (JsBarcode, `frappe/public/js/print.bundle.js`). The part label codes
+Each draws its code with the same `<svg data-barcode-value>` tag that the framework's own Barcode field prints, and
+the framework's print page draws it as Code 128 (JsBarcode, `frappe/public/js/print.bundle.js`). The part label codes
 the item code, which is what the Item Barcode row holds (`item_barcode.py`). The bin label codes the Warehouse
 name, which is what a scan finds a Warehouse by (`erpnext.stock.utils.scan_barcode`).
 

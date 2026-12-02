@@ -1,12 +1,12 @@
 # License: MIT
-"""Checks of the price floor on a real ERPNext site: a Price List with a Floor Price List and a Sales Order or Quotation
-line, with ERPNext reading the price lists.
+"""Checks of the price floor on a real ERP site: a Price List with a Floor Price List and a Sales Order or Quotation
+line, with the ERP reading the price lists.
 
 The prices are worked by hand. The item sells at 100.00 on the retail list and 70.00 on the dealer list, and a discount rule
 takes 10 percent off, so the line is 90.00 unless a person types another price. The retail list's floor is the dealer
 list, so a line at 70.00 is on the floor and may be saved; 60.00 is below it.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked).
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked).
 On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.price_floor.__tests__.test_live_price_floor
@@ -115,7 +115,7 @@ def set_floor(price_list, floor):
 
 
 def order(doctype="Sales Order", rate=None, item_code=BOLT, uom="Nos", **values):
-	"""An order of one unit. A typed `rate` reaches ERPNext as the Desk form sends it: the discount that makes the price
+	"""An order of one unit. A typed `rate` reaches the ERP as the Desk form sends it: the discount that makes the price
 	list rate (100.00 a Nos, 1000.00 a Box) into the rate typed."""
 	doc = frappe.new_doc(doctype)
 	line = {"item_code": item_code, "qty": 1, "uom": uom}
@@ -176,7 +176,7 @@ class TestPriceFloorLive(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="price_floor")
 
-		# The rollback undoes a test's Price List changes in the database but not in Frappe's document cache, which
+		# The rollback undoes a test's Price List changes in the database but not in the framework's document cache, which
 		# floor_list.of reads. Without this, a list one test disabled stays disabled for the next test.
 		for name in (RETAIL, DEALER, EURO_DEALER):
 			frappe.clear_document_cache("Price List", name)

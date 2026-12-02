@@ -5,8 +5,8 @@ The tree is whatever the company says: its levels are Item fields, for example B
 alone, or three levels of anything. It is set in Shop Finished Good Filter Settings (`finished_good_settings.py`), which gives
 - `label`: the title of the box,
 - `levels`: the Item fields the tree is made of, top to bottom (`("brand", "item_group")`). The finished good is the last level,
-- `filters`: Item filters in Frappe's own filter format (a list of `[doctype, fieldname, operator, value]`) that say
-  which Items are finished goods, or an empty list. They are Frappe's: `descendants of (inclusive)` is a group and every
+- `filters`: Item filters in the framework's own filter format (a list of `[doctype, fieldname, operator, value]`) that say
+  which Items are finished goods, or an empty list. They are the framework's: `descendants of (inclusive)` is a group and every
   group under it. The shop's catalog rule reads its filters the same way (`catalog_filters.py`).
 When the page is off, the shop has no finished good filter: the shop is Webshop's own.
 

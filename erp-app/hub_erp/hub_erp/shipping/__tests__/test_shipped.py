@@ -1,5 +1,5 @@
 # License: MIT
-"""The shipped step (`shipping/shipped.py`), against docs/erp-app/fulfillment-points.md ("Shipped: the way back in") and ERPNext's
+"""The shipped step (`shipping/shipped.py`), against docs/erp-app/fulfillment-points.md ("Shipped: the way back in") and the ERP's
 own mappers: `make_delivery_note` (a reserved line at its reserved quantity, any other at what is left to deliver) and
 `make_shipment` (the note's value of goods)."""
 
@@ -19,7 +19,7 @@ TODAY = "2026-11-19"
 
 
 class Row(dict):
-	"""A record as Frappe gives it: a dict whose keys read and write as attributes too."""
+	"""A record as the framework gives it: a dict whose keys read and write as attributes too."""
 
 	__getattr__ = dict.get
 	__setattr__ = dict.__setitem__
@@ -29,7 +29,7 @@ class Row(dict):
 
 
 class Refused(Exception):
-	"""What ERPNext's own checks raise here."""
+	"""What the ERP's own checks raise here."""
 
 
 def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by_supplier=0, point=""):
@@ -49,7 +49,7 @@ def order_line(name, item, qty, conversion_factor=1, reserved=None, delivered_by
 
 
 class Note(Row):
-	"""A Delivery Note as Frappe's Document has it."""
+	"""A Delivery Note as the framework's Document has it."""
 
 	@property
 	def items(self):
@@ -71,7 +71,7 @@ class Note(Row):
 
 
 class ShipmentRecord(Row):
-	"""ERPNext's Shipment, as `make_shipment` maps it from a submitted note."""
+	"""The ERP's Shipment, as `make_shipment` maps it from a submitted note."""
 
 	def append(self, table, row):
 		self.setdefault(table, []).append(Row(row))
@@ -89,7 +89,7 @@ class Site:
 		self.order = Row(name="SO-1", docstatus=1, status="To Deliver and Bill", per_delivered=0)
 		self.lines = [
 			order_line("SO-1-line-1", "BOLT", 4),
-			# Sold in boxes of 12: ERPNext's stock units are the line's quantity times 12.
+			# Sold in boxes of 12: the ERP's stock units are the line's quantity times 12.
 			order_line("SO-1-line-2", "NUT", 2, conversion_factor=12),
 			order_line("SO-1-line-3", "WASHER", 3),
 			order_line("SO-1-line-4", "WASHER", 2),
@@ -107,7 +107,7 @@ class Site:
 		self.saved = None
 		self.refuse_submit = None
 
-	# Frappe's database: a savepoint and its rollback.
+	# The framework's database: a savepoint and its rollback.
 
 	def savepoint(self, name):
 		self.saved = (name, self.state())
@@ -176,7 +176,7 @@ class Site:
 		self.notes[note.name] = note
 
 	def submit_note(self, note):
-		"""ERPNext's submit: its checks, then the stock leaves; then a partner send's own `make_backorder` keeps the
+		"""The ERP's submit: its checks, then the stock leaves; then a partner send's own `make_backorder` keeps the
 		rest under the send's reference, still Sent."""
 		if self.refuse_submit:
 			raise Refused(self.refuse_submit)
@@ -203,7 +203,7 @@ class Site:
 					partner_backorder_of=note.get("partner_backorder_of") or note.name,
 				)
 
-	# ERPNext's mappers.
+	# The ERP's mappers.
 
 	def make_delivery_note(self, order, kwargs=None):
 		"""Every line left to deliver and not drop shipped: a reserved one at its reserved stock when `for_reserved_stock`,
@@ -231,7 +231,7 @@ class Site:
 		object.__setattr__(record, "site", self)
 		return record
 
-	# What the module asks Frappe.
+	# What the module asks the framework.
 
 	def get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, **_kwargs):
 		if doctype == "Sales Order Item":
@@ -508,7 +508,7 @@ def test_with_stock_reservation_off_the_new_note_takes_what_is_left_to_deliver(s
 	assert site.lines_of(name) == [("SO-1-line-1", 3)]
 
 
-# ERPNext's Shipment.
+# The ERP's Shipment.
 
 
 def test_the_note_gets_one_erpnext_shipment_with_the_carrier_the_tracking_and_the_freight(site):

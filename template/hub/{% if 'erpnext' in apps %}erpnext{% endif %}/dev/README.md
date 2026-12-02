@@ -1,6 +1,6 @@
-# ERPNext development
+# ERP development
 
-Frappe's own VS Code devcontainer, for writing ERPNext apps on this machine. It is Frappe's
+The framework's own VS Code devcontainer, for writing the ERP apps on this machine. It is the framework's
 recommended dev setup, copied from [frappe_docker](https://github.com/frappe/frappe_docker)
 (`devcontainer-example/` and `development/`).
 
@@ -8,14 +8,14 @@ This is not `just erpnext up`. That one runs the production image. This one runs
 bench: the source of every app, with developer mode on, and reloads when you save. It is Hub
 Core's: the bench it makes under `development/` is ignored, so it never shows up as a change.
 
-## Changes from Frappe's copy
+## Changes from the framework's copy
 
 - The compose project is `<stack>-erpnext-dev` (`STACK_NAME` in `hub/settings.just`), so it never
   touches `<stack>-erpnext` or `<stack>-erpnext-prod`.
 - The bench image is pinned (`frappe/bench:v5.30.0`), not `latest`.
 - The company's `erpnext/apps.json` and `erpnext/image/Dockerfile`, and Hub Core's
   `hub/erpnext/build.sh`, are mounted read-only at `/opt/stack/`. The bench is built from
-  them, so dev runs the same Frappe, ERPNext and S3 app versions as production.
+  them, so dev runs the same framework, ERP and S3 app versions as production.
 - The VS Code launch configs are in `development/.vscode/` already, so there is nothing to copy.
 
 ## First time

@@ -1,5 +1,5 @@
 # License: MIT
-"""The "Field Service" row of ERPNext's portal menu (the sidebar of `/portal`) shows to the people who use the page, and the
+"""The "Field Service" row of the ERP's portal menu (the sidebar of `/portal`) shows to the people who use the page, and the
 app drawer's Portal tile shows to the same people, so a person with the tile always finds the row. A technician is a person
 with a role of the table's `field_service` row (docs/erp-app/access.md); a contractor user has the role Supplier."""
 
@@ -25,7 +25,7 @@ HOOKS = {
 
 
 def _menu_for(roles):
-	"""The rows Frappe 16's `get_portal_sidebar_items` (frappe/website/utils.py) gives a person with these roles: the Portal
+	"""The rows `get_portal_sidebar_items` of the framework version 16 (frappe/website/utils.py) gives a person with these roles: the Portal
 	Settings menu, which `sync_menu` fills from `standard_portal_menu_items` on migrate, then the `portal_menu_items` hook.
 	A row with a role is for the people who have that role; a row with none is for everyone."""
 	rows = [*HOOKS["standard_portal_menu_items"], *HOOKS["portal_menu_items"]]
@@ -54,7 +54,7 @@ def _signed_in(roles, company_rows=()):
 
 
 def _run_website_hooks(context):
-	"""Frappe builds the menu from the roles, then runs the `update_website_context` hooks on the page's context in their
+	"""The framework builds the menu from the roles, then runs the `update_website_context` hooks on the page's context in their
 	order in hooks.py (frappe/website/page_renderers/base_template_page.py), which is where the page gets its final say.
 	The map tiles' hook writes the page's boot, which this context has not got."""
 	for path in hooks.update_website_context:
@@ -83,7 +83,7 @@ def _tile_shows_for(roles, company_rows=()):
 	"roles",
 	[
 		pytest.param(TECHNICIAN_ROLES, id="a technician"),
-		# ERPNext gives a portal user of a Supplier the role Supplier (erpnext/portal/utils.py).
+		# The ERP gives a portal user of a Supplier the role Supplier (erpnext/portal/utils.py).
 		pytest.param(("Supplier",), id="a contractor user"),
 		pytest.param((*TECHNICIAN_ROLES, "Supplier"), id="a technician who is also a contractor user"),
 	],

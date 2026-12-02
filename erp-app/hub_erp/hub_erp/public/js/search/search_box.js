@@ -21,9 +21,9 @@ hub_erp.search.newest = function () {
 };
 
 // Ties a text box to a search. `ask(text)` gives a promise of the answer; `show(answer, text)` draws it. Text shorter than
-// `min_chars` asks nothing and shows `show(null, text)` at once. An answer that fails shows nothing: Frappe's call has told the person.
+// `min_chars` asks nothing and shows `show(null, text)` at once. An answer that fails shows nothing: the framework's call has told the person.
 // With `input` (a jQuery object or an element) the box listens to its keys: it asks `wait` ms after the last one, and at once on Enter.
-// A box whose own control already waits for a pause (a Frappe Data control's `onchange`) gives no `input` and calls `run()` itself;
+// A box whose own control already waits for a pause (a framework Data control's `onchange`) gives no `input` and calls `run()` itself;
 // `text()` then reads what is typed. Returns `{ run, cancel }`: `run()` asks now, `cancel()` drops what is waiting and any answer
 // still to come.
 hub_erp.search.box = function ({ input, text, ask, show, min_chars = 1, wait = hub_erp.search.WAIT_MS }) {

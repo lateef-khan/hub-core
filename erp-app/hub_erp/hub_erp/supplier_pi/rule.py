@@ -1,7 +1,7 @@
 # License: MIT
 """The PI check rule: what a PI line says, compared with the price list and with the Purchase Order.
 
-Plain functions with no Frappe in them, so the check (`check.py`) and the tests use the same rule.
+Plain functions with no framework in them, so the check (`check.py`) and the tests use the same rule.
 """
 
 from hub_erp.supplier_pi.types.line_check import LineCheck

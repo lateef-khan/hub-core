@@ -1,14 +1,14 @@
 # License: MIT
 """The fields of geolocation.
 
-- Geolocation Settings (Frappe's own page): an "Address services" section with the services in the order they are asked
+- Geolocation Settings (the framework's own page): an "Address services" section with the services in the order they are asked
   (the Address Service table: each one's name, API key and Base URL), "Geocode addresses", the unit distances are shown in,
-  and the tiles of every map (maps/tiles.py). Frappe's own "Enable Address Autocompletion" stays the on/off of the
-  suggestions. Frappe's own Provider, API Key and Base URL are hidden: the table holds the services now, and Frappe's
+  and the tiles of every map (maps/tiles.py). The framework's own "Enable Address Autocompletion" stays the on/off of the
+  suggestions. The framework's own Provider, API Key and Base URL are hidden: the table holds the services now, and the framework's
   own search ("New Address" with autocompletion on) asks them too (autocomplete/frappe_search.py).
-- Address: `latitude` and `longitude`, named so that Frappe's Map view shows Addresses, and how the point was set.
+- Address: `latitude` and `longitude`, named so that the framework's Map view shows Addresses, and how the point was set.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this declaration, and a
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this declaration, and a
 Property Setter is made only when its value differs, so a second run changes nothing.
 """
 
@@ -21,7 +21,7 @@ from hub_erp.geolocation.geocoding.address import FOUND, NOT_FOUND, SET_BY_HAND
 from hub_erp.geolocation.settings import SERVICES_TABLE, SETTINGS
 
 SERVICE_ROW = "Address Service"
-# Frappe's own fields that the Address services table replaces.
+# The framework's own fields that the Address services table replaces.
 FRAPPE_SERVICE_FIELDS = ("provider", "api_key", "base_url")
 
 

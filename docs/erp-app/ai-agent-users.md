@@ -1,17 +1,17 @@
 # AI agent users
 
-Each AI agent that reads ERPNext signs in as **its own ERPNext user**, with its own role and its own key. An admin
-sets what the role may read **live in ERPNext**: no file edit and no redeploy. The agent user's own roles are the
-only control: Frappe's automatic roles (`All`, `Desk User`) and records shared with it give it nothing
+Each AI agent that reads the ERP signs in as **its own ERP user**, with its own role and its own key. An admin
+sets what the role may read **live in the ERP**: no file edit and no redeploy. The agent user's own roles are the
+only control: the framework's automatic roles (`All`, `Desk User`) and records shared with it give it nothing
 ([Only the agent's own roles count](ai-agent-rights/own-roles.md)). What the key may do, who owns what, and what to
 do when a key leaks are in [AI agent rights](ai-agent-rights/index.md).
 
-The agents reach ERPNext through Frappe's own MCP endpoint, `POST /api/v2/mcp` (from Open WebUI:
-`http://erpnext:8080/api/v2/mcp`). Frappe 16 has it built in; System Settings > Enable MCP turns it on and off.
+The agents reach the ERP through the framework's own MCP endpoint, `POST /api/v2/mcp` (from Open WebUI:
+`http://erpnext:8080/api/v2/mcp`). The framework version 16 has it built in; System Settings > Enable MCP turns it on and off.
 
 ## What each agent gets
 
-An agent of the company's `open-webui/agents.yaml` gets an ERPNext identity when it uses a server whose
+An agent of the company's `open-webui/agents.yaml` gets an ERP identity when it uses a server whose
 `agent_headers` names `ERPNEXT_AGENT_AUTH`:
 
 ```yaml
@@ -65,7 +65,7 @@ key stops working; its key, roles and records stay, and no later run turns it on
    - The first rights the company app names, once (below).
    - An agent no longer in the file: its user is turned off, so its key stops at once. Then `site.sh` takes that
      agent's `ERPNEXT_AGENT_AUTH_<AGENT>` line out of `secrets/<env>.env`. It takes out no other line. The user and
-     its role stay in ERPNext.
+     its role stay in the ERP.
    - It adds no permission row the company app does not name, removes none, and writes no User Permission.
 4. `just open-webui setup` asks `just open-webui agent-keys <env>` for every agent's own key name, passes exactly
    those keys from `secrets/<env>.env` into the setup container, and gives the connection `erp-<agent>` the header
@@ -78,7 +78,7 @@ edit them by hand.
 To give one agent a new key, run `just erpnext agent-key-rotate <env> <agent>`. It runs the same site setup with
 `AI_AGENT_ROTATE=<agent>`: the agent's user gets a new pair, `site.sh` writes its line, and the old pair stops
 working at once. No log line shows a key. Then run `just open-webui setup <env>`, so the agent's connection sends
-the new key. An agent that is not in `agents.yaml` (or does not sign in to ERPNext) stops setup before any change.
+the new key. An agent that is not in `agents.yaml` (or does not sign in to the ERP) stops setup before any change.
 A rotation changes only the key pair, not the agent user's password; for a leaked key, see
 [A leaked key](ai-agent-rights/index.md#a-leaked-key).
 
@@ -101,6 +101,6 @@ def first_rights():
 
 Each right is a level 0 right, written **once** per role, DocType and right (the site default
 `hub_erp_agent_rights_granted`). A right an admin later takes away stays away. A DocType the site lacks is skipped
-and gets its right on a later run. A right name Frappe does not have stops setup before any change. Hub Core itself
+and gets its right on a later run. A right name the framework does not have stops setup before any change. Hub Core itself
 names no DocType. A User Permission (for example "this agent sees only these Customers") is the company's own
 setup step (`hub_erp_setup_steps`) or an admin's.

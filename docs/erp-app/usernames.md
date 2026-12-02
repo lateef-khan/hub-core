@@ -1,7 +1,7 @@
 # Usernames
 
 With `hub_erp_first_name_usernames = True`, a new user's username is their first name in lower case,
-letters only (`alan`), not Frappe's `alan_rice`. A user added later whose first name is taken gets the
+letters only (`alan`), not the framework's `alan_rice`. A user added later whose first name is taken gets the
 first name + the first letter of the last name (`timt`); if that clashes too, the next letters of the
 last name, then a number. The user who holds the first name keeps it. Only the first word of
 first_name counts, and accents drop (`José` is `jose`). A username typed by hand on a new user is

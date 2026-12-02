@@ -1,24 +1,24 @@
 # License: MIT
 """An AI agent user may do only what its own roles allow (docs/erp-app/ai-agent-rights/own-roles.md).
 
-Frappe gives every System User the automatic roles `All` and `Desk User` at run time (`frappe.permissions.get_roles`).
-They are not rows that can be taken away, and Frappe's MCP endpoint refuses a user without `Desk User`. Between them
+The framework gives every System User the automatic roles `All` and `Desk User` at run time (`frappe.permissions.get_roles`).
+They are not rows that can be taken away, and the framework's MCP endpoint refuses a user without `Desk User`. Between them
 they may create Contacts, Addresses, Files, ToDos, Notes and more, so an agent's key could make those whatever its
-own role said. And Frappe shares each user's own User record with that user, with write, so the key could set the
+own role said. And the framework shares each user's own User record with that user, with write, so the key could set the
 agent user's password.
 
 For an agent user (`identity.agent_of`) this module takes both away:
 
 - `has_permission` (hooks.py, every DocType): a right on a record holds only when one of the user's own roles (every
-  role but Frappe's automatic ones) gives it at level 0. The rows are the DocType's permission rows as Frappe reads
+  role but the framework's automatic ones) gives it at level 0. The rows are the DocType's permission rows as the framework reads
   them: Custom DocPerm in place of DocPerm, `if_owner`, and custom Permission Types.
 - `permission_query_conditions` (hooks.py, every DocType): a list of a DocType its own roles may not read is empty;
   one they may read only on their own records shows only those. A child table lists only the rows of parent
   DocTypes its own roles may read.
 - `install` (hooks.py `before_request` and `before_job`): no record shared with an agent user, or with everyone,
-  counts for it. Frappe looks for a share after its hooks have said no, so a hook alone cannot refuse one.
+  counts for it. The framework looks for a share after its hooks have said no, so a hook alone cannot refuse one.
 
-A hook can only refuse what Frappe would allow, never grant. Any other user gets an answer at once, with no database
+A hook can only refuse what the framework would allow, never grant. Any other user gets an answer at once, with no database
 read. A write that code makes with permission checks skipped is not checked at all, so a whitelisted method that
 skips them must check the agent's rights itself.
 """
@@ -41,7 +41,7 @@ NO_ROW = "1=0"
 _MARK = "_hub_erp_no_shares_for_agents"
 
 
-# Frappe has no server-side scope on an API key (https://github.com/frappe/frappe/issues/44586). If Frappe ships
+# The framework has no server-side scope on an API key (https://github.com/frappe/frappe/issues/44586). If the framework ships
 # one, revisit this guard.
 def has_permission(doc, ptype=None, user=None) -> bool:
 	"""False when the user is an agent user and none of its own roles gives `ptype` on `doc`."""
@@ -77,7 +77,7 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 
 
 def install() -> None:
-	"""Makes Frappe's `frappe.share.get_shared`, which every share check calls, find no share for an agent user.
+	"""Makes the framework's `frappe.share.get_shared`, which every share check calls, find no share for an agent user.
 	Safe to call again."""
 	original = share.get_shared
 	if getattr(original, _MARK, False):
@@ -129,6 +129,6 @@ def _reads(rows: list, is_owner: bool) -> bool:
 
 
 def _gives(rows: list, ptype: str, is_owner: bool) -> bool:
-	# Frappe's own reading of the rows (`get_role_permissions`, `get_doc_permissions`): a right on an `if_owner` row
+	# The framework's own reading of the rows (`get_role_permissions`, `get_doc_permissions`): a right on an `if_owner` row
 	# holds only on the user's own records, except create, which it gives as it is.
 	return any(row.get(ptype) and (not row.get("if_owner") or is_owner or ptype == "create") for row in rows)

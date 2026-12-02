@@ -14,7 +14,7 @@ from hub_erp.shared.ensure_document import ensure_document
 
 SERIAL_NO = "Serial No"
 SEARCH_FIELDS = "search_fields"
-# Frappe names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
+# The framework names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
 SETTER = "Serial No-main-search_fields"
 ADDED = "hub_erp_serial_no_search_fields_added"
 WANTED = ("item_code", "item_name", "customer")

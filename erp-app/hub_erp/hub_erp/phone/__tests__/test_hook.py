@@ -1,7 +1,7 @@
 # License: MIT
-"""The seam is the hook `clean_phone_numbers`, called the way Frappe calls it: with a document that has a meta, child
+"""The seam is the hook `clean_phone_numbers`, called the way the framework calls it: with a document that has a meta, child
 rows and `get_doc_before_save`. A stand-in document keeps the tests to those. The stored
-numbers come from `phonenumbers` and Frappe's Phone field (see shared/__tests__/test_phone.py)."""
+numbers come from `phonenumbers` and the framework's Phone field (see shared/__tests__/test_phone.py)."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -37,7 +37,7 @@ MOBILE = field("mobile_no", options="Phone")
 
 class Record:
 	"""A document, or a child row, as far as the hook looks at it. `saved` is the document before the save (None when
-	it is new), as Frappe's `get_doc_before_save` has it. As in Frappe, a child row has no saved copy of its own, so its
+	it is new), as the framework's `get_doc_before_save` has it. As in the framework, a child row has no saved copy of its own, so its
 	`has_value_changed` is always true."""
 
 	def __init__(self, doctype, fields, saved=None, tables=None, **values):

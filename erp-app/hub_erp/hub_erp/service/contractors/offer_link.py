@@ -6,7 +6,7 @@ The Notification "New contractor offer" puts them in its email with the Jinja me
 (`hooks.py` `jinja`).
 
 A link is `/contractor-offer?offer=OFFER-00001&action=accept&exp=<unix time>&_signature=<hmac>`. The signature is
-Frappe's `get_signed_params` (HMAC-SHA512 with the site's secret over the offer, the action and the expiry), so nothing
+the framework's `get_signed_params` (HMAC-SHA512 with the site's secret over the offer, the action and the expiry), so nothing
 is stored, and a link cannot be made for another offer or the other action. The expiry is the offer's reply time, kept
 as a unix time in its `link_expires`. The signature is checked against the parameters the method gets. A link works
 once: the answer moves the offer out of Offered, and a used, expired or closed link says so and changes nothing

@@ -13,7 +13,7 @@ from hub_erp.search.__tests__.fake_site import FakeSite, like
 from hub_erp.service import registration as module
 from hub_erp.service import rule
 
-# Frappe's own lists of the field types that hold no value.
+# The framework's own lists of the field types that hold no value.
 LAYOUT = ("Section Break", "Column Break", "Tab Break", "HTML", "Button", "Heading")
 TABLES = ("Table", "Table MultiSelect")
 
@@ -88,7 +88,7 @@ def test_a_serial_still_in_stock_is_not_taken_over():
 
 
 class Row(dict):
-	"""A database row: read by key or by name, like Frappe's."""
+	"""A database row: read by key or by name, like the framework's."""
 
 	__getattr__ = dict.__getitem__
 
@@ -135,7 +135,7 @@ ITEM_COLUMNS = tuple(dict.fromkeys(("name", "item_name", *rule.REGISTRABLE_FIELD
 
 def registrable_names(txt, *, built=True):
 	"""The Items `registrable_items` lists for `txt` on a site of four Items that each track serials, its query run as
-	MariaDB would run it: the Items in ERPNext's Item Search Index, or in the table when `built` is False."""
+	MariaDB would run it: the Items in the ERP's Item Search Index, or in the table when `built` is False."""
 	site = FakeSite()
 	site.add("Item", "BELT-T85", item_name="Drive belt", has_serial_no=1)
 	site.add("Item", "T85", item_name="T85 Treadmill", has_serial_no=1)

@@ -1,11 +1,11 @@
 # License: MIT
-"""Parts and billing from the Warranty Claim: ERPNext's own Quotation, Sales Order, Sales Invoice and Stock Entry,
+"""Parts and billing from the Warranty Claim: the ERP's own Quotation, Sales Order, Sales Invoice and Stock Entry,
 made from the claim's part rows and its visits' time.
 
 - "Make Quotation" and "Make Sales Order" (`make_quotation`, `make_sales_order`) open a document with one line per
   Add part that is not yet on a live Quotation or Sales Order. A covered part is a free line (rate 0, 100% discount,
   `given_under_warranty`), so the quotation shows what the warranty gives. Neither is saved until a person saves it.
-  Each line keeps the part row it came from (`warranty_claim_part`); ERPNext's mapper carries that, and the claim,
+  Each line keeps the part row it came from (`warranty_claim_part`); the ERP's mapper carries that, and the claim,
   down Quotation, Sales Order, Delivery Note and Sales Invoice.
 - A saved Sales Order tells the claim (`on_order_update`): its `sales_order`, and each part row's `sales_order_item`.
   Cancelling or deleting it puts them back (`on_order_gone`); a Stock Entry that is cancelled or deleted does the same for
@@ -20,7 +20,7 @@ made from the claim's part rows and its visits' time.
   that leaves a part of such a claim unshipped opens it again, and its Resolved Issue too (`reopen_when_parts_undone`).
 - "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
-  and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
+  and one labor line of the Labor Item in Support Settings. The ERP marks the Timesheets Billed when it is submitted.
 - "Receive removed parts" (`receive_removed_parts`) makes one draft Stock Entry that takes each Remove part into the
   row's warehouse, else the Defective Parts Warehouse, at zero value.
 - A removed part in stock then has a next step: "Scrap removed parts" (`scrap_removed_parts`), one draft Stock Entry
@@ -298,7 +298,7 @@ def on_order_gone(doc, method=None) -> None:
 
 def on_entry_gone(doc, method=None) -> None:
 	"""The `on_cancel` and `on_trash` hook of Stock Entry: a claim's part rows forget the entry that took them in, or
-	that scraps them. (On delete this runs before Frappe looks for what still links to the entry.)"""
+	that scraps them. (On delete this runs before the framework looks for what still links to the entry.)"""
 	frappe.db.set_value(PART, {"stock_entry": doc.name}, "stock_entry", None, update_modified=False)
 	on_sent_out_gone(doc)
 
@@ -316,7 +316,7 @@ def on_sent_out_gone(doc, method=None) -> None:
 
 def on_shipment_submit(doc, method=None) -> None:
 	"""The `on_submit` hook of Delivery Note and Sales Invoice: each part row whose order line is now all delivered
-	names this document as the one that shipped it. ERPNext has counted the delivery on the Sales Order line by now
+	names this document as the one that shipped it. The ERP has counted the delivery on the Sales Order line by now
 	(the document's own `on_submit` runs before its hooks). A return, and an invoice that moves no stock, ship nothing.
 	Then each claim of those rows may close (`close_when_parts_done`): an invoice that moves no stock can finish a claim
 	whose parts are not stock Items."""
@@ -597,7 +597,7 @@ def _parts_to_order(claim) -> list:
 
 
 def _selling_document(doctype: str, claim, rows: list):
-	"""A Quotation or Sales Order, not saved, with a line per part row, priced by ERPNext. A covered part is a free line."""
+	"""A Quotation or Sales Order, not saved, with a line per part row, priced by the ERP. A covered part is a free line."""
 	today = nowdate()
 	doc = frappe.new_doc(doctype)
 	doc.update({"company": claim.company, "warranty_claim": claim.name, "transaction_date": today})
@@ -695,7 +695,7 @@ def _orders_to_bill(claim_name: str) -> list[str]:
 
 
 def _add_time(invoice, time_rows: list) -> None:
-	"""The billable time on the invoice, as ERPNext's own "Create Sales Invoice" on a Timesheet does it: each row in
+	"""The billable time on the invoice, as the ERP's own "Create Sales Invoice" on a Timesheet does it: each row in
 	the invoice's `timesheets` table, and one line of the Labor Item with the hours and their average rate."""
 	labor_item = _setting("labor_item")
 	if not labor_item:

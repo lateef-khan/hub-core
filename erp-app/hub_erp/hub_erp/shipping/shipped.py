@@ -2,26 +2,26 @@
 """The shipped step: the way back in (docs/erp-app/fulfillment-points.md, "Shipped: the way back in").
 
 A partner, a label program or a file says "these lines of this order shipped". The caller maps its message onto one
-`Shipment` shape (`types/shipment.py`) and calls `ship`, which does the ERPNext work once for every caller, as the
+`Shipment` shape (`types/shipment.py`) and calls `ship`, which does the ERP work once for every caller, as the
 partner send (`partner_send.py`) is the one way out:
 
 1. Replay: a submitted Delivery Note of the order with this tracking number is the answer, and nothing changes.
 2. The order must ship: submitted, not On Hold or Closed, not fully delivered, and every line on it with that much
    left to deliver. Otherwise `ShipRefused`, with a code.
 3. The note: the draft Delivery Note that holds the lines (by the partner send's reference, or the order's one draft
-   that holds them: a partner send or a pick sheet), or a new one made by ERPNext's own `make_delivery_note`, reserved
+   that holds them: a partner send or a pick sheet), or a new one made by the ERP's own `make_delivery_note`, reserved
    stock only when stock reservation is on. An item the order has on several lines ships first from the lines that
    note holds.
 4. The tracking number goes on through the Scan Tracking box's own write (`scan.write_tracking`), and the Transporter
    when the carrier text names one.
-5. The note's lines are lowered to what shipped, and it is submitted, so ERPNext's stock posting, the ship stage and a
+5. The note's lines are lowered to what shipped, and it is submitted, so the ERP's stock posting, the ship stage and a
    site's tracking email follow, as for the pack flow. The rest stays on a draft: a partner send's own
    `make_backorder` keeps it under the same reference; a pick sheet's rest is a new pick sheet, made as every work's
    note is (`actions.pick_sheet`). `part_ship.py` holds the part-ship rule both use.
-6. One ERPNext Shipment from the note, by ERPNext's own `make_shipment`: carrier, service, AWB, pickup date, amount and
-   the parcel's weight. A draft: ERPNext submits a Shipment to book it with a carrier, and this one is booked already.
+6. One ERP Shipment from the note, by the ERP's own `make_shipment`: carrier, service, AWB, pickup date, amount and
+   the parcel's weight. A draft: the ERP submits a Shipment to book it with a carrier, and this one is booked already.
 
-It is one savepoint: a refusal or any error leaves nothing written. It runs as the user who calls it: ERPNext checks
+It is one savepoint: a refusal or any error leaves nothing written. It runs as the user who calls it: the ERP checks
 that the user may make and submit the Delivery Note and make the Shipment (a background job runs as Administrator).
 """
 
@@ -46,15 +46,15 @@ CARRIER_HOOK = "hub_erp_carrier_transporters"
 SUPPLIER = "Supplier"
 STOCK_SETTINGS = "Stock Settings"
 RESERVATION_FIELD = "enable_stock_reservation"
-# The international pound. ERPNext's Shipment Parcel weight is in kg.
+# The international pound. The ERP's Shipment Parcel weight is in kg.
 KG_PER_LB = 0.45359237
-# ERPNext's Sales Order statuses that do not ship: the Delivery Note's own check refuses them too.
+# The ERP's Sales Order statuses that do not ship: the Delivery Note's own check refuses them too.
 NOT_SHIPPING = {"On Hold": ShipRefused.ON_HOLD, "Closed": ShipRefused.CLOSED}
 
 
 def ship(shipment: Shipment) -> str:
 	"""Records that the shipment's lines shipped. Returns the submitted Delivery Note's name. Raises `ShipRefused`
-	when the order or its lines do not ship; ERPNext's own refusal (a part not scanned) raises as ERPNext raises it."""
+	when the order or its lines do not ship; the ERP's own refusal (a part not scanned) raises as the ERP raises it."""
 	frappe.db.savepoint(SAVEPOINT)
 	try:
 		return _ship(shipment)
@@ -237,7 +237,7 @@ def draft_notes(order: str, reference: str | None) -> list:
 	if not held:
 		return []
 
-	# Frappe's discard sets only the note's own docstatus, so a discarded note's lines still read as drafts.
+	# The framework's discard sets only the note's own docstatus, so a discarded note's lines still read as drafts.
 	notes = frappe.get_all(
 		DELIVERY_NOTE,
 		filters={"name": ("in", sorted(held)), "docstatus": 0},
@@ -254,7 +254,7 @@ def draft_notes(order: str, reference: str | None) -> list:
 
 
 def new_note(order: str, lines: dict[str, float]):
-	"""ERPNext's own draft Delivery Note of what is left to deliver on the order, not saved, holding only `lines` (all
+	"""The ERP's own draft Delivery Note of what is left to deliver on the order, not saved, holding only `lines` (all
 	it maps when empty): reserved stock only when stock reservation is on. Not a pick sheet (`actions.pick_sheet`):
 	it may hold the lines of several points, and with reservation off it holds stock that is not reserved."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
@@ -311,7 +311,7 @@ def transporter_of(carrier: str | None) -> str | None:
 
 
 def make_shipment_record(note, shipment: Shipment) -> str:
-	"""ERPNext's Shipment of the submitted note, by its own `make_shipment`, with what the shape says. A draft that may
+	"""The ERP's Shipment of the submitted note, by its own `make_shipment`, with what the shape says. A draft that may
 	lack an address or a parcel, so a company setup gap never stops a ship."""
 	from erpnext.stock.doctype.delivery_note.delivery_note import make_shipment
 

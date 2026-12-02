@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints one hash of everything build.sh bakes into the base image: the company's erpnext/apps.json,
-# and the Frappe tag (FRAPPE_BRANCH) and pinned frappe_docker build context (FRAPPE_DOCKER_CONTEXT),
+# and the framework tag (FRAPPE_BRANCH) and pinned frappe_docker build context (FRAPPE_DOCKER_CONTEXT),
 # both read from Hub Core's build.sh. Docker's build cache does not see a change in a build secret
 # such as apps.json, so build.sh tags the base image with this hash and builds without the cache
 # when that tag is missing.

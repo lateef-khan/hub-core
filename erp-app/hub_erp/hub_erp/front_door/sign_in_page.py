@@ -1,14 +1,14 @@
 # License: MIT
-"""A company's own sign-in page at `/login`, in place of the look of Frappe's (docs/erp-app/sign-in-page.md).
+"""A company's own sign-in page at `/login`, in place of the look of the framework's (docs/erp-app/sign-in-page.md).
 
 The company app names its page under `hub_erp_sign_in_page` in its `hooks.py`: a script and a stylesheet it builds,
-for example a frappe-ui page. A page renderer (the `page_renderer` hook) answers for `/login` with Hub Core's page
-`www/hub_sign_in.html`, which runs Frappe's own `login.get_context` (so a signed-in person is sent on as Frappe does),
-hands the company page Frappe's values, and loads the company's script and stylesheet. Signing in stays Frappe's: the
-page calls Frappe's own whitelisted methods, so the email link, its expiry, the rate limit, the password lock and the
+for example a framework UI kit page. A page renderer (the `page_renderer` hook) answers for `/login` with Hub Core's page
+`www/hub_sign_in.html`, which runs the framework's own `login.get_context` (so a signed-in person is sent on as the framework does),
+hands the company page the framework's values, and loads the company's script and stylesheet. Signing in stays the framework's: the
+page calls the framework's own whitelisted methods, so the email link, its expiry, the rate limit, the password lock and the
 Administrator break-glass do not change.
 
-Frappe's own page stays only when no company app names a page. A company that names one draws every sign-in method
+The framework's own page stays only when no company app names a page. A company that names one draws every sign-in method
 the site turns on (two-factor, LDAP, social logins, password, email link): the shell hands it the facts for each.
 A renderer is asked about every address, so the address is checked first and the hooks read only for `/login`.
 """

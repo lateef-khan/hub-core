@@ -2,7 +2,7 @@
 """The suggestions under an address box, and the address a picked one fills in.
 
 `suggest` asks the first address service that answers (registry.py) and cleans each place (normalize.py). Each place is
-kept in Frappe's cache for KEEP_SECONDS under its id, so `pick` costs no second call; a service that can look a place up
+kept in the framework's cache for KEEP_SECONDS under its id, so `pick` costs no second call; a service that can look a place up
 by its id (LocationIQ) is asked when the kept one is gone. When autocompletion is off, the text is too short or too long,
 or no service answers, there are no suggestions and the box stays a plain text box.
 

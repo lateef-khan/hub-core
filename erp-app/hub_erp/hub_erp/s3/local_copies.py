@@ -1,18 +1,18 @@
 # License: MIT
 """Deletes the copy on the site's disk of a File that the S3 app moved to S3.
 
-Frappe writes a new File's bytes to the site's `private/files` (or `public/files`) in File's own `before_insert`. The
+The framework writes a new File's bytes to the site's `private/files` (or `public/files`) in File's own `before_insert`. The
 S3 app (`erpnext_s3_integration`) uploads them in its File `before_insert` hook, which runs after that, and points
-`file_url` at `/s3/<key>`. It never deletes what Frappe wrote, and no File row has that path any more, so nothing ever
-does. Each file is then kept twice, and the site's daily backup tars every disk copy. Frappe's older
+`file_url` at `/s3/<key>`. It never deletes what the framework wrote, and no File row has that path any more, so nothing ever
+does. Each file is then kept twice, and the site's daily backup tars every disk copy. The framework's older
 `frappe.utils.file_manager.save_file`, which the Exploded View import uses, writes one more copy before it makes the
 File. On 2026-10-24 prod had 3,013 such copies, 4.1 GB, every one also in S3.
 
 `DropsLocalCopy`, mixed into File by hooks.py, notes the local paths of an insert. When the File is on S3 after its
 insert, it deletes each of them after the commit, unless a File row has that path. A private path with no row is
-never served (Frappe serves `/private/files/` only for a File with that `file_url`), so it goes, also when the File was
+never served (the framework serves `/private/files/` only for a File with that `file_url`), so it goes, also when the File was
 given it. A public path with no row may still be linked from a page, so only the one this insert wrote goes. A
-rollback deletes nothing here: Frappe deletes its own new file then.
+rollback deletes nothing here: the framework deletes its own new file then.
 """
 
 import functools
@@ -27,7 +27,7 @@ PUBLIC_PREFIX = "/files/"
 
 
 def leftovers(given: str | None, written: str | None) -> list[str]:
-	"""The local paths an insert leaves when its File goes to S3: `written`, the one Frappe gave the File in its
+	"""The local paths an insert leaves when its File goes to S3: `written`, the one the framework gave the File in its
 	`before_insert`, and `given`, the one the File came with, when it is private."""
 	paths = []
 	if _is_local(written) and written != given:

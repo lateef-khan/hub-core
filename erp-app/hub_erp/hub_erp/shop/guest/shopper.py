@@ -3,21 +3,21 @@
 
 Webshop keeps a cart as a Quotation of the signed-in user, and the order page, the Pay button and the payment
 gateway pages all check that user (webshop/shopping_cart/cart.py `_get_cart_quotation`, `get_party`;
-webshop `PaymentRequest.on_payment_authorized` returns at once for a Guest). Frappe gives a Guest no session
+webshop `PaymentRequest.on_payment_authorized` returns at once for a Guest). The framework gives a Guest no session
 of their own, so a guest who adds to the cart gets a Website User with a random address at a reserved domain,
 and the browser is signed in as that user. From then on Webshop runs as for any customer, and nothing in the
 cart, the order or the payment is ours. Odoo does the same job with a session that holds the cart (research:
-"Odoo eCommerce"); this is the Frappe version of it.
+"Odoo eCommerce"); this is the framework version of it.
 
 `start` is the one method a guest can call that makes a record. It makes the User, and the Customer and
 Contact that Webshop's own `get_party` makes for any new user, with the shopper as the Customer's Portal User.
-It is limited per IP address, and by Frappe's own cap on new Users an hour (`throttle_user_limit` in the site
+It is limited per IP address, and by the framework's own cap on new Users an hour (`throttle_user_limit` in the site
 config, 60 by default; a guest is sent to the login page while the cap is hit). The Customer is in the guest
 Customer Group from the start. The shopper has the Customer role only and sees only what the portal rule shows:
 the orders of its own Customer. The email a guest types later never puts the order on another Customer
 (`details.py`); it is looked up only at Place Order (`checkout.py`).
 
-The Customer and the Contact are made here, in the same request, and not left to the first cart change. Frappe
+The Customer and the Contact are made here, in the same request, and not left to the first cart change. The framework
 makes a second Contact for a new User after the request, unless one with the User's email exists; if Webshop
 made its Customer only after that, the cart would find the Contact without the Customer link and fail with
 "Contact Person does not belong to ...".
@@ -99,7 +99,7 @@ def start() -> dict:
 	try:
 		shopper = make_shopper()
 	except frappe.ValidationError:
-		# Frappe's cap on new Users an hour ("Throttled"): the guest gets the login page, as with guest checkout off.
+		# The framework's cap on new Users an hour ("Throttled"): the guest gets the login page, as with guest checkout off.
 		frappe.clear_messages()
 		frappe.log_error(title="Guest shopper could not be started", message=frappe.get_traceback())
 		return {"started": False}

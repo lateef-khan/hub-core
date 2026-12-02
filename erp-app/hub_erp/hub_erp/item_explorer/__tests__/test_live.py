@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the Item Explorer on a real ERPNext site, with numbers worked out by hand.
+"""Checks of the Item Explorer on a real ERP site, with numbers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.item_explorer.__tests__.test_live
 
@@ -570,7 +570,7 @@ class TestBomCompareLive(IntegrationTestCase):
 		assert found.rows == []
 
 	def test_a_part_listed_twice_marks_the_line_that_changed_not_the_last_one_with_the_part(self):
-		# ERPNext diffs each line of the newer BOM with the last older line of its part: A (1 bolt) against
+		# The ERP diffs each line of the newer BOM with the last older line of its part: A (1 bolt) against
 		# the older 2 bolts is a change, B (2 bolts) against them is the same.
 		older = make_bom("PX-C2", [("PX-C-BOLT", 2)], created="2026-06-01 09:00:00").name
 		newer = make_bom("PX-C2", [("PX-C-BOLT", 1), ("PX-C-BOLT", 2)], created="2026-06-02 09:00:00").name

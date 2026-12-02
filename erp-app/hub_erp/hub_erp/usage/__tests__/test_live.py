@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the usage job on a real ERPNext site, with numbers worked out by hand.
+"""Checks of the usage job on a real ERP site, with numbers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> set-config allow_tests true
     bench --site <site> run-tests --module hub_erp.usage.__tests__.test_live

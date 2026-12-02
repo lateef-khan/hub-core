@@ -16,7 +16,7 @@ class Refused(Exception):
 
 
 def price_on(rows, day):
-	"""The price ERPNext's lookup finds for the date: the newest row valid that day
+	"""The price the ERP's lookup finds for the date: the newest row valid that day
 	(`get_item_price`: valid_from <= day <= valid_upto, an empty date is open, newest valid_from first)."""
 	valid = [row for row in rows if (row.valid_from or date.min) <= day <= (row.valid_upto or date.max)]
 	return max(valid, key=lambda row: row.valid_from or date.min).rate if valid else None

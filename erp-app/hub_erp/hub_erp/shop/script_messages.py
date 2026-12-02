@@ -1,13 +1,13 @@
 # License: MIT
 """The translations of hub_erp's web scripts, for a public page.
 
-Frappe fills `frappe._messages`, the dictionary `__()` reads, only on Desk. On a web page it stays empty, so the
+The framework fills `frappe._messages`, the dictionary `__()` reads, only on Desk. On a web page it stays empty, so the
 Translation list (and the app's own translation files) reached the Python and Jinja strings of the shop but not
-those of its scripts. The page `/shop_script_messages.js` (www/) is a script that Frappe renders for each visitor, in
+those of its scripts. The page `/shop_script_messages.js` (www/) is a script that the framework renders for each visitor, in
 their language, the way it renders `/website_script.js`; `web_include_js` loads it first on every web page, so the
 other scripts find `frappe._messages` filled.
 
-The strings are read from the scripts in `web_include_js` with Frappe's own extractor, so a new `__()` in one of them
+The strings are read from the scripts in `web_include_js` with the framework's own extractor, so a new `__()` in one of them
 is covered without a list to keep. Only a string that has a translation is sent: `__()` returns the English text for
 the rest.
 """

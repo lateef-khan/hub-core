@@ -3,13 +3,13 @@
 `shared/merged_jobs.py`. A **merged job** is a background job that many requests share. A request that comes while the job
 waits or runs joins it. A caller says `run_soon(job, keys, queue, note="")` and does not handle bursts itself.
 
-Why: Frappe refuses new jobs once 500 wait (`QueueOverloaded`, `MAX_QUEUED_JOBS`), so one job per request fails in a burst,
+Why: the framework refuses new jobs once 500 wait (`QueueOverloaded`, `MAX_QUEUED_JOBS`), so one job per request fails in a burst,
 such as the import of many stock documents.
 
 How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 
 - **The list.** The keys go on a list in the job queue Redis (`redis-queue`), not the cache Redis. A request adds its keys
-  after its save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back adds nothing. The
+  after its save commits (`frappe.db.after_commit`, as the ERP does), so a save that rolls back adds nothing. The
   asks of one save are gathered and added at once: a document of many lines makes one callback, one push of its keys and
   one job.
 - **At most 2 jobs of a kind**, 1 running and 1 waiting. A request queues a job only when no copy of it waits. A copy that
@@ -22,14 +22,14 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
   worked stays, and the key is worked again for it.
 - **Crash safe.** A key leaves the list only after its work is done. A job that dies leaves its keys for the next job.
 - **Retry, later.** A key that fails is not tried again in the same run. It waits 1, 5 and then 30 minutes, on a sorted set of
-  its job in the job queue Redis scored by the time its next try is due (as Sidekiq's retry set does). Frappe's scheduler
+  its job in the job queue Redis scored by the time its next try is due (as Sidekiq's retry set does). The framework's scheduler
   runs `move_due_keys` every minute: it puts each key whose time is up back on the list and starts the job the usual way, so
   the rule of 1 running and 1 waiting holds. After 4 tries in all the key goes to the Error Log and leaves the list. Its
   notes stay until its work is done, and a key asked for again while it waits is worked at once, with every note.
 - **Try later.** A work that cannot be done now for a reason that is not the key's own (address geocoding while every
   address service is down) raises `TryLater(seconds)`: the key waits that long and spends no try.
 - **Why not RQ's retry.** RQ's `Retry(interval=...)`, `enqueue_in` and `enqueue_at` put a job on RQ's scheduled registry,
-  which only RQ's scheduler moves to the queue. Frappe 16 starts every worker with `with_scheduler=False`, so no worker
+  which only RQ's scheduler moves to the queue. The framework version 16 starts every worker with `with_scheduler=False`, so no worker
   runs it and such a job never runs. One RQ job per key would also break the 1 running and 1 waiting rule.
 - **One at a time.** Two jobs of a kind never work at once: a job that finds another running (as RQ shows it) leaves, and
   that one looks at the list again before it ends. A job stops after 50 minutes and hands the rest to a new job.

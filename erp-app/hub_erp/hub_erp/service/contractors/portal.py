@@ -12,7 +12,7 @@ Task's history names them.
 - `get_visit`: one job.
 - `plan_visit`: the contractor picks the day of the visit (the Task's Expected Start Date), once the job is theirs; the
   office sees it on the Task.
-- `finish_visit`: the job goes to ERPNext's status Pending Review with how it ended, what was done, the hours on site,
+- `finish_visit`: the job goes to the ERP's status Pending Review with how it ended, what was done, the hours on site,
   the parts put in, and the customer's signature. The office reviews it on the Task (`review.py`): Approve result
   completes it, and the Task's hooks (`visits.on_task_update`) then close the claim and its Issue; Send back returns it
   to Working with a note, and the contractor finishes it again (the customer's signature is kept). While it waits, a job
@@ -213,7 +213,7 @@ def is_finished(status: str, review_date) -> bool:
 
 
 def status_of(status: str, review_date) -> str:
-	"""The status the contractor reads: a job ERPNext turned Overdue while it waited for review still says Pending Review."""
+	"""The status the contractor reads: a job the ERP turned Overdue while it waited for review still says Pending Review."""
 	return visits.PENDING_REVIEW if visits.waiting(status, review_date) else status
 
 

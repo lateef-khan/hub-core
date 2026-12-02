@@ -13,7 +13,7 @@ from hub_erp.service.types.term import Term
 
 
 class Document:
-	"""Frappe's `Document`, as far as the controller uses it: a child table row is appended with its `idx`."""
+	"""The framework's `Document`, as far as the controller uses it: a child table row is appended with its `idx`."""
 
 	def append(self, field, values):
 		rows = self.__dict__.setdefault(field, [])

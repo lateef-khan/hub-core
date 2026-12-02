@@ -1,5 +1,5 @@
 # License: MIT
-"""The rules of a contractor's Finish form and of a job photo. No Frappe here but the translation, so they can be
+"""The rules of a contractor's Finish form and of a job photo. No framework here but the translation, so they can be
 tested without a site.
 
 - Review: the office reviews a finished job within `REVIEW_DAYS` days.

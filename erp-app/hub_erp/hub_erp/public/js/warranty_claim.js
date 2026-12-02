@@ -2,7 +2,7 @@
 // The Warranty Claim form (hooks.py `doctype_js`): what the coverage of its unit says on the Issue Date.
 // The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
 // Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
-// contractor); ERPNext's own "Maintenance Visit" button stays under Create. A part row whose Item is set starts Covered when the
+// contractor); the ERP's own "Maintenance Visit" button stays under Create. A part row whose Item is set starts Covered when the
 // unit's coverage covers that Item (its own Warranty Component, else Support Settings' Component for unlisted parts; hub_erp.service.warranty_gate.line_covered).
 // The server refuses a Covered line the coverage does not cover, unless an approver ticked Coverage Override.
 // The coverage banner shows its status line, with the components under "See components".

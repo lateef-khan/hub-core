@@ -61,7 +61,7 @@ _Avoid_: role mapping, role setting
 ### Tax
 
 **Tax service**:
-An outside service the ERP asks for the sales tax of a quote, an order or an invoice, from the ship-to address and the goods. Each Implementation chooses its provider in Tax Service Settings, and an app can add one. Each company has its own row there (its own login, Company Code and Tax Account), so a company with no row keeps ERPNext's own taxes.
+An outside service the ERP asks for the sales tax of a quote, an order or an invoice, from the ship-to address and the goods. Each Implementation chooses its provider in Tax Service Settings, and an app can add one. Each company has its own row there (its own login, Company Code and Tax Account), so a company with no row keeps the ERP's own taxes.
 _Avoid_: tax engine, tax integration
 
 **Tax Account**:
@@ -70,7 +70,7 @@ _Avoid_: tax switch, tax head
 
 **Tax Group**:
 A kind of goods the Tax service taxes alike, with one Tax Code for the chosen provider. An Item or an Item Group names it.
-_Avoid_: tax category (ERPNext's own record), product tax code
+_Avoid_: tax category (the ERP's own record), product tax code
 
 ### Background work
 
@@ -79,7 +79,7 @@ A background job that many requests share; requests that come while it waits or 
 _Avoid_: queue, batch job, debounced job
 
 **Integration Request**:
-Frappe's own record of one call to another system: its service, Request ID, data, status, error and the document it is for. Frappe clears it after 90 days, so it is a log: what must last lives on the business document. A failed one whose service has a retry shows Retry, which calls again under the same Request ID.
+The framework's own record of one call to another system: its service, Request ID, data, status, error and the document it is for. The framework clears it after 90 days, so it is a log: what must last lives on the business document. A failed one whose service has a retry shows Retry, which calls again under the same Request ID.
 _Avoid_: request log, sync log, a log DocType of our own
 
 ### Selling
@@ -99,7 +99,7 @@ _Avoid_: state abbreviation, region
 ### Shipping
 
 **Partner send**:
-Some lines of one Sales Order sent to a Partner point's partner: a draft Delivery Note, ERPNext's own shipping document, whose name is the reference the partner keeps. Where it stands (Sent, Refused and the rest) is on the note; a cancelled send is the discarded note and a shipped one the submitted note. Each send or cancel call of it is an Integration Request.
+Some lines of one Sales Order sent to a Partner point's partner: a draft Delivery Note, the ERP's own shipping document, whose name is the reference the partner keeps. Where it stands (Sent, Refused and the rest) is on the note; a cancelled send is the discarded note and a shipped one the submitted note. Each send or cancel call of it is an Integration Request.
 _Avoid_: partner request, fulfillment order, Partner Request record
 
 ### Field service

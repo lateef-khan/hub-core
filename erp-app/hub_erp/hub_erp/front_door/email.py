@@ -7,8 +7,8 @@ The company's site setup script runs it with the ERPNEXT_SMTP_* keys of secrets/
 environment, and `HUB_ERP_ENV`. The company app's `hooks.py` names the account (`hub_erp_email_account`).
 Safe to run again. Password sign-in stays on here; `passwords.lock_passwords` turns it off.
 
-Frappe connects to the SMTP server and logs in when it saves the Email Account, so a wrong host,
-port, user or password stops the run with Frappe's own error before it saves anything.
+The framework connects to the SMTP server and logs in when it saves the Email Account, so a wrong host,
+port, user or password stops the run with the framework's own error before it saves anything.
 """
 
 import os
@@ -26,7 +26,7 @@ from hub_erp.shared.types.setup_error import SetupError
 
 SMTPS_PORT = 465
 # The link works for 10 minutes and once. The rate limit counts both asking for a link and using
-# one, per hour per IP; Frappe's default of 5 would stop an office that shares one address.
+# one, per hour per IP; the framework's default of 5 would stop an office that shares one address.
 SIGN_IN_SETTINGS = {
 	"login_with_email_link": 1,
 	"login_with_email_link_expiry": 10,

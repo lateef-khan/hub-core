@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The loader (address_autocomplete.js) against a fake of Frappe's Data control: Frappe calls `make_input` to make a box, and a
+// The loader (address_autocomplete.js) against a fake of the framework's Data control: the framework calls `make_input` to make a box, and a
 // control knows its form (`frm`), its table row (`grid_row`) or its dialog (`layout`). The answers are the shape of Hub Core's
-// `suggest` (geolocation/autocomplete/suggestions.py); the list itself is a stand-in, the frappe-ui part's tests are its own.
+// `suggest` (geolocation/autocomplete/suggestions.py); the list itself is a stand-in, the framework UI kit part's tests are its own.
 const ANSWER = { enabled: true, answered: true, places: [{ id: "Geoapify|1", main: "1313 Broadway", sub: "Tacoma" }], credit: null, osm: true, assets: "1700000000.5" };
 const PICKED = { address_line1: "1313 Broadway", city: "Tacoma", county: "Pierce County", state: "WA", pincode: "98402", country: "United States" };
 

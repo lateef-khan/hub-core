@@ -8,13 +8,13 @@
 //
 // - `hub_erp.state_select.attach($state, $country)` takes two plain jQuery boxes and gives `{ set(code) }`: the code a picked address
 //   gives. A code that is not in the country's list leaves the box empty. The guest card calls it (guest_checkout.js).
-// - `hub_erp.state_select.box(state, country)` takes a Frappe state box and its country box of a website dialog or web form. A website
+// - `hub_erp.state_select.box(state, country)` takes a framework state box and its country box of a website dialog or web form. A website
 //   page has no Autocomplete control, so the state box gets the same `<select>` in place of its text box. The text box stays, hidden,
-//   and holds the code, so Frappe reads and saves the field as before. Webshop's New Address pop-up on /cart (cart_address_state.js)
+//   and holds the code, so the framework reads and saves the field as before. Webshop's New Address pop-up on /cart (cart_address_state.js)
 //   and the Address web form of /address (address_web_form.js) call it.
 //
-// Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js. `box` leans on a Frappe 16 control's `$input`, `set_input` and
-// `set_value`, and on the country field's `change` or `onchange`, which Frappe calls after its value is set. When Frappe is upgraded,
+// Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js. `box` leans on a framework version 16 control's `$input`, `set_input` and
+// `set_value`, and on the country field's `change` or `onchange`, which the framework calls after its value is set. When the framework is upgraded,
 // open "New Address" on /cart, pick a country and check the State box lists its states by name.
 (() => {
 	const METHOD = "hub_erp.state_list.api.states";
@@ -72,7 +72,7 @@
 		};
 	}
 
-	// The country box of a dialog as `attach` reads it: its value, and its `change` (or `onchange`), which Frappe calls after the value is set.
+	// The country box of a dialog as `attach` reads it: its value, and its `change` (or `onchange`), which the framework calls after the value is set.
 	function countryBox(country, changed) {
 		return {
 			val: () => country.get_value() || "",
@@ -90,7 +90,7 @@
 		};
 	}
 
-	// Puts the `<select>` in place of a Frappe state box, which follows the Frappe country box `country`. A box that has it already is left alone.
+	// Puts the `<select>` in place of a framework state box, which follows the framework country box `country`. A box that has it already is left alone.
 	function box(control, country) {
 		if (!control?.$input || !country || control.hubStateSelect) return;
 

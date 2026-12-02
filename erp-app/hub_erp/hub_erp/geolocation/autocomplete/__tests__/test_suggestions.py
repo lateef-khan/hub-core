@@ -1,5 +1,5 @@
 # License: MIT
-"""The seams of the suggestions: `suggest` and `pick` (the calls of the shared helper in the Desk and the shop), Frappe's own
+"""The seams of the suggestions: `suggest` and `pick` (the calls of the shared helper in the Desk and the shop), the framework's own
 "New Address" search (`frappe_search.autocomplete`), and the fallback order behind them (`registry.ask_in_order`, with the
 outage record of outages.py).
 
@@ -329,7 +329,7 @@ def test_with_no_service_in_the_table_there_are_no_suggestions(site):
 
 
 def test_frappes_new_address_search_gets_hub_erps_suggestions_in_its_own_shape(site):
-	# Frappe's dialog reads `value` as the JSON of the Address fields it saves (AddressAutocompleteDialog).
+	# The framework's dialog reads `value` as the JSON of the Address fields it saves (AddressAutocompleteDialog).
 	found = frappe_search.autocomplete("1313 Broad")
 
 	assert found == [

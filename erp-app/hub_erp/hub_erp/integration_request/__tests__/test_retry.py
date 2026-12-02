@@ -8,7 +8,7 @@ from hub_erp.integration_request import retry as module
 
 
 class Request(dict):
-	"""An Integration Request as Frappe gives it: a dict whose keys read as attributes too."""
+	"""An Integration Request as the framework gives it: a dict whose keys read as attributes too."""
 
 	__getattr__ = dict.get
 
@@ -29,7 +29,7 @@ def raise_thrown(message, *_args, **_kwargs):
 
 @pytest.fixture
 def site():
-	"""Two Integration Requests: a failed partner send, whose service names a retry, and a failed payment of Frappe's
+	"""Two Integration Requests: a failed partner send, whose service names a retry, and a failed payment of the framework's
 	own, whose service has none."""
 	retried = []
 	requests = {

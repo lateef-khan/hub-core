@@ -1,14 +1,14 @@
 # License: MIT
 """The Assign Condition of an "Offer in Turn" rule.
 
-Frappe evaluates a condition with the record's own fields as the only names (`frappe.safe_eval`). An offer rule's
+The framework evaluates a condition with the record's own fields as the only names (`frappe.safe_eval`). An offer rule's
 condition also has two lookups, so it can read what a rule needs of other records, such as the brand of the visit's
 model or whether its territory is under another:
 
     value("Item", item_code, "brand") == "Acme"
     is_under("Territory", territory, "West Coast")
 
-Only a System Manager may write an Assignment Rule, as for Frappe's own conditions.
+Only a System Manager may write an Assignment Rule, as for the framework's own conditions.
 """
 
 import frappe
@@ -39,7 +39,7 @@ def is_under(doctype: str, name: str | None, ancestor: str | None) -> bool:
 
 def holds(code: str | None, doc, rule: str, blank: bool) -> bool:
 	"""Whether the condition `code` holds for the record `doc` (a dict). `blank`: what a blank condition means. A
-	condition that fails to run is logged and counts as not holding, as Frappe's do."""
+	condition that fails to run is logged and counts as not holding, as the framework's do."""
 	if not code:
 		return blank
 

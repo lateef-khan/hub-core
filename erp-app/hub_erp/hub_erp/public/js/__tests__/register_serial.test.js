@@ -106,7 +106,7 @@ describe("the Item after the serial changed", () => {
 });
 
 describe("the Register dialog's unit area and coverage view", () => {
-	// A fake of Frappe's Dialog: values by field, and each HTML field's wrapper.
+	// A fake of the framework's Dialog: values by field, and each HTML field's wrapper.
 	function open(answers) {
 		const values = { customer: "Jane Alvarez", bought_on: "2026-10-01" };
 		// `get(0)` is the field's element; the coverage list goes in the place the view left there.

@@ -1,7 +1,7 @@
 # License: MIT
-"""Checks, on a real ERPNext site, that a Translation reaches the strings of the shop's scripts on a public page.
+"""Checks, on a real ERP site, that a Translation reaches the strings of the shop's scripts on a public page.
 
-They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
+They need a bench, so they are skipped where the framework is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_script_messages

@@ -19,7 +19,7 @@ def is_shown(installed_apps: list[str], user_type: str) -> bool:
 
 
 def boot_entry() -> dict:
-	"""The entry for `bootinfo.app_data`, shaped like Frappe's own. Empty `dock` and `desk_route`: no sidebar."""
+	"""The entry for `bootinfo.app_data`, shaped like the framework's own. Empty `dock` and `desk_route`: no sidebar."""
 	return {
 		"on_apps_screen": True,
 		"sequence_id": SEQUENCE_ID,

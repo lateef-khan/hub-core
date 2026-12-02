@@ -1,5 +1,5 @@
 # License: MIT
-"""The two ship queue choices, a company's to make: two fields in ERPNext's Stock Settings, right after
+"""The two ship queue choices, a company's to make: two fields in the ERP's Stock Settings, right after
 "Auto Reserve Stock" (`custom_fields.py`).
 
 - Partly reserved orders: "Ship whole orders only" (Ready needs every stock line reserved) or "Allow part

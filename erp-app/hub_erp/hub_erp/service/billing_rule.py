@@ -2,7 +2,7 @@
 """The rules of parts and billing on a Warranty Claim: which part rows go on an order, into stock or out of it, what the
 billable time comes to, and what the claim costs and bills.
 
-Plain functions with no Frappe in them, so the code that builds the documents (`billing.py`) and the tests use the
+Plain functions with no framework in them, so the code that builds the documents (`billing.py`) and the tests use the
 same rule. A part row is any object with `name`, `action`, `item_code` and `qty`; a priced part is any object with
 `covered`, `amount` and `cost`; a time row is any object with `billing_hours` and `billing_amount`.
 """

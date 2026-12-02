@@ -1,7 +1,7 @@
-//! One pass over the Chatwoot account. Turning an ERPNext user off locks them out of new
+//! One pass over the Chatwoot account. Turning an ERP user off locks them out of new
 //! sign-ins at once, but their Chatwoot user stays in the account, and an open session can last
-//! as long as Chatwoot lets it. So each member the program linked is checked against ERPNext:
-//! when the ERPNext user is off, missing, or no longer holds any of the roles, the Chatwoot user leaves
+//! as long as Chatwoot lets it. So each member the program linked is checked against the ERP:
+//! when the ERP user is off, missing, or no longer holds any of the roles, the Chatwoot user leaves
 //! the account (Chatwoot drops their inbox memberships) and is marked not ready. A person who
 //! gets one of the roles back is put in the account again the next time they sign in.
 //!
@@ -69,7 +69,7 @@ impl Sweep {
             match outcome {
                 Ok(true) => removed.push(user_id),
                 Ok(false) => {}
-                // ERPNext or Chatwoot could not answer: nobody is taken out on a guess.
+                // The ERP or Chatwoot could not answer: nobody is taken out on a guess.
                 Err(failure) => tracing::warn!(
                     user_id,
                     %failure,

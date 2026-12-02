@@ -1,9 +1,9 @@
 # License: MIT
 """The Supplier Quotation hooks of the supplier's PI (`hooks.py` `doc_events`).
 
-- `before_validate` fills each line's Item from the supplier part number (`item_codes.py`), and lets ERPNext
-  save the Missing on PI lines, which have quantity 0 (ERPNext refuses a zero quantity otherwise).
-- `validate` runs after ERPNext's own validate, which has set each line's unit, conversion factor and
+- `before_validate` fills each line's Item from the supplier part number (`item_codes.py`), and lets the ERP
+  save the Missing on PI lines, which have quantity 0 (the ERP refuses a zero quantity otherwise).
+- `validate` runs after the ERP's own validate, which has set each line's unit, conversion factor and
   quantity in stock units, and checks the PI (`check.py`). A quotation with no `purchase_order` is not a PI
   and is not checked.
 - `check_again` is the "Check again" button: it saves the quotation, which checks it.
@@ -22,7 +22,7 @@ def before_validate(doc, method=None) -> None:
 	fill_item_codes(doc)
 	if not any(is_placeholder(row) for row in doc.items):
 		return
-	# ERPNext's before_validate has set the flag from Buying Settings; its zero check in validate skips the
+	# The ERP's before_validate has set the flag from Buying Settings; its zero check in validate skips the
 	# whole quotation once the flag is on, so the check stays here for the PI's own lines.
 	if not doc.flags.allow_zero_qty:
 		for row in doc.items:

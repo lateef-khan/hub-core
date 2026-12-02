@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the review of an AI agent's drafts on a real ERPNext site: a claim or a Task an agent's own user makes
+"""Checks of the review of an AI agent's drafts on a real ERP site: a claim or a Task an agent's own user makes
 waits in "Proposed", only a person's role moves it on, and a record a person makes starts accepted.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.review.__tests__.test_live
 
@@ -150,7 +150,7 @@ class TestReviewLive(IntegrationTestCase):
 			new_claim = claim().insert()
 			new_task = frappe.get_doc({"doctype": "Task", "subject": "Look at the belt"}).insert()
 		assert state_of(new_claim) == "Proposed" and state_of(new_task) == "Proposed"
-		assert (new_claim.status, new_task.status) == ("Open", "Open")  # ERPNext's own status is untouched
+		assert (new_claim.status, new_task.status) == ("Open", "Open")  # The ERP's own status is untouched
 
 	def test_the_agent_cannot_move_a_claim_or_a_task_out_of_proposed(self):
 		for doc, accepted in (
@@ -249,7 +249,7 @@ class TestReviewLive(IntegrationTestCase):
 		with as_user(USER):
 			draft = quotation().insert()
 			draft.items[0].rate = 99
-			draft.save(ignore_version=False)  # Frappe skips versions while it runs tests
+			draft.save(ignore_version=False)  # The framework skips versions while it runs tests
 		versions = frappe.get_all(
 			"Version", filters={"ref_doctype": "Quotation", "docname": draft.name}, fields=["owner"]
 		)

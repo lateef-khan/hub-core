@@ -5,7 +5,7 @@ does the rest. The Rust program has its own page: [Upgrading from the five progr
 
 ## Several issue types on a case
 
-A case (an Issue) has a Table MultiSelect "Issue Type" (`issue_types`) in place of ERPNext's single `issue_type`, which is hidden
+A case (an Issue) has a Table MultiSelect "Issue Type" (`issue_types`) in place of the ERP's single `issue_type`, which is hidden
 ([Issue types of a case](service/issue-types.md)). `bench migrate` makes the new field, the DocType Case Issue
 Type, the two Hub Core reports and the two Property Setters that hide the old field. It does not move what a case already holds.
 
@@ -19,7 +19,7 @@ Type, the two Hub Core reports and the two Property Setters that hide the old fi
      `"Refund" in [row.issue_type for row in doc.issue_types]`.
    - A saved Report, a saved list filter or a Dashboard Chart on `issue_type` of Issue uses `issue_types` (the type is the
      field `issue_type` of the DocType Case Issue Type).
-   - ERPNext's Issue Summary and Issue Analytics read the old field and show nothing for a moved case. Use **Issue Summary by
+   - The ERP's Issue Summary and Issue Analytics read the old field and show nothing for a moved case. Use **Issue Summary by
      Issue Type** and **Issue Analytics by Issue Type**.
 3. **A caller that writes `issue_type`** (an integration, an AI agent's tool, a script) keeps working: the case's save moves the
    value to `issue_types`. Change it to write `issue_types` at your pace.

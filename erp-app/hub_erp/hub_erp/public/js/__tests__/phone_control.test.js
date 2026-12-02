@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// Frappe's make_control picks the control by field type ("Control" + type). The script must hand a Data field with the option
-// Phone to Frappe's ControlPhone, in a form and in the grid rows of a form (both pass `frm`), and leave everything else to it.
+// The framework's make_control picks the control by field type ("Control" + type). The script must hand a Data field with the option
+// Phone to the framework's ControlPhone, in a form and in the grid rows of a form (both pass `frm`), and leave everything else to it.
 function load({ with_phone_control = true } = {}) {
 	class ControlPhone {
 		constructor(opts) {
 			this.opts = opts;
-			// Frappe's constructor builds the wrapper and stamps it with the field's own type ("Data" here).
+			// The framework's constructor builds the wrapper and stamps it with the field's own type ("Data" here).
 			this.attrs = { "data-fieldtype": opts.df.fieldtype };
 			this.$wrapper = { attr: (name, value) => (this.attrs[name] = value) };
 		}

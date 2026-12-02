@@ -26,7 +26,7 @@ def row(attribute_name, value):
 
 @pytest.fixture
 def erpnext():
-	"""ERPNext's two checks, as fakes that record the call. Nothing is thrown, so each test reads the calls."""
+	"""The ERP's two checks, as fakes that record the call. Nothing is thrown, so each test reads the calls."""
 	checks = SimpleNamespace(validate_is_incremental=mock.Mock(), validate_item_attribute_value=mock.Mock())
 	attributes = {
 		"Size": attribute("Size", listed=["Small", "Large"]),

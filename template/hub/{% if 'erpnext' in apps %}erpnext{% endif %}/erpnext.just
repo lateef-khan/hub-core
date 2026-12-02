@@ -1,4 +1,4 @@
-# ERPNext's recipes: the ERP, and the front door the Persons sign in to. erpnext/justfile imports
+# The ERP's recipes: the ERP, and the front door the Persons sign in to. erpnext/justfile imports
 # this file: `just erpnext <recipe>`. It sets `site_apps`, the apps to install on the site:
 #
 #   site_apps := "erpnext crm payments webshop erpnext_s3_integration hub_erp acme_custom"
@@ -24,13 +24,13 @@ prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_
 # The one site. compose.yaml sends every request to it.
 site := "erp"
 
-# The first build installs Frappe and the apps in apps.json from source (15-30 minutes).
+# The first build installs the framework and the apps in apps.json from source (15-30 minutes).
 # Local dev: build, start, make the site, and wait.
 up: _edge (_build "dev")
     {{dev}} up --detach
     just setup dev
     just _wait "{{dev}}"
-    echo "ERPNext is ready on http://localhost:$(grep -oP '^HOST_PORT=\K.+' .secrets.env || echo 53002)/login. User: Administrator."
+    echo "The ERP is ready on http://localhost:$(grep -oP '^HOST_PORT=\K.+' .secrets.env || echo 53002)/login. User: Administrator."
 
 # Local dev: stop and delete everything local: the database, the site, and the job queue.
 down:
@@ -58,8 +58,8 @@ setup env="dev":
     ../hub/erpnext/site.sh {{env}} {{site}} "$compose" "{{site_apps}}"
 
 # The old pair stops working at once, so run `just open-webui setup <env>` next: it gives the agent's
-# connection the new key. Turned-off users and roles stay in ERPNext.
-# Give one AI agent of agents.yaml a new ERPNext key: setup makes its user a new pair and writes its line.
+# connection the new key. Turned-off users and roles stay in the ERP.
+# Give one AI agent of agents.yaml a new ERP key: setup makes its user a new pair and writes its line.
 agent-key-rotate env agent:
     AI_AGENT_ROTATE={{quote(agent)}} just setup {{env}}
     @echo "Next: just open-webui setup {{env}}, so the agent's connection sends its new key."
@@ -195,10 +195,10 @@ _wait compose:
     set -euo pipefail
     for _ in $(seq 1 180); do
         if {{compose}} exec -T frontend curl --fail --silent --output /dev/null http://127.0.0.1:8080/api/method/ping; then
-            echo "ERPNext is ready."
+            echo "The ERP is ready."
             exit 0
         fi
         sleep 1
     done
-    echo "ERPNext never answered. Try the logs recipe." >&2
+    echo "The ERP never answered. Try the logs recipe." >&2
     exit 1

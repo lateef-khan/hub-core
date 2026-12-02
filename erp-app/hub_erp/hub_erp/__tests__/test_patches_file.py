@@ -1,5 +1,5 @@
 # License: MIT
-"""Frappe's migrate reads both patch sections and raises when one header is missing."""
+"""The framework's migrate reads both patch sections and raises when one header is missing."""
 
 import configparser
 from pathlib import Path

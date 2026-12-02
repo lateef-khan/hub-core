@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the sign-in of a website user on a real ERPNext site: a person with no Desk (a customer, a supplier, a
-contractor) signs in through `/api/method/login`, with no mock, and lands where Frappe sends everyone. Then each opens the website page `/field-service` the way a browser does, through
-Frappe's own page renderer (which finds the page's controller by its file name).
+"""Checks of the sign-in of a website user on a real ERP site: a person with no Desk (a customer, a supplier, a
+contractor) signs in through `/api/method/login`, with no mock, and lands where the framework sends everyone. Then each opens the website page `/field-service` the way a browser does, through
+the framework's own page renderer (which finds the page's controller by its file name).
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked). On
 a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in

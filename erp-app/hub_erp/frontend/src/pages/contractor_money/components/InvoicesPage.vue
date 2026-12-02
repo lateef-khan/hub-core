@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- The Purchase Invoices page of a contractor user (`money.my_invoices`, `money.invoice_totals`), the portal row `/purchase-invoices`: three totals (not paid, overdue, paid in the last
 30 days), the tabs Not paid, Paid and All, one search box (the invoice's number or its job), and one row for each invoice: its number
-(a link to the invoice), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a PDF (Frappe's print
+(a link to the invoice), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a PDF (the framework's print
 view). Read only. The tab and the search are in the address. -->
 <template>
 	<div class="space-y-3">

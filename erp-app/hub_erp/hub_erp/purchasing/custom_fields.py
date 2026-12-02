@@ -8,9 +8,9 @@ the sent stamp on Purchase Order.
   (send_to_supplier.py). A draft PO that has them is "Sent"; one that has not is "Draft".
 - Buying Settings `po_excel_template`: the Excel layout "Send to supplier" fills.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
-The order cycle section goes after the last field ERPNext itself declares, so a field another app adds is
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
+The order cycle section goes after the last field the ERP itself declares, so a field another app adds is
 not pushed around. The other two sections go after a named field instead: Item's last field opens its
 Connections tab, and Buying Settings' last field sits on its Document Naming tab, where a buyer does not look.
 """
@@ -41,7 +41,7 @@ BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each section follows an ERPNext field."""
+	"""Makes the fields of every doctype. Each section follows an ERP field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),

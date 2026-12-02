@@ -1,5 +1,5 @@
 /* License: MIT */
-/* The Exploded View viewer. It takes every colour, radius and shadow from the site's theme variables (Frappe's Desk and the
+/* The Exploded View viewer. It takes every colour, radius and shadow from the site's theme variables (the framework's Desk and the
    shop both define them), so the viewer follows the theme. The drawing itself is white paper. */
 .ev-viewer {
 	--ev-gap: 12px;

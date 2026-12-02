@@ -1,12 +1,12 @@
 // License: MIT
 // Tells a draft Purchase Order that was sent to the supplier ("Sent") from one that was not ("Draft"), in the list
-// and on the form (hooks.py `doctype_list_js`). Frappe loads this after ERPNext's own list script, so the
-// ERPNext indicators stay as they are: they still answer for every submitted PO.
+// and on the form (hooks.py `doctype_list_js`). The framework loads this after the ERP's own list script, so the
+// ERP's indicators stay as they are: they still answer for every submitted PO.
 (() => {
 	const settings = (frappe.listview_settings["Purchase Order"] ||= {});
 	const erpnext_indicator = settings.get_indicator;
 	settings.add_fields = [...(settings.add_fields || []), "sent_to_supplier_on"];
-	// Frappe answers a draft with its own red "Draft" first, unless the list says it does it.
+	// The framework answers a draft with its own red "Draft" first, unless the list says it does it.
 	settings.has_indicator_for_draft = true;
 	settings.get_indicator = (doc) => {
 		if (doc.docstatus === 0) {

@@ -1,28 +1,28 @@
 # Workflow guards
 
-Frappe's **Workflow** moves a record through states, and each transition says who may take it and when (its
+The framework's **Workflow** moves a record through states, and each transition says who may take it and when (its
 Condition). Hub Core uses it as it is, for approvals on any DocType. It adds two boxes on the Workflow form and a setup
-check, and nothing on the DocType the Workflow runs on. A Workflow nobody ticks works as Frappe made it.
+check, and nothing on the DocType the Workflow runs on. A Workflow nobody ticks works as the framework made it.
 
 ## The two boxes
 
-Frappe's Workflow docs (https://docs.frappe.io/erpnext/workflows) say that once a Workflow is active the document "will
-function based on your Workflow". On the server that is not so. Frappe checks a Workflow when a record's state changes,
+The framework's Workflow docs (https://docs.frappe.io/erpnext/workflows) say once a Workflow is active the document "will
+function based on your Workflow". On the server that is not so. The framework checks a Workflow when a record's state changes,
 and the form hides Submit and greys out the fields, but the server does not check two things, so the REST API (and the
-desk's own `savedocs`) can go around an approval:
+desk's `savedocs`) can go around an approval:
 
-- A plain **Submit** keeps the state, so Frappe's check passes, and then Frappe moves the record to the first submitted
+- A plain **Submit** keeps the state, so the framework's check passes, and the framework moves the record to the first submitted
   state. A Submit that names another draft state goes through the same way.
 - **Only Allow Edit For** of a state is checked in the browser only.
 
 | Box (on Workflow) | What it does |
 | --- | --- |
-| **Submit only through the Workflow** (`submit_only_through_workflow`) | Every Submit counts as one of the Workflow's transitions from the saved state: into the submitted state the record names (the Workflow's button, or an API call that sets the state itself), or else into any submitted state. It is the first that the user may take (role, Condition, self approval), with the Condition run on the record being submitted, not on the saved one that Frappe's own check reads. A plain Submit gets that transition's state and its Update Field, as the button gives. A record inserted already submitted is checked from the first state, and Frappe sets its state, because Frappe refuses a new record in any other state. None open: refused with "<name> is <state>: use the Workflow's actions". Code that submits with `ignore_permissions` (a web shop order, a job) is held to the Condition only, and Frappe sets the state as before. A plain Submit does not run the transition's Transition Tasks; the Workflow's button does. (`workflow_guards/submit_guard.py`, a `"*"` `before_submit` hook) |
-| **Enforce Only Allow Edit For on the server** (`enforce_allow_edit`) | A user who holds none of the saved state's Only Allow Edit For roles may change only the state, the Update Field of the state they move it to, and the docstatus of a Submit: what the Workflow's buttons change. Any other field, or a row added, removed or changed, is refused; a value that only moves between empty and None (as `fetch_from` does on save) is not a change. Frappe still checks that the move is one of their transitions. A new record and code with `ignore_permissions` are not checked. (`workflow_guards/edit_guard.py`, a `"*"` `before_validate` hook) |
+| **Submit only through the Workflow** (`submit_only_through_workflow`) | Every Submit counts as one of the Workflow's transitions from the saved state: into the submitted state the record names (the Workflow's button, or an API call that sets the state itself), or else into any submitted state. It is the first that the user may take (role, Condition, self approval), with the Condition run on the record being submitted, not on the saved one that the framework's check reads. A plain Submit gets that transition's state and its Update Field, as the button gives. A record inserted already submitted is checked from the first state, and the framework sets its state, because it refuses a new record in any other state. None open: refused with "<name> is <state>: use the Workflow's actions". Code that submits with `ignore_permissions` (a web shop order, a job) is held to the Condition only, and the framework sets the state as before. A plain Submit does not run the transition's Transition Tasks; the Workflow's button does. (`workflow_guards/submit_guard.py`, a `"*"` `before_submit` hook) |
+| **Enforce Only Allow Edit For on the server** (`enforce_allow_edit`) | A user who holds none of the saved state's Only Allow Edit For roles may change only the state, the Update Field of the state they move it to, and the docstatus of a Submit: what the Workflow's buttons change. Any other field, or a row added, removed or changed, is refused; a value that only moves between empty and None (as `fetch_from` does on save) is not a change. The framework checks that the move is one of their transitions. A new record and code with `ignore_permissions` are not checked. (`workflow_guards/edit_guard.py`, a `"*"` `before_validate` hook) |
 
 When **Submit only through the Workflow** is ticked, saving the Workflow is refused while a role on a transition into a
 submitted state has no Submit right on the DocType, and the message names the roles (`workflow_guards/guarded_workflow.py`,
-an `extend_doctype_class` of Workflow). Such a role could press the button and only get Frappe's "not permitted".
+an `extend_doctype_class` of Workflow). Such a role could press the button and only get the framework's "not permitted".
 
 An AI agent's user is held by these boxes like any user ([Review Workflows](review-workflows.md#what-holds-a-persons-final-say)).
 
@@ -30,14 +30,14 @@ An AI agent's user is held by these boxes like any user ([Review Workflows](revi
 
 A Workflow transition's **Condition** (and an Update Value marked "evaluate as expression") gets the record as `doc`, a
 dict: read a field as `doc.customer` or `doc.get("customer")`, and the lines as `doc.get("items")` or `doc["items"]`.
-`doc.items` is the dict's own `items` method, not the lines. Frappe's safe evaluator has no `any`, `len` or `sum`; a list
+`doc.items` is the dict's `items` method, not the lines. The framework's safe evaluator has no `any`, `len` or `sum`; a list
 comprehension works, and an empty list counts as no:
 
     [row for row in doc.get("items") if row.given_under_warranty]
 
-To read other records, use the names Frappe gives every Workflow condition (`frappe.db.get_value`, `frappe.db.get_list`,
+To read other records, use the names the framework gives every Workflow condition (`frappe.db.get_value`, `frappe.db.get_list`,
 `frappe.session` and `frappe.utils.now_datetime`, `add_to_date`, `get_datetime`, `now`). Hub Core adds no names to
-Workflow conditions. These forms work in Frappe 16:
+Workflow conditions. These forms work in the framework version 16:
 
 | To ask | Write |
 | --- | --- |
@@ -47,16 +47,16 @@ Workflow conditions. These forms work in Frappe 16:
 | Whether a tree record is under another | `frappe.db.get_value("Customer", {"name": doc.customer, "customer_group": ["descendants of (inclusive)", "Commercial"]}, "name")` |
 | A date some days ago | `frappe.utils.add_to_date(frappe.utils.now_datetime(), days=-90)`, for a filter such as `{"creation": [">=", ...]}` |
 
-These do not work: an SQL function as a string (`"count(name)"`: Frappe asks for the dict form `{"COUNT": "name"}`),
+These do not work: an SQL function as a string (`"count(name)"`: the framework asks for the dict form `{"COUNT": "name"}`),
 `len(...)`, and `frappe.utils.date_diff` (not one of the names). `frappe.db.get_value` reads as the system;
 `frappe.db.get_list` applies the user's permissions, so it can give two users two answers for one record.
 
 ## Free warranty parts need approval after submit
 
-With **Submit only through the Workflow** ticked on the Sales Order Workflow, ERPNext's **Update Items** on a submitted
+With **Submit only through the Workflow** ticked on the Sales Order Workflow, the ERP's **Update Items** on a submitted
 order may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under
 Warranty, unless the user holds Support Settings' Warranty Approver Role (empty: the `warranty_approver` row of the [role choices](access.md#role-choices), default Maintenance Manager). A free line
-cannot be added after submit at all. A submitted order cannot go back to its approval state, so this is the approval
+cannot be added after submit. A submitted order cannot go back to its approval state, so this is the approval
 again ([Service: the warranty gate](service/warranty-gate.md)).
 
 ## Example: approve every order with a free warranty part
@@ -64,10 +64,10 @@ again ([Service: the warranty gate](service/warranty-gate.md)).
 The setup a company makes, in **Workflow** (no code). Hub Core makes no Workflow record.
 
 - **Workflow Name**: Sales Order Approval. **Document Type**: Sales Order. **Is Active**: on. **Don't Override Status**:
-  on (ERPNext keeps the order's own status). **Send Email Alert**: on, so the approver gets the Workflow Action email.
+  on (the ERP keeps the order's status). **Send Email Alert**: on, so the approver gets the Workflow Action email.
 - **Submit only through the Workflow**: on. **Enforce Only Allow Edit For on the server**: on.
-- Leave **Is Optional State** off on every state. An optional state is one a record may skip, which is not what an
-  approval is.
+- Leave **Is Optional State** off on every state. An optional state is one a record may skip, unlike an
+  approval.
 
 States:
 
@@ -90,17 +90,17 @@ Transitions (the Condition is `FREE` = `[row for row in doc.get("items") if row.
 | Approved | Submit | Submitted | Sales User | on | |
 | Submitted | Cancel | Cancelled | Sales User | on | |
 
-Type the full expression in each Condition (Frappe has no names for a condition). The approver role is the Warranty
+Type the full expression in each Condition (the framework has no names for a condition). The approver role is the Warranty
 Approver Role of Support Settings; a company with another role puts it in the rows above. The approver needs Read and
-Write on Sales Order (for example the Sales User role too). A line is Given Under Warranty only from a covered claim
-line or an RMA replacement ([Service: the warranty gate](service/warranty-gate.md)), so `FREE` is every order that gives
-a part free.
+Write on Sales Order (for example the Sales User role). A line is Given Under Warranty only from a covered claim
+line or an RMA replacement ([Service: the warranty gate](service/warranty-gate.md)), so `FREE` is every order with
+a free part.
 
 An order with no free line shows **Submit** as before. An order with a free line shows **Ask approval**; then the
 approver sees **Approve** and **Refuse**, and cannot approve an order they made. After **Approve** the sales user
 submits it.
 
-A rule that reads other records, as an example only: an order from a Warranty Claim also needs approval when the same
+A rule that reads other records, as an example: an order from a Warranty Claim also needs approval when the same
 unit had another claim in the last 90 days. Add `or REPEAT` to Ask approval's Condition and `and not REPEAT` to Draft's
 Submit, where `REPEAT` is:
 
@@ -110,4 +110,4 @@ Submit, where `REPEAT` is:
         "creation": [">=", frappe.utils.add_to_date(frappe.utils.now_datetime(), days=-90)],
     }, [{"COUNT": "name"}]) > 0
 
-Keep each pair of Conditions the opposite of each other, so an order always has one way on.
+Keep each pair of Conditions opposite, so an order always has one way on.

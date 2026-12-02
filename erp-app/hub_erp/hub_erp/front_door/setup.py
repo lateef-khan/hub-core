@@ -6,7 +6,7 @@ record that already holds its value.
     bench --site erp execute hub_erp.front_door.setup.apply --kwargs \
         '{"erp_url": "https://erp.example.com", "client_secret": "...", "hub_url": "https://hub.example.com"}'
 
-`erp_url` must be the host ERPNext is served on now. When ERPNext moves to another host, run `apply`
+`erp_url` must be the host the ERP is served on now. When the ERP moves to another host, run `apply`
 again with the new one, so the issuer and `host_name` follow.
 
 `hub_url` (and `desk_url`) are the two site config keys the front end reads. The OAuth client's secret
@@ -14,7 +14,7 @@ is `ERPNEXT_HUB_CLIENT_SECRET` in the ops kit's `secrets/<env>.env`.
 
 With `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
 `open-webui`, and with `desk_program_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in
-to those programs with ERPNext, and no Allow page asks them first.
+to those programs with the ERP, and no Allow page asks them first.
 
 The company app's `hooks.py` names the roles (`hub_erp_roles`) and the OAuth client
 (`hub_erp_client_id`, `hub_erp_client_name`). See docs/erp-app/company-hooks.md.
@@ -125,7 +125,7 @@ def _check_secrets(
 
 
 def _ensure_issuer(erp_url: str) -> bool:
-	"""Frappe names its issuer and its endpoints from the `frappe` Social Login Key's base URL, or else
+	"""The framework names its issuer and its endpoints from the `frappe` Social Login Key's base URL, or else
 	from the request's own host (`frappe/oauth.py` `get_server_url`). Behind frappe_docker's nginx the
 	host is the site name, not the public one, so the base URL must be set. The key itself stays off:
 	it only offers a "Log in with Frappe" button, which no one needs."""
@@ -170,8 +170,8 @@ def _ensure_client(
 def _ensure_program_client(
 	client_id: str, client_name: str, redirect_uri: str, roles: list[str], client_secret: str
 ) -> bool:
-	"""The client of a program staff sign in to with ERPNext. `all` is the scope Open WebUI asks for;
-	`openid` makes Frappe issue the ID token."""
+	"""The client of a program staff sign in to with the ERP. `all` is the scope Open WebUI asks for;
+	`openid` makes the framework issue the ID token."""
 	values = {
 		"app_name": client_name,
 		"skip_authorization": 1,
@@ -180,7 +180,7 @@ def _ensure_program_client(
 		"default_redirect_uri": redirect_uri,
 		"grant_type": "Authorization Code",
 		"response_type": "Code",
-		# Open WebUI sends the secret in the body; Frappe reads a Basic header as an API key.
+		# Open WebUI sends the secret in the body; the framework reads a Basic header as an API key.
 		"token_endpoint_auth_method": "Client Secret Post",
 	}
 	return _upsert_client(client_id, values, roles, client_secret)

@@ -1,7 +1,7 @@
 // License: MIT
 // What the coverage of a unit says, drawn the same way on the Issue, the Warranty Claim and the Warranty Coverage forms
 // (hooks.py `doctype_js`) and in the Register dialog. The server gives the view (`hub_erp.service.coverage.view`), the one
-// rule every screen asks; these draw its status line with Frappe's own indicator, and its components as a frappe-ui list.
+// rule every screen asks; these draw its status line with the framework's own indicator, and its components as a framework UI kit list.
 frappe.provide("hub_erp.service");
 
 const COVERAGE_STATUS = {
@@ -26,7 +26,7 @@ hub_erp.service.coverage_view_html = function (view, { collapsed = false } = {})
 
 const COVERAGE_LIST = "/assets/hub_erp/frontend/coverage_list/";
 
-// Draws the rows of `view` as a frappe-ui list (frontend/src/pages/coverage_list/, built into public/frontend/coverage_list/ by
+// Draws the rows of `view` as a framework UI kit list (frontend/src/pages/coverage_list/, built into public/frontend/coverage_list/ by
 // `bench build`) in the place `coverage_view_html` left in `container`. `owner`, the form or the dialog, keeps the list it
 // drew last, and that one is taken down first. Each call takes a new draw number; when the app has loaded, only the owner's
 // latest draw is mounted, and only while its place is still in the page.

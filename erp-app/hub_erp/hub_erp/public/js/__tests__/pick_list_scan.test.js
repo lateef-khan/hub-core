@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPlug, resetServer, scanInto, server } from "./part_scan_fake.js";
 
-// A Pick List line as ERPNext makes it: Qty in the line's UOM, Qty (in Stock UOM) and Picked Qty (in Stock UOM).
+// A Pick List line as the ERP makes it: Qty in the line's UOM, Qty (in Stock UOM) and Picked Qty (in Stock UOM).
 function line(item_code, { qty, stock_qty, picked_qty = 0 }) {
 	return { doctype: "Pick List Item", name: `${item_code}-${stock_qty}`, idx: 1, item_code, qty, stock_qty, picked_qty };
 }
@@ -36,7 +36,7 @@ describe("a draft Pick List for delivery in Scan Mode", () => {
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 1);
 	});
 
-	// ERPNext's own scanner stops a line of 2 Box (20 units) after 2 scans, while Scan Mode's submit wants 20 picked.
+	// The ERP's own scanner stops a line of 2 Box (20 units) after 2 scans, while Scan Mode's submit wants 20 picked.
 	it("caps a line by its Qty in Stock UOM, not its Qty in the line's UOM", async () => {
 		const locations = [line("BOLT", { qty: 2, stock_qty: 20, picked_qty: 2 })];
 		await scan(form(locations), BOLT);
@@ -55,7 +55,7 @@ describe("a draft Pick List for delivery in Scan Mode", () => {
 		expect(locations[0].picked_qty).toBe(7);
 	});
 
-	// With Pick Manually off, ERPNext finds the bins again on every save and drops each line not yet picked.
+	// With Pick Manually off, the ERP finds the bins again on every save and drops each line not yet picked.
 	it("turns Pick Manually on at the first scan, so a save cannot move the lines", async () => {
 		const frm = form([line("BOLT", { qty: 2, stock_qty: 2 })]);
 		await scan(frm, BOLT);

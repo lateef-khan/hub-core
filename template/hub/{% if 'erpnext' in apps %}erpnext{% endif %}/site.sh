@@ -24,7 +24,7 @@ apps="${4:?$usage}"
 hub="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Writes .secrets.env from secrets/<env>.env, and proves the stack is up.
-bash -c "$compose ps --quiet backend" | grep -q . || { echo "ERPNext is not running. Start it first." >&2; exit 1; }
+bash -c "$compose ps --quiet backend" | grep -q . || { echo "The ERP is not running. Start it first." >&2; exit 1; }
 
 value() {
     grep -m1 "^$1=" .secrets.env | cut -d= -f2- || true
@@ -71,7 +71,7 @@ export HUB_API_KEY HUB_API_SECRET
 HUB_API_KEY="$(secret_of OPENWEBUI_DESK_ERP_API_KEY)"
 HUB_API_SECRET="$(secret_of OPENWEBUI_DESK_ERP_API_SECRET)"
 
-# The AI agents that sign in to ERPNext as themselves: each agent of open-webui/agents.yaml that uses a
+# The AI agents that sign in to the ERP as themselves: each agent of open-webui/agents.yaml that uses a
 # server whose agent_headers names ERPNEXT_AGENT_AUTH. The hub program reads the file and prints one
 # "<agent> <variable>" line each (`just open-webui agent-keys`); a failed read stops here, so no agent
 # user is turned off by mistake. Without the open-webui app there are none. Each agent's key line

@@ -1,11 +1,11 @@
 # License: MIT
 """The Assignment Rule that sends each Needs a Person visit to a dispatcher, made once by `service/apply.py` (`seed_service`).
 
-A visit lands on the Needs a Person list when no contractor takes it (`offers.needs_person`). This is Frappe's own Assignment
-Rule on Task, so the visit then sits in a dispatcher's ToDo and in "Assigned To Me", and Frappe sends the assignment email and
+A visit lands on the Needs a Person list when no contractor takes it (`offers.needs_person`). This is the framework's own Assignment
+Rule on Task, so the visit then sits in a dispatcher's ToDo and in "Assigned To Me", and the framework sends the assignment email and
 the bell.
 
-Frappe never runs this rule on a save, and it stays turned off: a rule that is on closes every ToDo of a visit that is not in
+The framework never runs this rule on a save, and it stays turned off: a rule that is on closes every ToDo of a visit that is not in
 Needs a Person, the technician's too, and reopens every ToDo of any other Task. The app runs the rule itself instead. When a
 visit goes to Needs a Person it calls the rule's own `do_assignment`, which picks the dispatcher and makes the ToDo. When the
 visit is anything else, it closes the ToDos of that rule and no other. `refuse_enabling` stops anyone turning the rule on.
@@ -23,11 +23,11 @@ from hub_erp.service.contractors.custom_fields import NEEDS_PERSON
 RULE = "Assignment Rule"
 RULE_NAME = "Visits that need a person"
 RULE_MADE = "hub_erp_dispatcher_assignment_rule_made"
-# Frappe requires one. It never runs, since the rule is off.
+# The framework requires one. It never runs, since the rule is off.
 ASSIGN_CONDITION = f'assignment_status == "{NEEDS_PERSON}"'
-# Frappe renders it with the visit's fields as the names, and it is the text of the dispatcher's ToDo and of the email.
+# The framework renders it with the visit's fields as the names, and it is the text of the dispatcher's ToDo and of the email.
 DESCRIPTION = "Needs a Person: {{ subject }}.{% if assignment_note %} {{ assignment_note }}{% endif %}"
-# Frappe refuses a rule that runs on no day.
+# The framework refuses a rule that runs on no day.
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
@@ -68,12 +68,12 @@ def run_dispatcher_rule(visit) -> None:
 
 
 def hand_to_dispatcher(visit) -> None:
-	"""Frappe's `do_assignment` does not look at `disabled`. It picks the dispatcher, makes the ToDo and sends the email."""
+	"""The framework's `do_assignment` does not look at `disabled`. It picks the dispatcher, makes the ToDo and sends the email."""
 	if not frappe.db.exists(RULE, RULE_NAME):
 		return
 
 	rule = frappe.get_doc(RULE, RULE_NAME)
-	# No dispatcher in the rule is how a company leaves the hand-off off. Frappe's round robin fails on an empty list.
+	# No dispatcher in the rule is how a company leaves the hand-off off. The framework's round robin fails on an empty list.
 	if not rule.users:
 		return
 
@@ -103,11 +103,11 @@ def close_dispatcher_todos(visit) -> None:
 
 
 def refuse_enabling(rule, method=None) -> None:
-	"""Assignment Rule `validate`: the rule this app made stays turned off. Frappe would run it on every save of every Task."""
+	"""Assignment Rule `validate`: the rule this app made stays turned off. The framework would run it on every save of every Task."""
 	if rule.name == RULE_NAME and not rule.disabled:
 		frappe.throw(
 			_(
-				"Hub Core runs the rule {0} itself, so keep it turned off. Frappe would run it on every save of every Task, "
+				"Hub Core runs the rule {0} itself, so keep it turned off. The ERP would run it on every save of every Task, "
 				"close the ToDos of a technician and open again the ToDos a person closed. Add dispatchers to the rule: the "
 				"visit goes to one of them as soon as the rule has a user."
 			).format(RULE_NAME)

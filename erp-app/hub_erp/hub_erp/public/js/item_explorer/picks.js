@@ -22,7 +22,7 @@ export function makePick(row, parent) {
 		item_name: row.item_name || "",
 		qty: firstQty(row, parent),
 		stock_uom: row.stock_uom || "",
-		// Not written into the order: ERPNext's item tables have no place for it. The tray marks a pick that stands for
+		// Not written into the order: the ERP's item tables have no place for it. The tray marks a pick that stands for
 		// another part.
 		source: {
 			bom: row.line_bom || "",

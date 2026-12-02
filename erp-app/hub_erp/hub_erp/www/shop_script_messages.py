@@ -1,6 +1,6 @@
 # License: MIT
 """`/shop_script_messages.js`: the translations of hub_erp's web scripts, in the visitor's language
-(shop/script_messages.py). Frappe renders it with the template next to it."""
+(shop/script_messages.py). The framework renders it with the template next to it."""
 
 from hub_erp.shop import script_messages
 

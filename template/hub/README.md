@@ -13,14 +13,14 @@ touches them again.
 | Hub Core (`hub/`, rewritten on upgrade) | The company (written once, then edited freely) |
 | --- | --- |
 | `just/app.just`, `just/service.just`, `just/app-image.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
-| `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
+| `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, the ERP, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
 | `just/stack.just`: `stack-up`, `stack-down`, `stack-status`, `hub-core-bump`, `hub-check` | `justfile`: the root, with a `mod` per app |
 | `just/images.just`: `images-release`, CI's build and publish of a release | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
 | `server/server.just`: ship the code over ssh and run recipes on the server | |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
+| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
@@ -91,7 +91,7 @@ just hub-core-bump 0.11.0
 
 It runs `copier update` to the tag `v0.11.0`, which rewrites `hub/` and leaves the company's files
 alone, and writes the new `_commit` into `.copier-answers.yml`. The Chatwoot
-and ERPNext image builds read that pin, so the whole stack moves together.
+and the ERP image builds read that pin, so the whole stack moves together.
 Review the change, commit it, cut a release tag, and deploy it ([Cut a release](#cut-a-release)). Copier needs read access to the Hub Core repo.
 
 Two checks keep it that way, in CI (`just hub-check` runs both):
@@ -173,10 +173,10 @@ With that file, Postgres is a company image like Chatwoot's: `just images-releas
 company's key (and refuse a ref that is not a release tag), and `just postgres up` builds it on a
 laptop on the downloaded `hub-postgres`. Without the file, the server pulls `hub-postgres` itself.
 
-The Chatwoot and ERPNext images are the company's, and so is any image of a company app (below). Each app
+The Chatwoot and ERP images are the company's, and so is any image of a company app (below). Each app
 has one build definition, a plain `docker build` that needs no secrets and no compose file:
 `hub/chatwoot/build.sh` and `hub/erpnext/build.sh` (the base image first, then the company's on top;
-the base is tagged with the hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin
+the base is tagged with the hash of its inputs, so a new `apps.json`, framework tag or frappe_docker pin
 builds it again). Local dev (`just <app> up`) and CI run the same script. Compose only runs an image:
 it takes the name from `HUB_APP_IMAGE`, which is `<image_registry>/<stack>-<app>:<tag>`, and never
 builds or pulls. The tag is `local` for the laptop's build, the release for CI, and the release in
@@ -198,11 +198,11 @@ Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which r
 - Each image has the labels `org.opencontainers.image.version`, `org.opencontainers.image.revision`
   (the commit), `org.opencontainers.image.source` (the repo, from the CI environment: on GHCR it
   links the package to the repo) and `hub-core.version`.
-- The ERPNext base image is tagged `base-<first 12 of the inputs hash>`, not with the release. It is
+- The ERP base image is tagged `base-<first 12 of the inputs hash>`, not with the release. It is
   pulled from the registry when it is there, and built and pushed when it is not (15-30 minutes), so
   most releases do not rebuild it.
 - Then it deletes old versions in the registry: every release past the newest 5 (the one just built
-  stays) and every ERPNext base that no kept image starts from. It never deletes an untagged
+  stays) and every ERP base that no kept image starts from. It never deletes an untagged
   version, because that can be a part of a kept image. Each build is one manifest (no provenance
   or SBOM), so a release is one tagged version. This works through GitHub's package API, so it runs only when `image_registry` is on `ghcr.io`; for another
   registry, delete old versions yourself.
@@ -244,7 +244,7 @@ prod-update: _edge _pull
 ```
 
 `app-image.just` is what marks the app: `just images-release` builds, labels, pushes and cleans up
-the image of every app of `stack_apps` that imports it, as it does for Chatwoot and ERPNext. The image is
+the image of every app of `stack_apps` that imports it, as it does for Chatwoot and the ERP. The image is
 `<image_registry>/<stack>-<app>:<release>`. The app's compose file runs it as
 `image: ${HUB_APP_IMAGE}` with `pull_policy: never`; `_pull` downloads the release's image
 (and refuses a ref that is not a release tag) and `_prune-images` removes the older ones on the server.
@@ -278,8 +278,8 @@ migrate. After the new release answers, each `prod-update` deletes the server's 
 past the newest `image_keep` releases, except an image a container uses. Nothing else is removed.
 
 Roll back by deploying the older tag (`just server deploy chatwoot v2026.11.0`). The older image is
-usually still on the server, and otherwise in the registry. Frappe cannot migrate down: after an
-ERPNext schema change, also restore the backup that `prod-update` took before the migrate.
+usually still on the server, and otherwise in the registry. The framework cannot migrate down: after an
+ERP schema change, also restore the backup that `prod-update` took before the migrate.
 
 ### Registry logins
 
@@ -332,7 +332,7 @@ alerts, by email or in a Google Chat space:
 | The server stopped sending | Grafana Cloud has had nothing from the server for 10 minutes |
 
 "A container is down" leaves out a container that runs once and stops: one from `docker compose
-run`, and a service with the label `hub-core.run-once: "true"`, such as Chatwoot's and ERPNext's
+run`, and a service with the label `hub-core.run-once: "true"`, such as Chatwoot's and the ERP's
 migrations. Give a company service that runs once the same label in its compose file. The alert
 ends by itself a day after the container stopped; silence it in Grafana when you stopped one on
 purpose. The backup alert reads the backup container's log line "backup command end: completed

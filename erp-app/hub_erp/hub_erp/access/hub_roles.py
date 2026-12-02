@@ -4,7 +4,7 @@
 
 Each run sets a role's desk access and its rights again, so a change made by hand to them does not last.
 
-The Hub's API user, `Hub User Manager`. It makes, finds and turns off ERPNext users, and nothing else: its one role may
+The Hub's API user, `Hub User Manager`. It makes, finds and turns off the ERP users, and nothing else: its one role may
 read, create and change User documents at level 0, and read them at level 1. Level 1 read is there because the User
 `roles` table is a level 1 field: without it the API returns an empty roles list for every user, and the Desk sweep sees
 nobody as Support Team. It also shows the other level 1 fields of User, such as `api_key` and `reset_password_key`.

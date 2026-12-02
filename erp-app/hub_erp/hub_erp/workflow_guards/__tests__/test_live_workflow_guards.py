@@ -1,13 +1,13 @@
 # License: MIT
-"""Checks of the Workflow guards on a real ERPNext site, with the example setup of `docs/erp-app/workflow-guards.md`: a Workflow on
+"""Checks of the Workflow guards on a real ERP site, with the example setup of `docs/erp-app/workflow-guards.md`: a Workflow on
 Sales Order that sends an order with a line Given Under Warranty to the Warranty Approver Role before it may be
 submitted. The condition reads the order's own lines; no field is added to Sales Order.
 
-The ways in are Frappe's own: `Document.submit()` (what the form's Submit and the REST API's submit call),
-`Document.save()`, `apply_workflow` (the Workflow's action buttons) and ERPNext's Update Items (`update_child_qty_rate`).
+The ways in are the framework's own: `Document.submit()` (what the form's Submit and the REST API's submit call),
+`Document.save()`, `apply_workflow` (the Workflow's action buttons) and the ERP's Update Items (`update_child_qty_rate`).
 The free lines come from a covered Warranty Claim, as in `service/__tests__/test_live_billing.py`.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked).
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked).
 On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.workflow_guards.__tests__.test_live_workflow_guards
@@ -162,7 +162,7 @@ def approved_and_submitted(name):
 
 
 def update_items(name, quantities):
-	"""ERPNext's Update Items on a submitted order: each line's new quantity, at its own rate."""
+	"""The ERP's Update Items on a submitted order: each line's new quantity, at its own rate."""
 	doc = frappe.get_doc("Sales Order", name)
 	rows = [
 		{"docname": row.name, "item_code": row.item_code, "qty": qty, "rate": row.rate}
@@ -173,7 +173,7 @@ def update_items(name, quantities):
 
 
 def change_unit(name, uom, conversion_factor):
-	"""ERPNext's Update Items on a submitted order: the first line's unit changed, its Qty kept."""
+	"""The ERP's Update Items on a submitted order: the first line's unit changed, its Qty kept."""
 	doc = frappe.get_doc("Sales Order", name)
 	row = doc.items[0]
 	rows = [

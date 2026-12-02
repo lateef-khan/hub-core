@@ -1,5 +1,5 @@
 # License: MIT
-"""Runs Frappe's first-run setup wizard from code.
+"""Runs the framework's first-run setup wizard from code.
 
 A new site has no language or time zone until a person finishes the wizard in the browser, and
 saving most settings (System Settings among them) fails until then. This calls the wizard's own

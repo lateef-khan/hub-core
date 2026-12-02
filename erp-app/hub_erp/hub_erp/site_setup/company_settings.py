@@ -3,7 +3,7 @@
 
 The company app sets them in its `hooks.py`, under `hub_erp_company`. They are the same for dev and
 prod, so they are in git and not in `secrets/<env>.env`. The wizard runs once per site. After that,
-change the Company and System Settings in ERPNext: a change to the hook does not reach a site that
+change the Company and System Settings in the ERP: a change to the hook does not reach a site that
 finished the wizard.
 """
 

@@ -1,5 +1,5 @@
 // License: MIT
-// The pins of a map, for the shared map (MapPanel.vue) and Frappe's Map view (address_map_view.bundle.js): a pin for each
+// The pins of a map, for the shared map (MapPanel.vue) and the framework's Map view (address_map_view.bundle.js): a pin for each
 // point that has a place, in a cluster group (Leaflet.markercluster), so pins close together show as one numbered circle
 // until the map is zoomed in. A point is `{ id, lat, lng, label, colour }`; `pick(id)` runs when its pin is clicked, and
 // `hover(id)` when the mouse comes onto it (`hover(null)` when it leaves).

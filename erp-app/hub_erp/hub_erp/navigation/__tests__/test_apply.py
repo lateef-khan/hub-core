@@ -28,7 +28,7 @@ def names(arrangement):
 	return [row["link_to"] for row in arrangement]
 
 
-# ERPNext v16's Quality sidebar as it ships, down to the end of its Maintenance section.
+# The Quality sidebar of the ERP version 16 as it ships, down to the end of its Maintenance section.
 QUALITY_SIDEBAR = (
 	("Link", "Workspace", "Quality", 0),
 	("Section Break", None, None, 0),
@@ -40,7 +40,7 @@ QUALITY_SIDEBAR = (
 	("Link", "DocType", "Quality Inspection Template", 1),
 )
 
-# Frappe's Integrations sidebar as the captain sees it on a site that has the Tax Service row.
+# The framework's Integrations sidebar as the captain sees it on a site that has the Tax Service row.
 INTEGRATIONS_SIDEBAR = (
 	("Link", "DocType", "Connected App", 0),
 	("Link", "DocType", "Push Notification", 0),

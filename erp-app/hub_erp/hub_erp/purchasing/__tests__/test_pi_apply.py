@@ -39,7 +39,7 @@ class Po:
 		self.submit = mock.MagicMock(side_effect=self.validate)
 
 	def validate(self):
-		# As ERPNext does: two PO lines may not point to one PI line.
+		# As the ERP does: two PO lines may not point to one PI line.
 		links = [row.supplier_quotation_item for row in self.items if row.get("supplier_quotation_item")]
 		if len(links) != len(set(links)):
 			raise Refused("Duplicate row with same Supplier Quotation Item")
@@ -51,7 +51,7 @@ class Po:
 		self.items.remove(row)
 
 	def append(self, field, values):
-		# As ERPNext does, a field not given is empty (None), not 0.
+		# As the ERP does, a field not given is empty (None), not 0.
 		row = Row(**{"qty": None, "rate": None, "price_list_rate": None, **values})
 		self.items.append(row)
 		return row
@@ -176,7 +176,7 @@ def test_a_line_that_needs_a_decision_and_has_none_leaves_the_po_a_draft(site):
 	result = apply(sq)
 	motor = site.po.items[0]
 	assert (motor.rate, motor.price_list_rate) == (10.0, 10.0)
-	# Not linked: with Buying Settings' maintain_same_rate (on by default), ERPNext refuses to save a PO line
+	# Not linked: with Buying Settings' maintain_same_rate (on by default), the ERP refuses to save a PO line
 	# linked to a PI line of another rate.
 	assert motor.get("supplier_quotation_item") is None
 	assert result["open"] == ["MOTOR-1"]

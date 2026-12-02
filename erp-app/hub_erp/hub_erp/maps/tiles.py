@@ -1,7 +1,7 @@
 # License: MIT
-"""One tile setting for every map: Frappe's Map view, its form maps and Hub ERP's shared map all draw
+"""One tile setting for every map: the framework's Map view, its form maps and Hub ERP's shared map all draw
 `frappe.utils.map_defaults.tiles.default_tile`, and `public/js/map_tiles.bundle.js` sets it from what this module puts in
-the page's boot. Blank values keep Frappe's own OpenStreetMap tiles.
+the page's boot. Blank values keep the framework's own OpenStreetMap tiles.
 
 The credit line also names each address service of Geolocation Settings, because a service can ask for it (Geoapify's free
 plan asks for "Powered by Geoapify", LocationIQ's for "Search by LocationIQ.com"), and any of them may have placed a point
@@ -13,7 +13,7 @@ from hub_erp.geolocation import registry
 from hub_erp.geolocation.settings import SETTINGS, hidden_credits, service_names
 
 BOOT_KEY = "hub_map_tiles"
-# Frappe keeps each user's Desk boot in this cache hash (frappe/sessions.py).
+# The framework keeps each user's Desk boot in this cache hash (frappe/sessions.py).
 DESK_BOOT_CACHE = "bootinfo"
 
 
@@ -35,7 +35,7 @@ def extend_boot(bootinfo) -> None:
 
 
 def update_website_context(context) -> None:
-	"""`update_website_context` hook: the website's boot, which Frappe builds before it runs this hook."""
+	"""`update_website_context` hook: the website's boot, which the framework builds before it runs this hook."""
 	context.boot[BOOT_KEY] = map_tiles()
 
 

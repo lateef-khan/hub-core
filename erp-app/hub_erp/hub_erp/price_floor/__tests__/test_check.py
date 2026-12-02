@@ -1,6 +1,6 @@
 # License: MIT
-"""The `validate` hook of Sales Order and Quotation, with ERPNext's side (which floor list the order's price list has,
-and what a price list says) played by the test. The same chain runs against real ERPNext in `test_live_price_floor.py`."""
+"""The `validate` hook of Sales Order and Quotation, with the ERP's side (which floor list the order's price list has,
+and what a price list says) played by the test. The same chain runs against the real ERP in `test_live_price_floor.py`."""
 
 from unittest import mock
 

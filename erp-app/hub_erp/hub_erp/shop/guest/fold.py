@@ -8,7 +8,7 @@ Group set, no Customer is one and nothing is folded. A Customer of an account (a
 staff moved out of the group, disabled or gave a price list) is never folded and never folded into: staff merge one
 by hand in Desk ("Merge with existing") when they judge it right.
 
-The merge is Frappe's own (`rename_doc` with `merge`, as Desk's "Merge with existing" runs it on the long queue). It
+The merge is the framework's own (`rename_doc` with `merge`, as Desk's "Merge with existing" runs it on the long queue). It
 moves the orders, payments, ledger rows, Addresses and Contacts of the newer Customer to the oldest and deletes the
 newer one. It changes no amount or rate, so a guest's prices stay as they were.
 
@@ -107,7 +107,7 @@ def fold(customer: str, oldest: str) -> bool:
 	"""Merges the Customer into the oldest guest Customer of its email. True when it was folded."""
 	oldest_shoppers = shoppers_of(oldest)
 	shoppers = shoppers_of(customer) + oldest_shoppers
-	# Frappe commits each sign-out, so it comes before the savepoint. A shopper signed out of a fold that fails
+	# The framework commits each sign-out, so it comes before the savepoint. A shopper signed out of a fold that fails
 	# has only lost a session more than a day old; its order and link stand.
 	for shopper in shoppers:
 		clear_sessions(shopper, force=True)

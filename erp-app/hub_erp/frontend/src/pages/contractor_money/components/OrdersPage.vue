@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- The Purchase Orders page of a contractor user (`money.my_orders`), the portal row `/purchase-orders`: the orders still to bill and the
 billed ones, one search box (the order's number or its job), and one row for each order: its number (a link to the order), the job
-(customer and unit), the visit day, the amount, how much is billed, and a PDF (Frappe's print view). Read only. The tab and the search
+(customer and unit), the visit day, the amount, how much is billed, and a PDF (the framework's print view). Read only. The tab and the search
 are in the address. -->
 <template>
 	<div class="space-y-3">

@@ -1,7 +1,7 @@
 // License: MIT
 // The Quick Price of a Sales Order and Quotation line (hooks.py `doctype_js`, public so both forms load it): the field of a line
 // that picks a price list. Picking one fills the line's Rate with the item's price on that list, from the server
-// (price_floor/list_price.py), so the lookup is ERPNext's own: unit, date, customer, currency. Rate stays a field a person types in;
+// (price_floor/list_price.py), so the lookup is the ERP's own: unit, date, customer, currency. Rate stays a field a person types in;
 // the lowest price allowed is held on save (price_floor/check.py), not here. When Rate stops being the price the pick
 // filled, the pick is cleared, so a line never says Dealer next to a price that is not the Dealer price.
 // Both forms list this file, and it is loaded again for the second one, so it registers its handlers once.

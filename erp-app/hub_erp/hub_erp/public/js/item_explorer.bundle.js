@@ -1,7 +1,7 @@
 // License: MIT
 // The Item Explorer's grid: a Vue app (TanStack Table, Virtual and Query) that the Desk page `item-explorer` mounts, and that
 // the item picker of a case and of a Warranty Claim mounts in a dialog (`pick`).
-// Vue is Frappe's own copy, found by the bundle build (see package.json).
+// Vue is the framework's own copy, found by the bundle build (see package.json).
 import { createApp, reactive, watch } from "vue";
 import { VueQueryPlugin } from "@tanstack/vue-query";
 import { keyOf, read } from "./data/index.js";
@@ -183,7 +183,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		);
 	};
 	// The boxes are hidden by their wrappers: a Select made with `hidden` and shown later by its `hidden` property had no
-	// options in Frappe 16.
+	// options in the framework version 16.
 	const showViewControls = () => {
 		dialog.fields_dict.view.$wrapper.toggle(views.length > 0);
 		dialog.fields_dict.drawing.$wrapper.toggle(views.length > 1);

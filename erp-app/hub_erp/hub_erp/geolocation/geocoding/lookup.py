@@ -1,6 +1,6 @@
 # License: MIT
 """The point of a typed address or postal code (the Contractor Explorer's Near). Each text is asked once and kept in
-Frappe's cache, so a dispatcher who searches again makes no new call."""
+the framework's cache, so a dispatcher who searches again makes no new call."""
 
 import frappe
 

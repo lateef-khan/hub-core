@@ -1,6 +1,6 @@
 <!-- License: MIT -->
 <!-- The scrolling part of a list that loads more as the user scrolls, shared by the Item Explorer and Contractor Explorer grids
-(Desk bundles) and the Field Service lists (frappe-ui pages), so it must not use anything of Desk or frappe-ui. It draws only the
+(Desk bundles) and the Field Service lists (the framework's UI kit pages), so it must not use anything of Desk or the framework's UI kit. It draws only the
 rows on screen (TanStack Virtual), tells the caller to load the next page before the user reaches the end (`more`, see paging.js),
 keeps one more row at the end of the list while there is a next page (the loading row), and shows the `empty` slot when there is
 nothing to list. The caller draws everything else: a row, the loading row, the heading of a grid. -->

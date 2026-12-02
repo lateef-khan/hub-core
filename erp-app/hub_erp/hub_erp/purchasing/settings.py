@@ -1,7 +1,7 @@
 # License: MIT
 """The purchasing section of Buying Settings: its checks and its defaults.
 
-Buying Settings is ERPNext's own settings page. This app adds a section to it (`custom_fields.py`) for the
+Buying Settings is the ERP's own settings page. This app adds a section to it (`custom_fields.py`) for the
 purchasing jobs that follow. Each setting is the user's to change at any time. The defaults go in only
 where the user has not decided yet: a field with no stored value, an empty table.
 """
@@ -11,7 +11,7 @@ from frappe import _
 
 BUYING_SETTINGS = "Buying Settings"
 
-# ERPNext's own lead time and its "Itemwise Recommended Reorder Level" report count in days, so the usage
+# The ERP's own lead time and its "Itemwise Recommended Reorder Level" report count in days, so the usage
 # settings do too. 180 days is about six months of usage, and an order that covers 30 days is a month's.
 DEFAULT_USAGE_DAYS = 180
 DEFAULT_COVER_DAYS = 30

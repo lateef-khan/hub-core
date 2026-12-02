@@ -2,7 +2,7 @@
 """The contractor setup a site starts with: the Supplier Group "Contractors" and the service Items "Visit fee" and
 "Labor hour", named in Support Settings.
 
-Each is made once, the first time its setting has never been saved, and only when ERPNext's setup has made what it
+Each is made once, the first time its setting has never been saved, and only when the ERP's setup has made what it
 hangs under (the root Supplier Group, the Item Group "Services"). A setting the company cleared stays clear.
 """
 
@@ -12,7 +12,7 @@ from hub_erp.service.contractors import settings
 
 SUPPLIER_GROUP = "Supplier Group"
 GROUP_NAME = "Contractors"
-# ERPNext's setup makes this Item Group; service Items go in it.
+# The ERP's setup makes this Item Group; service Items go in it.
 SERVICE_ITEM_GROUP = "Services"
 ITEMS = (
 	(settings.VISIT_FEE_ITEM, "Visit fee", "Nos"),

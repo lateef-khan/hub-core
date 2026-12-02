@@ -1,12 +1,12 @@
 # License: MIT
-"""Who the money pages answer: every person ERPNext's portal shows the Purchase Orders and Purchase Invoices rows to.
+"""Who the money pages answer: every person the ERP's portal shows the Purchase Orders and Purchase Invoices rows to.
 
-ERPNext's two rows carry the role Supplier (its portal menu, `standard_portal_menu_items`), and a row is shown to a person
+The ERP's two rows carry the role Supplier (its portal menu, `standard_portal_menu_items`), and a row is shown to a person
 who holds the role. Hub Core keeps that role in the role table (`SUPPLIER_MONEY` in access/choices.py, default Supplier), so
 a company app that changes the roles of its portal rows changes it there. That is a Supplier user, contractor or not, and a desk user who holds the role (an Administrator holds
-every role). A guest is shown neither row and signs in first, as ERPNext's own pages ask.
+every role). A guest is shown neither row and signs in first, as the ERP's own pages ask.
 
-A desk user's lists are read by their own rights, as ERPNext's own list reads them (`is_desk_user`, ERPNext's own
+A desk user's lists are read by their own rights, as the ERP's own list reads them (`is_desk_user`, the ERP's own
 `is_website_user` turned round); every other person's are the documents of the Suppliers whose Portal Users hold them.
 """
 

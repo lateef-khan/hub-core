@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hub_erp.shipping.types.shipment_line import ShipmentLine
 
-# ERPNext's Transport Receipt No (`lr_no`) is a Data field of 140 characters.
+# The ERP's Transport Receipt No (`lr_no`) is a Data field of 140 characters.
 TRACKING_LENGTH = 140
 
 

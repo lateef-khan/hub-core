@@ -1,5 +1,5 @@
 # License: MIT
-"""The join of a drawing's hotspots to the lines of a BOM: plain functions with no Frappe in them.
+"""The join of a drawing's hotspots to the lines of a BOM: plain functions with no framework in them.
 
 A hotspot names a part by the number printed at its callout, and a BOM line names it by the same number in
 one of its fields. Many callouts can share a number (a part drawn in several places), and one number can have

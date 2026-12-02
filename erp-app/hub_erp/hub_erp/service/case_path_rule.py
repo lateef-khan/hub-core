@@ -1,7 +1,7 @@
 # License: MIT
 """The rule of the Case path bar: the steps of a case, and which one is next.
 
-Plain functions with no Frappe in them, so `case_path.py`, which reads the records, and the tests use the same rule.
+Plain functions with no framework in them, so `case_path.py`, which reads the records, and the tests use the same rule.
 
 The chain is Case, Claim, Order, Shipped, Visit.
 

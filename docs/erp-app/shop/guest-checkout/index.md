@@ -1,7 +1,7 @@
 # Guest checkout (`shop/guest/`)
 
 A visitor adds to the cart and pays with an email, a name, a phone and an address, with no password. Webshop has no
-guest checkout of its own (it sends a guest to the login page), and no free one exists for Frappe, so this is it.
+guest checkout of its own (it sends a guest to the login page), and no free one exists for the framework, so this is it.
 
 How it works, in the order the guest meets it:
 
@@ -23,11 +23,11 @@ How it works, in the order the guest meets it:
    gateway see a real payer), a User for that email (no password, no welcome mail, so the email link works later), and
    an email with the order and its link. No User is made when the email belongs to a Contact that is linked to a
    Customer that is not a guest Customer (one in the guest group, not disabled, with no price list and a guest email):
-   Frappe would write the guest's name over the Contact's, even when the Contact has a User under another email. With
+   the framework would write the guest's name over the Contact's, even when the Contact has a User under another email. With
    a Guest Customer Group set, Place Order also matches the email ([One guest Customer per
    email](one-customer-per-email.md)). The page then goes straight to the Pay step in the same session: paying never depends on opening an email.
 4. **Later** (`order_link.py`). The order page and the email carry `/guest-order?order=...&exp=...&_signature=...`,
-   signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret). It works for a **guest order**: a Sales
+   signed with the framework's `get_signed_params` (HMAC-SHA512 with the site secret). It works for a **guest order**: a Sales
    Order whose Customer has `hub_erp_guest_email` set, whoever may sign in to that Customer. It expires after the
    number of days in Webshop Settings (60). The link signs no one in. A guest sees that one order, read-only (status, items,
    totals), and a Pay button while the order is unpaid and Webshop Settings has checkout on. The Pay button posts

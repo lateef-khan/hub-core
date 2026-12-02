@@ -1,14 +1,14 @@
 // License: MIT
 // Address suggestions under every Address Line 1 box, in the Desk and the shop (docs/erp-app/maps.md, "Address suggestions"). Loaded by
 // `app_include_js` and `web_include_js` (hooks.py). This file is the one place that decides which boxes get the list and the one
-// place that fills a picked address into the fields of the same screen; the list itself is the frappe-ui part
+// place that fills a picked address into the fields of the same screen; the list itself is the framework UI kit part
 // frontend/src/pages/address_suggestions/, loaded the first time a person types in such a box.
 //
-// - Every Frappe text box: Frappe draws a form's fields, a quick entry, a dialog (Frappe's own and Webshop's New Address pop-up
+// - Every framework text box: the framework draws a form's fields, a quick entry, a dialog (the framework's own and Webshop's New Address pop-up
 //   on /cart) with its Data control, so a field named `address_line1` or `address_line_1` of the type Data gets the list, and a
 //   new screen gets it with no code. A box outside a form or dialog (a list's filter) is left alone. This leans on
-//   `frappe.ui.form.ControlData.prototype.make_input` (Frappe 16, public/js/frappe/form/controls/data.js), the method that
-//   makes the box, and on a control knowing its form (`frm`), its table row (`grid_row`) or its dialog (`layout`). When Frappe
+//   `frappe.ui.form.ControlData.prototype.make_input` (the framework version 16, public/js/frappe/form/controls/data.js), the method that
+//   makes the box, and on a control knowing its form (`frm`), its table row (`grid_row`) or its dialog (`layout`). When the framework
 //   is upgraded, type in an Address form's Address Line 1 and check the list still opens.
 // - Any other box: `hub_erp.address_autocomplete.attach(input, screen)`, as the shop's guest card does (guest_checkout.js).
 //   `screen` is `{ has(fieldname), set(fieldname, value) }` with the Address field names.
@@ -114,7 +114,7 @@
 		);
 	}
 
-	// The fields of the screen a Frappe control is on: its form, its row of a form's table, or its dialog.
+	// The fields of the screen a framework control is on: its form, its row of a form's table, or its dialog.
 	function controlScreen(control) {
 		if (control.grid_row && control.doc) {
 			const { doctype, name } = control.doc;
@@ -142,7 +142,7 @@
 		return null;
 	}
 
-	// On the Desk, Frappe's boot says whether autocompletion is on; a website page has no such boot, and the first answer says.
+	// On the Desk, the framework's boot says whether autocompletion is on; a website page has no such boot, and the first answer says.
 	function turnedOff() {
 		const boot = frappe.boot || {};
 		return "enable_address_autocompletion" in boot && !boot.enable_address_autocompletion;

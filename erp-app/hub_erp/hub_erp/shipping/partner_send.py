@@ -3,18 +3,18 @@
 `hub_erp_partner_send` and `hub_erp_partner_cancel` (docs/erp-app/fulfillment-points.md).
 
 A **partner send** is some lines of one order on one Partner point, sent to the point's partner (a 3PL). It is a draft
-**Delivery Note**: ERPNext's own shipping document, the same draft a Ship or Pickup point's pick sheet is
+**Delivery Note**: the ERP's own shipping document, the same draft a Ship or Pickup point's pick sheet is
 (`actions.pick_sheet`), as Odoo keeps a Delivery Order and NetSuite an Item Fulfillment per shipment. Each line links to
-its Sales Order line with ERPNext's own `so_detail`. The note's name is the reference the partner gets. When the partner
-ships, the integration submits that same note, so the stock leaves then. Frappe never clears it. Hub Core ships no
+its Sales Order line with the ERP's own `so_detail`. The note's name is the reference the partner gets. When the partner
+ships, the integration submits that same note, so the stock leaves then. The framework never clears it. Hub Core ships no
 function and no partner integration; with no send function nothing is sent.
 
 - **Where it stands.** On the note: `fulfillment_point` (the Partner point) and `partner_status` (Queued, Sent, Send
-  failed, Refused, Cancelling, Cancel failed, Cancel refused). A cancelled send is the discarded note (Frappe's discard:
+  failed, Refused, Cancelling, Cancel failed, Cancel refused). A cancelled send is the discarded note (the framework's discard:
   the note stays, as Cancelled); a shipped one is the submitted note. Each call to the partner, a send or a cancel, is a
-  Frappe **Integration Request**: service "Partner send" or "Partner cancel", the reference as its Request ID, the note
+  framework **Integration Request**: service "Partner send" or "Partner cancel", the reference as its Request ID, the note
   as its reference document, the point, partner and lines in its data, and its status (Queued, Completed, Failed,
-  Cancelled), tries and error. Frappe clears an Integration Request after the days a company sets in Log Settings;
+  Cancelled), tries and error. The framework clears an Integration Request after the days a company sets in Log Settings;
   nothing here needs an old one, and a call whose log is gone gets a new one under the same reference.
 - **Send.** A line goes to the partner when its work is With partner (the order is submitted and paid, not on hold)
   and the line's own stock is all reserved: a stock line, not drop shipped, with something left to ship. With part
@@ -37,7 +37,7 @@ function and no partner integration; with no send function nothing is sent.
   number (`lr_no`) and submits it. It may lower a line or leave one out when the partner shipped less; the rest then
   becomes a new draft note under the same reference (`make_backorder`, Odoo's backorder), still Sent.
 - **Cancel: the partner decides first** (captain's call, as Shopify and Medusa). An order with a note the partner may
-  hold cannot be cancelled in ERPNext (`check_order_cancel`), its held lines cannot be removed, changed in quantity or
+  hold cannot be cancelled in the ERP (`check_order_cancel`), its held lines cannot be removed, changed in quantity or
   unit, or moved to another point (`check_held_lines`), and the note's own lines cannot change, nor can it be deleted
   or discarded (`check_partner_note`, `check_note_delete`, `check_note_discard`). A person uses **Cancel at partner** on
   the note: the cancel functions ask the partner, with the same retry. When the partner confirms, the note is
@@ -81,7 +81,7 @@ ORDER_JOB = "hub_erp.shipping.partner_send.send_order"
 CALL_JOB = "hub_erp.shipping.partner_send.run_call"
 QUEUE = "long"
 SAVEPOINT = "hub_erp_partner_send"
-# ERPNext's Sales Order statuses in which nothing is sent to the partner.
+# The ERP's Sales Order statuses in which nothing is sent to the partner.
 NOT_SENDING = ("On Hold", "Closed")
 
 # The Delivery Note fields of a partner send: its Partner point (set only on a partner send), where it stands, and for
@@ -239,7 +239,7 @@ def is_reserved(row) -> bool:
 def make_send(name: str, point: str, lines: list) -> tuple[str, str] | None:
 	"""A new Queued partner note of the lines' reserved stock (`actions.pick_sheet`), and its send call. Saved before
 	anything is sent, so a send that dies leaves the call to try again. Returns the note and its call, or None when
-	ERPNext maps no line."""
+	the ERP maps no line."""
 	note = pick_sheet(name, point, {row.name for row in lines})
 	if not note.get("items"):
 		return None
@@ -408,7 +408,7 @@ def store(call, note, status: str, call_status: str, tries: int, error: str = ""
 
 
 def discard(note) -> None:
-	"""Frappe's own discard of the draft note: it stays, as Cancelled, and the order no longer counts it."""
+	"""The framework's own discard of the draft note: it stays, as Cancelled, and the order no longer counts it."""
 	note.flags.ignore_permissions = True
 	note.flags[DISCARD_FLAG] = True
 	note.discard()
@@ -453,7 +453,7 @@ def person_note(delivery_note: str):
 
 def queue_call(service: str, note, status: str) -> None:
 	"""Puts the note's call of `service` back in the queue with fresh tries, or makes one when it has none (cleared by
-	Frappe), and asks for its job. The note stands at `status` meanwhile."""
+	the framework), and asks for its job. The note stands at `status` meanwhile."""
 	calls = frappe.get_all(
 		INTEGRATION_REQUEST,
 		filters={
@@ -585,7 +585,7 @@ def held_lines(so_details, but: str | None = None) -> dict[str, str]:
 	if not parents:
 		return {}
 
-	# Frappe's discard sets only the note's own docstatus, so a discarded note's lines still read as drafts.
+	# The framework's discard sets only the note's own docstatus, so a discarded note's lines still read as drafts.
 	live = set(
 		frappe.get_all(
 			DELIVERY_NOTE,

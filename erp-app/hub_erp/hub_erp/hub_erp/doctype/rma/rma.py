@@ -98,7 +98,7 @@ class RMA(Document):
 			frappe.throw(_("Row {0}: the RMA Type {1} is turned off.").format(row.idx, row.rma_type))
 
 	def check_sale(self, row):
-		"""The sale must be to this customer: ERPNext's returns check the same."""
+		"""The sale must be to this customer: the ERP's returns check the same."""
 		if row.against_name and row.against_doctype:
 			customer = frappe.db.get_value(row.against_doctype, row.against_name, "customer")
 			if customer and customer != self.customer:

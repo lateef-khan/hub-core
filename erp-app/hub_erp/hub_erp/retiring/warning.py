@@ -1,7 +1,7 @@
 # License: MIT
 """Turning Allow Purchase off on an Item warns when orders for the part are still open.
 
-ERPNext's Allow Purchase check (`is_purchase_item`) is what retires a part (see `rule.py`), and it also
+The ERP's Allow Purchase check (`is_purchase_item`) is what retires a part (see `rule.py`), and it also
 blocks the Purchase Receipt and Purchase Invoice of a Purchase Order placed earlier, and the submit of a
 draft. So a part should be retired after its open orders are received. The warning names the orders; it
 does not stop the save. When the box was unticked, and by whom, is in the Item's Version history.

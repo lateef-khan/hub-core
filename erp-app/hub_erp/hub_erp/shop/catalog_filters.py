@@ -1,7 +1,7 @@
 # License: MIT
 """The filters of a catalog row (Shop Catalog Settings, `shop/catalog_rule.py`), and what they mean.
 
-A row has two optional filters, both in Frappe's own filter format, the one a list view and a Number Card save: a JSON
+A row has two optional filters, both in the framework's own filter format, the one a list view and a Number Card save: a JSON
 list of `[doctype, fieldname, operator, value]`. The page edits them with `frappe.ui.FilterGroup`. Nothing here is
 about brands or finished goods: a filter may use any field of Item, a custom field too, or of a table of Item.
 
@@ -9,7 +9,7 @@ about brands or finished goods: a filter may use any field of Item, a custom fie
 - The BOM filters pick the Items that have parts. The row may list only the lines of their default, active, submitted
   BOM, which `finished_good_filter` reads for the finished good filter as well.
 
-Frappe turns every value of a filter into a bound parameter, so a value is never part of the SQL text.
+The framework turns every value of a filter into a bound parameter, so a value is never part of the SQL text.
 """
 
 import frappe
@@ -63,7 +63,7 @@ def check(raw: str | list | None) -> str:
 		return ""
 	try:
 		frappe.get_all(ITEM, filters=filters, limit=1)
-	except Exception as error:  # noqa: BLE001 - whatever Frappe says is the reason the filters do not work
+	except Exception as error:  # noqa: BLE001 - whatever the framework says is the reason the filters do not work
 		frappe.throw(_("These filters do not work on Item: {0}").format(error))
 	return frappe.as_json(filters, indent=None)
 

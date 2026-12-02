@@ -2,13 +2,13 @@
 """The coverage rule: the end dates an Item gives, what a unit's coverage says on a day, and what its Serial No
 keeps as a copy.
 
-Plain functions with no Frappe in them, so the coverage code (`coverage.py`) and the tests use the same rule.
+Plain functions with no framework in them, so the coverage code (`coverage.py`) and the tests use the same rule.
 A coverage row is any object with `name`, `start_date`, `customer` and `components`: its Components rows, each with
 `component`, `end_date` and `lifetime`.
 
 A warranty has components (a frame, a motor, a battery...), which are the company's data: this code names none of them.
 An Item's terms (its Warranty Terms table, each row a component, a use or none, and days or lifetime) give each component
-its end. An Item with no terms gives ERPNext's own `warranty_period` to the whole unit, a Components row with no
+its end. An Item with no terms gives the ERP's own `warranty_period` to the whole unit, a Components row with no
 component. Which component covers a spare part is `component_rule.py`.
 """
 
@@ -41,7 +41,7 @@ NOT_COVERED = "none"
 
 
 def whole_unit_days(item: Mapping[str, Any]) -> int | None:
-	"""The days of coverage an Item with no Warranty Terms gives the whole unit: ERPNext's `warranty_period`, counted
+	"""The days of coverage an Item with no Warranty Terms gives the whole unit: the ERP's `warranty_period`, counted
 	from the start date. A plan Item (`is_warranty_plan`) has no period of its own: it gives coverage only through its
 	terms. None: no days."""
 	if item.get("is_warranty_plan"):
@@ -216,7 +216,7 @@ def stamp(rows: Iterable) -> Stamp:
 	date, and the customer of the one that started last. `rows` are in the order they were made, so a tie goes to the
 	newest.
 
-	ERPNext reads an empty date as no warranty, so a row with any component covered for life is copied as its start
+	The ERP reads an empty date as no warranty, so a row with any component covered for life is copied as its start
 	date plus `LIFETIME_DAYS` days, so the unit stays Under Warranty. The coverage rows keep the real lifetime."""
 	rows = list(rows)
 	newest = sorted(

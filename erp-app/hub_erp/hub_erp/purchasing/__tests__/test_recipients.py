@@ -10,7 +10,7 @@ from hub_erp.purchasing import recipients as module
 
 
 def frappe_split_emails(text):
-	"""Frappe v16's `split_emails`: a tab or new line becomes a space, then it splits on commas outside quotes."""
+	"""`split_emails` of the framework version 16: a tab or new line becomes a space, then it splits on commas outside quotes."""
 	flat = re.sub(r"[\t\n\r]", " ", text or "")
 	return [part.strip() for part in re.split(r'[,\n](?=(?:[^"]|"[^"]*")*$)', flat) if part.strip()]
 

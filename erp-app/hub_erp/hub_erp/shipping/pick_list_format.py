@@ -1,8 +1,8 @@
 # License: MIT
-"""A Print Format for ERPNext's Pick List that prints the list's name as a barcode, so scanning the paper opens the
-list (`scan.py` `open_by_scan`, `public/js/scan_to_open.js`). ERPNext's standard Pick List format has no barcode.
+"""A Print Format for the ERP's Pick List that prints the list's name as a barcode, so scanning the paper opens the
+list (`scan.py` `open_by_scan`, `public/js/scan_to_open.js`). The ERP's standard Pick List format has no barcode.
 
-It draws the code with the same `<svg data-barcode-value>` tag that Frappe's own Barcode field prints; Frappe's print
+It draws the code with the same `<svg data-barcode-value>` tag that the framework's own Barcode field prints; the framework's print
 page draws it as Code 128. The format is printed with Chrome, because the default PDF generator does not run that script,
 so the PDF would have no barcode. Below it the lines are listed in the order of the list, each with its bin (warehouse),
 part and quantity, so the picker walks the bins. A company that wants another layout makes its own Print Format with

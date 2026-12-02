@@ -23,7 +23,7 @@ class TaxProvider(ABC):
 	@abstractmethod
 	def commit(self, request: TaxRequest) -> TaxAnswer:
 		"""Records a sale (a submitted Sales Invoice) under `request.document_code`. A second call for the same code
-		(ERPNext undid the first submit and the user submits again) changes the sale the first one recorded."""
+		(the ERP undid the first submit and the user submits again) changes the sale the first one recorded."""
 
 	@abstractmethod
 	def void(self, document_code: str, is_return: bool) -> None:

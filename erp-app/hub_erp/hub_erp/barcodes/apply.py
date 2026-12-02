@@ -5,7 +5,7 @@
   barcode gives it one equal to its item code (`item_barcode.py`).
 - The Part Label and Bin Label Print Formats, made once (`label_formats.py`).
 
-It does nothing on a site without ERPNext, which has no Stock Settings. A second run saves nothing.
+It does nothing on a site without the ERP, which has no Stock Settings. A second run saves nothing.
 """
 
 import frappe
@@ -15,7 +15,7 @@ from hub_erp.barcodes.label_formats import apply_label_formats
 from hub_erp.shared.ensure_document import ensure_document
 
 ERPNEXT_APP = "erpnext"
-# The last field of Stock Settings' "Item Defaults" section (ERPNext v16).
+# The last field of Stock Settings' "Item Defaults" section (the ERP version 16).
 ANCHOR = "valuation_method"
 CUSTOM_FIELD = {
 	"dt": STOCK_SETTINGS,

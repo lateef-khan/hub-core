@@ -14,7 +14,7 @@ NOW = datetime(2026, 11, 11, 9, 0)
 
 
 class Row(dict):
-	"""A record as Frappe gives it: a dict whose keys read and write as attributes too."""
+	"""A record as the framework gives it: a dict whose keys read and write as attributes too."""
 
 	__getattr__ = dict.get
 	__setattr__ = dict.__setitem__
@@ -54,7 +54,7 @@ FILTER_CHECKS = {
 
 
 def matches(row, filters) -> bool:
-	"""Frappe's filters as the module writes them: a value, or ("in", values), ("is", "set"), ("<=", value) or
+	"""The framework's filters as the module writes them: a value, or ("in", values), ("is", "set"), ("<=", value) or
 	("<", value)."""
 	for field, wanted in filters.items():
 		operator, target = wanted if isinstance(wanted, tuple) else ("=", wanted)
@@ -66,7 +66,7 @@ def matches(row, filters) -> bool:
 
 
 class Note(Row):
-	"""A Delivery Note as Frappe's Document has it: saved, submitted and discarded through Frappe and ERPNext, which
+	"""A Delivery Note as the framework's Document has it: saved, submitted and discarded through the framework and the ERP, which
 	run Hub Core's hooks (hooks.py) on the way, as a site would."""
 
 	def get_doc_before_save(self):
@@ -93,7 +93,7 @@ class Site:
 	"""SO-1, submitted, with what the partner send reads: its lines, its Delivery Notes, the Integration Requests made so
 	far, the comments and the Error Log. The company app has one send and one cancel function, which record each call;
 	a test changes what they do with `send_answer` and `cancel_answer`: True (took it), None (not its partner), or an
-	exception to raise. `clear_logs` is Frappe's log clean-up (Log Settings)."""
+	exception to raise. `clear_logs` is the framework's log clean-up (Log Settings)."""
 
 	def __init__(self):
 		self.order = Row(name="SO-1", docstatus=1, status="To Deliver and Bill")
@@ -153,7 +153,7 @@ class Site:
 	def clear_logs(self):
 		self.calls.clear()
 
-	# ERPNext: the draft note of a work's reserved stock, as `actions.pick_sheet` maps it.
+	# The ERP: the draft note of a work's reserved stock, as `actions.pick_sheet` maps it.
 
 	def pick_sheet(self, order, point, lines):
 		assert order == "SO-1"
@@ -180,7 +180,7 @@ class Site:
 		return note
 
 	def load(self, name):
-		"""The note as Frappe loads it from the database."""
+		"""The note as the framework loads it from the database."""
 		stored = self.notes[name]
 		note = self.new_note(copy.deepcopy(stored["items"]))
 		note.update(
@@ -208,7 +208,7 @@ class Site:
 		self.keep(note)
 
 	def submit_note(self, note):
-		"""ERPNext's submit: the validate hooks, then the stock leaves and the reservation is used, then on_submit."""
+		"""The ERP's submit: the validate hooks, then the stock leaves and the reservation is used, then on_submit."""
 		note["_before"] = self.load(note.name)
 		note["docstatus"] = 1
 		module.check_partner_note(note)
@@ -221,7 +221,7 @@ class Site:
 		module.make_backorder(note)
 
 	def discard_note(self, note):
-		"""Frappe's discard: only a draft, `before_discard`, the note's own docstatus, then ERPNext's `on_discard`."""
+		"""The framework's discard: only a draft, `before_discard`, the note's own docstatus, then the ERP's `on_discard`."""
 		if self.notes[note.name]["docstatus"] != 0:
 			raise Thrown("Only draft documents can be discarded")
 
@@ -237,7 +237,7 @@ class Site:
 
 		note.submit()
 
-	# What the module asks Frappe.
+	# What the module asks the framework.
 
 	def get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None, **_kwargs):
 		if doctype == "Delivery Note Item":
@@ -385,7 +385,7 @@ def test_with_no_send_function_no_job_is_asked(site):
 
 
 def test_the_partner_gets_one_draft_delivery_note_of_only_its_points_reserved_stock_lines(site):
-	# Captain: the send is a proper record, ERPNext's own Delivery Note, each line linked to its order line.
+	# Captain: the send is a proper record, the ERP's own Delivery Note, each line linked to its order line.
 	module.send_order("SO-1", [])
 	note = site.note(FIRST)
 	assert site.sent == [(FIRST, FIRST, "Acme 3PL", ["SO-1-line-3", "SO-1-line-4"])]
@@ -700,7 +700,7 @@ def test_an_order_cancel_discards_a_send_the_partner_never_took(site):
 	assert site.note(FIRST).status == "Cancelled"
 
 
-# Frappe clears an Integration Request after the days a company sets (Log Settings); the order still works.
+# The framework clears an Integration Request after the days a company sets (Log Settings); the order still works.
 
 
 def test_after_the_log_is_cleared_the_order_still_waits_for_the_partner_and_cancels_at_it(site):
@@ -830,7 +830,7 @@ def test_a_discard_from_a_form_opened_while_the_send_was_queued_is_refused_once_
 
 
 def test_no_other_note_may_take_a_line_the_partner_has(site):
-	# ERPNext maps a second note from the order for the same line; the partner's note holds it.
+	# The ERP maps a second note from the order for the same line; the partner's note holds it.
 	module.send_order("SO-1", [])
 	second = site.new_note([Row(so_detail="SO-1-line-3", item_code="NUT", qty=2, stock_qty=2, idx=1)])
 	with pytest.raises(Thrown, match="with the partner in MAT-DN-00001"):

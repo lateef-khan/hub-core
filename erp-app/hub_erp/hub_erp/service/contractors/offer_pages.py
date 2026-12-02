@@ -102,7 +102,7 @@ def answer_form(offer: str, action: str, exp: str, accepting: bool) -> str:
 		"exp": exp,
 		offer_link.SIGNATURE: frappe.form_dict.get(offer_link.SIGNATURE),
 	}
-	# A Guest session with a CSRF token must send it back with the POST (Frappe's `validate_csrf_token`).
+	# A Guest session with a CSRF token must send it back with the POST (the framework's `validate_csrf_token`).
 	csrf_token = frappe.session.data.get("csrf_token")
 	if csrf_token:
 		fields["csrf_token"] = csrf_token

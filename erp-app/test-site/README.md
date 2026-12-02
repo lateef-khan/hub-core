@@ -1,16 +1,16 @@
-# ERPNext test sites
+# ERP test sites
 
-A worker who checks an ERPNext change live needs a site of their own: their branch's code, and
+A worker who checks an ERP change live needs a site of their own: their branch's code, and
 their test's database changes, must not touch anyone else's. Making one from nothing takes 15-45
 minutes, and several at once overload the machine.
 
-This tool makes the slow part once. `snapshot` builds a **starter snapshot**: Frappe and ERPNext at the
+This tool makes the slow part once. `snapshot` builds a **starter snapshot**: the framework and the ERP at the
 versions Hub Core pins, a site with the setup wizard done on neutral sample data, and nothing else.
 `start` then **copies** that snapshot into a new site that is the worker's alone, installs the
 worker's apps on it and migrates. That takes a few minutes.
 
 ```
-test-site.sh snapshot [--force]      build the starter snapshot (once per ERPNext/Frappe version)
+test-site.sh snapshot [--force]      build the starter snapshot (once per ERP and framework version)
 test-site.sh start <name> [app...]   a new, separate site from the snapshot
 test-site.sh bench <name> <args...>  run `bench --site erp <args>` in that site
 test-site.sh stop <name>             delete that site
@@ -30,13 +30,13 @@ erp-app/test-site/test-site.sh stop mybranch
 - `<name>` is 2 to 20 characters: a letter, then lower-case letters and digits. Use something that
   is yours alone, such as the branch or task name. `start` stops with a message if Docker already
   has a container, volume, network or image whose name begins with it.
-- Each `app` is the folder of a Frappe app, the one that holds `<app>/hooks.py`: `erp-app/hub_erp`,
-  or a company's own app folder. The apps are installed in the order given. ERPNext
+- Each `app` is the folder of a framework app, the one that holds `<app>/hooks.py`: `erp-app/hub_erp`,
+  or a company's own app folder. The apps are installed in the order given. The ERP
   itself is always installed. Webshop and Payments are in the snapshot's code (they are in the ops kit's
   `apps.json`), and `hub_erp` installs them, since it requires `webshop`.
 - `start` builds an image from the snapshot's code plus your folders (`pip install -e`, which also installs the
-  app's own Python packages, such as the ones an app like `payments` needs; npm packages without the test tools, Frappe's asset build for
-  es2020 like the company image, which also runs hub_erp's `npm run build` for its frappe-ui pages), copies the snapshot's database and sites folder into volumes of its own,
+  app's own Python packages, such as the ones an app like `payments` needs; npm packages without the test tools, the framework's asset build for
+  es2020 like the company image, which also runs hub_erp's `npm run build` for its framework UI kit pages), copies the snapshot's database and sites folder into volumes of its own,
   starts the containers, runs `bench install-app` for each app, then `bench migrate`. It prints the
   URL, the user and password (`Administrator` / `admin`), and the bench command.
 - `start` also installs `tesseract-ocr` in the site image (`site.Dockerfile`, as the company image does), which hub_erp's
@@ -54,7 +54,7 @@ erp-app/test-site/test-site.sh stop mybranch
   `test-site.sh bench <name> execute <dotted.path>`.
 - The company, `Test Company` in the United States (USD), is neutral sample data. The setup wizard
   has already run, so `hub_erp`'s own wizard step does nothing; change the Company or System Settings
-  in ERPNext if a check needs other values. Fiscal Years cover the three years before and the five
+  in the ERP if a check needs other values. Fiscal Years cover the three years before and the five
   after the year the snapshot was built.
 
 ## Run the sites on another machine
@@ -75,19 +75,19 @@ the S3 app commit in the erpnext app's `image/Dockerfile` in `template/`, and th
 the name changes: `start` says there is no snapshot for the new versions, and you run `snapshot`
 once. Nothing else needs a rebuild. Build it again with `snapshot --force` only if it is damaged.
 
-To use other pins (a company whose ERPNext differs), set `TEST_SITE_APPS_JSON` to its `apps.json`
-and `TEST_SITE_FRAPPE_BRANCH` to its Frappe tag.
+To use other pins (a company whose ERP differs), set `TEST_SITE_APPS_JSON` to its `apps.json`
+and `TEST_SITE_FRAPPE_BRANCH` to its framework tag.
 
 An old snapshot is not deleted. To free the disk, delete its folder under the snapshot folder and its
 images (`docker image rm hubcore-erp-starter:<name> hubcore-erp-starter-base:<name>`).
 
 ## What `snapshot` does
 
-1. Builds `hubcore-erp-starter:<name>` from the pinned frappe_docker commit (Frappe and the apps in
+1. Builds `hubcore-erp-starter:<name>` from the pinned frappe_docker commit (the framework and the apps in
    `apps.json`, from source, without the Docker cache), plus the S3 app. This is most of the time, and
    is skipped when that image exists.
-2. In a scratch stack named `hubcore-snapshot-build`, makes the site `erp` with ERPNext, and runs
-   Frappe's setup wizard from code (`neutral_setup.py`).
+2. In a scratch stack named `hubcore-snapshot-build`, makes the site `erp` with the ERP, and runs
+   the framework's setup wizard from code (`neutral_setup.py`).
 3. Stops the database, and saves its files and the sites folder as `db.tar.gz` and `sites.tar.gz`
    in `$TEST_SITE_DIR/<name>/` (default `~/.cache/hub-core-test-site/<name>/`). Then deletes the
    scratch stack.
@@ -97,11 +97,11 @@ that folder. It never touches a container or volume it did not make.
 
 ## How long it takes
 
-Measured on the 16-core, 14 GB build machine with other ERPNext sites running (load 3 to 4):
+Measured on the 16-core, 14 GB build machine with other ERP sites running (load 3 to 4):
 
 | Command | Time |
 |---|---|
-| `snapshot`, once, from nothing | 73 min 42 s (the Frappe and ERPNext source build is most of it) |
+| `snapshot`, once, from nothing | 73 min 42 s (the framework and the ERP source build is most of it) |
 | `start <name> erp-app/hub_erp` | 3 min 35 s |
 
 ## Files

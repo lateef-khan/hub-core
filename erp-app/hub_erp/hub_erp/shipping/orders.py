@@ -10,7 +10,7 @@ work it out again whenever what it reads changes:
 - Delivery Note `on_change` and `after_delete`: a draft made or deleted (Picking), a delivery submitted or cancelled;
 - Stock Reservation Entry `on_change`: stock reserved, delivered or unreserved;
 - Payment Request and Payment Entry `on_change`: a pay link paid, or a payment entered by hand, or either one cancelled,
-  against the order or against its Sales Invoice (the order's paid state is what Awaiting payment reads). ERPNext
+  against the order or against its Sales Invoice (the order's paid state is what Awaiting payment reads). The ERP
   updates the order's Advance Payment Status and advance paid, and the invoice's outstanding, without saving them, so
   the Sales Order's and the Sales Invoice's own `on_change` never run for them;
 - Sales Invoice `on_change`: an invoice of the order submitted or cancelled.
@@ -42,7 +42,7 @@ PRIORITY_FIELD = "ship_priority"
 SHIPPED_ON_FIELD = "last_shipped_on"
 # Set on a draft Delivery Note that waits for Hand over: the pick sheet of a Pickup point's work (`actions.py`).
 HAND_OVER_FIELD = "ship_queue_hand_over"
-# A line's stage and last ship date: those of its work. They are not named as the order's, because Frappe's list puts a
+# A line's stage and last ship date: those of its work. They are not named as the order's, because the framework's list puts a
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
 LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
@@ -143,7 +143,7 @@ def order_state(name: str, order: dict) -> OrderState:
 
 
 def delivered_percent(rows) -> float:
-	"""How much of the lines is delivered, as ERPNext works out a Sales Order's `per_delivered` from its lines."""
+	"""How much of the lines is delivered, as the ERP works out a Sales Order's `per_delivered` from its lines."""
 	ordered = sum(abs(flt(row.qty)) for row in rows)
 	if ordered <= 0:
 		return 0.0
@@ -197,7 +197,7 @@ def last_shipped_on(shipped: dict, lines: list):
 
 
 def draft_rows(name: str) -> list:
-	"""The lines of the order's draft Delivery Notes, with what was scanned into each. Frappe's discard sets only the
+	"""The lines of the order's draft Delivery Notes, with what was scanned into each. The framework's discard sets only the
 	note's own docstatus, so a discarded note's lines still read as drafts: the note's own docstatus decides."""
 	rows = frappe.get_all(
 		DELIVERY_NOTE_ITEM,

@@ -1,6 +1,6 @@
 // License: MIT
 // The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens a search box that finds any serial
-// by the start of its number (Frappe's link search of Serial No, which Hub Core's search router gives the Serial No search rule, so a person
+// by the start of its number (the framework's link search of Serial No, which Hub Core's search router gives the Serial No search rule, so a person
 // sees what their rights allow, each with its model and customer), and, next to it, the customer's registered serials with what each
 // one's coverage says (the pills of coverage_pill.js). "Pick" puts one on the case. "Register a serial" opens the Register dialog
 // (register_serial.js) and shows when the serial typed in the search box is not known yet (a brand-new unit). A row the search found
@@ -31,7 +31,7 @@ hub_erp.service.serial_rows = function (units, current) {
 		.join("");
 };
 
-// What the search found for the serial typed, as HTML. `found` are Frappe's link search rows (`value`, and `description` with the
+// What the search found for the serial typed, as HTML. `found` are the framework's link search rows (`value`, and `description` with the
 // Serial No's search fields: model and customer). `current` is the serial on the case: it says so and has no Pick button.
 // `takeable` holds the serials a customer can take over: each has a Register button too.
 hub_erp.service.found_serial_rows = function (found, current, takeable = []) {

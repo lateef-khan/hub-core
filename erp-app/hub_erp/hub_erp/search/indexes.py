@@ -1,25 +1,25 @@
 # License: MIT
 """The indexes the search rules and Hub Core's lookups read, made on every install and migrate of hub_erp (`hooks.py`).
 
-Each run makes what is missing and leaves the rest; a second run changes nothing. It does nothing on a site without ERPNext,
+Each run makes what is missing and leaves the rest; a second run changes nothing. It does nothing on a site without the ERP,
 whose DocTypes these are.
 
 - Serial No `customer`: "which units does this customer own" (the Customer form's summary, `customer_360.machines_page`) and
-  the Customer list's number search would read the whole table, as ERPNext has no index on it.
+  the Customer list's number search would read the whole table, as the ERP has no index on it.
 - Contact Phone `phone`: the Customer list's search finds a whole number by an exact match on that column
   (`customer_360.customers_by_phone`).
 - Task `serial_no` and `customer`: the Task rule finds a visit by the start of each (Field Service, the contractor portal,
   the contractor's money pages).
-- ERPNext's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it, and
-  ERPNext's own Item boxes use it too. It is turned on once a site, whatever Global Defaults holds; the site default
-  `hub_erp_item_search_index_on` records that it was, so a site that turns it off later keeps that. Frappe's job then
+- The ERP's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it, and
+  the ERP's own Item boxes use it too. It is turned on once a site, whatever Global Defaults holds; the site default
+  `hub_erp_item_search_index_on` records that it was, so a site that turns it off later keeps that. The framework's job then
   builds the index in the background, and its scheduler finishes a build that stopped. Until the build is done, the Item
   rule reads the Item table for the page only.
 
 Each field is indexed by a Property Setter, as Customize Form makes one ("Index" on the field), and its column is
 brought up to it (`frappe.db.updatedb`, which Customize Form calls too). A site whose Customize Form already has a Property
 Setter for it, on or off, is a company's choice and is left alone. A Custom Field Hub Core adds is indexed the same way,
-so Frappe keeps the index when it syncs the table (an index the DocType does not name is dropped then).
+so the framework keeps the index when it syncs the table (an index the DocType does not name is dropped then).
 """
 
 import frappe
@@ -57,7 +57,7 @@ def apply_search_indexes() -> list[str]:
 
 
 def turn_on_item_search_index() -> bool:
-	"""Turns on ERPNext's Item Search Index once a site, and starts its build. True when it did."""
+	"""Turns on the ERP's Item Search Index once a site, and starts its build. True when it did."""
 	if not frappe.get_meta(GLOBAL_DEFAULTS).has_field(ITEM_SEARCH_INDEX):
 		return False
 	if frappe.db.get_default(ITEM_SEARCH_INDEX_APPLIED):

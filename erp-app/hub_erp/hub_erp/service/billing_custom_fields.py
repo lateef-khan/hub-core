@@ -3,7 +3,7 @@
 
 - Support Settings, section "Warranty and Service": `defective_parts_warehouse` (where a removed part is put),
   `removed_parts_stock_entry_type` (empty: Material Receipt), `labor_item` (the service Item of a labor line).
-- Quotation, Sales Order, Sales Invoice `warranty_claim`: the Warranty Claim the document bills. ERPNext's mapper
+- Quotation, Sales Order, Sales Invoice `warranty_claim`: the Warranty Claim the document bills. The ERP's mapper
   copies it from a Quotation to its Sales Order and from a Sales Order to its Sales Invoice.
 - Quotation Item, Sales Order Item, Delivery Note Item, Sales Invoice Item `warranty_claim_part` (the part row of
   the claim the line came from) and `given_under_warranty` (the line is free under the warranty). They copy down
@@ -22,7 +22,7 @@ SELLING_ITEMS = ("Quotation Item", "Sales Order Item", "Delivery Note Item", "Sa
 
 
 def apply_billing_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each follows an ERPNext field (the Support Settings ones, the field the RMA
+	"""Makes the fields of every doctype. Each follows an ERP field (the Support Settings ones, the field the RMA
 	side put there)."""
 	fields = {
 		SUPPORT_SETTINGS: after(support_settings_fields(), "rma_receipt_stock_entry_type"),

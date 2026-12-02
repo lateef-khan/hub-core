@@ -4,7 +4,7 @@ Workspace, the Document Links on Customer and Serial No, the search flags, the S
 full form for a new case. Roles, Role Profiles and the rights a role holds are a
 company's choice, so Hub Core makes none (docs/erp-app/service/rights-by-screen.md).
 
-It does nothing on a site without ERPNext: Issue, Warranty Claim, Task, Customer and Serial No are ERPNext's.
+It does nothing on a site without the ERP: Issue, Warranty Claim, Task, Customer and Serial No are the ERP's.
 The Workspace and its cards are setup data, made once; the links and the flags are brought back
 if they are gone. The Workspace is made by site setup (`site_setup/run.py`) or a migrate, not while hub_erp installs: the company app that replaces its
 role rows (`access/choices.py`) installs after hub_erp. With none of the `service_desk` roles on the site it waits for

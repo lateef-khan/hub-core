@@ -2,7 +2,7 @@
 // The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the Case path bar (case_path.js), the unit's
 // owner as the customer of a case made from the unit, "Pick a serial" (serial_picker.js: a search of every serial by the start of its number, the customer's registered serials, and
 // Register a serial for a serial that is not known yet), "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the
-// conversation the case came from, and "Warranty Claim" under Create, like ERPNext's own "Task" button. An open case has the
+// conversation the case came from, and "Warranty Claim" under Create, like the ERP's own "Task" button. An open case has the
 // next-step buttons "Book visit", which opens the visit of the case's claim (with no claim, the claim is made when the visit is saved), and "Solved remotely"
 // (solve_remotely.js) while the case has no claim.
 frappe.provide("hub_erp.service");

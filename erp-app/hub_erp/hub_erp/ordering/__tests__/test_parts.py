@@ -57,7 +57,7 @@ def test_a_part_that_can_be_bought_is_a_part_of_the_group(site):
 
 
 def test_a_retiring_part_is_not_a_part_of_the_group(site):
-	# Without this, ERPNext refuses to put it on the Purchase Order and the whole group's drafts roll back.
+	# Without this, the ERP refuses to put it on the Purchase Order and the whole group's drafts roll back.
 	site.parts = [part_row("P1"), part_row("P2", is_purchase_item=0)]
 	assert codes(site) == ["P1"]
 

@@ -1,13 +1,13 @@
 # License: MIT
 """Issue Type as a tree, like Warehouse, so the types of cases can sit in groups (Billing > Refund, Technical > Setup).
 
-ERPNext's Issue Type is a flat list with a `description`. The Issue Type DocType gains a tree; a case picks its types from
+The ERP's Issue Type is a flat list with a `description`. The Issue Type DocType gains a tree; a case picks its types from
 it (`case_issue_types.py`). A site that installs Hub Core gets it:
 
 - the fields of a tree (`service/custom_fields.py`): `parent_issue_type`, `is_group`, and the hidden `lft`, `rgt` and
-  `old_parent` that Frappe's nested set keeps;
+  `old_parent` that the framework's nested set keeps;
 - `is_tree`, a DocType-level Property Setter (`apply_issue_type_tree`). A Custom Field cannot switch a DocType's flags;
-- the controller (`IssueTypeTree`, `override_doctype_class` in `hooks.py`): ERPNext's own controller plus Frappe's
+- the controller (`IssueTypeTree`, `override_doctype_class` in `hooks.py`): the ERP's own controller plus the framework's
   `NestedSet`;
 - one root group, "All Issue Types", so a new type has a place (`seed_issue_type_root`). Made once; staff rename or
   delete it as they like.
@@ -23,14 +23,14 @@ from frappe.utils.nestedset import NestedSet
 ISSUE_TYPE = "Issue Type"
 PARENT_FIELD = "parent_issue_type"
 ROOT = "All Issue Types"
-# Frappe names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
+# The framework names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
 IS_TREE_SETTER = f"{ISSUE_TYPE}-main-is_tree"
 # A site default: set once the root group was made.
 SEEDED = "hub_erp_issue_type_root_seeded"
 
 
 class IssueTypeTree(NestedSet, IssueType):
-	"""ERPNext's Issue Type with Frappe's nested set. `NestedSet.on_trash` guesses another name for the parent field when
+	"""The ERP's Issue Type with the framework's nested set. `NestedSet.on_trash` guesses another name for the parent field when
 	the class has none, so the class names it."""
 
 	nsm_parent_field = PARENT_FIELD

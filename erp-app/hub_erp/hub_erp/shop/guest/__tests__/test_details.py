@@ -134,7 +134,7 @@ class FakeRow(SimpleNamespace):
 
 
 class FakeContact:
-	"""A guest's Contact, with the phone rules of Frappe's Contact (`frappe/contacts/doctype/contact/contact.py`):
+	"""A guest's Contact, with the phone rules of the framework's Contact (`frappe/contacts/doctype/contact/contact.py`):
 	`save` runs `validate`, and `validate` sets `phone` and `mobile_no` from the rows in `phone_nos`, blank when
 	there are none."""
 
@@ -247,7 +247,7 @@ def test_a_separate_billing_address_is_its_own_address(site):
 
 
 def test_a_deadlock_with_the_contact_job_is_retried_once_and_the_details_are_saved(site):
-	# Frappe's own create_contact job runs after the guest User is made, and the first save can lose the race.
+	# The framework's own create_contact job runs after the guest User is made, and the first save can lose the race.
 	site.update_party.side_effect = [Deadlock(), None]
 
 	assert module.save_details(form()) == {"ready": True}

@@ -2,7 +2,7 @@
 # hub/just/stack.just imports this file, so the root justfile has it: `just images-release 2026.11.1`.
 # The company's deploy.yml runs it when a release tag such as v2026.11.1 is pushed. Nothing else
 # builds an image for the server: the server only pulls (hub/README.md, "The images"). It builds the
-# image of every app that imports hub/just/app-image.just: Hub Core's Chatwoot and ERPNext, and each
+# image of every app that imports hub/just/app-image.just: Hub Core's Chatwoot and the ERP, and each
 # app of the company that adds one (hub/README.md, "Add an image to a company app").
 
 import '../settings.just'
@@ -32,7 +32,7 @@ images-release version:
         exit 1
     fi
 
-    # The Hub Core images the builds start from: hub-chatwoot for Chatwoot, hub-erp for ERPNext, and
+    # The Hub Core images the builds start from: hub-chatwoot for Chatwoot, hub-erp for the ERP, and
     # hub-postgres for the company's Postgres layer.
     hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
     image_apps="$(just _image-apps)"
@@ -58,7 +58,7 @@ images-release version:
     hub/registry/with-registry.sh ci --company-only just _images-release "$version"
 
 # An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
-# HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company. An app that
+# HUB_APP_IMAGE. Hub Core's Chatwoot and the ERP do, and so can any app of the company. An app that
 # also sets app_builds builds only when it is true: Postgres, when the company adds postgres/Dockerfile.
 _image-apps:
     #!/usr/bin/env bash
@@ -75,7 +75,7 @@ _image-apps:
         echo "$app"
     done
 
-# The ERPNext base image is tagged with the hash of its inputs, not with the release: it is reused
+# The ERP base image is tagged with the hash of its inputs, not with the release: it is reused
 # from the registry when it is there, and pushed when this run had to build it. An image whose tag
 # is already in the registry is skipped, so a re-run of a tag never changes a release. Each image
 # the run built or pulled is removed from this machine at the end, because CI runners are shared.

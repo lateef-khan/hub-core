@@ -1,5 +1,5 @@
 # License: MIT
-"""Which addresses and which people the money pages answer for. That Frappe asks this renderer before its own and
+"""Which addresses and which people the money pages answer for. That the framework asks this renderer before its own and
 that the page then renders in the portal frame is checked on a test site (the release prod-copy test)."""
 
 from importlib import import_module
@@ -24,7 +24,7 @@ PAGES = [
 
 @pytest.fixture
 def site():
-	"""A Supplier user asking for an address. `site.at(path)` sets the address Frappe is resolving."""
+	"""A Supplier user asking for an address. `site.at(path)` sets the address the framework is resolving."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(money_viewer, "frappe") as session,
@@ -44,14 +44,14 @@ def site():
 
 
 def renderer(endpoint="Purchase Order", status=None):
-	"""What Frappe makes for each renderer: the endpoint its route rules gave (ERPNext's rule gives "Purchase Order" for the list
+	"""What the framework makes for each renderer: the endpoint its route rules gave (the ERP's rule gives "Purchase Order" for the list
 	and "order" for one record), not the address."""
 	return module.ContractorMoneyPage(endpoint, status)
 
 
 @pytest.mark.parametrize("path", PAGES)
 def test_a_supplier_user_gets_the_pages_of_both_portal_rows_and_of_each_record_under_them(site, path):
-	"""ERPNext shows its two rows to the Supplier role, contractor or not."""
+	"""The ERP shows its two rows to the Supplier role, contractor or not."""
 	site.at(path)
 
 	assert renderer().can_render() is True
@@ -101,7 +101,7 @@ def test_it_renders_the_money_page_as_the_address_the_person_asked_for(site):
 
 @pytest.mark.parametrize("path", hooks.page_renderer)
 def test_the_page_renderer_hook_names_a_renderer_frappe_will_load(path):
-	"""Frappe skips a renderer whose path does not import or that has no `can_render` or `render`, and the person gets ERPNext's own
+	"""The framework skips a renderer whose path does not import or that has no `can_render` or `render`, and the person gets the ERP's own
 	page with nothing in the log but a line on the console."""
 	module_name, _, class_name = path.rpartition(".")
 	renderer_class = getattr(import_module(module_name), class_name)

@@ -25,7 +25,7 @@ def test_the_layout_fills_the_twelve_columns_of_a_row():
 
 
 def shown(stats_filter, task):
-	"""Whether a Task passes a shortcut's `stats_filter`, read as Frappe reads its `[doctype, field, operator, value]` rows."""
+	"""Whether a Task passes a shortcut's `stats_filter`, read as the framework reads its `[doctype, field, operator, value]` rows."""
 	for _doctype, field, operator, value in json.loads(stats_filter):
 		have = task.get(field)
 		if operator == "in":

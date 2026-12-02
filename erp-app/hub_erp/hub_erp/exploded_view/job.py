@@ -90,7 +90,7 @@ def _import(doc) -> None:
 def _read_pdf(doc) -> bytes:
 	"""The bytes of the file on Drawing (PDF), from disk or from S3: `get_content` serves both. The user must be able to
 	read every File row of that URL: saving a link to another record's private file makes a row the user owns, and the
-	original row's permission must still decide. Frappe turns a file that reads as text into a string unless it is
+	original row's permission must still decide. The framework turns a file that reads as text into a string unless it is
 	given no encodings to try, and a PDF is bytes."""
 	files = [
 		frappe.get_doc(FILE, name)
@@ -112,11 +112,11 @@ def _read_pdf(doc) -> bytes:
 
 
 def hide_unreadable_drawing(doc) -> None:
-	"""Runs on save, before Frappe's attach hook (`attach_files_to_document`). That hook attaches an unattached File of
+	"""Runs on save, before the framework's attach hook (`attach_files_to_document`). That hook attaches an unattached File of
 	the Drawing (PDF) URL to the view, and then the view's permission would let the user read a private file they could
 	not read before. So when the user cannot read such a File, the hook sees no Drawing (PDF), and
 	`exploded_view.show_drawing` puts it back after the hook. The File stays unattached, and `_read_pdf` refuses the
-	import. A File row of the view's own is no way out: Frappe serves a private URL to whoever can read any File row of
+	import. A File row of the view's own is no way out: the framework serves a private URL to whoever can read any File row of
 	it."""
 	if not doc.drawing:
 		return

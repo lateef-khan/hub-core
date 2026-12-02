@@ -9,7 +9,7 @@
 - Sales Order Item `fulfillment_point`: the point that ships the line. `fulfillment_stage` and
   `fulfillment_shipped_on`: the stage and the last ship date of the line's work (the order's lines on its point),
   read only. A point's tabs filter on them (`layouts.py`); the "Shipped (7 days)" tab counts from
-  `fulfillment_shipped_on`. No line field has the name of an order field, because Frappe's list puts a filter into the order's filter box of the same
+  `fulfillment_shipped_on`. No line field has the name of an order field, because the framework's list puts a filter into the order's filter box of the same
   name, even a filter on a line.
 - Shipping Rule `fulfillment_point`: the point its orders propose for a line that has none (`fulfillment_points.py`): the
   link from the delivery method the buyer chose to the work that serves it.
@@ -22,20 +22,20 @@
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
   `ship_queue_scan_tracking`: the box the carrier label's tracking barcode (or the "No tracking" code) is scanned into;
-  it fills ERPNext's own Transport Receipt No, which stays where ERPNext has it.
-  `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
+  it fills the ERP's own Transport Receipt No, which stays where the ERP has it.
+  `ship_queue_prompt_qty`: the ERP's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
   `scanned_qty`: how many stock units of the line are scanned (`scan.py`). `ship_queue_short`: the Short button on
   the line (`short.py`).
-- Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in ERPNext's Scan Mode.
-  The scan counts into ERPNext's own Picked Qty; ERPNext's own Scan Barcode box is hidden there by the form script
+- Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in the ERP's Scan Mode.
+  The scan counts into the ERP's own Picked Qty; the ERP's own Scan Barcode box is hidden there by the form script
   (`public/js/pick_list_scan.js`), not by a change to its field. `ship_queue_scan_tracking`, `ship_queue_transporter`
   and `ship_queue_tracking_no`: the Scan Tracking box, the carrier and the tracking number, which a Pick List has no
   field for. They are kept on the list until its finish makes the Delivery Note and puts them on it (`finish.py`).
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -79,7 +79,7 @@ from hub_erp.shipping.settings import (
 from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
 
-# A Pick List is in the pack flow while it is a draft for a delivery with ERPNext's Scan Mode on.
+# A Pick List is in the pack flow while it is a draft for a delivery with the ERP's Scan Mode on.
 IN_FLOW = "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode"
 
 

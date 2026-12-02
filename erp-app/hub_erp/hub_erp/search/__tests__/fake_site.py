@@ -10,7 +10,7 @@ from unittest import mock
 
 
 class Row(dict):
-	"""A row as Frappe gives it (`frappe._dict`): read by key or by attribute."""
+	"""A row as the framework gives it (`frappe._dict`): read by key or by attribute."""
 
 	__getattr__ = dict.get
 
@@ -48,7 +48,7 @@ def matches(row: Row, field: str, operator: str, value) -> bool:
 
 
 class Condition:
-	"""A condition of Frappe's query builder (`table[field].like(...)`, `.isin(...)`, `==`, joined with `|` and `&`): it holds
+	"""A condition of the framework's query builder (`table[field].like(...)`, `.isin(...)`, `==`, joined with `|` and `&`): it holds
 	for a row or not."""
 
 	def __init__(self, holds: Callable[[Row], bool], *, subquery: bool = False):
@@ -76,7 +76,7 @@ class Query:
 		self.doctype = doctype
 
 	def walk(self) -> tuple[str, dict]:
-		"""What Frappe gives a caller that writes its own SQL: the sub-query's text and the values it binds. The fake site
+		"""What the framework gives a caller that writes its own SQL: the sub-query's text and the values it binds. The fake site
 		has the values the query finds already, so it binds them as one list of the DocType's names."""
 		names = tuple(self.names())
 
@@ -151,7 +151,7 @@ class QueryBuilder:
 
 
 def full_text_match(field: Field):
-	"""Frappe's `Match(field).Against(text)`: MariaDB's `MATCH(field) AGAINST ('+<text>*' IN BOOLEAN MODE)`, so each `+word*`
+	"""The framework's `Match(field).Against(text)`: MariaDB's `MATCH(field) AGAINST ('+<text>*' IN BOOLEAN MODE)`, so each `+word*`
 	needs an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four letters or more
 	(`ft_min_word_len`), the labels of the content too, but not a stopword of MyISAM's built-in list (here "best", one of
 	its words)."""
@@ -203,7 +203,7 @@ class FakeSite:
 		# The documents the caller's own read leaves out, as (DocType, name), and the DocTypes the caller may not search.
 		self.hidden: set[tuple[str, str]] = set()
 		self.denied: set[str] = set()
-		# Global Search's rows: {doctype, name, content}, the content as Frappe writes it ("Label : value ||| ...").
+		# Global Search's rows: {doctype, name, content}, the content as the framework writes it ("Label : value ||| ...").
 		self.index: list[dict] = []
 		self.reads: list[tuple[str, str, dict]] = []
 		# The outside indexes of the rules (`SearchRule.index`), by their dotted path.
@@ -216,9 +216,9 @@ class FakeSite:
 		self.index.append({"doctype": doctype, "name": name, "content": " ||| ".join(values)})
 
 	def item_search_index(self, path: str, *, built: bool = True) -> None:
-		"""ERPNext's Item Search Index (erpnext/stock/doctype/item/item_search.py, `get_item_search_candidates`) at `path`. A
+		"""The ERP's Item Search Index (erpnext/stock/doctype/item/item_search.py, `get_item_search_candidates`) at `path`. A
 		trigram index finds each piece of the text between `%` and `_` of three letters or more anywhere in an Item's
-		fields, ignoring case, so it gives a superset of the Items that hold the text as typed. Like ERPNext's, it leaves out
+		fields, ignoring case, so it gives a superset of the Items that hold the text as typed. Like the ERP's, it leaves out
 		templates and disabled Items. It answers None when it is off or not built, when no piece is long enough, or when the
 		text holds a backslash."""
 

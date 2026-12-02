@@ -1,5 +1,5 @@
 # The ops kit: the server tooling every company runs next to its Hub (the app justfiles, the compose
-# files for Postgres, Chatwoot, ERPNext and the Cloudflare tunnel, the secrets scripts, the brand
+# files for Postgres, Chatwoot, the ERP and the Cloudflare tunnel, the secrets scripts, the brand
 # reader, the server deploy recipes, the server monitoring, and the CI checks). See template/hub/README.md.
 #
 # A company takes it once, at a release tag, from the root of its own repo:
@@ -61,7 +61,7 @@ apps:
   default: [postgres, chatwoot, erpnext, cloudflared]
   validator: >-
     {% if 'chatwoot' in apps and 'postgres' not in apps %}Chatwoot keeps its database on the postgres app: pick postgres too.{% endif %}
-    {% if 'open-webui' in apps and not ('postgres' in apps and 'chatwoot' in apps and 'erpnext' in apps) %}Open WebUI keeps its database on the postgres app and signs staff in with ERPNext, and its programs write to Chatwoot: pick postgres, chatwoot and erpnext too.{% endif %}
+    {% if 'open-webui' in apps and not ('postgres' in apps and 'chatwoot' in apps and 'erpnext' in apps) %}Open WebUI keeps its database on the postgres app and signs staff in with the ERP, and its programs write to Chatwoot: pick postgres, chatwoot and erpnext too.{% endif %}
 
 stack_apps:
   type: str

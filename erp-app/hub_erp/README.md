@@ -1,6 +1,6 @@
 # hub_erp
 
-A Frappe v16 app for a company whose ERPNext is the front door. Staff sign in to the ERP,
+An app for version 16 of the framework, for a company whose ERP is the front door. Staff sign in to the ERP,
 and the Hub signs them in through the ERP's own OAuth server. This app is the ERP's side of that:
 
 - every ERP user gets a Person id, a UUID, which is the `sub` of the ID token the Hub reads;
@@ -8,8 +8,8 @@ and the Hub signs them in through the ERP's own OAuth server. This app is the ER
 - people sign in with an email link, at a short `/signin` address;
 - the Hub gets an API user with one narrow role that reads and changes Users.
 
-It also sets up the rest of the company's ERPNext site from code, so a new site needs no browser and a
-second run changes nothing: the setup wizard, the brand, Frappe's own links hidden, each user's modules
+It also sets up the rest of the company's ERP site from code, so a new site needs no browser and a
+second run changes nothing: the setup wizard, the brand, the framework's own links hidden, each user's modules
 by role, first-name usernames, the S3 bucket, the app drawer and the external apps. The company app adds
 its own setup steps to the same run.
 
@@ -17,20 +17,20 @@ It is the ERP's half of staff sign-in: the ERP is the OpenID Connect issuer, and
 ERP user a UUID Person id. The two halves change together, so they ship with the same Hub Core version.
 
 Company values (the Hub's client id and name, the roles, the email account name, the Company, the
-module map) come from the company's own Frappe app, through hook keys. Settings that are secret or
-differ by environment (SMTP, S3, the brand) come from environment keys. The company keeps no copy of this app: its ERPNext image
+module map) come from the company's own framework app, through hook keys. Settings that are secret or
+differ by environment (SMTP, S3, the brand) come from environment keys. The company keeps no copy of this app: its ERP image
 copies it from a files-only image at build time.
 
 ## Install
 
-Hub Core ships this app as a files-only image, `ghcr.io/lateef-khan/hub-erp:<version>`. The company's ERPNext image copies it in. Build with the version, then install the company app, which brings `hub_erp` with it:
+Hub Core ships this app as a files-only image, `ghcr.io/lateef-khan/hub-erp:<version>`. The company's ERP image copies it in. Build with the version, then install the company app, which brings `hub_erp` with it:
 
 ```sh
 docker build --build-arg HUB_CORE_VERSION=<version> .
 bench --site <site> install-app <company app>
 ```
 
-The Dockerfile lines, the registry login and local development are in [Install it in the ERPNext image](../../docs/erp-app/install.md).
+The Dockerfile lines, the registry login and local development are in [Install it in the ERP image](../../docs/erp-app/install.md).
 
 ## Run
 
@@ -47,10 +47,10 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 .venv/bin/python -m pytest
 ```
 
-They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
+They prove the logic. They do not prove the framework accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
 ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for Field Service and the Item Explorer grid and item picker), the finished good filter's browser
-check (see [Finished good filter](../../docs/erp-app/shop/finished-good-filter/index.md)), builds the files image, and builds the frappe-ui pages (`npm run build`).
+check (see [Finished good filter](../../docs/erp-app/shop/finished-good-filter/index.md)), builds the files image, and builds the framework UI kit pages (`npm run build`).
 
 ## Layout
 

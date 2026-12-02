@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "description": "The apps the Apps screen opens in a frame inside ERPNext. Site setup writes this list from hub_erp_external_apps in the company app's hooks.py, so a change made here does not last.",
+   "description": "The apps the Apps screen opens in a frame inside the ERP. Site setup writes this list from hub_erp_external_apps in the company app's hooks.py, so a change made here does not last.",
    "fieldname": "apps",
    "fieldtype": "Table",
    "label": "Apps",

@@ -2,7 +2,7 @@
 """The buttons of an RMA, and "Make RMA" on the documents it starts from.
 
 Every button works on the authorized (submitted) RMA's lines: those picked in the grid, or, with none picked, all the
-lines it fits. Each makes a **draft** of the ERPNext document of the line's outcome and writes its name on the line,
+lines it fits. Each makes a **draft** of the ERP document of the line's outcome and writes its name on the line,
 so a person has the final say by submitting it. Nothing here submits (an AI agent may press these too). The
 documents tell the line when they are submitted or cancelled (`events.py`).
 
@@ -48,7 +48,7 @@ SOURCE_ROW_FIELD = {
 @frappe.whitelist()
 def make_rma(source_doctype: str, source_name: str):
 	"""Opens an RMA for a Delivery Note, a Sales Invoice, a Serial No or an Issue, with a line for each unit
-	(Delivery Note, Sales Invoice) or the one unit (Serial No, Issue). Like ERPNext's own "Make" buttons, it
+	(Delivery Note, Sales Invoice) or the one unit (Serial No, Issue). Like the ERP's own "Make" buttons, it
 	is not saved until the person saves it."""
 	if source_doctype not in (DELIVERY_NOTE, SALES_INVOICE, "Serial No", "Issue"):
 		frappe.throw(_("An RMA cannot start from a {0}.").format(_(source_doctype)))
@@ -416,7 +416,7 @@ def _source_row(source, line, by_item: bool = False):
 
 
 def _keep_units(doc, source, picked, by_item: bool = False) -> None:
-	"""Cuts a return ERPNext mapped from a whole document down to the picked units: each kept row returns those
+	"""Cuts a return the ERP mapped from a whole document down to the picked units: each kept row returns those
 	serials, or that quantity."""
 	link = SOURCE_ROW_FIELD[source.doctype]
 	wanted: dict[str, dict] = {}

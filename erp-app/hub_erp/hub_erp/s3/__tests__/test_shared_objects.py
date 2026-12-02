@@ -44,7 +44,7 @@ def fake_s3_app():
 
 
 def delete(trashed, table: FileTable, install=shared_objects.install):
-	"""Runs `install`, then the S3 app's File `on_trash` the way Frappe does. Returns the deleted S3 keys."""
+	"""Runs `install`, then the S3 app's File `on_trash` the way the framework does. Returns the deleted S3 keys."""
 	modules, deleted = fake_s3_app()
 	with (
 		mock.patch.dict(sys.modules, modules),
@@ -84,7 +84,7 @@ def test_install_does_nothing_when_the_s3_app_is_not_on_the_bench():
 
 
 class Document:
-	"""Frappe's `Document.run_method` for a File: it looks the doc_events hook up by its dotted name at
+	"""The framework's `Document.run_method` for a File: it looks the doc_events hook up by its dotted name at
 	each call, after the controller's own method runs."""
 
 	def run_method(self, method, *args, **kwargs):
@@ -111,7 +111,7 @@ def delete_doc(trashed: File, table: FileTable):
 
 
 def test_deleting_a_file_in_a_process_with_no_install_keeps_an_object_another_file_uses():
-	# Two Exploded Views of twin drawings: Frappe gave both SVG Files one URL, as their content is the same.
+	# Two Exploded Views of twin drawings: the framework gave both SVG Files one URL, as their content is the same.
 	old_svg = File("a1b2c3", "/s3/private/files/7c1d-115314.svg")
 	twin_svg = File("d4e5f6", "/s3/private/files/7c1d-115314.svg")
 	assert delete_doc(old_svg, FileTable(old_svg, twin_svg)) == []
@@ -125,7 +125,7 @@ def test_deleting_the_last_file_with_an_object_in_a_process_with_no_install_dele
 def test_the_file_class_hooks_py_builds_keeps_a_shared_object():
 	from hub_erp import hooks
 
-	# Frappe's `_get_extended_class`: the mixins of `extend_doctype_class`, last one first, then the controller.
+	# The framework's `_get_extended_class`: the mixins of `extend_doctype_class`, last one first, then the controller.
 	mixins = [
 		getattr(importlib.import_module(module), attribute)
 		for module, _, attribute in (

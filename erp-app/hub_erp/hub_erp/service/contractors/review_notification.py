@@ -1,7 +1,7 @@
 # License: MIT
 """The three Notifications on a Task that a contractor finished, made once by `service/apply.py` (`seed_service`).
 
-They are ordinary Frappe Notifications on the Task, so a company changes them in the Notification list at any time: the text,
+They are ordinary Notifications of the framework on the Task, so a company changes them in the Notification list at any time: the text,
 the channel, who gets them, on or off. Each fires when the Task's status changes (the contractor's Finish, the office's review).
 
 - **Contractor result to review**, turned off. An email to the office's shared inbox when a result waits for review. Hub Core
@@ -14,7 +14,7 @@ the channel, who gets them, on or off. Each fires when the Task's status changes
 
 Each is made on the first run only, and only when a Notification of that name is not there. A site default then records it,
 so a Notification the company edited, renamed or deleted is never made or changed again (`offer_notification.make_once`).
-Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the subjects stay short.
+Notification's `subject` is a Data field of 140 characters, and the framework checks that on a migrate, so the subjects stay short.
 """
 
 from hub_erp.service.contractors.offer_notification import make_once

@@ -1,14 +1,14 @@
 # License: MIT
-"""The server side of the part scan (`public/js/part_scan.js`, ERPNext's own `erpnext.utils.BarcodeScanner`).
+"""The server side of the part scan (`public/js/part_scan.js`, the ERP's own `erpnext.utils.BarcodeScanner`).
 
 The pack flow scans parts into two documents, one plug each: the draft Delivery Notes that "Print pick sheets" makes
-(`actions.py`), and ERPNext's own Pick List for a delivery in its Scan Mode. One scan counts one package: one unit, or
+(`actions.py`), and the ERP's own Pick List for a delivery in its Scan Mode. One scan counts one package: one unit, or
 one pack when the Item Barcode has a UOM (a carton). The count (Scanned Qty on a Delivery Note, Picked Qty on a Pick
 List) is in the Item's stock UOM and is compared with the line's Qty in Stock UOM (`stock_qty`), so a pack scan counts
 what is in the pack. With Prompt Qty on, a scan asks how many packages. This file has these server sides:
 
 - `scan_part`: what the scan box of either plug asks. A package's barcode is its part number (an Item Barcode equal to
-  the item code), but ERPNext's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item
+  the item code), but the ERP's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item
   code. A part with no Item Barcode could not be scanned, so a typed part number counts as a scan too. The answer also
   carries `stock_qty_per_scan`: the stock units in one scan. The "No tracking" code (`NO_TRACKING_CODE`) is no part: the
   answer is `{"no_tracking": 1}`.
@@ -16,7 +16,7 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
   would stall the form under a fast scanner), so a closed tab loses nothing. It keeps the scan rules (the line is on the
   document, the count never goes past the line) and the user's right to write the document. The last scan into a
   Pickup point's pick sheet (one that waits for hand-over) works its orders' stage out again: it is Ready for pickup.
-- `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
+- `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (the ERP's Transport Receipt
   No, `lr_no`) or a Pick List (Hub Core's own field, kept until the list's note is made) or the "No tracking" code or
   button. Both answer with the lines still short, which is what auto finish waits for (`public/js/pack_finish.js`).
   Another open pick sheet's number scanned for tracking opens that sheet. Its write (`write_tracking`) is also the
@@ -26,7 +26,7 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
 - The finish of a Pick List is in `finish.py`.
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
   until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
-  ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
+  the ERP's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
 - `open_by_scan`: a pick sheet's number, scanned anywhere in the Desk (`public/js/scan_to_open.js`), opens that sheet.
   A pick sheet is a draft document in the pack flow, as a plug (`FLOW`) says, that the user may read. The text must be
   the document's exact name: there is no search. The part scan box takes a sheet number too (`scan_part`).
@@ -50,7 +50,7 @@ SCAN_TRACKING_FIELD = "ship_queue_scan_tracking"
 PROMPT_QTY_FIELD = "ship_queue_prompt_qty"
 SCANNED_FIELD = "scanned_qty"
 TARGET_FIELD = "stock_qty"
-# The tracking number scanned into a pick sheet. A Delivery Note keeps it on ERPNext's "Transport Receipt No" (Data, 140
+# The tracking number scanned into a pick sheet. A Delivery Note keeps it on the ERP's "Transport Receipt No" (Data, 140
 # characters). A Pick List has no such field, so Hub Core's own holds it until the list's Delivery Note is made
 # (`finish.py` copies it to that note).
 TRACKING_FIELDS = {DELIVERY_NOTE: "lr_no", PICK_LIST: "ship_queue_tracking_no"}
@@ -75,7 +75,7 @@ LINES = {
 
 @frappe.whitelist()
 def scan_part(search_value: str, ctx=None) -> dict:
-	"""ERPNext's own scan of `search_value`; when it finds nothing, the Item whose code is the text, or {}."""
+	"""The ERP's own scan of `search_value`; when it finds nothing, the Item whose code is the text, or {}."""
 	from erpnext.stock.utils import scan_barcode
 
 	if (search_value or "").strip() == NO_TRACKING_CODE:

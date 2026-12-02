@@ -10,7 +10,7 @@
 4. Each Link field of `linked`, when it points at a document that the linked DocType's rule finds (`link_condition`).
 5. Each linking record of `through`, when it holds the document and a document that the linked DocType's rule finds
    (`through_condition`).
-6. The rule's own `index`, which finds the text anywhere in a value, such as ERPNext's Item Search Index, and the
+6. The rule's own `index`, which finds the text anywhere in a value, such as the ERP's Item Search Index, and the
    documents it leaves out by the start of their name. When it cannot answer, the table is read for the page only.
 
 The rows of the parts are joined in that order, each document once, and the page the caller asked for is cut from them. A
@@ -165,7 +165,7 @@ def words_condition(doctype: str, table, text: str):
 	]
 	hits = frappe.qb.Table(GLOBAL_SEARCH)
 
-	# Frappe's `Match` writes `AGAINST ('+<text>*' IN BOOLEAN MODE)`, so the words go in joined by `* +`.
+	# The framework's `Match` writes `AGAINST ('+<text>*' IN BOOLEAN MODE)`, so the words go in joined by `* +`.
 	return table["name"].isin(
 		frappe.qb.from_(hits)
 		.select(hits["name"])
@@ -256,7 +256,7 @@ def index_parts(
 	With the index's names: the documents whose name starts with the text (the exact name first), then the rest of them that
 	hold the text anywhere in a field, in name order. A document the index leaves out (`unindexed`) is among the first.
 
-	When the index cannot answer (it gives None), the table is read for the page only, as ERPNext's own Item box does: the
+	When the index cannot answer (it gives None), the table is read for the page only, as the ERP's own Item box does: the
 	name from its start (the exact name first), each other field from its start, then the text anywhere in them, in name
 	order."""
 	fields = list(fields or rule.index_fields)
@@ -388,12 +388,12 @@ def as_filter_list(doctype: str, filters) -> list:
 
 
 def split_fields(search_fields: str) -> list[str]:
-	"""Frappe reads `search_fields` as comma-separated names with the spaces around each one dropped."""
+	"""The framework reads `search_fields` as comma-separated names with the spaces around each one dropped."""
 	return [name.strip() for name in search_fields.split(",") if name.strip()]
 
 
 def shown_fields(meta, searchfield: str | None = None) -> list[str]:
-	"""The name, the title field, the field searched by and the search fields, each once, as Frappe's own search shows them
+	"""The name, the title field, the field searched by and the search fields, each once, as the framework's own search shows them
 	(`get_std_fields_list`), without the ones the DocType does not have."""
 	wanted = ["name", meta.title_field, searchfield, *split_fields(meta.search_fields or "")]
 

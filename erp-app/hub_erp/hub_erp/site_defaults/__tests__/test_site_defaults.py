@@ -60,7 +60,7 @@ def test_the_update_pop_up_is_turned_off_in_system_settings(site):
 
 
 def test_a_new_site_before_the_setup_wizard_gets_the_setting(site):
-	"""No language or time_zone yet: a save of the whole System Settings fails Frappe's mandatory check."""
+	"""No language or time_zone yet: a save of the whole System Settings fails the framework's mandatory check."""
 	site.singles.values["System Settings"] = {"disable_system_update_notification": None}
 	site.frappe.get_doc.return_value.save.side_effect = Exception(
 		"MandatoryError: [System Settings, System Settings]: language, time_zone"

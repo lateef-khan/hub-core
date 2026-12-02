@@ -1,7 +1,7 @@
 # License: MIT
 """The "Offer in Turn" Assignment Rules to contractors and the jobs they read, from the site.
 
-`assignment_rule.py` decides which rule a job takes; this reads the enabled rules (Frappe's Assignment Rule with the rule
+`assignment_rule.py` decides which rule a job takes; this reads the enabled rules (the framework's Assignment Rule with the rule
 type "Offer in Turn" and Offer To "Supplier", `service/offer_rules`) and what their conditions need of a visit (Task): the
 brand and Item Groups of its model, its territories and its dealer. A rule's Assign Condition, when it has one, must hold
 too. `filters_of` is the visit as the Contractor Explorer's filters, so the explorer and the offers rank the same way. Whose
@@ -103,7 +103,7 @@ def rule_for(visit) -> assignment_rule.Rule | None:
 
 
 def condition_holds(rule: str, visit) -> bool:
-	"""The rule's Assign Condition, run as Frappe's rule runs it, with the lookups of an offer rule
+	"""The rule's Assign Condition, run as the framework's rule runs it, with the lookups of an offer rule
 	(`offer_rules/conditions.py`). A blank one holds."""
 	values = visit.as_dict() if hasattr(visit, "as_dict") else dict(visit)
 	return bool(frappe.get_cached_doc(RULE, rule).safe_eval("assign_condition", values))

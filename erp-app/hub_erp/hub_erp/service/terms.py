@@ -3,7 +3,7 @@
 
 A company lists its **Warranty Components** (a frame, a motor, a battery...) and its **Warranty Uses** (home or business
 use...). An Item's **Warranty Terms** table (`warranty_terms`, an Item Warranty Term per row) gives a component days or a
-lifetime, for one use or for any. An Item with no terms gives ERPNext's own `warranty_period` to the whole unit. The rule
+lifetime, for one use or for any. An Item with no terms gives the ERP's own `warranty_period` to the whole unit. The rule
 is `rule.terms_of`; these read what it needs.
 
 - `terms_of(item_code, use)`: the Item's terms for a use.

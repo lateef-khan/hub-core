@@ -81,7 +81,7 @@ impl World {
         .await
     }
 
-    /// ERPNext trades the code for a token, and the token for the profile of the person.
+    /// The ERP trades the code for a token, and the token for the profile of the person.
     async fn erp_knows_the_person(&self, roles: &[&str]) {
         Mock::given(method("POST"))
             .and(path("/api/method/frappe.integrations.oauth2.get_token"))

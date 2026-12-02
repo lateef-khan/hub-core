@@ -70,7 +70,7 @@ def site():
 
 @pytest.fixture
 def erpnext():
-	"""ERPNext's own unreserve, as the action imports it."""
+	"""The ERP's own unreserve, as the action imports it."""
 	reservation = mock.MagicMock()
 	with mock.patch.dict(
 		sys.modules, {"erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry": reservation}
@@ -89,7 +89,7 @@ def pick_sheet(frappe, *rows):
 
 
 def reserved_again(frappe, qty):
-	"""The order's line is reserved again for `qty` stock units, with ERPNext's own reserve."""
+	"""The order's line is reserved again for `qty` stock units, with the ERP's own reserve."""
 	frappe.get_doc("Sales Order", "SO-1").create_stock_reservation_entries.assert_called_once_with(
 		items_details=[
 			{
@@ -159,7 +159,7 @@ def test_with_part_shipments_the_note_line_is_reduced_to_what_is_scanned(site, e
 	bolt = line("BOLT", stock_qty=24, scanned_qty=12, conversion_factor=12)
 	note = pick_sheet(frappe, bolt, line("NUT", stock_qty=1, scanned_qty=1))
 	order = frappe.get_doc("Sales Order", "SO-1")
-	# ERPNext refuses a reserve on stock the Material Issue has not taken out yet.
+	# The ERP refuses a reserve on stock the Material Issue has not taken out yet.
 	order.create_stock_reservation_entries.side_effect = lambda **kwargs: (
 		None if state["entry"].docstatus == 1 else pytest.fail("reserved before the Material Issue")
 	)

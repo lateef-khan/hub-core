@@ -1,21 +1,21 @@
 # Service: the pickers of the case
 
 The two hard choices of a call, made inside the forms: which unit the customer means, and which items to send. Both are Desk
-dialogs on the Issue form and the Warranty Claim form; no ERPNext field or button is changed. The words are generic: a "serial" is
+dialogs on the Issue form and the Warranty Claim form; no ERP field or button is changed. The words are generic: a "serial" is
 a Serial No, an "item" is an Item. A company that says "machine" or "part" renames the labels with a Translation (Customize Form,
 Change Label), which is data and not code.
 
 **Pick a serial** (`public/js/serial_picker.js`, a button of the Issue form that is not Closed, also while the Issue is new). The
 dialog has two ways to a serial, and neither is limited to the customer on the case.
 
-- **Find a serial** searches every serial by the start of its number, as you type (Frappe's link search of Serial No,
+- **Find a serial** searches every serial by the start of its number, as you type (the framework's link search of Serial No,
   `frappe.desk.search.search_link`, so a person sees what their rights allow), in one call for each pause in typing. Each hit shows its
   model and its customer, and a **Pick** button. The serial that is exactly what was typed comes first. A serial's customer is who bought it from the company, often a dealer, while the caller on a
   case is often a business or an end customer, so the search never filters by the case's customer.
 - Under it, the customer's registered serials, each with the model and its coverage pills, and a **Pick** button. The list is
   `hub_erp.service.customer_summary.get`, so there is no new call. The customer can be changed in the dialog.
 
-The serial of the case says **This case**. A pick puts the serial on the form, and the form's own handler fills the Customer from the
+The serial of the case says **This case**. A pick puts the serial on the form, and the form's handler fills the Customer from the
 serial when the case has none and shows the coverage. A pick from the customer's list also sets the dialog's customer on the case.
 The button **Register a serial** shows only when the serial typed in the search is not known yet (the search finds no serial with that number;
 case and spaces do not count), for a brand-new unit. It opens the Register dialog with that serial typed.
@@ -35,7 +35,7 @@ from its start, the exact match first, and no longer matches item or customer te
 the Serial No search rule (`link_query` and `search/rules.py`, see [Search](../search.md)), which Hub Core's search router gives to Serial No. It matches the number only,
 from its start (`name LIKE 'text%'`, which reads the primary key and answers in milliseconds on a table of hundreds of thousands of serials), and
 keeps the caller's filters, page and rights (`get_list`). It searches a DocType with a rule only, and it skips User Permissions only for a link
-field marked "Ignore User Permissions", the same check Frappe's link search makes. Frappe's own search matches the text anywhere in the number, the model, the
+field marked "Ignore User Permissions", the same check the framework's link search makes. The framework's search matches the text anywhere in the number, the model, the
 model name and the customer, which reads the whole table (several seconds a call on a big table). The model and the customer are shown, not
 searched: a customer's name or the middle of a number finds nothing here (the Customer list's search box finds a customer by serial).
 The columns shown are the Serial No search fields, to which `service/desk/serial_search.py` adds `item_code`, `item_name` and `customer`
@@ -54,11 +54,11 @@ is typed); it waits for the Use when one is asked. A Serial No field a company a
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
 no value for any other field.
 
-- When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to ERPNext needs
+- When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to the ERP needs
   the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
 
 - The Item list is `registration.registrable_items`. It finds the text anywhere in an Item's code or name through the Item
-  rule's index (ERPNext's Item Search Index, see [Search](../search.md#items)), from the third character; when the index cannot
+  rule's index (Item Search Index, see [Search](../search.md#items)), from the third character; when the index cannot
   answer, it reads the Item table for the text. A disabled Item or a template, which the index leaves out, is found by the start of its code,
   and is then dropped, as it is not registrable. A new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
@@ -66,7 +66,7 @@ no value for any other field.
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
 - Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
   warns: the unit area says so, and the registration goes through, since a caller's dates are rough.
-- For a serial that exists, the unit area also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and
+- For a serial that exists, the unit area says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and
   "Shipped on" (`registration.unit_notes`), as soon as the serial is typed, before the Use is picked. They are read-only: a person who cannot take the serial over sees neither.
 - **Use.** An Item whose terms name two uses or more needs one of them; the server refuses none, and a use the terms do not name. An
   Item with one use takes it without asking. The coverage keeps the use (`Warranty Coverage.use`).
@@ -94,8 +94,8 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 (`send_items.picker_filters`; with no BOM the grid lists every Item), and the BOM box changes it.
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
-  ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
-  is free, the warranty's cost is the stock cost). An item is covered when the unit's coverage covers it, by the item's own Warranty
+  ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: the ERP prices the lines, a covered line
+  is free, the warranty's cost is the stock cost). An item is covered when the unit's coverage covers it, by the item's Warranty
   Component, else Support Settings' Component for Unlisted Parts (`warranty_gate.covered_items`), on the Issue Date of the Issue's open claim, or today when it has none.
   A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open

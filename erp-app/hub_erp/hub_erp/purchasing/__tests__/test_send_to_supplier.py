@@ -53,7 +53,7 @@ def _po(docstatus=0, supplier="Dyaco International"):
 
 @pytest.fixture
 def site():
-	"""Frappe and everything it does for the send, with the recipients and Buying Settings set by the test."""
+	"""The framework and everything it does for the send, with the recipients and Buying Settings set by the test."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "make") as make,
@@ -67,7 +67,7 @@ def site():
 		frappe.throw.side_effect = lambda message: (_ for _ in ()).throw(Refused(message))
 		frappe.session.user = "buyer@example.com"
 		frappe.get_meta.return_value.has_field.return_value = False
-		# Buying Settings, Purchase Order's Default Email Template, and the Email Templates a user can edit. Frappe renders a template against the PO;
+		# Buying Settings, Purchase Order's Default Email Template, and the Email Templates a user can edit. The framework renders a template against the PO;
 		# here Jinja does, with the PO's fields as the context.
 		settings = {"fixed_email": None}
 		frappe.get_meta.return_value.default_email_template = "Purchase Order to Supplier"

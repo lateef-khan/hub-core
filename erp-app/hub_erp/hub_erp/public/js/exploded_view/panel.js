@@ -2,7 +2,7 @@
 // What the side panel says about a part's stock and price, from the answer of `get_part_info`. Plain functions.
 
 /** `{kind, quantity}`: "in" (some stock is free), "reserved" (stock on hand, all promised to customer orders), "out", or
- * "unknown" (ERPNext did not answer for the part). `quantity` is the free stock. */
+ * "unknown" (the ERP did not answer for the part). `quantity` is the free stock. */
 export function stockStatus(info) {
 	if (!info) return { kind: "unknown", quantity: 0 };
 	if (info.available > 0) return { kind: "in", quantity: info.available };

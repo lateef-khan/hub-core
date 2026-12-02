@@ -2,16 +2,16 @@
 """The review Workflows of Warranty Claim and Task: where an AI agent's draft waits for a person.
 
 An AI agent is a user of its own (`ai_agents/identity.py`). A record that cannot be submitted has no Submit for the
-agent to be refused, so it gets a Workflow. Frappe puts every new record in "Proposed", and only a reviewer's role can
-move it out (Frappe checks the transition's role on every save and on `apply_workflow`). An agent's role is none of
+agent to be refused, so it gets a Workflow. The framework puts every new record in "Proposed", and only a reviewer's role can
+move it out (the framework checks the transition's role on every save and on `apply_workflow`). An agent's role is none of
 those roles, so it can never accept a record, its own or anyone's. Transitions allow self approval, so a person can
 accept any draft: the gate is the role, not who typed it.
 
 A record a person makes is accepted as it is made (`start_accepted`, the `after_insert` hook): only an agent's
-drafts wait in "Proposed" for a person. Frappe refuses a new record in any state but the first, so the hook moves
+drafts wait in "Proposed" for a person. The framework refuses a new record in any state but the first, so the hook moves
 it right after the insert, as the first save of the Workflow does for the records that were there before.
 
-ERPNext's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
+The ERP's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
 that edit in it (Workflow "Only Allow Edit For"). The Workflow does
 not override the status either (`override_status`), so a list and a form show the real status; the screens say
 "Proposed" only while a draft waits (`warranty_claim_list.js`, `task_list.js`).
@@ -119,7 +119,7 @@ def make_workflow(spec: ReviewWorkflow, reviewers: list[str]) -> None:
 			],
 		}
 	).insert()
-	# Frappe puts every record that was there before into the first state. Those were made by people.
+	# The framework puts every record that was there before into the first state. Those were made by people.
 	frappe.db.set_value(
 		spec.document_type, {STATE_FIELD: PROPOSED}, STATE_FIELD, spec.accepted_state, update_modified=False
 	)

@@ -13,7 +13,7 @@ BRAND = ["Item", "brand", "in", ["Spirit", "Xterra"]]
 
 @pytest.fixture
 def frappe_stand_ins():
-	"""Frappe's parts of the filters, as the app's `Item` is: it has a `brand` and no `species`."""
+	"""The framework's parts of the filters, as the app's `Item` is: it has a `brand` and no `species`."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),

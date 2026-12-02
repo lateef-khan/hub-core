@@ -1,8 +1,8 @@
 # Supplier part numbers
 
-An Item can have many suppliers: each is a row of the Item's Suppliers table (ERPNext's Item Supplier),
-with ERPNext's own Supplier and Supplier Part Number. `apply_item_suppliers` runs on every install and
-migrate of a site with ERPNext, and a second run saves nothing. It makes three Custom Fields:
+An Item can have many suppliers: each is a row of the Item's Suppliers table (the ERP's Item Supplier),
+with the ERP's own Supplier and Supplier Part Number. `apply_item_suppliers` runs on every install and
+migrate of a site with the ERP, and a second run saves nothing. It makes three Custom Fields:
 
 - Item Supplier `supplier_part_name`: what the supplier calls the part (Odoo `product_name`).
 - Item Supplier `min_order_qty`: the least that supplier sells in one order; 0 is no minimum (Odoo
@@ -14,8 +14,8 @@ migrate of a site with ERPNext, and a second run saves nothing. It makes three C
   this field existed. It writes only that field, with no save and no new modified time.
 
 It also adds `supplier_part_numbers` to the Item's search fields (a Property Setter on `search_fields`),
-so ERPNext's Item search (`item_query`, the Item link field) finds an Item by any supplier's number.
-It reads the list the site has now, ERPNext's `item_name,description,item_group,customer_code` or the
+so the ERP's Item search (`item_query`, the Item link field) finds an Item by any supplier's number.
+It reads the list the site has now, the ERP's `item_name,description,item_group,customer_code` or the
 one a user set in Customize Form, and adds only the one name. It removes none. It adds the name only
 once: the site default `hub_erp_supplier_part_numbers_search_field_added` records that it did. A user
 who then removes the name in Customize Form keeps it removed. Suppliers and numbers are

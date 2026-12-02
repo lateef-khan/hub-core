@@ -9,7 +9,7 @@ frappe.ui.form.on("Geolocation Settings", {
 				return;
 			}
 
-			// The job changes Addresses later; Frappe's change messages clear what is kept of them then.
+			// The job changes Addresses later; the framework's change messages clear what is kept of them then.
 			hub_erp.data.act("hub_erp.geolocation.geocoding.geocode_all.enqueue_geocode_all", {}, { clears: [] }).then(() =>
 				frappe.show_alert({
 					message: __("Geocoding the addresses in the background. Open an Address to see its point."),

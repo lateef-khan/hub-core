@@ -23,7 +23,7 @@ GRANTED = "hub_erp_agent_rights_granted"
 
 
 def load_first_rights() -> dict[str, dict[str, list[str]]]:
-	"""Every app's first rights together. Stops and names a right Frappe does not have."""
+	"""Every app's first rights together. Stops and names a right the framework does not have."""
 	rights: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
 	for function in hook_functions(HOOK):
 		for agent, doctypes in function().items():
@@ -31,7 +31,7 @@ def load_first_rights() -> dict[str, dict[str, list[str]]]:
 				unknown = [name for name in names if name not in ALL_RIGHTS]
 				if unknown:
 					raise SetupError(
-						f"{HOOK} gives the agent {agent} the right {', '.join(unknown)} on {doctype}, which Frappe "
+						f"{HOOK} gives the agent {agent} the right {', '.join(unknown)} on {doctype}, which the ERP "
 						f"does not have. Use one of: {', '.join(ALL_RIGHTS)}."
 					)
 

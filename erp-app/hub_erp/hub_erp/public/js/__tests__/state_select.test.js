@@ -99,8 +99,8 @@ describe("state_select", () => {
 	});
 });
 
-// state_select.js's `box` on a website page's Frappe dialog or web form (Webshop's New Address pop-up, the Address web form),
-// against a fake of Frappe's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the
+// state_select.js's `box` on a website page's framework dialog or web form (Webshop's New Address pop-up, the Address web form),
+// against a fake of the framework's Data control: `make_input` makes the text box, `set_input` shows a value, `set_value` sets it, and the
 // country field calls its `onchange` after its value is set.
 class ControlData {
 	constructor(opts) {
@@ -226,7 +226,7 @@ describe("the website places that call the box", () => {
 			scripts: ["address_web_form.js"],
 			frappe: { ready: (fn) => ready.push(fn) },
 		});
-		// Frappe 16's web form script makes the form in its own `frappe.ready`, which runs before this one.
+		// The web form script of the framework version 16 makes the form in its own `frappe.ready`, which runs before this one.
 		frappe.web_form = { fields_dict: { state: control, country } };
 
 		ready.forEach((fn) => fn());

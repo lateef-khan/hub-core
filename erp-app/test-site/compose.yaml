@@ -1,4 +1,4 @@
-# One test site: a MariaDB, two redis, and the Frappe processes, all on the starter image's code plus
+# One test site: a MariaDB, two redis, and the framework processes, all on the starter image's code plus
 # the branch's apps. test-site.sh runs it as the compose project <name>, so every container, volume
 # and network is named <name>-... or <name>_..., and carries the label com.hubcore.test-site=<name>,
 # which is how `stop` finds exactly this site's things. Nothing here is shared with another site.
@@ -24,7 +24,7 @@ x-after-configurator: &after-configurator
 
 services:
   # Writes the database and redis addresses and the app list into the sites volume, then exits. It also
-  # points the realtime server's sign-in call at the backend (webserver_host, webserver_port) and Frappe's PDF
+  # points the realtime server's sign-in call at the backend (webserver_host, webserver_port) and the framework's PDF
   # maker (chromium_path) at the image's Chromium, as the ops kit's configurator does.
   configurator:
     <<: *frappe
@@ -51,7 +51,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Same as the ops kit's backend: gunicorn trusts the frontend's X-Forwarded-Proto, which is how Frappe
+  # Same as the ops kit's backend: gunicorn trusts the frontend's X-Forwarded-Proto, which is how the framework
   # knows a visitor came in over HTTPS and marks its cookies Secure.
   backend:
     <<: [*frappe, *after-configurator]

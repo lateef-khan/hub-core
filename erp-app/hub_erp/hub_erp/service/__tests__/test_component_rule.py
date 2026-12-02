@@ -1,5 +1,5 @@
 # License: MIT
-"""The rule of the design's "Option 1": each Warranty Component lists its Items and Item Groups, as ERPNext's Pricing
+"""The rule of the design's "Option 1": each Warranty Component lists its Items and Item Groups, as the ERP's Pricing
 Rule does, with Is Excluded; a listed Item wins over its group; an Item is in one component at most. The groups are the
 prod copy's ("G - Motor parts", "H - Running belts and decks")."""
 

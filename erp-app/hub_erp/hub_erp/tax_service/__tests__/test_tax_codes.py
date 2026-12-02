@@ -1,6 +1,6 @@
 # License: MIT
 """The lookup of an item's tax code: the Item's own Tax Group, else its Item Group's, else the nearest group above
-(ERPNext's Item Tax inheritance), else no code, which the service answers with its own default."""
+(the ERP's Item Tax inheritance), else no code, which the service answers with its own default."""
 
 from hub_erp.tax_service.tax_codes import GroupNode, tax_code_for
 

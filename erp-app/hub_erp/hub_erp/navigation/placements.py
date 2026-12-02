@@ -1,12 +1,12 @@
 # License: MIT
-"""Where each Hub ERP screen sits in ERPNext's own menus (v16).
+"""Where each Hub ERP screen sits in the ERP's own menus (v16).
 
-The Hub ERP module has no menu of its own. Each screen is a row in the sidebar of the ERPNext module that holds that kind of
+The Hub ERP module has no menu of its own. Each screen is a row in the sidebar of the ERP module that holds that kind of
 work: Item Explorer and Exploded View in Stock, the service screens beside Maintenance Schedule and Maintenance Visit in
 Quality, the settings in Setup's Settings section. `navigation/apply.py` writes them as the site's layer
-over those sidebars, so ERPNext's own rows stay as ERPNext ships them.
+over those sidebars, so the ERP's own rows stay as the ERP ships them.
 
-Support is retired in v16 (its tile is hidden in ERPNext's dock), and its sidebar was where Warranty Claim lived.
+Support is retired in v16 (its tile is hidden in the ERP's dock), and its sidebar was where Warranty Claim lived.
 Quality's Maintenance section is where v16 keeps Maintenance Schedule and Maintenance Visit, so the warranty and
 service work goes there too.
 """
@@ -22,7 +22,7 @@ INTEGRATIONS = "Integrations"
 
 class Row(NamedTuple):
 	"""One sidebar row: the DocType, Page or Report it opens, the label it shows, and a Lucide icon (a row
-	inside a section has none, as ERPNext's own rows do)."""
+	inside a section has none, as the ERP's own rows do)."""
 
 	link_type: str
 	link_to: str
@@ -32,7 +32,7 @@ class Row(NamedTuple):
 
 class Placement(NamedTuple):
 	"""Rows that go right after the row `after_type` `after_to`, and inside its section when `child` is set.
-	When ERPNext no longer has that row, they go at the end of the sidebar."""
+	When the ERP no longer has that row, they go at the end of the sidebar."""
 
 	after_type: str
 	after_to: str
@@ -105,7 +105,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	),
 	# Tax Group beside Tax Rule in the Taxes section (v16's Accounts sidebar has no Tax Category row to sit by).
 	ACCOUNTS: (Placement("DocType", "Tax Rule", True, (Row("DocType", "Tax Group", "Tax Group"),)),),
-	# The tax service goes after the last of Frappe's top-level rows, Webhook. Geolocation Settings, the other settings
+	# The tax service goes after the last of the framework's top-level rows, Webhook. Geolocation Settings, the other settings
 	# page of a provider that is picked from a list, goes right after Tax Service, so a site that has Tax Service
 	# already gets it in the same place.
 	INTEGRATIONS: (

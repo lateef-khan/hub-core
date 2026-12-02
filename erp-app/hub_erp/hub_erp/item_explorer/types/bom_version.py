@@ -10,9 +10,9 @@ class BomVersion:
 	name: str
 	item: str
 	item_name: str
-	# "001", "001 (amended 1)", or blank when the BOM does not carry ERPNext's own name.
+	# "001", "001 (amended 1)", or blank when the BOM does not carry the ERP's own name.
 	version: str
-	# The date ERPNext made the BOM (its `creation`), as YYYY-MM-DD.
+	# The date the ERP made the BOM (its `creation`), as YYYY-MM-DD.
 	created: str
 	# Draft, Default, Active, Inactive or Cancelled.
 	state: str

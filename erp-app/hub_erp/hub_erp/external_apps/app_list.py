@@ -5,7 +5,7 @@ Settings record (apply_external_apps.py), so to add an app, the company adds an 
 setup. No other code changes.
 
 Each entry is a dict with the fields of ExternalApp: `app_id`, `title`, `logo`, `url` and `roles` (a
-list). Frappe gathers the key from every installed app, in install order, then in each app's own order.
+list). The framework gathers the key from every installed app, in install order, then in each app's own order.
 """
 
 from collections.abc import Mapping

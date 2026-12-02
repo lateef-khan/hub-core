@@ -1,5 +1,5 @@
 # Runs inside the backend container, in the bench's sites/ folder, once, for `test-site.sh snapshot`:
-# Frappe's own first-run setup wizard (the one hub_erp's site setup calls) with neutral sample data, then
+# the framework's own first-run setup wizard (the one hub_erp's site setup calls) with neutral sample data, then
 # Fiscal Years around today so a snapshot made once keeps working for years.
 # License: MIT
 from datetime import date

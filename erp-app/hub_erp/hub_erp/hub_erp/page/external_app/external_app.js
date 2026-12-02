@@ -1,5 +1,5 @@
 // License: MIT
-// Opens one of the apps in External Apps Settings (such as Desk) in a frame under ERPNext's own
+// Opens one of the apps in External Apps Settings (such as Desk) in a frame under the ERP's own
 // page head: the app's icon (a click goes Home) and a menu with Open in new tab. The page has no
 // sidebar and no dock. Which app is in the last part of the route; the server checks the user's roles
 // (get_external_app).
@@ -77,7 +77,7 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 function set_head(page, title, logo) {
 	page.set_title(title);
 
-	// Frappe v16 draws the title as the last breadcrumb, again on each set_title; the button
+	// The framework version 16 draws the title as the last breadcrumb, again on each set_title; the button
 	// replaces that crumb's text.
 	const $home = $("<button class='external-app-home btn btn-link p-0'></button>")
 		.attr("aria-label", title)

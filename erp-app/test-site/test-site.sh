@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Throwaway ERPNext test sites, started from one ready-made starter snapshot.
+# Throwaway test sites of the ERP, started from one ready-made starter snapshot.
 #
-#   test-site.sh snapshot [--force]       build the starter snapshot once per ERPNext/Frappe version
+#   test-site.sh snapshot [--force]       build the starter snapshot once per version of the ERP and the framework
 #   test-site.sh start <name> [app...]    a new, separate site from the snapshot (a few minutes)
 #   test-site.sh bench <name> <args...>   run `bench --site erp <args>` in that site
 #   test-site.sh stop <name>              delete exactly that site's containers, volumes, network, image
@@ -45,8 +45,8 @@ one() {
     printf '%s\n' "${matches[0]}"
 }
 
-# The pins are the ops kit's: the same Frappe, ERPNext, CRM, frappe_docker, S3 app and MariaDB a
-# company's own ERPNext image is built from. TEST_SITE_APPS_JSON and TEST_SITE_FRAPPE_BRANCH replace
+# The pins are the ops kit's: the same framework, ERP, CRM, frappe_docker, S3 app and MariaDB a
+# company's own ERP image is built from. TEST_SITE_APPS_JSON and TEST_SITE_FRAPPE_BRANCH replace
 # the first two, for a company whose pins differ.
 load_pins() {
     local kit_compose kit_build kit_dockerfile
@@ -62,7 +62,7 @@ load_pins() {
     for pin in FRAPPE_BRANCH FRAPPE_DOCKER_CONTEXT DB_IMAGE ERPNEXT_S3_COMMIT; do
         [ -n "${!pin}" ] || die "Cannot read $pin from the ops kit ($kit_build, $kit_compose, $kit_dockerfile)."
     done
-    # The name says which versions: a new Frappe, ERPNext or CRM makes a new name, so the old
+    # The name says which versions: a new framework, ERP or CRM makes a new name, so the old
     # snapshot is never used for it. The hash covers the rest of what the image is built from.
     local apps hash
     apps="$(jq -r '[.[] | "\(.url | split("/") | last)-\(.branch)"] | join("_")' "$APPS_JSON")"
@@ -127,7 +127,7 @@ wait_for_site() { # <name> <image>
         fi
         sleep 1
     done
-    die "ERPNext never answered. Look at: docker logs $1-backend-1"
+    die "The ERP never answered. Look at: docker logs $1-backend-1"
 }
 
 # A site on another machine has its web port on 127.0.0.1 of that machine. The tunnel makes the same
@@ -223,7 +223,7 @@ cmd_snapshot() {
     echo "Snapshot $TAG built in $(((SECONDS - started) / 60)) min $(((SECONDS - started) % 60)) s. Files: $SNAPSHOT_DIR"
 }
 
-# Each arg is a folder with a Frappe app (<folder>/<app>/hooks.py). Sets APP_NAMES (to install, in
+# Each arg is a folder with a framework app (<folder>/<app>/hooks.py). Sets APP_NAMES (to install, in
 # order) and fills the build context $1 with the folders.
 prepare_apps() { # <context dir> <args...>
     local ctx="$1" arg dir name
@@ -234,7 +234,7 @@ prepare_apps() { # <context dir> <args...>
         [ -d "$arg" ] || die "$arg is not a folder."
         dir="$(cd "$arg" && pwd)"
         name="$(basename "$dir")"
-        [ -f "$dir/$name/hooks.py" ] || die "$dir is not a Frappe app folder: there is no $dir/$name/hooks.py."
+        [ -f "$dir/$name/hooks.py" ] || die "$dir is not a framework app folder: there is no $dir/$name/hooks.py."
         FOLDER_APPS+=("$dir")
         case " ${APP_NAMES[*]:-} frappe erpnext " in *" $name "*) die "The app $name is given twice, or is already on the site." ;; esac
         APP_NAMES+=("$name")

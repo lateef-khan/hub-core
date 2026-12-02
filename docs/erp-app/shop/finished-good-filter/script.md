@@ -16,7 +16,7 @@
   view), asks for the next 24 parts a few rows before the end with Webshop's own listing call, and shows "N parts" in a bar that stays on top. The page address follows
   the page under the top of the list (`?start=48`, written with `history.replaceState`, so Back still leaves the list); a refresh or a link opens there. A real
   `<nav>` of `<a href="?start=N">` links to the page before and after replaces Webshop's Prev and Next buttons, so a crawler that runs JavaScript reaches every part.
-  Back from a part's page puts the list where it was: Frappe answers the page with `no-store`, which turns off the browser's back-forward cache, so the loaded parts and
+  Back from a part's page puts the list where it was: the framework answers the page with `no-store`, which turns off the browser's back-forward cache, so the loaded parts and
   the part at the top of the screen are kept in `sessionStorage` under the address and put back on a back or a reload. A call for the next page that fails ends the list in
   "Could not load more parts" with a "Try again" button. A search or a pick that fits no part says "No parts fit {machine}" with "Remove this machine" and "Search all
   parts". Without the bundle (not built) the page falls back to Webshop's own list and paging. The bundle is on every web page, like the other `web_include_js` files;

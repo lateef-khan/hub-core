@@ -4,11 +4,11 @@ RESET_SECONDS: a person typing does not wait for it on every key, and a job does
 
 - The breaker opens after FAIL_MAX calls in a row that got no answer (a timeout, no network, a server error), or at once
   when the service itself says no (out of credit, too many calls, a refused key): asking again soon will not help.
-- Its state is in Frappe's cache Redis, so every web and worker process shares it, and a long job sees it open and
+- Its state is in the framework's cache Redis, so every web and worker process shares it, and a long job sees it open and
   close on time.
 - After RESET_SECONDS one call is let through. An answer closes the breaker; no answer opens it again.
 
-When a breaker opens, Hub Core writes one Frappe Integration Request (`record_outage`): the service, why it failed
+When a breaker opens, Hub Core writes one framework Integration Request (`record_outage`): the service, why it failed
 (`FailureKind`), the service now in use and the service's own answer. Hub Core sends no alert itself. A Notification
 that an admin makes in the Notification list fires on that new Integration Request and tells whom they choose, by the
 channel they choose (docs/erp-app/maps.md says how to set it up). It is written by a job queued at once, not after the commit,
@@ -73,7 +73,7 @@ def seconds_left(name: str) -> float:
 
 
 def storage(name: str) -> pybreaker.CircuitRedisStorage:
-	# Frappe's key names the site, so each site has its own breakers. It is bytes; pybreaker joins text.
+	# The framework's key names the site, so each site has its own breakers. It is bytes; pybreaker joins text.
 	namespace = frappe.cache.make_key(f"{BREAKER}:{name}").decode()
 
 	return pybreaker.CircuitRedisStorage(pybreaker.STATE_CLOSED, frappe.cache, namespace=namespace)
@@ -127,7 +127,7 @@ def went_down(name: str, error: ServiceError, standby: str) -> None:
 
 def record_outage(service: str, trouble: str, standby: str, answer: str) -> None:
 	"""The job of `went_down`: the Integration Request a Notification of the admins fires on (insert is its "New"
-	event). Frappe's own log of a call to another system, so no new DocType or field: `trouble` says why, its `data`
+	event). The framework's own log of a call to another system, so no new DocType or field: `trouble` says why, its `data`
 	holds `standby`, the name of the service in use now ("" when none is left), and `answer` is the service's own answer."""
 	frappe.get_doc(
 		{

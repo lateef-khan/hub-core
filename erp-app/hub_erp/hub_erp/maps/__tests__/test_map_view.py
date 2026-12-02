@@ -1,5 +1,5 @@
 # License: MIT
-"""The seams of Frappe's Map view through an Address: `get_points` (the call the Map view's script makes), `check_row` (a
+"""The seams of the framework's Map view through an Address: `get_points` (the call the Map view's script makes), `check_row` (a
 Map Settings row is saved), `sync_client_scripts` (Map Settings is saved) and `seed_row` (a module adds its DocType).
 
 The Addresses are the lab's (section 5.1 of the maps design): their points are what Geoapify gave for their text."""
@@ -25,7 +25,7 @@ TASKS = [
 
 
 class Doc(dict):
-	"""A Frappe record as the module reads it: `doc.field` and `doc.get("field")`."""
+	"""A framework record as the module reads it: `doc.field` and `doc.get("field")`."""
 
 	__getattr__ = dict.get
 

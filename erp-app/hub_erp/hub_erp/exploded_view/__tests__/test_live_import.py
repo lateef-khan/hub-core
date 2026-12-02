@@ -1,7 +1,7 @@
 # License: MIT
-"""The "Import from PDF" action on a real ERPNext site, on the hand-written PDF of `pdfs.py`.
+"""The "Import from PDF" action on a real ERP site, on the hand-written PDF of `pdfs.py`.
 
-Skipped where Frappe is not installed. On a bench or a test site (`erp-app/test-site/test-site.sh`):
+Skipped where the framework is not installed. On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.exploded_view.__tests__.test_live_import
 
@@ -143,7 +143,7 @@ class TestImportLive(IntegrationTestCase):
 		assert len(files_on(doc, "drawing_svg")) == 1 and len(files_on(doc, "drawing_png")) == 1
 
 	def test_a_pdf_with_a_network_path_in_front_of_its_header_can_be_attached_and_imported(self):
-		"""Dyaco's PDFs begin with the path they were saved from. Frappe's upload check could not read them."""
+		"""Dyaco's PDFs begin with the path they were saved from. The framework's upload check could not read them."""
 		path = b"\\\\192.168.71.3\\shelton2\\B1_Files\\XI-8.pdf"
 		doc = make_imported_view("XI-8", self.bom, content=path + pdfs.make_pdf())
 		job._import(doc)
@@ -195,7 +195,7 @@ class TestImportLive(IntegrationTestCase):
 		)
 
 	def test_an_editor_who_cannot_read_the_bom_gets_the_reason(self):
-		# Its own PDF bytes: Frappe gives equal private files one URL, and the "secret" file of another test in this class
+		# Its own PDF bytes: the framework gives equal private files one URL, and the "secret" file of another test in this class
 		# has the bytes of pdfs.make_pdf(). The strict file rule would then refuse this import for that reason, not the BOM.
 		doc = make_imported_view("XI-12", self.bom, content=pdfs.make_pdf(pdfs.CALLOUTS + "\n% for XI-12"))
 		make_user("xi-editor@example.com", "Item Manager")
@@ -224,7 +224,7 @@ class TestImportLive(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_a_pdf_the_importer_cannot_read_leaves_the_status_failed_with_the_reason(self):
-		"""A PDF with no pages: Frappe takes the file, and the importer cannot make a drawing from it."""
+		"""A PDF with no pages: the framework takes the file, and the importer cannot make a drawing from it."""
 		no_pages = pdfs.make_pdf().replace(b"/Kids [3 0 R] /Count 1", b"/Kids [] /Count 0")
 		doc = make_imported_view("XI-7", self.bom, content=no_pages)
 		# The job commits and rolls back its own work; here that would end the test's own rollback.

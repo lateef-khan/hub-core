@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- One invoice of a contractor user (`money.get_invoice`): its number, status, amount and due date; the job card (the job, its customer
 and unit, and its Purchase Order); the payment card (the day, the check no., the amount, and the other invoices on the same payment);
-the lines; and Download PDF (Frappe's print view). Read only. An invoice the person may not read, and one that is not there, say the
+the lines; and Download PDF (the framework's print view). Read only. An invoice the person may not read, and one that is not there, say the
 same: this invoice is not available. -->
 <template>
 	<div class="space-y-3">
@@ -69,7 +69,7 @@ const failed = ref(false);
 const missing = ref(false);
 
 // A refusal (another company's invoice, a draft, none by that name) and a call that did not get through are told apart by the
-// server's `exc_type`: Frappe rejects a refused call with its answer (lib/page_options.js).
+// server's `exc_type`: the framework rejects a refused call with its answer (lib/page_options.js).
 const REFUSED = "PermissionError";
 async function load() {
 	loading.value = true;

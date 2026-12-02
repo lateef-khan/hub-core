@@ -13,7 +13,7 @@ POSTED = date(2026, 10, 20)
 
 
 class Row(dict):
-	"""A Frappe `_dict`: a dict whose keys are also attributes."""
+	"""A framework `_dict`: a dict whose keys are also attributes."""
 
 	__getattr__ = dict.get
 
@@ -333,7 +333,7 @@ def test_cancelling_a_return_from_a_dealer_writes_the_dealer_and_the_ship_day_of
 
 
 def dropped_bundles(doc):
-	"""What ERPNext's own `on_cancel` does to a cancelled document before Hub Core's hook runs."""
+	"""What the ERP's own `on_cancel` does to a cancelled document before Hub Core's hook runs."""
 	for row in doc["items"]:
 		row["serial_and_batch_bundle"] = None
 

@@ -1,15 +1,15 @@
 # License: MIT
-"""Stops ERPNext from adding an Item Price while a supplier's PI is validated.
+"""Stops the ERP from adding an Item Price while a supplier's PI is validated.
 
-With Stock Settings' "Auto insert Price List Rate if missing" on (ERPNext's default), validating a Supplier
+With Stock Settings' "Auto insert Price List Rate if missing" on (the ERP's default), validating a Supplier
 Quotation adds an Item Price at a line's rate when the price list has none
 (`erpnext.stock.get_item_details.insert_item_price`). For a PI that is wrong: the unchecked price would sit
 in the list, and the check would find the invoice's own price there and call it a Match. An accepted price is
 written when a PI is applied. A Supplier Quotation that has a `purchase_order` is a PI, so for it the step
 inserts nothing. Every other document, such as a plain quotation, a Sales Order or a Purchase Order, and
-every other Stock Settings value, behave as ERPNext has them.
+every other Stock Settings value, behave as the ERP has them.
 
-ERPNext's source is not ours to edit, so `install()` wraps `insert_item_price`. hooks.py runs it before every
+The ERP's source is not ours to edit, so `install()` wraps `insert_item_price`. hooks.py runs it before every
 web request and every background job (Data Import runs as one), as for the S3 fixes in `s3/`.
 """
 
@@ -22,8 +22,8 @@ _MARK = "_hub_erp_skips_pi_item_price"
 
 
 def is_pi(ctx) -> bool:
-	"""True when ERPNext is pricing a line of a Supplier Quotation that has a Purchase Order. `ctx` holds the
-	quotation's own fields when ERPNext validates it; a form that asks for a line's details sends only the
+	"""True when the ERP is pricing a line of a Supplier Quotation that has a Purchase Order. `ctx` holds the
+	quotation's own fields when the ERP validates it; a form that asks for a line's details sends only the
 	quotation's name, so the saved quotation is read for it."""
 	if ctx.get("doctype") != SUPPLIER_QUOTATION:
 		return False
@@ -34,8 +34,8 @@ def is_pi(ctx) -> bool:
 
 
 def install() -> None:
-	"""Makes ERPNext's `insert_item_price` do nothing for a PI. Safe to call again. Does nothing on a bench
-	without ERPNext."""
+	"""Makes the ERP's `insert_item_price` do nothing for a PI. Safe to call again. Does nothing on a bench
+	without the ERP."""
 	try:
 		import erpnext.stock.get_item_details as get_item_details  # noqa: PLR0402
 	except ModuleNotFoundError:

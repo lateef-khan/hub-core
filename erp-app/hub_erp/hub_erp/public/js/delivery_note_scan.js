@@ -2,17 +2,17 @@
 // The Delivery Note plug of the part scan (`part_scan.js`): the draft notes that the ship queue's "Print pick sheets"
 // makes. shipping/scan.py marks the note with `ship_queue_scan` and refuses its submit until every stock line is
 // scanned. The packer scans into the note's "Scan Part" box; the Scanned Qty of a line counts stock units up to the
-// line's Qty in Stock UOM. With the note's "Prompt Qty" on, a scan asks how many packages, as ERPNext's Prompt Qty does
+// line's Qty in Stock UOM. With the note's "Prompt Qty" on, a scan asks how many packages, as the ERP's Prompt Qty does
 // in a Pick List.
 //
 // The tracking and the finish are the same flow for a note (`pack_finish.js`): the carrier label's tracking barcode goes
-// into "Scan Tracking", which fills ERPNext's Transport Receipt No, and the note is submitted by itself when every part
+// into "Scan Tracking", which fills the ERP's Transport Receipt No, and the note is submitted by itself when every part
 // is scanned and tracking is in, or the "No tracking" code was scanned.
 //
 // A Pickup point's pick sheet (`ship_queue_hand_over`) is scanned the same way but is not submitted by the finish and has
 // no tracking: the Hand over button (`delivery_note.js`) submits it when the buyer collects the goods.
 //
-// A note made any other way keeps ERPNext's own scan box and is left as ERPNext has it.
+// A note made any other way keeps the ERP's own scan box and is left as the ERP has it.
 (() => {
 	const in_flow = (doc) => doc.docstatus === 0 && Boolean(doc.ship_queue_scan);
 

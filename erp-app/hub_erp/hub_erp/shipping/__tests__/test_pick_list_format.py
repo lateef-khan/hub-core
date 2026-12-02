@@ -23,7 +23,7 @@ def site():
 
 
 def render(**doc):
-	# Frappe's print environment does not autoescape, so the template must. It has `_` (translate) as a global.
+	# The framework's print environment does not autoescape, so the template must. It has `_` (translate) as a global.
 	env = jinja2.Environment(autoescape=False)
 	env.globals["_"] = lambda text: text
 	return env.from_string(module.HTML).render(doc=doc)

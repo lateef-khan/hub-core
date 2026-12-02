@@ -4,15 +4,15 @@
 // the answer; a save goes through `act`, which clears the kept answers it changed. Both come here.
 //
 // How the call goes:
-// - On a Desk page, through Desk's own `frappe.call`, so a refusal opens Frappe's dialog, `freeze` and `btn` work, the
-//   documents in the answer join Desk's model, and an ended session goes to the login, as for Frappe's own screens.
+// - On a Desk page, through Desk's own `frappe.call`, so a refusal opens the framework's dialog, `freeze` and `btn` work, the
+//   documents in the answer join Desk's model, and an ended session goes to the login, as for the framework's own screens.
 // - On a website page, and for a `silent` call anywhere, through `fetch`. The website's `frappe.call` has no handler for
 //   HTTP 400, 401 or 500, so such a call would never end, and Desk's opens a dialog for a refusal even when told to be
-//   silent. A website call that is not `silent` opens Frappe's "Message" dialog with the server's messages.
+//   silent. A website call that is not `silent` opens the framework's "Message" dialog with the server's messages.
 //
 // `options`: `signal` (an AbortSignal: the call stops, and the promise rejects with the signal's reason), `silent` (no dialog
 // at all: a refusal only rejects), `type` ("GET" for a method that only allows GET), and Desk's `btn`, `freeze` and
-// `freeze_message`. A refusal rejects with a `CallError`: `answer` is Frappe's answer (`exc_type`, `_server_messages`).
+// `freeze_message`. A refusal rejects with a `CallError`: `answer` is the framework's answer (`exc_type`, `_server_messages`).
 
 // The options handed on to Desk's `frappe.call`.
 const DESK_OPTIONS = ["type", "btn", "freeze", "freeze_message"];
@@ -87,7 +87,7 @@ async function viaFetch(frappe, method, args, options) {
 	}
 }
 
-// A GET sends its arguments in the address: an object or a list as JSON, as Frappe's own call does.
+// A GET sends its arguments in the address: an object or a list as JSON, as the framework's own call does.
 function formValues(args) {
 	const values = {};
 	for (const [name, value] of Object.entries(args ?? {})) {
@@ -104,7 +104,7 @@ function setDisabled(btn, disabled) {
 	for (const element of btn.jquery ? btn.toArray() : [btn]) element.disabled = disabled;
 }
 
-// Frappe puts the reasons of a call in `_server_messages`: a JSON list of JSON texts, each with a `message`. `answer` is Frappe's
+// The framework puts the reasons of a call in `_server_messages`: a JSON list of JSON texts, each with a `message`. `answer` is the framework's
 // answer, or the `CallError` a refused call rejected with.
 export function serverMessages(answer) {
 	const source = answer instanceof CallError ? answer.answer : answer;

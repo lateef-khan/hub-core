@@ -12,7 +12,7 @@
   moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet. A Delivery Note to a dealer
   does so whatever the setting "Warranty Starts On" is. Cancelling or returning a document that moved stock clears the
   dealer and ship day of its units that still name its customer. Cancelling a return from a dealer writes them again, with
-  the ship day of the delivery it returned. It reads those units in `before_cancel`, since ERPNext drops the bundles of a
+  the ship day of the delivery it returned. It reads those units in `before_cancel`, since the ERP drops the bundles of a
   cancelled document in its own `on_cancel`.
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
@@ -72,7 +72,7 @@ def on_sales_invoice_submit(doc, method=None) -> None:
 
 
 def before_cancel(doc, method=None) -> None:
-	"""The `before_cancel` hook of Delivery Note and Sales Invoice: reads the units now, because ERPNext's own `on_cancel`
+	"""The `before_cancel` hook of Delivery Note and Sales Invoice: reads the units now, because the ERP's own `on_cancel`
 	drops each line's serial and batch bundle before ours runs."""
 	doc.flags["hub_erp_units"] = _delivered_units(doc) if _moved_stock(doc) else []
 

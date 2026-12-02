@@ -1,7 +1,7 @@
 # One guest Customer per email (`shop/guest/checkout.py`, `shop/guest/fold.py`)
 
 Each guest checkout makes its own Customer, so a guest who orders twice has two. This keeps one guest Customer per
-email, as Shopify does, with ERPNext's own merge and sign-in. It works only with a **Guest Customer Group** set on
+email, as Shopify does, with the ERP's own merge and sign-in. It works only with a **Guest Customer Group** set on
 Webshop Settings. With it empty, nothing is matched or folded. It adds no field and no setting.
 
 **A guest Customer** (`guest_customer.py`) has a guest email (`hub_erp_guest_email`), is in the Guest Customer
@@ -14,7 +14,7 @@ Webshop places the order on the shopper's own Customer, as before: prices, stock
 not change. Then `checkout.py` matches the email:
 
 - **No Contact has the email yet.** A Contact with the email is made, linked to the guest Customer. At a later
-  sign-in with the email, ERPNext's sign-in hook (`create_customer_or_supplier`) then makes no other Customer, and
+  sign-in with the email, the ERP's sign-in hook (`create_customer_or_supplier`) then makes no other Customer, and
   Webshop's `get_party` finds the guest Customer and makes the person its Portal User. The person's account is their
   guest Customer, at the guest prices.
 - **An account has the email**, on a linked Contact or as the User of one of its Portal Users. A note "Same email as
@@ -26,7 +26,7 @@ not change. Then `checkout.py` matches the email:
 ## The fold (`daily_long`)
 
 `fold.py` merges each newer guest Customer of an email into the oldest one. Only guest Customers with an order take
-part; one whose guest typed the details and left is the clean-up's. The merge is Frappe's own (`rename_doc` with
+part; one whose guest typed the details and left is the clean-up's. The merge is the framework's own (`rename_doc` with
 `merge`, the job behind Desk's "Merge with existing"). It moves the orders, payments, ledger rows, Addresses, Contacts
 and attachments to the oldest Customer and deletes the newer one. It changes no amount and no rate. For each fold:
 
@@ -52,4 +52,4 @@ deleted before its Customer is folded, and never becomes a Portal User of the ol
 **A site that has old duplicates.** The fold folds them too, 200 a run, from its first run. Before the deploy, run the
 read-only dry-run list (a `bench execute` script kept outside this repository). It prints each email's guest
 Customers with their order counts, and the folds of the first run. A Customer that an earlier sign-in made for a
-guest's email (ERPNext's sign-in hook) is not a guest Customer, so the fold leaves it.
+guest's email (the ERP's sign-in hook) is not a guest Customer, so the fold leaves it.

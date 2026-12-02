@@ -1,5 +1,5 @@
 # License: MIT
-"""Which floor list an order has, with ERPNext's Price List records played by the test."""
+"""Which floor list an order has, with the ERP's Price List records played by the test."""
 
 from types import SimpleNamespace
 from unittest import mock

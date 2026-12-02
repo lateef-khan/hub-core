@@ -1,8 +1,8 @@
 // License: MIT
 // What the website page gives the app (shared/host.js): the signed-in person and what the page's Python wrote into the
 // page (`field-service-boot`), and its calls, which go through the one door to the server (hub_erp/public/js/data/call.js):
-// on a website page that is `fetch` with the page's CSRF token, read as the call goes out (Frappe writes it into the page after
-// the page's own scripts). A refused call rejects with a `CallError` that holds Frappe's answer (`exc_type`, `_server_messages`).
+// on a website page that is `fetch` with the page's CSRF token, read as the call goes out (the framework writes it into the page after
+// the page's own scripts). A refused call rejects with a `CallError` that holds the framework's answer (`exc_type`, `_server_messages`).
 import { call as callServer, serverReason } from "../../../../../hub_erp/public/js/data/call.js";
 
 export { serverReason };
@@ -16,8 +16,8 @@ const CONTRACTOR_API = "hub_erp.service.contractors.portal";
 export function pageOptions(root = document, bootId = "field-service-boot") {
 	const boot = JSON.parse(root.getElementById(bootId).textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
-	// `options.silent` is for a screen that says a refusal's sentence in place: the call must not open Frappe's own "Message" dialog
-	// with the same sentence. Every other refused call opens the dialog, as Frappe's `frappe.call` does, so the person reads the
+	// `options.silent` is for a screen that says a refusal's sentence in place: the call must not open the framework's own "Message" dialog
+	// with the same sentence. Every other refused call opens the dialog, as the framework's `frappe.call` does, so the person reads the
 	// server's reason.
 	const request = (method, args, options = {}) => callServer(method, args ?? {}, { silent: !!options.silent });
 
@@ -28,7 +28,7 @@ export function pageOptions(root = document, bootId = "field-service-boot") {
 		request,
 		// A call of the visit API, by its short name.
 		call: (method, args) => request(`${api}.${method}`, args),
-		// A call that posts one file as the form field `file`, with `args` as the other fields. Frappe's own upload call needs write on
+		// A call that posts one file as the form field `file`, with `args` as the other fields. The framework's own upload call needs write on
 		// the document, which a contractor user has not, so a photo goes to the contractor API's own call. Throws the server's reason.
 		upload: async (method, file, args = {}) => {
 			const body = new FormData();

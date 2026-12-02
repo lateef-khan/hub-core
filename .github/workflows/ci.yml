@@ -181,7 +181,7 @@ jobs:
         working-directory: erp-app/hub_erp
         run: pip install -e ".[test]" ruff
 
-      # The tests put a mock in place of Frappe (conftest.py), so they need no bench and no site.
+      # The tests put a mock in place of the framework (conftest.py), so they need no bench and no site.
       - name: Tests
         working-directory: erp-app/hub_erp
         run: python -m pytest -q
@@ -200,10 +200,10 @@ jobs:
             erp-app/hub_erp/package-lock.json
             erp-app/hub_erp/frontend/package-lock.json
 
-      # The tests run on a mock of Frappe and ERPNext that accepts any name, and Ruff does not read them, so an
-      # import of a name the pinned ERPNext lacks passed both (get_default_warehouse did). This step downloads
-      # the Frappe and ERPNext source at the pinned versions (files only: no install, no bench, no site) and has
-      # Pyright report each Frappe or ERPNext import or attribute that is not there, with the file and line.
+      # The tests run on a mock of the framework and the ERP that accepts any name, and Ruff does not read them, so an
+      # import of a name the pinned ERP lacks passed both (get_default_warehouse did). This step downloads
+      # the framework and the ERP source at the pinned versions (files only: no install, no bench, no site) and has
+      # Pyright report each import or attribute of the framework or the ERP that is not there, with the file and line.
       # Pyright is an npm package, so the step comes after Node is set up. The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
       # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
       # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
@@ -235,7 +235,7 @@ jobs:
         working-directory: erp-app/hub_erp
         run: npm ci --ignore-scripts && npm run lint && npm test
 
-      # The frappe-ui pages (frontend/, one folder for each page in src/pages/) have their own packages and tests.
+      # The framework UI kit pages (frontend/, one folder for each page in src/pages/) have their own packages and tests.
       - name: Frappe-ui page tests
         working-directory: erp-app/hub_erp/frontend
         run: npm ci && npm test
@@ -249,7 +249,7 @@ jobs:
           git clone --depth 1 --branch version-16 https://github.com/frappe/webshop "$RUNNER_TEMP/webshop"
           WEBSHOP_DIR="$RUNNER_TEMP/webshop" npm run check:shop
 
-      # The release job pushes this image. A company's ERPNext Dockerfile copies /hub_erp out of it
+      # The release job pushes this image. A company's ERP Dockerfile copies /hub_erp out of it
       # (erp-app/hub_erp/README.md).
       - name: Build the files image
         run: docker build -f erp-app/Dockerfile -t ghcr.io/lateef-khan/hub-erp:ci erp-app
@@ -260,7 +260,7 @@ jobs:
           (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
             | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)
 
-      # What Frappe's `bench build` runs for hub_erp (package.json "build"): the script and stylesheet of each frappe-ui page. It is last,
+      # What the framework's `bench build` runs for hub_erp (package.json "build"): the script and stylesheet of each framework UI kit page. It is last,
       # since it writes public/frontend/, which the files image above must not hold.
       - name: Frappe-ui page build
         working-directory: erp-app/hub_erp
@@ -612,6 +612,6 @@ jobs:
       - name: Alloy's error filter
         run: tests/ops-kit/alloy-errors-test.sh
 
-      # ERPNext's frontend in nginx: /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job>.
+      # The ERP's frontend in nginx: /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job>.
       - name: ERPNext's /api/ext addresses
         run: tests/ops-kit/api-ext-test.sh

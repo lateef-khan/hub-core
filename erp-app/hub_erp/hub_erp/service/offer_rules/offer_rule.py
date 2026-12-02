@@ -1,13 +1,13 @@
 # License: MIT
-"""What an "Offer in Turn" rule changes in Frappe's Assignment Rule class (`hooks.py` `extend_doctype_class`).
+"""What an "Offer in Turn" rule changes in the framework's Assignment Rule class (`hooks.py` `extend_doctype_class`).
 
-Frappe runs every enabled Assignment Rule of a record's DocType on each save (`assignment_rule.apply`). That function
+The framework runs every enabled Assignment Rule of a record's DocType on each save (`assignment_rule.apply`). That function
 would stop an offer rule at the record's first ToDo, run it only on a save, and close or open again every ToDo of the
 record, a technician's too. It skips a rule whose `is_rule_not_applicable_today()` is True in each of its steps, so an
-offer rule says True here, always, and Hub Core runs offer rules itself (`runner.py`). Frappe's own rules are left as
-Frappe made them.
+offer rule says True here, always, and Hub Core runs offer rules itself (`runner.py`). The framework's own rules are left as
+the framework made them.
 
-The live test `__tests__/test_live_offer_rule.py` runs Frappe's real `apply` with an offer rule on, so a Frappe update
+The live test `__tests__/test_live_offer_rule.py` runs the framework's real `apply` with an offer rule on, so a framework update
 that renames these methods fails it instead of breaking offers with no error.
 """
 
@@ -18,8 +18,8 @@ from frappe.cache_manager import clear_doctype_map
 from hub_erp.service.offer_rules import conditions, runner
 from hub_erp.service.offer_rules.names import NEXT_IN_TURN, OFFER_IN_TURN
 
-# Frappe's form requires these of its own rule types. Its server does not check `mandatory_depends_on`, which
-# `rule_type.py` uses so an offer rule may leave them blank, so this checks them for Frappe's rule types.
+# The framework's form requires these of its own rule types. Its server does not check `mandatory_depends_on`, which
+# `rule_type.py` uses so an offer rule may leave them blank, so this checks them for the framework's rule types.
 FRAPPE_REQUIRED = ("assign_condition", "assignment_days")
 
 

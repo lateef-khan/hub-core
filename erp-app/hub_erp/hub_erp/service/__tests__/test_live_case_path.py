@@ -1,11 +1,11 @@
 # License: MIT
-"""Checks of the Case path bar on a real ERPNext site: the path of a case read from each record in its chain (the Issue, the
+"""Checks of the Case path bar on a real ERP site: the path of a case read from each record in its chain (the Issue, the
 Warranty Claim, its Sales Order, the Delivery Note and the visit), the step that is next as the records change, a record in no
 case, the steps a user may not read, and "Book visit" on an Issue, which opens the visit of the case's claim and makes that claim
 only when the visit is saved.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_case_path
 

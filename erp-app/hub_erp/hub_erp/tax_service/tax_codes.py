@@ -3,7 +3,7 @@
 
 The code lives on a Tax Group (one "Tax Code" field, for the provider chosen in Tax Service Settings). An Item
 names its Tax Group, or follows its Item Group's, or the nearest Item Group above that names one: the same
-inheritance ERPNext uses for an Item's tax template.
+inheritance the ERP uses for an Item's tax template.
 """
 
 from collections.abc import Callable

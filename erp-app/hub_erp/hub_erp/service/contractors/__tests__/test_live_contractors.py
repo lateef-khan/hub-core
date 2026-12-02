@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the contractors on a real ERPNext site: the fields and the starting setup, the ranked list of the Contractor
+"""Checks of the contractors on a real ERP site: the fields and the starting setup, the ranked list of the Contractor
 Explorer, and Book visit.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On a
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked). On a
 bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.contractors.__tests__.test_live_contractors

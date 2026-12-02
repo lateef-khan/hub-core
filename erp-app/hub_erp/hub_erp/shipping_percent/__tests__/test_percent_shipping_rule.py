@@ -1,8 +1,8 @@
 # License: MIT
-"""A Shipping Rule band that charges a percent of the net total, on a stand-in for ERPNext's Shipping Rule.
+"""A Shipping Rule band that charges a percent of the net total, on a stand-in for the ERP's Shipping Rule.
 
-`ErpnextShippingRule` copies the two methods the extension touches from ERPNext (`erpnext/accounts/doctype/
-shipping_rule/shipping_rule.py`, v16.50.0), so a band with a fixed amount is checked against ERPNext's own answer.
+`ErpnextShippingRule` copies the two methods the extension touches from the ERP (`erpnext/accounts/doctype/
+shipping_rule/shipping_rule.py`, v16.50.0), so a band with a fixed amount is checked against the ERP's own answer.
 The money in each test is worked by hand from the old price list: 15% of a 250.00 net total is 37.50.
 """
 
@@ -14,7 +14,7 @@ from hub_erp.shipping_percent import percent_shipping_rule as module
 
 
 class ErpnextShippingRule:
-	"""ERPNext's `get_shipping_amount_from_rules`, and a `validate` that does nothing of its own."""
+	"""The ERP's `get_shipping_amount_from_rules`, and a `validate` that does nothing of its own."""
 
 	def __init__(self, calculate_based_on, *conditions):
 		self.calculate_based_on = calculate_based_on

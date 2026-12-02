@@ -2,7 +2,7 @@
 """The two Notifications on a contractor's Assignment Offer, made once by `service/apply.py` (`seed_service`).
 
 An offer (an Assignment Offer to a Supplier) is the channel by itself: the contractor answers it in Field Service, and staff answer it with
-its buttons. Both Notifications are ordinary Frappe Notifications, so a company changes them in the Notification list at any
+its buttons. Both Notifications are ordinary Notifications of the framework, so a company changes them in the Notification list at any
 time: the text, the channel, who gets them, on or off. Both go to the offer's `party_email` (the Supplier's own
 `email_id`, the email of its primary contact).
 
@@ -47,7 +47,7 @@ OFFER_MESSAGE = (
 ACCEPTED_NAME = "Contractor job accepted"
 ACCEPTED_MADE = "hub_erp_contractor_job_notification_made"
 ACCEPTED_CONDITION = f'doc.party_type == "{SUPPLIER}" and doc.status == "{offer_flow.ACCEPTED}"'
-# Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the subject stays short.
+# Notification's `subject` is a Data field of 140 characters, and the framework checks that on a migrate, so the subject stays short.
 ACCEPTED_SUBJECT = "Job: {{ doc.reference_name }}"
 ACCEPTED_MESSAGE = (
 	"<p>You have a new job: "
