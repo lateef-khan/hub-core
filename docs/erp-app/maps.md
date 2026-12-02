@@ -1,6 +1,6 @@
 # Maps
 
-Hub ERP draws its maps with Frappe's own Leaflet and keeps one point for each place on the Address. Every other record
+Hub ERP draws its maps with the framework's Leaflet and keeps one point for each place on the Address. Every other record
 (a visit, a contractor) finds its point through its Address.
 
 ## Address services (`geolocation/`)
@@ -11,18 +11,18 @@ An address service turns typed text into places. It does one job or both:
   [Address suggestions](#address-suggestions-geolocationautocomplete)).
 - **Geocode**: the point (latitude and longitude) of the whole text of an Address.
 
-All settings are on Frappe's own **Geolocation Settings** page:
+All settings are on the framework's **Geolocation Settings** page:
 
 | Field | Does |
 | --- | --- |
-| Enable Address Autocompletion | Frappe's own switch: suggestions under every address box, in the Desk and the shop |
+| Enable Address Autocompletion | the framework's switch: suggestions under every address box, in the Desk and the shop |
 | Address Services | The services, in the order they are asked: each row is a Service, its API Key, the Base URL of a self-hosted Nominatim, and Show Service Credit (on by default; off: the suggestion list and the maps do not name the service) |
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
 | Tile URL | The tiles of every map (see [Tiles](#tiles-mapstilespy)). Blank: OpenStreetMap's |
 | Tile Attribution | The credit line the tile provider asks for |
 
-Frappe's own Provider, API Key and Base URL fields are hidden: the Address Services table holds the services now.
+The framework's Provider, API Key and Base URL fields are hidden: the Address Services table holds the services now.
 
 ### The order, and when a service fails
 
@@ -36,12 +36,12 @@ service that is down is passed over for 10 minutes and a person typing does not 
 
 - It opens after 3 calls in a row that got no answer (a timeout, no network, a server error), or at once when the service
   itself says no (out of credit, too many calls, a refused key). One call that fails now and then opens nothing.
-- Its state is in Frappe's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
+- Its state is in framework's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
 - After 10 minutes one call is let through. An answer closes the breaker; no answer opens it for 10 more minutes.
 
-When a breaker opens, Hub Core writes one Frappe **Integration Request** (Frappe's own log of a call to another
+When a breaker opens, Hub Core writes one framework **Integration Request** (the framework's log of a call to another
 system), and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. Hub Core
-sends no alert of its own and makes no Notification: the admins make the rule in Frappe's Notification list, and it fires on
+sends no alert of its own and makes no Notification: the admins make the rule in framework's Notification list, and it fires on
 that new Integration Request. It is written by a job queued at once, so the rollback of a failed job or request does not
 drop it. One comes per outage, and the next only after the service has answered once more, or a day later if it never
 does. A row whose service does only one job is passed over for the other.
@@ -104,7 +104,7 @@ ones it does.
 Every service gives the same `Place` (`geolocation/types/place.py`): line 1, city, county, state, postal code, country,
 the point, and the service it came from. `geolocation/normalize.py` cleans it, so every service reads the same:
 
-- the country is ERPNext's own Country name;
+- the country is the ERP's Country name;
 - the state, in any country, is the code of Hub Core's list of states and provinces (ISO 3166-2, see [State / Province](state-province.md)):
   "Texas" is `TX`, "Brandenburg" is `BB`. A state the list has no one row for is kept as the service gave it;
 - a US zip is 5 digits or ZIP+4 (`12345-6789`), and a US street has its type and its
@@ -117,13 +117,13 @@ Every box named `address_line1` or `address_line_1` gets a list of suggestions w
 the shop, with "Enable Address Autocompletion" on:
 
 - **The Desk:** an Address form, its quick entry, a Warehouse's or any other form's address fields, and every dialog.
-  Frappe draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
+  Framework draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
   list to that control once, and a new screen gets it with no code. A list's filter box is left alone.
-- **The shop's /cart:** Webshop's New Address pop-up for a signed-in customer is a Frappe dialog, so the same script (in
+- **The shop's /cart:** Webshop's New Address pop-up for a signed-in customer is a framework dialog, so the same script (in
   `web_include_js`) covers it. The guest's "Your details" card is plain boxes: `guest_checkout.js` hands its two Address Line
   1 boxes (shipping and billing) to `hub_erp.address_autocomplete.attach`.
 
-The list is one frappe-ui part, `frontend/src/pages/address_suggestions/` (see [The frappe-ui pages](frappe-ui-pages.md)),
+The list is one UI-kit part, `frontend/src/pages/address_suggestions/` (see [The UI-kit pages](frappe-ui-pages.md)),
 the same in the Desk and the shop. The script loads it the first time a person types in such a box, with the build version
 the server names, so a page that never uses it loads nothing.
 
@@ -147,16 +147,16 @@ save, as above.
 The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id, text)`, need a signed-in user (a shop guest is a
 throwaway shopper by the time the cart shows its boxes). Each person has 150 calls in 10 minutes and each network address
 600, so a bot cannot spend the services' free quota; text longer than 200 letters asks nothing. A suggestion's place is
-kept in Frappe's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
+kept in framework's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
 its id (LocationIQ) is asked. The key of a service never leaves the server.
 
-Frappe's own "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
+The framework's "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
 same services: its one server call is overridden (`override_whitelisted_methods`, `autocomplete/frappe_search.py`). It
 counts against the same 600 calls of the network address.
 
 ## Geocoding (`geolocation/geocoding/`)
 
-Each Address gets a **Map** section: `latitude` and `longitude` (named so that Frappe's own Map view shows Addresses) and
+Each Address gets a **Map** section: `latitude` and `longitude` (named so that framework's own Map view shows Addresses) and
 **Point**:
 
 - **Found**: a service placed the text.
@@ -177,14 +177,14 @@ The **Geocode all addresses** button asks for every Address that has no point fo
 geocoding on with Addresses already saved, or that changed its services. It runs in the background
 (`frappe.enqueue` with a fixed job id, so a second press while it runs adds nothing).
 
-`geolocation/geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in Frappe's
+`geolocation/geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in framework's
 cache for 30 days (a text with no match for 1 day).
 
 ## Tiles (`maps/tiles.py`)
 
-Every map draws the tiles of `frappe.utils.map_defaults.tiles.default_tile`: Frappe's Map view, the map of a Geolocation
+Every map draws the tiles of `frappe.utils.map_defaults.tiles.default_tile`: framework's Map view, the map of a Geolocation
 field, and the shared map. **Tile URL** and **Tile Attribution** in Geolocation Settings change it for all of them at
-once, with no code: any provider that serves XYZ tiles (`https://.../{z}/{x}/{y}.png`) works. Blank keeps Frappe's own
+once, with no code: any provider that serves XYZ tiles (`https://.../{z}/{x}/{y}.png`) works. Blank keeps the framework's
 OpenStreetMap tiles, whose public server is for light use only.
 
 The values ride in the page's boot, so a page asks for nothing more: the Desk's (`boot_session`) and the website's
@@ -193,12 +193,12 @@ The values ride in the page's boot, so a page asks for nothing more: the Desk's 
 each service of the Address Services table, since a service can ask for it ("Powered by Geoapify", "Search by
 LocationIQ.com") and any of them may have placed a point.
 
-Frappe keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
+Framework keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
 tiles at their next page load.
 
-## Frappe's Map view through the Address (`maps/map_view.py`)
+## Framework Map view through the Address (`maps/map_view.py`)
 
-Frappe's own Map view (the Map entry of a list's view menu) draws a DocType that has a `location` field, or `latitude`
+The framework's Map view (the Map entry of a list's view menu) draws a DocType that has a `location` field, or `latitude`
 and `longitude` fields. A visit (Task) has neither: its place is its Service Address. **Map Settings** (Setup ›
 Settings) lists each DocType whose place is a Link to an Address:
 
@@ -212,18 +212,18 @@ The service seeds the row **Task**, Address Field `service_address`, Label Field
 row.
 
 A save of Map Settings makes one List Client Script for each row, "Hub Core Map: <DocType>", and deletes the one of a
-row taken out. Frappe runs a Client Script after the DocType's own list scripts, so it can turn the Map entry on and
-draw the pins without a patch of Frappe. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
+row taken out. Framework runs a Client Script after the DocType's own list scripts, so it can turn the Map entry on and
+draw the pins without a patch of framework. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
 in `app_include_js`), which reads the points of the records on the page from `get_points` and draws them with the Map
-view's own code. `get_points` reads the records through Frappe's `get_list`, so a user sees only the records they may
+view's own code. `get_points` reads the records through framework's `get_list`, so a user sees only the records they may
 read; a record whose Address has no point has no pin. A user who may not read Addresses gets no pins.
 
 ## The shared map (`public/js/map/`)
 
 `MapPanel.vue` is the map of the Field Service page and of the Contractor Explorer. Both builds import it, as they do the
-shared list (`public/js/virtual_list/`); the frappe-ui pages through `frontend/src/shared/map.js`.
+shared list (`public/js/virtual_list/`); the UI-kit pages through `frontend/src/shared/map.js`.
 
-It draws on Frappe's own Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`), loaded with `frappe.require` when the
+It draws on the framework's Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`), loaded with `frappe.require` when the
 first map is drawn (`load_leaflet.js`), so no map package is added. It takes points `{ id, lat, lng, label }`, draws a
 pin for each one that has a place, fits the map to them, and reports the point whose pin is clicked (`pick`).
 
@@ -241,22 +241,22 @@ lights both together:
   it would jump while the mouse crosses the map.
 - **Field Service:** List and Map are separate tabs, so a pin shows only its tooltip. On a phone a tap opens the job, as
   before.
-- **Frappe's Map view** has no list beside the map: its pins get the tooltip, and a click opens the popup as before.
+- **framework's Map view** has no list beside the map: its pins get the tooltip, and a click opens the popup as before.
 
 ### Leaflet plugins (`public/js/lib/`)
 
 The maps use Leaflet plugins rather than code of their own. Each is the plugin's own built files with its licence (see
-`public/js/lib/README.md` for the versions), loaded by `map/load_leaflet.js` after Frappe's Leaflet:
+`public/js/lib/README.md` for the versions), loaded by `map/load_leaflet.js` after framework's Leaflet:
 
 - **Leaflet.markercluster** 1.2.0 (MIT): pins close together show as one numbered circle until the map is zoomed in; a
-  click on it zooms to its pins. The shared map and Frappe's Map view draw their pins with it (`map/pin_layer.js`).
+  click on it zooms to its pins. The shared map and framework's Map view draw their pins with it (`map/pin_layer.js`).
 - **Leaflet.ExtraMarkers** 1.2.2 (MIT): the pins, in the colour a point names (`colour`, one of the plugin's colour
   names; blue when it names none), so a map tells kinds of points apart with no icon code of its own.
 - **Leaflet.heat** 0.2.0 (BSD-2-Clause): a heat layer, which glows where the points crowd (`map/heat_layer.js`).
 
 ### Heat
 
-Frappe's Map view (through Map Settings) and the Contractor Explorer's map have a **Heat** box (Leaflet's own layers
+Framework's Map view (through Map Settings) and the Contractor Explorer's map have a **Heat** box (Leaflet's own layers
 control) that turns the heat layer of the map's points on and off; it starts off. The shared map draws it when the caller
 asks (`<MapPanel heat>`); the Field Service map has none.
 

@@ -1,6 +1,6 @@
 # Service: rights by screen
 
-Hub Core does not choose a company's roles. It makes no Role Profile and gives no extra right to an ERPNext role such as
+Hub Core does not choose a company's roles. It makes no Role Profile and gives no extra right to an ERP role such as
 `Support Team`, `Maintenance User`, `Projects User` or `Stock User`: which people hold which roles, and what each role may do, is the
 company's choice. Where a screen itself names a role (who sees the Service Desk, who opens Field Service, who reads the Coverage
 Override), the role is a row of the [role choices](../access.md#role-choices) table: the roles below are Hub Core's defaults, and a
@@ -10,12 +10,12 @@ version keeps it: it is data, and Hub Core does not delete it.
 
 Every screen reads with the signed-in person's own rights (`frappe.get_list`, `has_permission`). A part the person may not read is
 left out, and the screen says so rather than show a false zero. The list below says what a person needs for each screen, on top of
-what ERPNext gives its own roles. "ERPNext gives" is the standard Frappe/ERPNext rows at the time of writing; check a site's
+what the ERP gives its own roles. "ERPNext gives" is the standard framework/ERP rows at the time of writing; check a site's
 Role Permissions Manager before relying on it.
 
-| Screen or action | The person needs | ERPNext gives it to | Left for a company to grant |
+| Screen or action | The person needs | the ERP gives it to | Left for a company to grant |
 | --- | --- | --- | --- |
-| The Service Desk Workspace | A role in the Workspace's roles (the `service_desk` row; default `Support Team`, `Maintenance User`) | Both defaults are ERPNext roles | Which people hold them |
+| The Service Desk Workspace | A role in the Workspace's roles (the `service_desk` row; default `Support Team`, `Maintenance User`) | Both defaults are the ERP roles | Which people hold them |
 | The case screen: an Issue form ([front door](front-door.md)) | Read on Issue; read on **Support Settings** (the form reads two of its fields as it opens, so without the right every Issue shows "No permission for Support Settings") | Issue: Support Team. Support Settings: System Manager only | Support Settings read |
 | The case screen's summary of the customer ([case screen](case-screen.md)) | Read on Customer, Serial No, Warranty Claim, RMA and Task, for the part each one fills | Customer and Serial No: Stock User. Warranty Claim: Maintenance User. Task: Projects User | Whichever read a role lacks |
 | **Register a serial** and the registration's coverage ([pickers](pickers.md)) | Create on **Serial No** and create on Warranty Coverage | Serial No: Stock Manager and Item Manager. Warranty Coverage: Hub Core's own rows give Support Team, Stock Manager, Sales Manager and System Manager create | Serial No create (read, write and create) for the service staff |

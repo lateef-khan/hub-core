@@ -3,8 +3,8 @@
 The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
 them (see [Usage](usage.md#usage)), the ordering job reads the order cycle (see [Ordering](ordering.md#ordering)), and the Supplier PI check reads
 the price tolerance (see [Supplier PI](supplier-pi.md#supplier-pi)). The fields that "Send to supplier" reads are in [Purchasing](purchasing.md). No
-ERPNext field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
-on a site with ERPNext, and site setup runs it again after the setup wizard (see [Site setup](site-setup.md#site-setup)). A second
+ERP field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
+on a site with the ERP, and site setup runs it again after the setup wizard (see [Site setup](site-setup.md#site-setup)). A second
 run changes nothing a user set.
 
 - **Order cycle on Supplier Group.** `order_every_weeks` (empty or 0: no cycle), `order_weekday`,
@@ -25,7 +25,7 @@ run changes nothing a user set.
 | `cover_days` (label "Order Cover (Days)") | 30 | Days of usage an order covers. Above 0. Used in the "From usage" reorder mode |
 | `safety_days` (label "Safety Days") | 0 | Days of usage kept as a buffer, added to the lead time days in the reorder level. Not below 0. Used in the "From usage" reorder mode |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
-| `add_lead_time_demand` | on | Add the usage during an item's Lead Time Days to its reorder level, as ERPNext's report does. Used in the "From usage" reorder mode |
+| `add_lead_time_demand` | on | Add the usage during an item's Lead Time Days to its reorder level, as the ERP's report does. Used in the "From usage" reorder mode |
 | `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
 
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
@@ -37,7 +37,7 @@ Item's Safety Stock is added to the level only, so an item with a Safety Stock a
 quantity. An item with no usage and a Safety Stock above 0 gets level = qty = Safety Stock, so the ordering job can
 order it.
 
-- **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
+- **"Draft Purchase Orders Ready" Notification.** The reminder is the framework's own Notification, not a setting.
   The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job
   sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
   Notification"), the Email channel, and one recipient row for each role of the `draft_po_recipients` row of the [role choices](access.md#role-choices) that the
@@ -49,6 +49,6 @@ order it.
   already keeps it as it is. A site with none of those roles waits for the next run. A later change of the row does not
   reach a Notification made already.
   It needs the site's outgoing Email Account, which the front door email setup (`front_door/email.py`)
-  already makes; with none, Frappe's email step fails first and skips both the email and the bell.
+  already makes; with none, the framework's email step fails first and skips both the email and the bell.
   The link filters on Purchase Order's own `supplier_group` field, which the ordering job sets on the
   drafts it makes (see [Ordering](ordering.md#ordering)).

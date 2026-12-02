@@ -13,9 +13,9 @@
 - **Whitelisted, guest allowed** (the shop is public): `get_finished_good_nodes(path, query, start)` (one level, or a page
   of finished goods, or a find across the whole tree), `get_finished_good_names(codes)` (the chips) and
   `get_finished_goods_for_part(item_code, start)` (the "Fits N finished goods" list on a part's page, each a link that ticks that
-  finished good; a finished good whose BOM holds the part on two lines counts once). The field names come from the Levels and filters of the settings page, and Frappe checks the filters; every value is a bound parameter.
+  finished good; a finished good whose BOM holds the part on two lines counts once). The field names come from the Levels and filters of the settings page, and the framework checks the filters; every value is a bound parameter.
 - **Indexes.** Finished good to parts uses BOM `item`, then BOM Item `parent`. Part to finished goods uses BOM Item `item_code`,
   then the BOM. The one new index is BOM Item (`parent`, `item_code`), which holds the part code so the read stays inside the index (`shop/indexes.py`, with the Website Item index of the list). Measured on a large catalog (about 30,000 Items, 700 finished goods, 100,000 BOM lines): 0.7 ms for
   the parts of one finished good, 13 ms for 50.
 - **Multi-level BOMs** are not followed: a part counts only when it is a line of the finished good's own BOM. A company with
-  sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
+  sub-assemblies adds the ERP's `BOM Explosion Item` rows to `parts_fitting`.

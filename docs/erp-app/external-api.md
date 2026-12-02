@@ -1,6 +1,6 @@
 # External API clients
 
-`external_api/` holds Python clients for services that Hub Core runs beside ERPNext. A company app's code
+`external_api/` holds Python clients for services that Hub Core runs beside the ERP. A company app's code
 (a scheduled job, a hook) imports them, so each company does not write its own. They read no settings: the
 caller passes the URL, the key or token, the model and the timeouts.
 
@@ -31,8 +31,8 @@ with Ms365MailClient("http://ms365-mail:8000/mcp", key, "service@example.com") a
   error.
 - The tools are the ones the server offers: three by default, more with `OPENWEBUI_MS365_MAIL_TOOLS`. See
   [Choose the tools](../../ms365-mail-image/README.md#choose-the-tools).
-- The server is on the `mail` network with Open WebUI only. A company that calls it from ERPNext must put
-  the server and the ERPNext worker on one network in its own compose files.
+- The server is on the `mail` network with Open WebUI only. A company that calls it from the ERP must put
+  the server and the ERP worker on one network in its own compose files.
 
 ## Open WebUI agent
 

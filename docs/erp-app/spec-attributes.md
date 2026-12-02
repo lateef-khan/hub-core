@@ -1,9 +1,9 @@
 # Spec attributes
 
-A part has descriptive values, such as a size or a color, that make no variants. ERPNext's Item `attributes`
+A part has descriptive values, such as a size or a color, that make no variants. The ERP's Item `attributes`
 table is the variant table: it is shown only for a template or a variant, and it is locked once stock exists.
-So hub_erp adds its own tables and reuses ERPNext's Item Attribute for the attributes and their values.
-`apply_spec_attributes` makes them on every install and migrate of a site with ERPNext; a second run changes
+So hub_erp adds its own tables and reuses the ERP's Item Attribute for the attributes and their values.
+`apply_spec_attributes` makes them on every install and migrate of a site with the ERP; a second run changes
 nothing. Item's `attributes` table is not touched.
 
 - **Item** `spec_attributes` (Item Spec Attribute: `attribute`, a Link to Item Attribute, and
@@ -15,7 +15,7 @@ On every Item save (`validate`):
 
 1. The Item gets an empty row for each attribute listed on its Item Group or on a group above it that the Item
    has no row for. A row is never removed: a row a user typed, and a row left by a move to another group, stay.
-2. Each row with a value is checked with ERPNext's own checks for a variant (`item_variant.py`): a numeric
+2. Each row with a value is checked with the ERP's own checks for a variant (`item_variant.py`): a numeric
    Item Attribute needs a number inside its range and increment (`validate_is_incremental`); any other needs a
    value of its list (`validate_item_attribute_value`). A numeric value that is not a number is refused, and a
    number is saved in one form (`4.0` and `04` are saved as `4`), so the report finds equal numbers. A row with

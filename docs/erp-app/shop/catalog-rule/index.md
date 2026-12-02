@@ -19,10 +19,10 @@ Each row (the child table **Shop Catalog Row**) takes the Items that pass all of
 | Only items matching (Set item filters) | The Item itself matches these filters |
 | Only items in the BOM of items matching (Set BOM filters) | The Item is a line of the default, active, submitted BOM of an Item that matches these filters |
 
-The two filters are Frappe's own filters, the ones a list view and a Number Card use. **Set item filters** and
+The two filters are the framework's own filters, the ones a list view and a Number Card use. **Set item filters** and
 **Set BOM filters** open that picker on Item (`frappe.ui.FilterGroup`), and the picks are saved in the row as a JSON
 list of `[doctype, fieldname, operator, value]`. They are not about brands or machines: a filter may use any Item
-field, a custom field too, and a table of Item (such as Item Default). Frappe makes every value a bound parameter. The
+field, a custom field too, and a table of Item (such as Item Default). The framework makes every value a bound parameter. The
 settings refuse a save when a filter reads a field Item does not have, or when Item cannot run it (an unknown
 operator, say), and when a row has no Item Group and no filter (it would list every Item), names a group twice, or
 names a group that does not exist. A BOM filter takes the BOM lines the same way the finished good filter does (see

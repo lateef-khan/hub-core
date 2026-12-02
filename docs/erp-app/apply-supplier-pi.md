@@ -1,6 +1,6 @@
 # Apply a supplier's PI
 
-A supplier's PI is an ERPNext **Supplier Quotation** (see [Supplier PI](supplier-pi.md#supplier-pi)). The
+A supplier's PI is an ERP **Supplier Quotation** (see [Supplier PI](supplier-pi.md#supplier-pi)). The
 check writes, on each line, `result`, `po_qty` and `list_rate`; a person chooses a `decision` for the lines
 that need one; the quotation's `purchase_order` names the draft PO it is for. The **Apply** button
 (`public/js/supplier_quotation_apply.js`; `purchasing/pi_apply.py`) then settles the PO. It needs the PI
@@ -9,8 +9,8 @@ Quotation may be a draft or submitted, and Apply does not change it.
 
 Apply refuses while any line's `decision` is **Ask supplier**, and nothing is written. Otherwise each line
 gets one of these (`purchasing/pi_decisions.py`). Apply needs each item on one line of the PO and one line
-of the PI. ERPNext refuses an item twice in one document only while Buying Settings' "Allow Item to be added
-multiple times in a transaction" (`allow_multiple_items`) is off. ERPNext's setup wizard turns that setting
+of the PI. The ERP refuses an item twice in one document only while Buying Settings' "Allow Item to be added
+multiple times in a transaction" (`allow_multiple_items`) is off. The ERP's setup wizard turns that setting
 on, so a user may put one part on two lines. When an item is on two lines of the PO or of the PI, Apply
 refuses and names the item, before it writes anything. Merge the lines into one, then apply again.
 
@@ -29,17 +29,17 @@ no quantity or price.
 price list (the supplier's Default Price List, else Buying Settings' buying price list, the one the check
 reads), for the item, the line's UOM and the supplier, with `valid_from` = the PI's `transaction_date`.
 The supplier's row that was in force on that date gets `valid_upto` = the day before, saved as a document, so
-ERPNext keeps a Version. ERPNext's lookup takes the newest row valid on the date, so a date before the PI finds
+the ERP keeps a Version. The ERP's lookup takes the newest row valid on the date, so a date before the PI finds
 the old price and a date from the PI on finds the new one. A price that is the one in force already writes
 nothing, so pressing Apply again is safe. A different price on a day that already has one is refused. A PI
 dated before a later price ends its own row the day before that price starts. The price list must be an enabled
-buying list in the PI's currency, else Apply refuses. ERPNext's `before_save` puts the supplier in an Item
+buying list in the PI's currency, else Apply refuses. The ERP's `before_save` puts the supplier in an Item
 Price's `reference`, so the PI goes in `note` ("PI <number> (<quotation>)"). Stock Settings'
 `update_existing_price_list_rate` is left as it is.
 
 **The PO.** Apply writes the PI's number and date in the PO's `order_confirmation_no` and
 `order_confirmation_date`, and the quotation and its line in each settled PO line's `supplier_quotation` and
-`supplier_quotation_item`. ERPNext checks those links when the PO is saved (same supplier, currency, item,
+`supplier_quotation_item`. The ERP checks those links when the PO is saved (same supplier, currency, item,
 UOM and conversion factor). When no line is open and every PO line has a PI line,
 Apply submits the PO: **Confirmed**. Otherwise it saves the draft, and the message names the items still to
 decide; decide, then press Apply again. It all runs in one request, so a refusal leaves nothing behind.

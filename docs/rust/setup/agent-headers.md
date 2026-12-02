@@ -10,7 +10,7 @@ comes from the id, so one agent cannot be given another agent's value by a typo.
 a failed item that names the variable, and that agent's saved connection is kept as it is; the other
 agents go on. The file is refused when two agents that send their own value give the same variable
 (`mail-drafter` and `mail_drafter`), or when such an agent's id holds anything but lower-case
-letters, digits, `-` and `_`. ERPNext uses it so each agent reads as its own ERPNext user (see
+letters, digits, `-` and `_`. The ERP uses it so each agent reads as its own ERP user (see
 `docs/erp-app/ai-agent-users.md`).
 
 `hub-agents agent-keys [<NAME>]` reads `agents.yaml` only (`OPENWEBUI_SETUP_AGENTS`; no other setting)

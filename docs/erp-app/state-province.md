@@ -2,7 +2,7 @@
 
 Every place that asks for a state or province is a drop-down of the country's states and provinces. It shows the name (Texas) and keeps
 the code (`TX`), so a state cannot be mistyped, and every record holds the same code for the same place. Country is a drop-down too
-(Address's `country` is already a Link to ERPNext's Country list).
+(Address's `country` is already a Link to ERP's Country list).
 
 | Typed or picked | Saved |
 |---|---|
@@ -14,13 +14,13 @@ The field stays a **Data** field that holds the code (`Address.state`), so old d
 
 ## The list (`state_list/`)
 
-The list is **ISO 3166-2**, the states, provinces and other subdivisions of every country, kept in ERPNext's own **Code List** and **Common Code**
+The list is **ISO 3166-2**, the states, provinces and other subdivisions of every country, kept in the ERP's **Code List** and **Common Code**
 (the EDI module, "a published list of codes"):
 
 - One Code List, `ISO 3166-2`.
 - One Common Code for each subdivision: **Common Code** is the full ISO code (`US-TX`), **Title** is the name (`Texas`). Applies To stays empty.
 - The saved state is the part of the code after the country and the dash. The country is the form's Country, by its ISO alpha-2 code
-  (Frappe's Country `code`, `us`): the list of `US` is the Common Codes that start with `US-`, and the server joins `US` + `-` + `TX` back.
+  (framework's Country `code`, `us`): the list of `US` is the Common Codes that start with `US-`, and the server joins `US` + `-` + `TX` back.
 
 The rule "typed state to its code" lives in one place: `state_list.lookup.state_code(country_code, typed)`. It gives the code, blank for a blank
 text, or None when the country's list has no one row for it. The save check, the address suggestions and the tax request (`tax_service/request_builder.py`)
@@ -41,7 +41,7 @@ or drops stays on the sites that already have it, and a name change needs a hand
 
 ### The loader (`state_list/load.py`)
 
-`after_install` and `after_migrate` call `apply_state_list`, the way ERPNext loads `uom_data.json` and Frappe loads `country_info.json`: it makes the Code List when the site
+`after_install` and `after_migrate` call `apply_state_list`, the way ERP loads `uom_data.json` and framework loads `country_info.json`: it makes the Code List when the site
 lacks it and adds the Common Codes the site lacks, in one `bulk_insert` (about 5,000 rows are too slow to save one at a time). A second run adds nothing.
 It is not a fixture (a fixture overwrites on every migrate) and not a patch (a patch runs once).
 
@@ -61,20 +61,20 @@ hub_erp_state_fields = {
 The country is a field of the same document (the form's own, or the same table row's when the DocType is a table), or `System Settings` for the site's
 country. Nothing is found by a field's name: a box that is not on the list stays text, whatever its name.
 
-Frappe's own hooks carry the list to each place, and each place calls one shared helper:
+The framework's hooks carry the list to each place, and each place calls one shared helper:
 
 | Place | Wiring | Helper |
 |---|---|---|
 | A Desk form of a listed DocType | The list reaches the browser in the boot (`boot_session`, `frappe.boot.hub_state_fields`). `public/js/state_forms.js` (`app_include_js`) registers a form script for each listed DocType with `frappe.ui.form.on`, which turns the boxes in `setup`, before the form is drawn | `hub_erp.state_box.use(layout, field, country)` (`public/js/state_box.js`) |
 | The form of a table row of a listed table DocType | The same script, in the row's `form_render` | The same |
-| A Quick Entry dialog | One override of Frappe's `QuickEntryForm.render_dialog` in `state_forms.js`: the listed boxes of the dialog's DocType, and the `state` of ERPNext's Quick Entry of a Customer, a Supplier or a Contact, whose country box is `country_address` | The same |
+| A Quick Entry dialog | One override of framework's `QuickEntryForm.render_dialog` in `state_forms.js`: the listed boxes of the dialog's DocType, and the `state` of ERP's Quick Entry of a Customer, a Supplier or a Contact, whose country box is `country_address` | The same |
 | The Address web form (`/address`) | `webform_include_js` for Address: `public/js/address_web_form.js` | `hub_erp.state_select.box(state, country)` (`public/js/state_select.js`) |
 | Webshop's "New Address" pop-up on `/cart` | `public/js/cart_address_state.js` (`web_include_js`), when the pop-up shows | The same |
 | The shop's guest card | `guest_checkout.js` | `hub_erp.state_select.attach($state, $country)` |
 | The save, whoever saves | `doc_events` `validate` for each listed DocType, made from the list in `hooks.py` | `state_list/validate.py` reads the same list |
 
 The Desk helper finds the box's country itself, from the list's row: the field of the same form, of the same table row or of the same dialog, or the country of
-System Settings. It listens to that country's changes itself (Frappe's `frappe.model.on` in a form, the country box's `onchange` in a dialog), so a form needs no
+System Settings. It listens to that country's changes itself (framework's `frappe.model.on` in a form, the country box's `onchange` in a dialog), so a form needs no
 wiring of its own.
 
 ### Adding a box
@@ -87,7 +87,7 @@ hub_erp_state_fields = {"Delivery Stop": {"state": "country"}}
 doc_events = {"Delivery Stop": {"validate": "hub_erp.state_list.validate.check_states"}}
 ```
 
-Frappe gathers the key from every app in install order, so for the same DocType and field the last installed app's country wins, as with the other company
+Framework gathers the key from every app in install order, so for the same DocType and field the last installed app's country wins, as with the other company
 hooks ([Company hooks](company-hooks.md)). A blank country takes a row out: `{"Warehouse": {"state": ""}}`. A box added by a Custom Field is added the same
 way. The Desk reads the list at the next page load; a migrate clears the cached boot.
 
@@ -101,7 +101,7 @@ country field is missing, or when a listed DocType that is not a table has no sa
 
     bench --site <site> run-tests --module hub_erp.state_list.__tests__.test_live_state_boxes
 
-A field that is a state or province goes on the list. A field whose name only looks like one (Frappe's `Token Cache.state` is an OAuth state) goes on
+A field that is a state or province goes on the list. A field whose name only looks like one (framework's `Token Cache.state` is an OAuth state) goes on
 `NOT_STATES`, as `(DocType, field)` with the reason:
 
 ```python
@@ -110,7 +110,7 @@ NOT_STATES = {("Token Cache", "state"): "the OAuth state of a sign-in, not a pla
 
 ## What a person sees in the Desk (`public/js/state_box.js`)
 
-A box on the list, in a Desk form, a table row's form or a Quick Entry dialog, is shown as Frappe's own Autocomplete control:
+A box on the list, in a Desk form, a table row's form or a Quick Entry dialog, is shown as the framework's Autocomplete control:
 
 - The list is the form's country's states, shown by name, and a person finds one by typing any part of its name or its code.
 - With **no country** yet, the box says "Choose the country first" and the country box takes the focus.
@@ -131,8 +131,8 @@ The guest checkout card (see [Shop](shop/guest-checkout/index.md)) has the same 
 It is a native select on purpose, because a phone opens its own picker and a keyboard jumps to a name by its first letters. The list is read again when the guest changes the country.
 A guest may leave the state empty, as before.
 
-A website page has no Autocomplete control, so the Frappe state boxes of the website get the same `<select>` in place of their text box: Webshop's "New Address" pop-up on `/cart` and the Address web form
-(`/address`), each wired by name (see [How a box gets the drop-down](#how-a-box-gets-the-drop-down)). The text box stays, hidden, and holds the code, so Frappe reads and saves the field as before. A new country keeps a state its list has and clears one it lacks, as in the Desk.
+A website page has no Autocomplete control, so the framework state boxes of the website get the same `<select>` in place of their text box: Webshop's "New Address" pop-up on `/cart` and the Address web form
+(`/address`), each wired by name (see [How a box gets the drop-down](#how-a-box-gets-the-drop-down)). The text box stays, hidden, and holds the code, so framework reads and saves the field as before. A new country keeps a state its list has and clears one it lacks, as in the Desk.
 
 ## What the server checks (`state_list/validate.py`)
 
@@ -143,7 +143,7 @@ with `billing_state` with `billing_country` and `shipping_state` with `shipping_
 - refused when it names none, or two (a name two rows share), with a message that names the field: "State/Province: Bayern is not a state or province of United States. Choose one from the list.";
 - refused when it has no country, with a message to choose the country first.
 
-A state that did not change is left alone, so an old record with a free-text state still saves. A country with no ISO code in Frappe's Country list cannot be judged, and its state is kept as typed.
+A state that did not change is left alone, so an old record with a free-text state still saves. A country with no ISO code in framework's Country list cannot be judged, and its state is kept as typed.
 A country with no subdivisions in the list refuses any state; leave the state empty for it.
 
 `hub_erp.state_list.api.states(country)` (a GET, open to a guest because the list is public reference data, rate limited) gives `[{"value": "TX", "label": "Texas"}, ...]` in name order. Both
@@ -166,9 +166,9 @@ by a table of its own. A state the list has no one row for is kept as the servic
 | Guest checkout card (`guest_checkout.js`) | A `<select>` with the code; the server's check on save (`shop/guest/details.py` saves an Address). |
 | Address suggestions (`address_autocomplete.js`, `geolocation/normalize.py`) | Fill the country first, then the state as the list's code. |
 | Webshop's "New Address" pop-up on `/cart`, the Address web form (`/address`) | The `<select>` of `state_select.js` in place of the text box; the server's check on save. |
-| A table row of a listed table DocType | The same drop-down in the row's form, on the row's own country. No table of Frappe or ERPNext has a state today. |
+| A table row of a listed table DocType | The same drop-down in the row's form, on the row's own country. No table of framework or ERP has a state today. |
 | Data Import, REST, the AI agent, code that saves a document | The server's check on save. |
-| Frappe's Contact Us Settings (`state`) | The same drop-down in the Desk; `validate` check. Its country is plain text, not a Link, so the list shows, and the check judges, only when that text names a Country; any other text keeps the state as typed. |
+| framework's Contact Us Settings (`state`) | The same drop-down in the Desk; `validate` check. Its country is plain text, not a Link, so the list shows, and the check judges, only when that text names a Country; any other text keeps the state as typed. |
 | Rust programs, Chatwoot | None writes a state. |
 
 ## Not covered
@@ -176,7 +176,7 @@ by a table of its own. A state the list has no one row for is kept as the servic
 - A box that is not on the list (`hub_erp_state_fields`) is text, in the Desk and on the server, whatever its name. Another app adds its own (see
   [Adding a box](#adding-a-box)); the live scan names a forgotten one.
 - A website page other than `/cart`'s New Address pop-up, the Address web form and the guest card has no drop-down; the save check still judges what it saves.
-- A table row's box is a drop-down in the row's form, not in the grid's own cells, and the save check does not reach table rows: Frappe runs no `validate`
+- A table row's box is a drop-down in the row's form, not in the grid's own cells, and the save check does not reach table rows: framework runs no `validate`
   hook on a row.
 - Old addresses keep the state as typed until a script rewrites them (see below). Lists and print formats show the code (`TX`), the usual postal form.
 - A write that skips hooks (`frappe.db.set_value`, `db_set`, raw SQL) is not checked.
@@ -187,22 +187,22 @@ The one-time fix of the addresses already stored is a script run by hand after a
 and its country, find the one row of the country's list that the text names (`state_list.lookup.state_code`, which reads a name, a code or `US-TX`), save the code (without running hooks if the record is submitted or linked), and write a list of the
 rows that matched no row, or two, for a person to fix. Deploy this version first, so the list is on the site.
 
-## What was checked in ERPNext and Frappe first
+## What was checked in ERP and framework first
 
 | Built-in | Fits? | Why |
 |---|---|---|
-| Code List and Common Code (ERPNext 16, EDI module) | Used | A published list of codes with a name for each, with its own Desk screens, rights and Link, which is what this is. |
-| Frappe's State field | None | Frappe has no list of states: the field is free text. |
+| Code List and Common Code (ERP 16, EDI module) | Used | A published list of codes with a name for each, with its own Desk screens, rights and Link, which is what this is. |
+| framework's State field | None | framework has no list of states: the field is free text. |
 | A Link field to a State DocType | No | A Link stores the row's name (the hash of a Common Code, or a name), not a short code, and the field type of a standard field cannot be changed. |
 | A Select field with the options in Customize Form | No | One list for every country, and a Select cannot follow a field. |
-| Frappe's Autocomplete control | Used, on the Data field | Shows a label and keeps a value, searches as a person types, and has a list that can change by the form. |
-| `country_info.json` (Frappe) | No | It has no subdivisions. |
-| ERPNext's `uom_data.json` loader pattern | Used | Insert what is missing at install and after migrate. |
-| A custom key in `hooks.py`, read with `frappe.get_hooks` | Used, for the list of boxes | The way Hub Core's other company hooks let another app add rows; Frappe gathers it from every app. |
+| framework's Autocomplete control | Used, on the Data field | Shows a label and keeps a value, searches as a person types, and has a list that can change by the form. |
+| `country_info.json` (framework) | No | It has no subdivisions. |
+| ERP's `uom_data.json` loader pattern | Used | Insert what is missing at install and after migrate. |
+| A custom key in `hooks.py`, read with `frappe.get_hooks` | Used, for the list of boxes | The way Hub Core's other company hooks let another app add rows; framework gathers it from every app. |
 | `doc_events` | Used, made from the list | The save check of each listed DocType. |
 | `boot_session` | Used | Carries the list to the Desk, as the tree picker's list of trees. |
 | `frappe.ui.form.on` from an `app_include_js` script | Used | Registers one form script for each listed DocType, read from the boot, so another app's row needs no script of its own. |
 | `doctype_js` | No | It names a script file for a DocType, and the file cannot tell which DocType loaded it, so each DocType would need its own small file and a second line beside its row. |
-| `frappe.ui.form.QuickEntryForm` | Used, one override of `render_dialog` | ERPNext's Customer, Supplier and Contact Quick Entry build on it. |
-| `webform_include_js` | Used, for Address | Frappe adds the script to the Address web form's own. |
+| `frappe.ui.form.QuickEntryForm` | Used, one override of `render_dialog` | ERP's Customer, Supplier and Contact Quick Entry build on it. |
+| `webform_include_js` | Used, for Address | framework adds the script to the Address web form's own. |
 | A Property Setter that makes the field an Autocomplete | No | It changes the field everywhere (list filters, reports, imports), and an Autocomplete's options are one list, not one for each country. |

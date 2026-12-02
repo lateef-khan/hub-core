@@ -1,10 +1,10 @@
 # Where the screens are
 
-The app has one Frappe Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
-of its own. Its hook `code_only_modules` tells Frappe so and names the modules that carry its navigation:
+The app has one framework Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
+of its own. Its hook `code_only_modules` tells the framework so and names the modules that carry its navigation:
 Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
 
-`navigation/placements.py` says where each screen goes, in the places ERPNext v16 keeps that kind of work:
+`navigation/placements.py` says where each screen goes, in the places the ERP version 16 keeps that kind of work:
 
 | Sidebar | Section | Screens |
 | --- | --- | --- |
@@ -17,13 +17,13 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 | Integrations | after Webhook | Tax Service, Geolocation (the row for Geolocation Settings) |
 
-Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
+Support is retired in v16: the ERP hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
-Warranty Claim, Issue and Task are ERPNext's own DocTypes; Hub ERP adds their rows because no sidebar in view lists the first two, and a service agent should not have to look for Task in Projects.
+Warranty Claim, Issue and Task are the ERP's own DocTypes; Hub ERP adds their rows because no sidebar in view lists the first two, and a service agent should not have to look for Task in Projects.
 
 `apply_navigation` (hook `after_install` and `after_migrate`) writes the rows as the site's layer of each
 sidebar (a `Custom Sidebar` with no user, the layer the sidebar editor writes to), through the editor's own
-calls `get_site_sidebar_layer` and `save_site_sidebar`. ERPNext's rows are never copied or changed, so an
-ERPNext update reaches the site as it always did. A row the layer already holds is left where it is, hidden or
-moved, so a second run writes nothing. When ERPNext no longer has the row a placement follows, the rows go at
-the end of that sidebar. On a Frappe without sidebar layers the step does nothing.
+calls `get_site_sidebar_layer` and `save_site_sidebar`. The ERP's rows are never copied or changed, so an
+ERP update reaches the site as it always did. A row the layer already holds is left where it is, hidden or
+moved, so a second run writes nothing. When the ERP no longer has the row a placement follows, the rows go at
+the end of that sidebar. On a framework without sidebar layers the step does nothing.

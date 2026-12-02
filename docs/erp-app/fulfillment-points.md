@@ -28,11 +28,11 @@ stock was never booked out. See [Ship queue](ship-queue.md#ship-queue) for the p
 ## The Fulfillment Point record
 
 Stock > Setup > **Fulfillment Point**. Only a System Manager may change one, because its tabs are list layouts for
-every user, which Frappe lets only a System Manager change.
+every user, which framework lets only a System Manager change.
 
 | Field | What it does |
 | --- | --- |
-| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". Rename it from its title in Desk (Frappe's own rename): every line, order default and Shipping Rule that holds it follows, and so do its tabs (see **Renaming a point** below). A point cannot be merged into another |
+| Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". Rename it from its title in Desk (the framework's rename): every line, order default and Shipping Rule that holds it follows, and so do its tabs (see **Renaming a point** below). A point cannot be merged into another |
 | Fulfillment Type | Ship, Pickup or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
 | Partner | The Supplier who does the work, on a Partner point. The company hooks `hub_erp_partner_send` and `hub_erp_partner_cancel` get the point with it, so the company's integration knows whom to send the work to (see **Sending work to a partner** below) |
 | Warehouse | Where the point's stock is picked from, optional. When set, a draft Sales Order's stock lines on this point take it as their warehouse (see **A point's warehouse** below) |
@@ -50,7 +50,7 @@ once, so a company that deletes it does not get it back.
 On each save of a Sales Order, a line with no point gets one (`shipping/fulfillment_points.py`). First match wins:
 
 1. **The line's own point.** A person, the shop or an integration set it. It is kept, and the hook is not asked.
-2. **The order's Set Fulfillment Point** (`set_fulfillment_point`), the default for its lines, as ERPNext's Set
+2. **The order's Set Fulfillment Point** (`set_fulfillment_point`), the default for its lines, as ERP's Set
    Source Warehouse (`set_warehouse`) is for line warehouses. Changing it on the form moves every line to it.
 3. **The proposal** (`proposed_point`): the **Fulfillment Point of the order's Shipping Rule** (the delivery method the
    buyer chose), when its rule has one that is not disabled; else the **default point**. A site with neither leaves the
@@ -64,19 +64,19 @@ On a **draft** order, a change of the **Shipping Rule** moves the lines that sti
 point, or the default point when there was no rule): they get a point again by steps 3 and 4, as a change of Set
 Fulfillment Point moves the lines. A line a person set to another point stays. A submitted order does not change.
 
-The point can change after submit (staff move open work to another point, as SAP allows). A line added with ERPNext's
+The point can change after submit (staff move open work to another point, as SAP allows). A line added with ERP's
 Update Items gets its point the same way. A line that gets a new point must name one that exists and is not disabled.
 
 ## The delivery method: the Shipping Rule's point
 
-A buyer picks a delivery method: "Ground", "Pick up at the store". ERPNext's **Shipping Rule** is that method (the shop's
+A buyer picks a delivery method: "Ground", "Pick up at the store". ERP's **Shipping Rule** is that method (the shop's
 checkout lists the rules, and the tax service reads them). Hub Core adds one field to it, **Fulfillment Point** (Link),
 so "Pick up at the store" names the pickup point and the order's lines land in its queue with no other step. A rule that
 names no point leaves the default point. The rule's point only proposes: a line's own point and the order's Set
 Fulfillment Point come first, and the company hook may replace it. A draft order whose rule changes moves the lines
 that still hold the old rule's point (or the default point) to the new one. An order that is not made through a method (an integration, staff) names the
 point on its lines or its Set Fulfillment Point, and needs no rule. A Shipping Rule always adds a charge row and needs an
-account, as ERPNext has it; give a free pickup rule a Fixed amount of 0.
+account, as ERP has it; give a free pickup rule a Fixed amount of 0.
 
 ## A point's warehouse
 
@@ -86,22 +86,22 @@ does the same). The order's **Set Source Warehouse** (`set_warehouse`) follows w
 warehouse; with lines in two, it is left as it is. A line with no point, a point with no warehouse, a service line and a
 drop ship line keep their own warehouse. A line that moves from a point with a warehouse to a point with none (for
 example a draft whose Shipping Rule changes from "Store pickup" to "Ground"), and still has the old point's warehouse,
-gets back the warehouse ERPNext gives a new line: the item's (or its item group's or brand's) default warehouse, else
+gets back the warehouse ERP gives a new line: the item's (or its item group's or brand's) default warehouse, else
 Stock Settings' default warehouse when it is of the order's company. The order's Set Source Warehouse follows the same
 way, and is emptied when the lines end in two warehouses and none is in the old point's warehouse. A warehouse a person changed stays. A submitted order is not changed: its
 stock is reserved where its lines say.
 
 ## The queue: an order's lines on one point
 
-The unit of queue work is **an order's lines on one point** (a "work"). It is carried by ERPNext's own records, with no
+The unit of queue work is **an order's lines on one point** (a "work"). It is carried by the ERP's records, with no
 record of Hub Core's:
 
 - each **Sales Order Item** stores its point (`fulfillment_point`), its work's stage (`fulfillment_stage`) and its
   work's last ship date (`fulfillment_shipped_on`), worked out by `shipping/orders.py` whenever the ship queue works
-  out a stage. No line field has the name of an order field: Frappe's list puts a filter into the order's filter box
+  out a stage. No line field has the name of an order field: framework's list puts a filter into the order's filter box
   of the same name, even a filter on a line, so a line field named as an order field would filter the order instead;
 - each point's **tabs** are shared List Filters on the Sales Order list, filtered on the line's point **and** the line's
-  stage. Frappe joins the lines table once for both filters, so they hold on the same line, and the list shows each
+  stage. Framework joins the lines table once for both filters, so they hold on the same line, and the list shows each
   order once. "Shipped (7 days)" also filters on the line's last ship date;
 - each **pick sheet** is a draft Delivery Note of the work's reserved lines only.
 
@@ -157,20 +157,20 @@ def cancel(request, note, point):
 ```
 
 A **partner send** is some lines of one order on one Partner point, sent to its partner. It is a draft **Delivery
-Note**: ERPNext's own shipping document, the same draft a Ship point's pick sheet is, made the same way
-(`actions.pick_sheet`: ERPNext's `make_delivery_note(for_reserved_stock=1)`, the work's reserved stock lines only). It
+Note**: the ERP's shipping document, the same draft a Ship point's pick sheet is, made the same way
+(`actions.pick_sheet`: ERP's `make_delivery_note(for_reserved_stock=1)`, the work's reserved stock lines only). It
 is what Odoo calls a Delivery Order and NetSuite an Item Fulfillment: one record per shipment, made before it ships,
-confirmed when it ships. Each of its lines links to its Sales Order line with ERPNext's own `so_detail`, so the order's
-**Connections** list it. The note's name is the reference the partner gets. It lasts: Frappe never clears a Delivery
+confirmed when it ships. Each of its lines links to its Sales Order line with the ERP's `so_detail`, so the order's
+**Connections** list it. The note's name is the reference the partner gets. It lasts: framework never clears a Delivery
 Note. On the note, Hub Core adds **Partner Fulfillment Point** (`fulfillment_point`, set only on a partner send),
 **Partner Status** (`partner_status`) and, for the rest of a part ship, **Rest Of Partner Send**
-(`partner_backorder_of`). A cancelled send is the discarded note (Frappe's discard: the note stays, as Cancelled); a
+(`partner_backorder_of`). A cancelled send is the discarded note (framework's discard: the note stays, as Cancelled); a
 shipped send is the submitted note.
 
-Each call to the partner, a send or a cancel, is a Frappe **Integration Request**: service "Partner send" or "Partner
+Each call to the partner, a send or a cancel, is a framework **Integration Request**: service "Partner send" or "Partner
 cancel", the reference as its Request ID, the note as its reference document, the point, partner, order and lines in its
 Request Data, and the call's status (Queued, Completed, Failed, Cancelled), its tries, its next try and its error. A
-function may keep the partner's answer in its Output. It is the log of the call: Frappe clears it after the days a
+function may keep the partner's answer in its Output. It is the log of the call: framework clears it after the days a
 company sets in **Log Settings**, and nothing needs an old one. The note's **Partner** menu has **Send again** and
 **Cancel at partner**, and **Partner log** (the Integration Requests of its reference) for a user who may read them; a
 failed call has **Retry** there, which does the same as Send again or Cancel at partner. The Sales Order's **Partner**
@@ -186,7 +186,7 @@ menu has **Partner sends**, which lists the order's partner notes.
 | Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason on the note's timeline | Partner send: Failed, its Error the reason, no next try | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
 | Cancelling | A person asked the partner to cancel | Partner cancel: Queued | The job asks the partner |
 | Cancel failed | A cancel try failed | Partner cancel: Failed, with its next try | Tried again by itself; after the last try, **Cancel at partner** again |
-| Cancel refused | The partner will not cancel (it has shipped) | Partner cancel: Failed, its Error the reason | The note stays; the integration submits it as usual, and a return goes the ERPNext way |
+| Cancel refused | The partner will not cancel (it has shipped) | Partner cancel: Failed, its Error the reason | The note stays; the integration submits it as usual, and a return goes the ERP way |
 | Cancelled (the note is discarded) | The partner confirmed the cancel (or it never took the send) | Partner cancel: Completed (or Partner send: Cancelled, with no call) | The order can be cancelled; a line moved to another Partner point goes there in a new note; **Send again** puts the lines it held that are still on its point in a new note, with the quantities the order has now |
 | Submitted | The partner shipped | — | The work is Shipped, or With partner while the rest of a part ship waits in its own note |
 
@@ -217,7 +217,7 @@ menu has **Partner sends**, which lists the order's partner notes.
   a new draft note of the same lines, Sent, under the first note's reference (**Rest Of Partner Send**), as Odoo makes a
   backorder: the partner still has it. A call left waiting for a note that was submitted or discarded is called off.
 - **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order with a draft partner
-  note the partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERPNext
+  note the partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERP
   says to use **Cancel at partner** first. That button asks the partner, with the same retry; when it confirms, the note
   is discarded and the order can be cancelled. A note the partner never took (Queued, Refused) is discarded at once,
   with no call, and an order cancel does that by itself. While a draft partner note holds a line, the line cannot be
@@ -228,7 +228,7 @@ menu has **Partner sends**, which lists the order's partner notes.
   `cancelFulfillment`. A partner that cannot answer by system gets a cancel function the company writes, for example
   one that emails the partner and returns True. After a refusal the note stays and the goods come back as a return.
   Closing an order does not tell the partner.
-- **After the log is cleared.** Frappe's log clean-up (Log Settings) deletes old Integration Requests. Nothing needs an
+- **After the log is cleared.** Framework's log clean-up (Log Settings) deletes old Integration Requests. Nothing needs an
   old one: where the send stands is on its note, so an open order is still not sent twice, still waits for the partner
   before it cancels, and still ships. Send again or Cancel at partner on a note whose call was cleared makes a new
   Integration Request under the same reference.
@@ -241,8 +241,8 @@ menu has **Partner sends**, which lists the order's partner notes.
 
 A partner, a label program or a file says "these lines of this order shipped". One Hub Core step records it:
 `ship(shipment)` in `shipping/shipped.py`. It takes one **Shipment** shape (`shipping/types/shipment.py`) and does the
-ERPNext work that every caller would otherwise write again: it finds or makes the Delivery Note, puts the tracking
-number on, handles a part ship, submits the note, makes ERPNext's Shipment record, and ignores a message sent twice. A
+ERP work that every caller would otherwise write again: it finds or makes the Delivery Note, puts the tracking
+number on, handles a part ship, submits the note, makes ERP's Shipment record, and ignores a message sent twice. A
 company writes only the mapping: its partner's or program's message, in its own field names, onto the shape. The
 partner send above is the way out; this step is the way back in, and a partner send's note is one of the notes it
 ships.
@@ -267,14 +267,14 @@ lost, and text is trimmed.
 | `tracking_number` | text, 1 to 140 | yes | The note's Transport Receipt No and the Shipment's AWB Number. The same number again for the same order is a replay |
 | `ship_date` | date | no | The day it left: the Shipment's Pickup Date. None: today |
 | `weight` | number above 0 | no | The parcel's weight: one Shipment Parcel |
-| `weight_unit` | `kg` or `lb` | with `weight` | The weight's unit. ERPNext's Shipment Parcel is in kg, and a pound is 0.45359237 kg |
+| `weight_unit` | `kg` or `lb` | with `weight` | The weight's unit. ERP's Shipment Parcel is in kg, and a pound is 0.45359237 kg |
 | `freight_amount` | number, 0 or more | no | What the carrier charged: the Shipment's Shipment Amount |
 
 A **Shipment Line** (`shipping/types/shipment_line.py`):
 
 | Field | Type | Needed | What it is |
 | --- | --- | --- | --- |
-| `so_detail` | text | this, `item_code`, or both | The Sales Order line (the Sales Order Item's name, ERPNext's `so_detail` on a Delivery Note line) |
+| `so_detail` | text | this, `item_code`, or both | The Sales Order line (the Sales Order Item's name, ERP's `so_detail` on a Delivery Note line) |
 | `item_code` | text | this, `so_detail`, or both | The Item, for a caller with no order line: its lines on the order with something left to deliver, in order |
 | `qty` | number above 0 | yes | How many shipped, in the order line's unit (UOM): 1 is one box when the line is sold in boxes |
 
@@ -290,7 +290,7 @@ error leaves nothing written.
    ships no more than is left to deliver on it; a drop shipped line is the supplier's to deliver.
 3. **The note.** The draft Delivery Note that holds the lines: under the reference (the note of that name, or the
    rest of a part ship under it), else the order's one draft that holds them, a partner send or a pick sheet. With
-   none, a new note: ERPNext's own `make_delivery_note`, reserved stock only when stock reservation is on (Stock
+   none, a new note: the ERP's `make_delivery_note`, reserved stock only when stock reservation is on (Stock
    Settings), holding only the shipped lines and quantities. An item the order has on several lines ships first from
    the lines an open draft note holds, then from the others, in the order's line order.
 4. **Tracking.** The number goes on through the Scan Tracking box's own write (`scan.write_tracking`), with its
@@ -299,17 +299,17 @@ error leaves nothing written.
    (`{"UPS": "United Parcel Service"}`), else a Supplier marked Transporter whose name or Supplier Name is the text,
    without regard to case. When it names none, the note keeps the Transporter it has.
 5. **Part ship and submit.** The note's lines are lowered to what shipped (a line not shipped leaves it), and the
-   note is submitted: ERPNext's stock posting and reservation use, the ship stage and a site's tracking email (a
-   Notification on Submit) follow, as when the pack flow submits it. ERPNext's own checks still hold, such as the
+   note is submitted: ERP's stock posting and reservation use, the ship stage and a site's tracking email (a
+   Notification on Submit) follow, as when the pack flow submits it. The ERP's checks still hold, such as the
    part scan check on a pick sheet. The rest stays on a draft note: a partner send's rest is made by the send's own
    `make_backorder`, under the same reference, still Sent; a pick sheet's rest is a new pick sheet of the same work,
    made as every work's note is (`actions.pick_sheet`): exactly the rest, in bin order (a line's reserved stock
    first, and what the reservation does not cover as a plain line), the part scan check when the point has it, and a Pickup point's sheet
    waits for Hand over. Both use one part-ship rule (`shipping/part_ship.py`).
-6. **ERPNext's Shipment.** One Shipment from the note, by ERPNext's own `make_shipment` (the note's Shipment button):
+6. **ERP's Shipment.** One Shipment from the note, by the ERP's `make_shipment` (the note's Shipment button):
    Carrier, Carrier Service, AWB Number (the tracking number), Pickup Date, Shipment Amount, a Shipment Parcel of the
    weight, and the note's items as its Description of Content. It is saved as a draft that may lack an address:
-   ERPNext submits a Shipment to book it with a carrier, and this one is booked already, so a missing company
+   ERP submits a Shipment to book it with a carrier, and this one is booked already, so a missing company
    address never stops a ship.
 
 **Refusals.** `ShipRefused` (`shipping/types/ship_refused.py`) has a `code` a caller can turn into its partner's error
@@ -327,7 +327,7 @@ or a Comment on the order, and a message for a person:
 | `several_notes` | The lines are on more than one open note, or some are on a note and some on none: send one shipment for each note |
 | `no_open_note` | The reference has no open note left: it shipped, or was cancelled |
 
-**Mapping a partner onto it.** The step runs as the user who calls it: ERPNext checks that the user may make and
+**Mapping a partner onto it.** The step runs as the user who calls it: ERP checks that the user may make and
 submit a Delivery Note and make a Shipment (a background job runs as Administrator). A whitelisted call may check that
 first, for a clear answer.
 
@@ -375,7 +375,7 @@ stays a plain row. Hub Core lists Sales Order in the `layout_menu_groups` hook, 
 
 ## Renaming a point
 
-Rename a point from its title in Desk. Frappe moves every Link to it (`rename_doc`: the Sales Order lines, the orders'
+Rename a point from its title in Desk. Framework moves every Link to it (`rename_doc`: the Sales Order lines, the orders'
 Set Fulfillment Point, the Shipping Rules). `after_rename` then moves the tabs
 (`layouts.rename_tabs`): their filters name the new point, and a tab name that starts with "<old>: " starts with
 "<new>: ", in the Tabs table and on the layout. A tab name staff chose stays. The default flag and the "made once" mark
@@ -393,38 +393,38 @@ another, because its lines would keep the stages of its type.
   no rule.
 - **Warehouse** also fills the order: a point's warehouse becomes the stock lines' warehouse through the order's own
   `set_warehouse` and line `warehouse`.
-- **Delivery Note** is the pickup's fulfillment document too: submitted at hand-over, so ERPNext's own stock posting, payment
+- **Delivery Note** is the pickup's fulfillment document too: submitted at hand-over, so the ERP's stock posting, payment
   hold and reservation clean-up apply unchanged.
-- **Supplier** is the partner. The send is a company hook, as the point choice is, because ERPNext has no outbound
+- **Supplier** is the partner. The send is a company hook, as the point choice is, because ERP has no outbound
   fulfillment API to a third party: its only partner flow is drop ship, where the supplier ships its own stock.
 - **Delivery Note** is the partner send: the record that lasts, one per send, with its lines linked to the order's
-  lines by ERPNext's own `so_detail`, made in draft the way the pick sheet is, and submitted through the shipped step when the
-  partner ships, so ERPNext's own stock posting, reservation use and ship stage apply unchanged. It gets three custom
-  fields it lacks: the Partner point, where the send stands at the partner, and the note whose rest it is. Frappe's own
+  lines by the ERP's `so_detail`, made in draft the way the pick sheet is, and submitted through the shipped step when the
+  partner ships, so the ERP's stock posting, reservation use and ship stage apply unchanged. It gets three custom
+  fields it lacks: the Partner point, where the send stands at the partner, and the note whose rest it is. The framework's
   discard is the cancelled send: the note stays, as Cancelled.
-- **Pick List** was checked and does not fit: ERPNext 16 refuses a Pick List for an order that has reserved stock, on
+- **Pick List** was checked and does not fit: ERP 16 refuses a Pick List for an order that has reserved stock, on
   create and on submit, and a partner send is only reserved lines. Using it would mean unreserving the lines, so the
   partner could be asked to ship stock no longer set aside.
-- **Shipment** was checked and does not fit as the send: ERPNext makes one only from a submitted Delivery Note, it
+- **Shipment** was checked and does not fit as the send: ERP makes one only from a submitted Delivery Note, it
   needs parcels, weights, pickup times and addresses that do not exist at send time, and it has no link to an order
   line. It can come after the partner ships, for tracking.
-- **The shipped step** uses ERPNext's own documents and mappers and adds none. **Delivery Note** is what shipped,
-  found as a draft or made by ERPNext's `make_delivery_note` (with **Stock Reservation**'s reserved stock when it is
-  on), and submitted. **Shipment** is the carrier's record, made after the submit by ERPNext's own `make_shipment`,
+- **The shipped step** uses the ERP's documents and mappers and adds none. **Delivery Note** is what shipped,
+  found as a draft or made by ERP's `make_delivery_note` (with **Stock Reservation**'s reserved stock when it is
+  on), and submitted. **Shipment** is the carrier's record, made after the submit by the ERP's `make_shipment`,
   with its own Carrier, Carrier Service, AWB Number, Pickup Date, Shipment Amount and Shipment Parcel fields.
-  **Transporter** is ERPNext's Supplier marked Transporter, on the note's own field. **Packing Slip** was checked and
-  is not used yet: it is one box, and no caller sends boxes; the file exchange adds it with boxes. ERPNext has no
+  **Transporter** is ERP's Supplier marked Transporter, on the note's own field. **Packing Slip** was checked and
+  is not used yet: it is one box, and no caller sends boxes; the file exchange adds it with boxes. ERP has no
   inbound "shipped" API of its own, so the step is Hub Core's.
-- **Integration Request** is Frappe's log of one call to another system, and each send and cancel is one: its service,
+- **Integration Request** is framework's log of one call to another system, and each send and cancel is one: its service,
   Request ID (the reference the partner gets), Request Data (the lines), status, error and output, and the note as its
   reference document, with no DocType of Hub Core's. It gets the two custom fields it lacks, **Tries** and **Next Try
   At** (`integration_request/custom_fields.py`), the one database index it lacks, on Request ID, so locking a
   send's calls takes only those rows, and a **Retry** button for a failed call
   (`integration_request/retry.py`; a service names its retry in the `hub_erp_integration_retry` hook, so a later
-  integration plugs in its own). Frappe clears it after the days set in Log Settings, so what must last is on the
+  integration plugs in its own). Framework clears it after the days set in Log Settings, so what must last is on the
   Delivery Note. **Error Log** holds each failed try, as for Hub Core's other background jobs, and the **scheduler**
   tries it again.
-- **Drop ship** (`delivered_by_supplier`) stays as ERPNext has it: the supplier ships its own stock, so it is not a point.
+- **Drop ship** (`delivered_by_supplier`) stays as ERP has it: the supplier ships its own stock, so it is not a point.
 - **Delivery Note**, **List Filter** and **Sales Order Item** carry the work, the queue and the stage: no Hub Core record
   per order and point is needed.
 

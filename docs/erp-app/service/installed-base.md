@@ -1,9 +1,9 @@
 # Service: installed base
 
 A customer's installed base is the units they own, and a unit's service history is everything that happened to it. Both are
-built on the **Serial No** and read what ERPNext and this app already keep; no new DocType.
+built on the **Serial No** and read what the ERP and this app already keep; no new DocType.
 
-**Where and when a unit was installed.** ERPNext's **Installation Note** (made from a Delivery Note) records the day and the
+**Where and when a unit was installed.** The ERP's **Installation Note** (made from a Delivery Note) records the day and the
 address a unit was set up, and nothing reads it back. On submit, each unit in the note gets `installed_at` (the note's
 address, if it has one), `installation_date` and `installation_note` on its Serial No (`service/installation.py`; the
 fields are in [Service: warranty coverage](warranty-coverage.md#service-warranty-coverage)). They are plain fields: a company that does not use Installation Notes can

@@ -1,7 +1,7 @@
 # External apps
 
-An external app is an app the drawer opens in a frame inside ERPNext, such as Desk (Chatwoot) or the
-Hub's chat. Its tile shows in the apps screen and the app switcher, with the ERPNext page head above
+An external app is an app the drawer opens in a frame inside the ERP, such as Desk (Chatwoot) or the
+Hub's chat. Its tile shows in the apps screen and the app switcher, with the ERP page head above
 the frame: the app's icon at the left (a click goes Home) and a menu with Open in new tab.
 The company lists them in `hub_erp_external_apps`:
 
@@ -24,7 +24,7 @@ What a user sees:
 
 - **The tile** shows only for a user with one of the app's roles, and only while the site config has
   every address its `url` names, so no tile shows before `setup.apply` ran. The boot
-  entries are added in `extend_bootinfo`, which Frappe runs after it reads the cached boot, so a change
+  entries are added in `extend_bootinfo`, which framework runs after it reads the cached boot, so a change
   to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
   same entries.
 - **The page** `external-app` (`hub_erp/page/external_app/`) asks
@@ -32,14 +32,14 @@ What a user sees:
   shows "You do not have access to this app." when the user lacks the role. Each app's frame is built
   once and kept, hidden, while the user is elsewhere in the desk, so going back to an app does not
   sign the user in to it again (Desk starts a new session on every sign-in).
-- **Sign-out** (`public/js/sign_out_fan_out.js`): when a user signs out of ERPNext, the desk first loads
+- **Sign-out** (`public/js/sign_out_fan_out.js`): when a user signs out of the ERP, the desk first loads
   the Hub's `<hub_url>/desk/sign-out-chat` and, with `desk_url` set, Desk's `<desk_url>/hub/sign-out` in
   hidden frames, and waits up to 3 seconds for each. So a kept frame does not stay signed in. The Hub's
   page runs on the Hub's origin, the one Open WebUI keeps its sign-in on: it posts `POST /api/v1/auths/signout`
   (Open WebUI v0.13.0 signs out only on POST) with the token the app keeps in `localStorage`, then removes
   that token. Without Redis, Open WebUI does not revoke the token on the server (`invalidate_token` writes
   a revocation key only when Redis is set), so a copy of the token stays valid until it expires.
-  A site without front-door setup signs out of ERPNext only.
+  A site without front-door setup signs out of the ERP only.
 
 The page and the script are files of this app, so the image runs `bench build --app hub_erp`.
 
@@ -47,7 +47,7 @@ The page and the script are files of this app, so the image runs `bench build --
 
 A company whose own app already holds the DocTypes External App and External Apps Settings and the page
 `external-app` (an earlier custom app did) moves them to this app with no patch. The names of the
-DocTypes, their fields and the page are the same here, so Frappe's `bench migrate` takes them as this
+DocTypes, their fields and the page are the same here, so the framework's `bench migrate` takes them as this
 app's: it sets their module to "Hub ERP", and the record, its rows and the `/desk/external-app/<app_id>`
 routes stay as they are.
 

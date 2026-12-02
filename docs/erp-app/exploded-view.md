@@ -9,7 +9,7 @@ shop's drawing page (see [Parts diagrams in the shop](#parts-diagrams-in-the-sho
 | Field | Holds |
 | --- | --- |
 | `item` | The machine (an Item) |
-| `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERPNext's `get_default_bom`). It must be a BOM of `item` and not cancelled |
+| `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERP's `get_default_bom`). It must be a BOM of `item` and not cancelled |
 | `show_in_shop` | **Show in shop**, off by default: the shop shows the drawing to every visitor (see [Parts diagrams in the shop](#parts-diagrams-in-the-shop-exploded_viewshoppy)). Tick it once the hotspots are checked |
 | `drawing` | The source PDF (Attach) |
 | `drawing_svg`, `drawing_png` | The drawing for the web and the motion picture, made by the import (read only; see "Import from PDF") |
@@ -45,11 +45,11 @@ The job reads page 1 of the PDF and writes, on the record:
 The SVG and the PNG are private files of the record. The shop's drawing page serves the PNG and the SVG of a drawing it shows
 through its own call (`shop.drawing_file`). It never sends the PDF.
 
-The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
+The import reads the PDF only when the user can read every File row with its URL. Framework gives the same private URL to
 the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
 is Failed, and the report says: "This PDF is also attached to a record you cannot read. Ask an administrator to give
 you read access, or to run the import." The same goes for a private file with no record that the user cannot read: on
-save, Frappe would attach that file to the view, so the view hides the link from Frappe's attach hook, and the file
+save, framework would attach that file to the view, so the view hides the link from framework's attach hook, and the file
 is left as it was.
 
 The import also reads the BOM, to match the callouts. A user who cannot read that BOM gets the status Failed, and the
@@ -136,13 +136,13 @@ says so. It does not read the page picture, so it finds no way up: only a `turn`
 
 *Libraries and licences.* Permissive only; nothing AGPL (not PyMuPDF or mutool). **pypdfium2** (BSD-3 and Apache-2.0,
 with PDFium) reads the vector data and draws the PNG, and **Pillow** (MIT-CMU) draws the digits for OCR. Both come with
-ERPNext (pdfplumber needs pypdfium2) and Frappe, so the app lists neither. **tesseract** (Apache-2.0) is a program, not a
-Python package, and about 30 MB: the company ERPNext image installs it with apt (`tesseract-ocr`,
+ERP (pdfplumber needs pypdfium2) and framework, so the app lists neither. **tesseract** (Apache-2.0) is a program, not a
+Python package, and about 30 MB: the company ERP image installs it with apt (`tesseract-ocr`,
 `tesseract-ocr-eng`; the kit's `image/Dockerfile` does, as root, then back to `frappe`), and so does the test-site
 tool's `site.Dockerfile`. A company whose own Dockerfile builds the image must add the same step.
 
 **PDFs with a path in front of the header.** Some drawing PDFs begin with the network path they were saved from, then
-`%PDF-1.6`. Readers accept that, but Frappe's upload check for JavaScript in a PDF (pypdf) does not: it failed with
+`%PDF-1.6`. Readers accept that, but framework's upload check for JavaScript in a PDF (pypdf) does not: it failed with
 "Cannot find Root object in pdf" on both drawings tried, so they could not be attached at all. `exploded_view/pdf_file.py`
 is mixed into File (`extend_doctype_class` in `hooks.py`, as the S3 app does) and runs the same check on the bytes from the
 header on. The file is saved as it was uploaded, and a PDF with nothing in front is checked as before.
@@ -193,7 +193,7 @@ cannot be saved (the field is required). The side panel with nothing selected co
 lists the BOM numbers that no callout has.
 
 **Look.** The editor adds no look of its own. Its buttons are Desk's (`btn btn-default btn-sm`, `btn-primary` for Save and for the Add tool
-while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are Frappe 16's `--radius-lg` (pane and
+while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are framework 16's `--radius-lg` (pane and
 side panel), `--radius` and `--radius-sm`. In the form the pane takes the shape of the page (`--ev-aspect`, the page's width over its
 height, which the viewer sets), so the whole drawing fills it from the top on open, up to the height of the window.
 
@@ -212,7 +212,7 @@ To mount it elsewhere: `hub_erp.exploded_view.createEditor({spots, callouts, onC
 The Desk page **Exploded View** (`/app/exploded-view-viewer/<Exploded View>`, and `?callout=<number>` to fly to a callout)
 shows the drawing with a box at every callout. A click on a box, a search hit, or the ‹ › buttons (for a number drawn in
 several places) flies the camera to the callout and fills the side panel with the BOM lines that carry the number:
-name, part code (a link to the Item), quantity in the machine, and ERPNext's price and stock. It is for the roles that
+name, part code (a link to the Item), quantity in the machine, and ERP's price and stock. It is for the roles that
 may read an Exploded View. Where it opens from:
 
 - the **Exploded View** form: the "Open in the viewer" button (once the record has a drawing);
@@ -231,7 +231,7 @@ search (keys work while the viewer has focus).
 **Search** matches the callout number, the part code and the part name of the first BOM line; the exact callout comes first,
 then the exact code, then callouts and codes that start with the text. `11~3` is read as `11-3`, as the drawing writes it.
 
-**Price and stock** come from ERPNext when a callout is picked, never from the drawing: the price is the Item Price of the
+**Price and stock** come from ERP when a callout is picked, never from the drawing: the price is the Item Price of the
 Selling Settings price list that holds today (a quantity break, a price in another UOM, and a price for one customer, supplier or batch are not used), and the stock is the Bin
 quantity in the Buying Settings stock warehouse (every warehouse when none is set), less what customer orders have
 reserved. No price shows "No price", never a made-up one. `get_part_info(item_codes)` gives both, `drawings_for_part(item_code)`
@@ -256,7 +256,7 @@ view's `turn`, as the PDF is.
 page also gives `lineView(line)` (its own block for each BOM line: `{node, show(info)}`), `openLabel` (the label of the button to the
 first part's page; with no `itemUrl` address there is no button) and `source` (the panel's last line when nothing is picked). The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
 and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
-and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
+and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and framework 16's
 `--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
 
 **Speed** (a large drawing: one A3 page, about 55,000 paths, about 340 callouts; headless Chrome, no GPU, on a busy build machine): a

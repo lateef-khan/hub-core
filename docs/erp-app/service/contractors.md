@@ -1,7 +1,7 @@
 # Service: contractors
 
 A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
-(or in a group under it). It needs no Desk login. Its people sign in to [Field Service](field-service.md#a-contractors-field-service) as website users that the office adds to the Supplier's Portal Users. ERPNext's own Supplier keeps everything else: its address, contacts, Price
+(or in a group under it). It needs no Desk login. Its people sign in to [Field Service](field-service.md#a-contractors-field-service) as website users that the office adds to the Supplier's Portal Users. The ERP's Supplier keeps everything else: its address, contacts, Price
 List and purchase invoices.
 
 **Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
@@ -9,7 +9,7 @@ List and purchase invoices.
 | Where | Field | Is |
 | --- | --- | --- |
 | Supplier, section "Contractor", after `image` (shown only for a Supplier of the contractor group, `public/js/supplier.js`) | `postal_code_prefixes` (Small Text) | The area it serves: a visit whose postal code starts with one of these, separated by commas or spaces, is in it. Spaces and case do not count |
-| | `contractor_territories` (Table MultiSelect of ERPNext's Territory Item) | The area too: a visit in one of these territories, or in one under it |
+| | `contractor_territories` (Table MultiSelect of ERP's Territory Item) | The area too: a visit in one of these territories, or in one under it |
 | | `contractor_skills` (Table MultiSelect of `Contractor Skill`, a Link Service Skill) | What it can do, such as the models it is certified to repair |
 | | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
@@ -28,7 +28,7 @@ List and purchase invoices.
 
 **The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
 (Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Site setup makes them right after the wizard (`service.apply.seed_service`); a migrate runs them again, with no change when they are there. Each is made once, the first time its
-setting has never been saved, and only once ERPNext's setup has made the root Supplier Group and the Item Group Services. A
+setting has never been saved, and only once ERP's setup has made the root Supplier Group and the Item Group Services. A
 setting the company cleared stays clear.
 
 **Labor pricing.** The amounts are not fields of their own. They are the buying prices of the two Items on the contractor's
@@ -86,7 +86,7 @@ person who booked it. **No contractor can take it** asks why and writes the reas
 **The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Assignment Offer, event Value Change on `status`, condition
 Accepted, to `party_email`) sends the contractor the job when it accepts. Its subject is `Job: {{ doc.reference_name }}` and its message names the job
 from the visit's subject. The text lives in the Notification, so a company changes it there, in the Notification list (a Notification's subject holds 140 characters, and a
-migrate checks that). It is made once, turned off (`offer_notification.py`); a company turns it on in the Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
+migrate checks that). It is made once, turned off (`offer_notification.py`); a company turns it on in the Notification list. A site with no outgoing Email Account still accepts the offer: framework logs the email that could not be sent in the Error Log.
 
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
 `get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
@@ -97,28 +97,28 @@ Contractor Explorer page, since only a System Manager may read Assignment Rule. 
 `is_contractor_group(group)` answer any Desk user: the forms that need them are opened by people who may not read Support
 Settings.
 
-**Assignment rules.** An offer rule is Frappe's own **Assignment Rule** (`/app/assignment-rule`, in the Quality sidebar's
-Setup; System Manager only, as Frappe made it) with the rule type **Offer in Turn** and Offer To **Supplier**
+**Assignment rules.** An offer rule is the framework's **Assignment Rule** (`/app/assignment-rule`, in the Quality sidebar's
+Setup; System Manager only, as framework made it) with the rule type **Offer in Turn** and Offer To **Supplier**
 (`service/offer_rules/`, `assignment_rule.py`, `rules.py`). It says how the contractors of a visit are ranked and whether the
-visit is offered by itself. Hub Core adds the rule type with a Property Setter (Frappe's own types, then "Offer in Turn",
+visit is offered by itself. Hub Core adds the rule type with a Property Setter (the framework's types, then "Offer in Turn",
 written again on each migrate) and the fields below as Custom Fields, made on each migrate.
 
 | Part | Fields |
 | --- | --- |
-| Applies to | Frappe's `document_type` (Task for a contractor), `disabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
-| Conditions (blank: every visit) | Frappe's **Assign Condition**, optional for an offer rule; besides the visit's own fields it may use `value("Item", item_code, "brand")` to read another record and `is_under("Territory", territory, "West")` for a tree (`offer_rules/conditions.py`). Then the section **Contractors**: `offer_brand` (of the visit's model, or of its template), `offer_item_group` (the model is in it or under it), `offer_territory` (the visit is in it or under it), `offer_needs_dealer` |
+| Applies to | framework's `document_type` (Task for a contractor), `disabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
+| Conditions (blank: every visit) | framework's **Assign Condition**, optional for an offer rule; besides the visit's own fields it may use `value("Item", item_code, "brand")` to read another record and `is_under("Territory", territory, "West")` for a tree (`offer_rules/conditions.py`). Then the section **Contractors**: `offer_brand` (of the visit's model, or of its template), `offer_item_group` (the model is in it or under it), `offer_territory` (the visit is in it or under it), `offer_needs_dealer` |
 | Who | `offer_party_type` (Supplier: the enabled Suppliers of the contractor group; an Accept writes the visit's `contractor`) |
 | Ranking (section **Ranking**, each step on or off, in this fixed order, then by name) | `use_preferred` (the preferred contractors of the visit's customer, else of its dealer, first, `rules.preferred_party`), `use_area` (those who serve the area next) with `area_required` (leave out those outside the area, not a preferred one) and `postal_prefix_length` (how many characters of the visit's postal code are compared; 0: all), `use_skills` (every must-have skill first, then more nice-to-have skills) with `must_have_required` (leave out those who lack a must-have), `use_price` (the lower estimate next) with `max_estimate` (leave out an estimate above it; 0: no limit). A new rule has the four steps on and nothing left out |
 | Offer the job by itself | `offer_by_itself`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `offer_reply_days` (default 2); `offer_after_limit` (Next in turn, the default, or A person); `offer_max_offers` (default 3) |
 
-**Frappe does not run an offer rule.** Frappe runs every enabled Assignment Rule of a record's DocType on each save, and
+**Framework does not run an offer rule.** Framework runs every enabled Assignment Rule of a record's DocType on each save, and
 that run would stop at the visit's first ToDo and close or open again every ToDo of the visit, the technician's too. Hub
 Core's class extension of Assignment Rule (`offer_rules/offer_rule.py`, `hooks.py` `extend_doctype_class`) says an offer rule
-does not apply today, so Frappe skips it. Hub Core runs it instead (`offer_rules/runner.py`): on each save of a record whose
+does not apply today, so framework skips it. Hub Core runs it instead (`offer_rules/runner.py`): on each save of a record whose
 DocType has an enabled offer rule (the `"*"` `on_update`), and each hour for the reply time. The live test
-`offer_rules/__tests__/test_live_offer_rule.py` runs Frappe's real save with an offer rule on, so a Frappe update that
+`offer_rules/__tests__/test_live_offer_rule.py` runs framework's real save with an offer rule on, so a framework update that
 renames the methods the extension changes fails it. The extension also requires Assign Condition and Assignment Days of
-Frappe's own rule types on the server, as Frappe's form does, since the Property Setters that free an offer rule of them
+the framework's rule types on the server, as framework's form does, since the Property Setters that free an offer rule of them
 work in the browser only.
 
 **Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
@@ -142,7 +142,7 @@ must still be Offered and before its reply time.
 
 The office takes an open offer back with **Withdraw** on the Assignment Offer form (`withdraw_by_staff`; needs write on the visit): the offer is Withdrawn, and the
 visit goes on the Needs a Person list. The office hears of an Accept or a Decline in the visit's timeline (a comment, with the contractor's reason for a Decline). A
-company that wants a bell or an email as well adds an ERPNext **Notification** on Assignment Offer (for instance event Value Change on `status`); this app ships
+company that wants a bell or an email as well adds an ERP **Notification** on Assignment Offer (for instance event Value Change on `status`); this app ships
 none for that.
 
 Then:
@@ -179,14 +179,14 @@ Then:
 
 Each step writes a comment on the visit's timeline.
 
-**The dispatcher rule** (`dispatcher_rule.py`). ERPNext's own **Assignment Rule** sends each Needs a Person visit to a dispatcher: the visit
-then sits in the dispatcher's ToDo and in "Assigned To Me", and Frappe sends the assignment email and the bell. This app makes one rule
+**The dispatcher rule** (`dispatcher_rule.py`). The ERP's **Assignment Rule** sends each Needs a Person visit to a dispatcher: the visit
+then sits in the dispatcher's ToDo and in "Assigned To Me", and framework sends the assignment email and the bell. This app makes one rule
 once, **Visits that need a person** (document Task, Round Robin, every day of the week), turned off and with no user in it, like the two offer
 Notifications. A rule a company edited, renamed or deleted is never made or changed again.
 
-The rule stays **turned off**, and the app refuses to save it turned on. A rule that Frappe runs on a save closes every ToDo of a visit that
+The rule stays **turned off**, and the app refuses to save it turned on. A rule that framework runs on a save closes every ToDo of a visit that
 is not Needs a Person, a technician's too, so the visit leaves the technician's Field Service list, and opens again every ToDo of any other
-Task that a person closed. Nothing in the rule's conditions can stop that. So the app runs the rule itself, and Frappe still picks the
+Task that a person closed. Nothing in the rule's conditions can stop that. So the app runs the rule itself, and framework still picks the
 dispatcher, makes the ToDo and sends the email and the bell. To use it:
 
 1. Open the rule in the Assignment Rule list.
@@ -203,12 +203,12 @@ dispatcher's ToDo and email. The days and the conditions are not used, since the
 - A visit that is saved while it still needs a person keeps its ToDo as it is.
 - A rule that fails is logged in the Error Log. The contractor's answer or the office's booking that changed the visit stands.
 
-Frappe's `do_assignment` cancels every ToDo of the visit before it adds the dispatcher's, so a ToDo that someone assigned by hand to a visit
+Framework's `do_assignment` cancels every ToDo of the visit before it adds the dispatcher's, so a ToDo that someone assigned by hand to a visit
 at the moment it goes to Needs a Person is cancelled.
 
-**The Purchase Order** (`purchase_order.py`). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
+**The Purchase Order** (`purchase_order.py`). When a contractor accepts, ERP makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
-the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on ERPNext's Purchase Orders portal row, which opens Hub Core's Purchase Orders page ([Purchase Orders and Purchase Invoices](contractor-money.md)). The Assignment Offer keeps its
+the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on ERP's Purchase Orders portal row, which opens Hub Core's Purchase Orders page ([Purchase Orders and Purchase Invoices](contractor-money.md)). The Assignment Offer keeps its
 name in `purchase_order`.
 
 - **Lines.** By the contractor's labor pricing (`pricing.order_lines`): *Flat per visit*, the Visit fee Item once; *Per hour*, the Labor hour Item for the offer's estimated hours; *Visit fee + per hour*, both. Each is at the
@@ -217,29 +217,29 @@ name in `purchase_order`.
   change them with **Change Hours** on the Assignment Offer (`offers.set_estimate_hours`; needs write on the visit). They count only for the hourly pay types, and the pay estimate the contractor sees before an Accept uses them.
   A rule's own offer may not be given hours whose estimate passes the rule's `max_estimate`; an offer a person booked (`booked_by`) may. The real hours replace them when the office approves the result (see "Result review").
   An offer made before this field existed counts the hours of Support Settings.
-- **Company, project, cost center.** The visit's company (blank: ERPNext fills its default) and project, and ERPNext's default cost center. The order is wanted by the visit's planned end, else its planned start, never before today.
+- **Company, project, cost center.** The visit's company (blank: ERP fills its default) and project, and ERP's default cost center. The order is wanted by the visit's planned end, else its planned start, never before today.
 - **No price.** A contractor with no pay type, or with no price on its Price List for what the pay type needs, cannot accept online: the Accept is refused with "This job cannot be accepted online. Please call the
   office.", the offer is Withdrawn, and the visit goes on the Needs a Person list. This holds for Field Service, the signed links and the office's Accept button.
-- **All or nothing.** The order is made before the offer or the visit is written, in the same request. An order ERPNext refuses (for instance a disabled Item) shows its error and leaves the offer Offered and the visit as it was.
+- **All or nothing.** The order is made before the offer or the visit is written, in the same request. An order ERP refuses (for instance a disabled Item) shows its error and leaves the offer Offered and the visit as it was.
 - **A visit that leaves the contractor.** When the visit is saved as Cancelled, or its Contractor is changed or cleared, the order of each contractor that lost it is cancelled if no Purchase Invoice is on it; otherwise it stays
-  and the visit's timeline says so. An order ERPNext will not cancel (Closed, On Hold, a payment linked to it) also stays, and the timeline gives ERPNext's reason; the visit's save never fails because of the order. A visit given to a contractor on its form (`record_booking`) has no order, since nothing was agreed through an offer. A second visit is a new visit, a new offer and a new order, which the office books after reviewing the first.
+  and the visit's timeline says so. An order ERP will not cancel (Closed, On Hold, a payment linked to it) also stays, and the timeline gives ERP's reason; the visit's save never fails because of the order. A visit given to a contractor on its form (`record_booking`) has no order, since nothing was agreed through an offer. A second visit is a new visit, a new offer and a new order, which the office books after reviewing the first.
 
-**Result review** (`review.py`, `review_notification.py`; the word is in the [glossary](../../../GLOSSARY.md)). A contractor's Finish does not complete the job. It leaves the Task in ERPNext's own
+**Result review** (`review.py`, `review_notification.py`; the word is in the [glossary](../../../GLOSSARY.md)). A contractor's Finish does not complete the job. It leaves the Task in the ERP's
 status **Pending Review**, with the finish day as Completed On and a **Review Date** three days later (`finish_rules.REVIEW_DAYS`). A staff technician has no review: `phone_visit.complete_visit` still completes the visit.
-The claim moves nothing while the job waits. ERPNext's daily job turns a Pending Review Task Overdue once its Review Date has passed and its planned end is behind it; such a Task, which still has a Review Date, is
+The claim moves nothing while the job waits. ERP's daily job turns a Pending Review Task Overdue once its Review Date has passed and its planned end is behind it; such a Task, which still has a Review Date, is
 reviewed the same way (`visits.waiting`). While a job waits, Field Service shows it as "Waiting for review", locked, with the result the contractor sent.
 
-The office reviews on the Task. Each button needs the right to write the Task (ERPNext gives it to the role Projects User; a company narrows it in Role Permissions):
+The office reviews on the Task. Each button needs the right to write the Task (ERP gives it to the role Projects User; a company narrows it in Role Permissions):
 
 - **Approve result** asks for the hours on site, starting from the contractor's. The Task is Completed with the contractor's result and finish day, and the approver as Completed By; the Task's hooks then close the claim and its Issue.
-  The hours are written back to the Task, and, for the hourly pay types, they become the quantity of the Purchase Order's Labor hour line, with ERPNext's own Update Items (`purchase_order.change_labor_hours`, run as
+  The hours are written back to the Task, and, for the hourly pay types, they become the quantity of the Purchase Order's Labor hour line, with the ERP's Update Items (`purchase_order.change_labor_hours`, run as
   Administrator). An order that is not submitted or has no Labor hour line is left alone, and the timeline says so. An hourly job with no hours is not approved.
 - **Send back** needs a note. The Task goes back to Working with the note in **Review Note**, and the claim to Work In Progress. The note is a field, not only a comment, because Field Service and the Notification read it;
   the timeline also keeps every note. The contractor sees the note above the job, finds the earlier result in the Finish form (the customer's signature is kept, so the customer does not sign again), and finishes it
   again. There is no limit on rounds.
 - **Undo approval** (on a Completed contractor job) puts it back to Pending Review, on its finish day, until a Purchase Invoice that is not cancelled exists for its Purchase Order. A claim the approval closed is open again. A claim another visit closed stays Closed, and the Task's timeline says so.
 - **Several visits on one claim.** The claim follows the visit that finished last (the latest Completed On, see [Visits](visit.md)), not the one the office approved last. A visit approved after a later-finished one leaves the claim as that visit set it, whether the later one was Partially or Fully Completed.
-- A contractor job the office moves out of review by hand on the Task form (for example to Working) loses its Review Date, so it is an open job again and stays one when ERPNext later turns it Overdue.
+- A contractor job the office moves out of review by hand on the Task form (for example to Working) loses its Review Date, so it is an open job again and stays one when ERP later turns it Overdue.
 
 **Who is told.** Three ordinary Notifications on the Task are made once (`review_notification.py`, like the offer ones; a company edits, turns off or deletes them and they are not made again):
 
@@ -251,7 +251,7 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 
 A site that already made a Notification keeps it as it is. Until the shared inbox is set, the Service Desk's "Results to review" list is the way to find results. Subjects stay under 140 characters.
 
-**Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to contractor Tasks (Contractor is set) that are Pending Review (or Overdue) and have a Review Date, with a count. The list shows
+**Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): the ERP's Task list, filtered to contractor Tasks (Contractor is set) that are Pending Review (or Overdue) and have a Review Date, with a count. The list shows
 how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut: no migration code is shipped. Add it once by hand, in the
 workspace editor (a Shortcut to the DocType Task, view List, filters Status in Pending Review, Overdue; Review Date is set; Contractor is set; count label "{} to review"), or in `bench --site <site> console`:
 
@@ -279,15 +279,15 @@ ws.save(ignore_permissions=True)
 frappe.db.commit()
 ```
 
-**The Purchase Invoice** (`purchase_invoice.py`). The company makes the contractor's invoice (self-billing), so the contractor types no invoice number (`bill_no` is not asked). ERPNext's own buying flow does the work: the invoice is made from the job's Purchase Order. ERPNext's built-ins checked first: the Purchase Order's own Create → Purchase Invoice stays and works as before; the Supplier portal's own Make Purchase Invoice stays; neither knows whether the office approved the job or whether the job has an invoice, so Hub Core adds only the button and one check.
+**The Purchase Invoice** (`purchase_invoice.py`). The company makes the contractor's invoice (self-billing), so the contractor types no invoice number (`bill_no` is not asked). The ERP's buying flow does the work: the invoice is made from the job's Purchase Order. ERP's built-ins checked first: the Purchase Order's own Create → Purchase Invoice stays and works as before; the Supplier portal's own Make Purchase Invoice stays; neither knows whether the office approved the job or whether the job has an invoice, so Hub Core adds only the button and one check.
 
-- **Make Purchase Invoice** is a button on the Task form of an approved contractor job (Completed, Contractor set), next to Undo approval. It shows to a person who may create a Purchase Invoice; the call needs that right and the right to read the Task. It makes a **draft** with ERPNext's own mapper (`make_purchase_invoice`), from the job's Purchase Order (the one the contractor's Accept made), and opens it. The office checks it, may add lines (for example parking), and submits it. A job that already has an invoice (draft or submitted, not cancelled) opens that one: nothing is made twice.
+- **Make Purchase Invoice** is a button on the Task form of an approved contractor job (Completed, Contractor set), next to Undo approval. It shows to a person who may create a Purchase Invoice; the call needs that right and the right to read the Task. It makes a **draft** with the ERP's mapper (`make_purchase_invoice`), from the job's Purchase Order (the one the contractor's Accept made), and opens it. The office checks it, may add lines (for example parking), and submits it. A job that already has an invoice (draft or submitted, not cancelled) opens that one: nothing is made twice.
 - **One invoice per job, approved first** (`check_purchase_invoice`, the `validate` hook of Purchase Invoice). Every route goes through it: Desk, the API, the Supplier portal's Make Purchase Invoice. It refuses an invoice that bills the Purchase Order of a contractor job when (1) the office has not approved the job's result (its Task is not Completed, or it went to another contractor), or (2) another invoice that is not cancelled bills that order already. The message names the order and the visit, or the invoice. A return invoice (debit note) is not checked, and an invoice of an order that is no contractor job's is not either. Hiding the button would stop none of this, so the check is the rule. A job is found from its Assignment Offer (the accepted offer holds the order and the visit), so an order made before this release is covered with no migration.
-- **Extra lines** can be added by the office on the draft, as on any Purchase Invoice. The Supplier portal's invoice copies only the order's lines, and a contractor cannot add more. ERPNext's check against billing above the order stays as the company's Accounts Settings sets it; Hub Core changes no Accounts Settings.
+- **Extra lines** can be added by the office on the draft, as on any Purchase Invoice. The Supplier portal's invoice copies only the order's lines, and a contractor cannot add more. ERP's check against billing above the order stays as the company's Accounts Settings sets it; Hub Core changes no Accounts Settings.
 - Undo approval is refused once an invoice that is not cancelled exists for the order (see "Result review"). Cancel or delete the invoice first.
 
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
-(a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
+(a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is framework's `get_signed_params`, an HMAC with
 the site's secret over the offer, the action and the expiry, which is the reply time (the offer's `link_expires`); nothing
 else is stored. Opening a link
 signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer), the pay estimate and how it adds up (the same as Field Service shows: the offer's estimated hours on the contractor's Price List)

@@ -19,9 +19,9 @@ where Webshop's listing call makes one, with those two steps changed and nothing
 
 - The count is `count(*)` over Webshop's own query (the same filters, order and start), so the database counts the
   same rows and sends one.
-- The party and the price list are read once for the page, in Webshop's order, and each part gets ERPNext's
+- The party and the price list are read once for the page, in Webshop's order, and each part gets the ERP's
   `get_price` with them, as `get_product_info_for_website` gives it. The list uses only the price of that answer, so
-  its stock and UOMs are no longer read. The price stays ERPNext's, part by part: a Pricing Rule may be for one part,
+  its stock and UOMs are no longer read. The price stays the ERP's, part by part: a Pricing Rule may be for one part,
   its group or its brand.
 - The "in stock" mark is one query for the page for each Website Warehouse, over the Bins of the warehouse and, for a
   group, of every warehouse under it (as [Stock in a group warehouse](group-stock.md)).
