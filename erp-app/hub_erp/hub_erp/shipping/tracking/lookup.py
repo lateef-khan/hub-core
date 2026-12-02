@@ -30,7 +30,7 @@ def _ask(provider: TrackingProvider, number: str, carrier: Carrier | None) -> Tr
 		found = provider.track(number, carrier)
 	except TrackingError as error:
 		found = Tracking(tracking_number=number, failure=Failure(code=error.code, message=str(error)))
-	except Exception:
+	except Exception:  # noqa: BLE001 - see the comment below
 		# A provider's own bug: the admins get the traceback in the Error Log, the person a plain sentence.
 		frappe.log_error(title=f"Tracking: {provider.name} failed")
 		found = Tracking(

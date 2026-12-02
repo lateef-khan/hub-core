@@ -178,7 +178,7 @@ def site_time(text: str | None) -> str | None:
 		return None
 
 	try:
-		found = datetime.fromisoformat(text.replace("Z", "+00:00"))
+		found = datetime.fromisoformat(text)
 	except ValueError:
 		return None
 

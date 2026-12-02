@@ -4,6 +4,7 @@ docs/erp-app/tracking/index.md: who may ask, which carrier, which provider, the 
 time and a provider's failure. The provider here is a stand-in; providers/easypost.py has its own tests."""
 
 from datetime import datetime
+from typing import ClassVar
 from unittest import mock
 
 import pytest
@@ -37,7 +38,7 @@ class Stand(TrackingProvider):
 	"""A provider that answers what the test sets, and records what it was asked."""
 
 	name = "Stand"
-	asked: list = []
+	asked: ClassVar[list] = []
 	answer = None
 
 	def track(self, number, carrier):
