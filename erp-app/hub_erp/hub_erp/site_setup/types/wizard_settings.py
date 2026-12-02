@@ -10,7 +10,7 @@ from pydantic_core import PydanticCustomError
 
 class WizardSettings(BaseModel):
 	"""What the setup wizard asks a person on a new site: the company app's `hub_erp_company`. The row of
-	`hub_erp_company` in docs/erp-app/company-hooks.md is its spec. Hub Core owns this shape, so an unknown field is
+	`hub_erp_company` in docs/erp-app/company-hooks-setup.md is its spec. Hub Core owns this shape, so an unknown field is
 	refused: a misspelt `fiscal_year_start` would otherwise give a calendar year with no word."""
 
 	model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)

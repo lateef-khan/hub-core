@@ -12,13 +12,14 @@ has its own folder.
 - [Run the front door](run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
+  - [Setup keys](company-hooks-setup.md), [feature keys](company-hooks-features.md), [shipping keys](company-hooks-shipping.md) and [Ask first](company-hooks-ask-first.md)
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
 - [Job spans](job-events.md): Each job run and item as an OpenTelemetry span in a local file
 - [Phone numbers](phone.md): Every phone number saved in one form, the Phone control on each phone field, and its search
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
-- [External API clients](external-api.md): Python clients of Hub Core's mail server and of one Open WebUI agent, for a company app's own code
+- [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
-- [Search](search.md): One search rule for each DocType, one engine for every Link box and Hub Core search box, the indexes it reads, and how to add a DocType
+- [Search](search.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
 
 ## Site setup
 
