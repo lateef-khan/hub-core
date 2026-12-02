@@ -15,7 +15,7 @@ Core's: the bench it makes under `development/` is ignored, so it never shows up
 - The bench image is pinned (`frappe/bench:v5.30.0`), not `latest`.
 - The company's `erpnext/apps.json` and `erpnext/image/Dockerfile`, and Hub Core's
   `hub/erpnext/build.sh`, are mounted read-only at `/opt/stack/`. The bench is built from
-  them, so dev runs the same framework, the ERP and S3 app versions as production.
+  them, so dev runs the same framework, ERP and S3 app versions as production.
 - The VS Code launch configs are in `development/.vscode/` already, so there is nothing to copy.
 
 ## First time

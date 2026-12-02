@@ -10,16 +10,16 @@ a custom page. Nothing in it names a company, a logo or a colour of one.
 - The colours are four Color records (`Shop Black`, `Shop Ink`, `Shop Grey`, `Shop White`), made once. A
   company that wants another accent points the theme's Primary Color at its own Color record, or changes the
   record's value. This step never writes either back. The buttons, the checkboxes and the login page use
-  `$primary`, so they follow. The framework version 16's login components reset `$primary` to its own near-black
+  `$primary`, so they follow. The login components of the framework version 16 reset `$primary` to its own near-black
   (`frappe/public/scss/espresso/_colors.scss:26`) after the theme's Primary Color is read, so `overrides.scss`
   keeps the Color's value in `$hub-primary` and `custom.scss` puts it back.
 - Website Settings, "Website Theme" is set to Hub Shop only while it is empty or the framework's "Standard". A theme a
   person chose stays.
 - No Google Font: the theme's Google Font field is empty, because it makes each visitor's browser call
-  `fonts.googleapis.com`. The font stack is the system's, then the Inter that framework bundles.
+  `fonts.googleapis.com`. The font stack is the system's, then the Inter that the framework bundles.
 - Webshop's own stylesheet loads after the theme and reads the framework's CSS variables (`--gray-100`,
   `--card-border-radius`, `--text-muted`, ...); `custom.scss` sets those, so Webshop's markup is not changed.
-  The framework version 16's login components (`es-button`, `es-input`) load after the theme, so their rules use `!important`.
+  The login components of the framework version 16 (`es-button`, `es-input`) load after the theme, so their rules use `!important`.
   Add to Cart draws a black icon on a black button unless `--icon-stroke` is white, which `custom.scss` sets.
 - The cart page fits a phone through `custom.scss` only. Webshop hides two of the Items table's four columns below
   992px, but its Net Total row still has five cells, so the table grew wider than the card and cut off the amounts.

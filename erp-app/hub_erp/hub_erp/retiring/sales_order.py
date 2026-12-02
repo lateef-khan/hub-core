@@ -26,7 +26,7 @@ BIN = "Bin"
 SALES_ORDER = "Sales Order"
 SALES_ORDER_ITEM = "Sales Order Item"
 PACKED_ITEM = "Packed Item"
-# The statuses in which ERP stops counting a Sales Order in the Bin's `reserved_qty`.
+# The statuses in which the ERP stops counting a Sales Order in the Bin's `reserved_qty`.
 NOT_RESERVING = ("Closed", "On Hold")
 
 
@@ -62,7 +62,7 @@ def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
 def _bundle_parts(doc) -> list[OrderLine]:
 	"""The parts of the order's own Product Bundles that take stock: one line each, at the row of its bundle.
 
-	They come from the order's Packed Items, which ERP builds in its `validate` and Update Items builds
+	They come from the order's Packed Items, which the ERP builds in its `validate` and Update Items builds
 	again before this save. A bundle a supplier delivers, and a part with no warehouse, take none. The
 	quantity is the part's quantity times the share of its bundle line that is not yet delivered."""
 	bundles = {row.name: row for row in doc.get("items") or [] if not row.delivered_by_supplier}
@@ -139,7 +139,7 @@ def _bins(lines: list[OrderLine]) -> dict[tuple[str, str], tuple[float, float]]:
 
 def _reserved_by_other_orders(name: str, lines: list[OrderLine]) -> dict[tuple[str, str], float]:
 	"""The undelivered stock quantity of each part and warehouse on the other submitted Sales Orders that
-	ERP counts in the Bin's `reserved_qty`: their lines, and the parts of their Product Bundles."""
+	the ERP counts in the Bin's `reserved_qty`: their lines, and the parts of their Product Bundles."""
 	others = {
 		"parenttype": SALES_ORDER,
 		"parent": ["!=", name],

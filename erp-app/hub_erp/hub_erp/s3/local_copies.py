@@ -27,7 +27,7 @@ PUBLIC_PREFIX = "/files/"
 
 
 def leftovers(given: str | None, written: str | None) -> list[str]:
-	"""The local paths an insert leaves when its File goes to S3: `written`, the one framework gave the File in its
+	"""The local paths an insert leaves when its File goes to S3: `written`, the one the framework gave the File in its
 	`before_insert`, and `given`, the one the File came with, when it is private."""
 	paths = []
 	if _is_local(written) and written != given:

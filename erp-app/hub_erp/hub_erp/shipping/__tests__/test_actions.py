@@ -16,7 +16,7 @@ class Row(dict):
 
 
 class Refused(Exception):
-	"""Stands in for frappe.ValidationError, which ERP raises when it refuses a document."""
+	"""Stands in for frappe.ValidationError, which the ERP raises when it refuses a document."""
 
 
 @pytest.fixture

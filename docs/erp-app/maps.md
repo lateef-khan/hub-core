@@ -11,11 +11,11 @@ An address service turns typed text into places. It does one job or both:
   [Address suggestions](#address-suggestions-geolocationautocomplete)).
 - **Geocode**: the point (latitude and longitude) of the whole text of an Address.
 
-All settings are on the framework's **Geolocation Settings** page:
+All settings are on the **Geolocation Settings** page:
 
 | Field | Does |
 | --- | --- |
-| Enable Address Autocompletion | the framework's switch: suggestions under every address box, in the Desk and the shop |
+| Enable Address Autocompletion | Suggestions under every address box, in the Desk and the shop |
 | Address Services | The services, in the order they are asked: each row is a Service, its API Key, the Base URL of a self-hosted Nominatim, and Show Service Credit (on by default; off: the suggestion list and the maps do not name the service) |
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
@@ -36,12 +36,12 @@ service that is down is passed over for 10 minutes and a person typing does not 
 
 - It opens after 3 calls in a row that got no answer (a timeout, no network, a server error), or at once when the service
   itself says no (out of credit, too many calls, a refused key). One call that fails now and then opens nothing.
-- Its state is in framework's cache Redis, so every web and worker process shares it, and a long job sees it close on time.
+- Its state is in the cache Redis, so every web and worker process shares it, and a long job sees it close on time.
 - After 10 minutes one call is let through. An answer closes the breaker; no answer opens it for 10 more minutes.
 
-When a breaker opens, Hub Core writes one framework **Integration Request** (the framework's log of a call to another
+When a breaker opens, Hub Core writes one framework **Integration Request** (a log of a call to another
 system), and the same line goes to `hub_erp.geolocation.log` at the ERROR level, which a production site keeps. Hub Core
-sends no alert of its own and makes no Notification: the admins make the rule in framework's Notification list, and it fires on
+sends no alert of its own and makes no Notification: the admins make the rule in the Notification list, and it fires on
 that new Integration Request. It is written by a job queued at once, so the rollback of a failed job or request does not
 drop it. One comes per outage, and the next only after the service has answered once more, or a day later if it never
 does. A row whose service does only one job is passed over for the other.
@@ -53,7 +53,7 @@ The Integration Request holds what a message needs:
 | Integration Request Service (`integration_request_service`) | The service that went down | `Geoapify` |
 | Description (`request_description`) | Why it did not answer | `Geoapify is out of credit.` |
 | Data (`data`) | The service asked next, its name only; empty when none is left | `LocationIQ` |
-| Error (`error`) | The service's own answer | `Geoapify answered HTTP 503` |
+| Error (`error`) | The service's answer | `Geoapify answered HTTP 503` |
 | Status | Always `Failed` | |
 | Reference Document Type and Name | Always Geolocation Settings, which marks it as an address service outage | |
 
@@ -117,7 +117,7 @@ Every box named `address_line1` or `address_line_1` gets a list of suggestions w
 the shop, with "Enable Address Autocompletion" on:
 
 - **The Desk:** an Address form, its quick entry, a Warehouse's or any other form's address fields, and every dialog.
-  Framework draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
+  The framework draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
   list to that control once, and a new screen gets it with no code. A list's filter box is left alone.
 - **The shop's /cart:** Webshop's New Address pop-up for a signed-in customer is a framework dialog, so the same script (in
   `web_include_js`) covers it. The guest's "Your details" card is plain boxes: `guest_checkout.js` hands its two Address Line
@@ -130,7 +130,7 @@ the server names, so a page that never uses it loads nothing.
 - It asks after 3 letters and a pause of 300 ms in the typing, and drops an answer to older text.
 - A row shows the street in bold and the city, state and zip under it; up to 5 rows. On a phone the rows are taller.
 - The arrow keys move, Enter picks, Escape closes the list and keeps what was typed (not the dialog around it), and leaving
-  the box closes it. A value the browser's own autofill puts in the box opens no list, so autofill keeps working.
+  the box closes it. A value the browser's autofill puts in the box opens no list, so autofill keeps working.
 - The foot of the open list is a thin grey credit line: the service that answered ("Powered by Geoapify", "Search by
   LocationIQ.com") unless its row has Show Service Credit off, and "© OpenStreetMap contributors" for OpenStreetMap data.
 - No match: one grey row, "No address found. Type the address yourself."
@@ -147,7 +147,7 @@ save, as above.
 The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id, text)`, need a signed-in user (a shop guest is a
 throwaway shopper by the time the cart shows its boxes). Each person has 150 calls in 10 minutes and each network address
 600, so a bot cannot spend the services' free quota; text longer than 200 letters asks nothing. A suggestion's place is
-kept in framework's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
+kept in the cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
 its id (LocationIQ) is asked. The key of a service never leaves the server.
 
 The framework's "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
@@ -156,7 +156,7 @@ counts against the same 600 calls of the network address.
 
 ## Geocoding (`geolocation/geocoding/`)
 
-Each Address gets a **Map** section: `latitude` and `longitude` (named so that framework's own Map view shows Addresses) and
+Each Address gets a **Map** section: `latitude` and `longitude` (named so that the framework's Map view shows Addresses) and
 **Point**:
 
 - **Found**: a service placed the text.
@@ -177,12 +177,12 @@ The **Geocode all addresses** button asks for every Address that has no point fo
 geocoding on with Addresses already saved, or that changed its services. It runs in the background
 (`frappe.enqueue` with a fixed job id, so a second press while it runs adds nothing).
 
-`geolocation/geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in framework's
+`geolocation/geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in the
 cache for 30 days (a text with no match for 1 day).
 
 ## Tiles (`maps/tiles.py`)
 
-Every map draws the tiles of `frappe.utils.map_defaults.tiles.default_tile`: framework's Map view, the map of a Geolocation
+Every map draws the tiles of `frappe.utils.map_defaults.tiles.default_tile`: the framework's Map view, the map of a Geolocation
 field, and the shared map. **Tile URL** and **Tile Attribution** in Geolocation Settings change it for all of them at
 once, with no code: any provider that serves XYZ tiles (`https://.../{z}/{x}/{y}.png`) works. Blank keeps the framework's
 OpenStreetMap tiles, whose public server is for light use only.
@@ -193,10 +193,10 @@ The values ride in the page's boot, so a page asks for nothing more: the Desk's 
 each service of the Address Services table, since a service can ask for it ("Powered by Geoapify", "Search by
 LocationIQ.com") and any of them may have placed a point.
 
-Framework keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
+The framework keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
 tiles at their next page load.
 
-## Framework Map view through the Address (`maps/map_view.py`)
+## The framework's Map view through the Address (`maps/map_view.py`)
 
 The framework's Map view (the Map entry of a list's view menu) draws a DocType that has a `location` field, or `latitude`
 and `longitude` fields. A visit (Task) has neither: its place is its Service Address. **Map Settings** (Setup ›
@@ -212,10 +212,10 @@ The service seeds the row **Task**, Address Field `service_address`, Label Field
 row.
 
 A save of Map Settings makes one List Client Script for each row, "Hub Core Map: <DocType>", and deletes the one of a
-row taken out. Framework runs a Client Script after the DocType's own list scripts, so it can turn the Map entry on and
-draw the pins without a patch of framework. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
+row taken out. The framework runs a Client Script after the DocType's list scripts, so it can turn the Map entry on and
+draw the pins without a patch of the framework. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
 in `app_include_js`), which reads the points of the records on the page from `get_points` and draws them with the Map
-view's own code. `get_points` reads the records through framework's `get_list`, so a user sees only the records they may
+view's own code. `get_points` reads the records through the framework's `get_list`, so a user sees only the records they may
 read; a record whose Address has no point has no pin. A user who may not read Addresses gets no pins.
 
 ## The shared map (`public/js/map/`)
@@ -229,7 +229,7 @@ pin for each one that has a place, fits the map to them, and reports the point w
 
 ### Hover
 
-Every pin (the shared map's and the Map view's) shows its label in Leaflet's own tooltip while the mouse is on it, and
+Every pin (the shared map's and the Map view's) shows its label in Leaflet's tooltip while the mouse is on it, and
 rises above its neighbours. The label is shown as text, never as HTML, and names the pin for a screen reader.
 
 On a device with a mouse (`(hover: hover)`), the shared map also reports the point under the mouse (`hover`, an id or
@@ -241,22 +241,22 @@ lights both together:
   it would jump while the mouse crosses the map.
 - **Field Service:** List and Map are separate tabs, so a pin shows only its tooltip. On a phone a tap opens the job, as
   before.
-- **framework's Map view** has no list beside the map: its pins get the tooltip, and a click opens the popup as before.
+- **The framework's Map view** has no list beside the map: its pins get the tooltip, and a click opens the popup as before.
 
 ### Leaflet plugins (`public/js/lib/`)
 
-The maps use Leaflet plugins rather than code of their own. Each is the plugin's own built files with its licence (see
-`public/js/lib/README.md` for the versions), loaded by `map/load_leaflet.js` after framework's Leaflet:
+The maps use Leaflet plugins rather than code of their own. Each is the plugin's built files with its licence (see
+`public/js/lib/README.md` for the versions), loaded by `map/load_leaflet.js` after the framework's Leaflet:
 
 - **Leaflet.markercluster** 1.2.0 (MIT): pins close together show as one numbered circle until the map is zoomed in; a
-  click on it zooms to its pins. The shared map and framework's Map view draw their pins with it (`map/pin_layer.js`).
+  click on it zooms to its pins. The shared map and the framework's Map view draw their pins with it (`map/pin_layer.js`).
 - **Leaflet.ExtraMarkers** 1.2.2 (MIT): the pins, in the colour a point names (`colour`, one of the plugin's colour
   names; blue when it names none), so a map tells kinds of points apart with no icon code of its own.
 - **Leaflet.heat** 0.2.0 (BSD-2-Clause): a heat layer, which glows where the points crowd (`map/heat_layer.js`).
 
 ### Heat
 
-Framework's Map view (through Map Settings) and the Contractor Explorer's map have a **Heat** box (Leaflet's own layers
+The framework's Map view (through Map Settings) and the Contractor Explorer's map have a **Heat** box (Leaflet's layers
 control) that turns the heat layer of the map's points on and off; it starts off. The shared map draws it when the caller
 asks (`<MapPanel heat>`); the Field Service map has none.
 

@@ -1,4 +1,4 @@
-# The hub_erp the framework app's source, as a files-only image: no framework, no operating system, nothing to
+# The source of the framework app hub_erp, as a files-only image: no framework, no operating system, nothing to
 # run. A company's ERP Dockerfile copies the app out of it with COPY --from. See
 # hub_erp/README.md. The release workflow pushes it as ghcr.io/lateef-khan/hub-erp:<version>.
 #

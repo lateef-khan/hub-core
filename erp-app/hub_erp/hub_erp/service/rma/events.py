@@ -8,7 +8,7 @@ document, the hook below tells the line, and the RMA works out its status again.
 
 - A return Delivery Note, a return Sales Invoice that updates stock, or a Stock Entry that was the line's receipt
   sets `received_qty` and `received_on` when it is submitted.
-- A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one ERP makes when a
+- A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one the ERP makes when a
   return Delivery Note is submitted with Issue Credit Note (it is found through the Delivery Note). A credit
   note that returns no unit voids the coverage of the unit, as a return that takes it back does.
 - The credit note the ERP makes from a return Delivery Note takes the Delivery Note's `rma`.

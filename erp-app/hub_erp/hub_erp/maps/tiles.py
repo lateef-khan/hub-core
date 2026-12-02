@@ -35,7 +35,7 @@ def extend_boot(bootinfo) -> None:
 
 
 def update_website_context(context) -> None:
-	"""`update_website_context` hook: the website's boot, which framework builds before it runs this hook."""
+	"""`update_website_context` hook: the website's boot, which the framework builds before it runs this hook."""
 	context.boot[BOOT_KEY] = map_tiles()
 
 

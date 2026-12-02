@@ -6,7 +6,7 @@
   and the tiles of every map (maps/tiles.py). The framework's own "Enable Address Autocompletion" stays the on/off of the
   suggestions. The framework's own Provider, API Key and Base URL are hidden: the table holds the services now, and the framework's
   own search ("New Address" with autocompletion on) asks them too (autocomplete/frappe_search.py).
-- Address: `latitude` and `longitude`, named so that framework's Map view shows Addresses, and how the point was set.
+- Address: `latitude` and `longitude`, named so that the framework's Map view shows Addresses, and how the point was set.
 
 The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this declaration, and a
 Property Setter is made only when its value differs, so a second run changes nothing.

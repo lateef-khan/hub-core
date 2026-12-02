@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Throwaway the ERP test sites, started from one ready-made starter snapshot.
+# Throwaway test sites of the ERP, started from one ready-made starter snapshot.
 #
-#   test-site.sh snapshot [--force]       build the starter snapshot once per the ERP/framework version
+#   test-site.sh snapshot [--force]       build the starter snapshot once per version of the ERP and the framework
 #   test-site.sh start <name> [app...]    a new, separate site from the snapshot (a few minutes)
 #   test-site.sh bench <name> <args...>   run `bench --site erp <args>` in that site
 #   test-site.sh stop <name>              delete exactly that site's containers, volumes, network, image
@@ -45,7 +45,7 @@ one() {
     printf '%s\n' "${matches[0]}"
 }
 
-# The pins are the ops kit's: the same framework, the ERP, CRM, frappe_docker, S3 app and MariaDB a
+# The pins are the ops kit's: the same framework, ERP, CRM, frappe_docker, S3 app and MariaDB a
 # company's own ERP image is built from. TEST_SITE_APPS_JSON and TEST_SITE_FRAPPE_BRANCH replace
 # the first two, for a company whose pins differ.
 load_pins() {
@@ -62,7 +62,7 @@ load_pins() {
     for pin in FRAPPE_BRANCH FRAPPE_DOCKER_CONTEXT DB_IMAGE ERPNEXT_S3_COMMIT; do
         [ -n "${!pin}" ] || die "Cannot read $pin from the ops kit ($kit_build, $kit_compose, $kit_dockerfile)."
     done
-    # The name says which versions: a new the framework, the ERP or CRM makes a new name, so the old
+    # The name says which versions: a new framework, ERP or CRM makes a new name, so the old
     # snapshot is never used for it. The hash covers the rest of what the image is built from.
     local apps hash
     apps="$(jq -r '[.[] | "\(.url | split("/") | last)-\(.branch)"] | join("_")' "$APPS_JSON")"

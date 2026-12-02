@@ -27,7 +27,7 @@ def _render_email(link: str | None) -> str:
 
 
 def _redirect_for(path: str, query: str) -> str:
-	"""The framework version 16's `resolve_redirect` (frappe/website/path_resolver.py), for the first matching hook rule."""
+	"""`resolve_redirect` of the framework version 16 (frappe/website/path_resolver.py), for the first matching hook rule."""
 	for rule in hooks.website_redirects:
 		pattern = rule["source"].strip("/ ") + "$"
 		if re.match(pattern, path):
@@ -80,18 +80,18 @@ def test_the_redirect_is_not_kept_by_browsers():
 	assert hooks.website_redirects[0]["redirect_http_status"] == 302
 
 
-# The framework version 16's `redirect_post_login` after a good key sends every desk user to the first app's route.
+# After a good key, `redirect_post_login` of the framework version 16 sends every desk user to the first app's route.
 SETUP_HOME = "https://erp.example.com/desk/home"
 
 
-# What the framework version 16's `login_via_key` answers a bad or expired key with: its plain message page.
+# What `login_via_key` of the framework version 16 answers a bad or expired key with: its plain message page.
 NOT_PERMITTED_PAGE = {"type": "page", "route": "message", "http_status_code": 403}
 
 
 def _sign_in(
 	user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True, company_page=False
 ):
-	"""Runs `login_via_key` on a stand-in the framework and returns where it sends the person."""
+	"""Runs `login_via_key` on a stand-in for the framework and returns where it sends the person."""
 	response = {}
 
 	def frappes_own(key):

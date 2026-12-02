@@ -6,7 +6,7 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
   `doctype_list_js`). It takes a name, phone number (typed any way), email, serial no, or the number of a Sales Order, Delivery
   Note, Sales Invoice, Issue, Warranty Claim or RMA, and the list shows only the customers that point at it. Clearing the box, or **Clear all
   filters**, shows the normal list again. The ERP's boxes and filters work as before, and the search is added to them. The box is not a
-  field of Customer, so it is kept out of the framework's standard filters (its filter area would turn it into a filter on a field of that name), and
+  field of Customer, so it is kept out of the standard filters (its filter area would turn it into a filter on a field of that name), and
   the list adds the customers it found to its filters when it asks the server.
 - **In a Chatwoot tab, the box is filled for you.** An admin can add the Customer list as a Chatwoot Dashboard App. Chatwoot then shows it as a tab
   next to **Messages** in a conversation and sends it the conversation's contact. The list puts the contact's phone number in the box, so the list shows
@@ -19,12 +19,12 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
     ([Phone numbers](../phone.md)), so it finds the same customer as `(512) 555-0142` and `5125550142`. No number leaves the list as it is.
   - Chatwoot sends the contact when the frame loads, which is before the list script runs. So the list asks again
     (`chatwoot-dashboard-app:fetch-info`) once it is ready.
-  - One match stays on the list as one row; click it to open the Customer. No match shows framework's empty list and its own **New Customer** button.
+  - One match stays on the list as one row; click it to open the Customer. No match shows the framework's empty list and its **New Customer** button.
     The agent can clear the box and search by name as usual.
   - **One step by hand, once, on the live site:** in Chatwoot, **Settings > Integrations > Dashboard Apps**, add an app with a name (for example
     `Customer`) and the site's `/desk/selling/customer` address as its endpoint. Use it only on a site whose `desk_url` is set: a site behind a sign-in page that refuses frames cannot show it.
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
-  `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
+  `hub_erp.service.place_section`, so Desk's CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   the framework's.
 - **Register a serial, with no case.** The summary's header has a **Register a serial** button next to **New case**. It opens the Register dialog
   (`public/js/register_serial.js`, see [the pickers of the case](pickers.md#service-the-pickers-of-the-case)) for this customer; the customer can be changed in the dialog. The dialog takes over a serial that
@@ -33,12 +33,12 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
   reads an index, so it stays fast on a shop with hundreds of thousands of units and tens of thousands of customers. Each DocType is read with the
   caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
   so a long list of matches is not cut short.
-  - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in framework's Global Search index (a FULLTEXT index),
-    and `find` asks it, in the caller's own read, for the Customer rule's words (`engine.words_matching`): `jane`, `alv` and `jane alvarez` find Jane
+  - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in the framework's Global Search index (a FULLTEXT index),
+    and `find` asks it, in the caller's read, for the Customer rule's words (`engine.words_matching`): `jane`, `alv` and `jane alvarez` find Jane
     Alvarez, and so does `jane@example.com`; the **middle** of a word (`varez`) does not. A word shorter than four letters or a MyISAM stopword (`best`)
     is left out of the question, and the labels of Global Search's lines match too (`customer` finds every customer); the rules are in
     [Search](../search.md#how-a-search-finds). A name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The
-    customer's id (its name) is also matched from its start, by the primary key.
+    customer's id (its name) is matched from its start, by the primary key.
   - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
     (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
     longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
@@ -52,7 +52,7 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
     - **The start of a number**, four digits or more (`512555`, `(512) 555`), is read through Global Search, in the Customers (their `mobile_no`) and the Contacts (every row of their
       phone table, `service/desk/search.py`). **The middle and the end of a number are not found**: `0142` finds nothing, as an index cannot read the end of a value. Type the number from
       its start.
-  - **The index is up to 15 minutes late.** Framework writes a saved record into Global Search from a queue that a scheduler job empties every 15 minutes. So
+  - **The index is up to 15 minutes late.** The framework writes a saved record into Global Search from a queue that a scheduler job empties every 15 minutes. So
     for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by the start of a number. A whole number
     is not read from the index, so it is found at once. Names and emails have no such fallback.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
@@ -78,10 +78,10 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
 - **One source.** `customer_360.get(customer)` reads the customer's contact and units as the summary the serial picker reads does (`customer_summary.contact_of`,
   `units_of`, with their per-DocType rights and the `hidden` list), so the coverage of a unit has one source, and adds `machines`, `now`, `orders` and `chat_url`. A part the caller may not read is empty (a count is 0) and named in `hidden`, and the summary says so.
-  The Customer's address, which ERP keeps with `<br>` line breaks, reads as one line in both.
-- **The index.** ERP has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (about 470,000 rows on a big shop: a few seconds for the
+  The Customer's address, which the ERP keeps with `<br>` line breaks, reads as one line in both.
+- **The index.** The ERP has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (about 470,000 rows on a big shop: a few seconds for the
   summary and for the search). `search/indexes.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
-  A site whose Customize Form already has a Property Setter for it, on or off, keeps it.
+  A site whose Customize Form has a Property Setter for it, on or off, keeps it.
 - **Look and build.** A UI-kit app, on the shared setup of `frontend/` (see [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. UI-kit draws it: `Avatar`, `Button`, `Badge`,
   `Alert` and `Skeleton`, in UI-kit's colours, which are the Espresso tokens Desk shares. No shop theme, no custom colours. Its logic (chips, links,
@@ -91,5 +91,5 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
 - **Old sites.** Hub Core keeps no migration code for the removed page. A site that had the page keeps its Page record, its row in the Selling
   sidebar and the "Customer 360" shortcut of the Service Desk Workspace until they are deleted once by hand.
 
-**Checking it.** `service/__tests__/test_customer_360.py` and `test_customer_history.py` (framework mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
+**Checking it.** `service/__tests__/test_customer_360.py` and `test_customer_history.py` (the framework mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
 components) and `public/js/__tests__/customer.test.js` and `customer_list.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.

@@ -1,7 +1,7 @@
 # Phone numbers
 
-Every phone number in ERP is saved in one form, `+<country code>-<national number>`, for example `+1-5125550142`, however a person typed it.
-The data, the display and the search all see that one form, so a search reads a number one way.
+Every phone number in the ERP is saved in one form, `+<country code>-<national number>`, for example `+1-5125550142`, however a person typed it.
+The data, the display and the search all see that one form.
 
 | Typed | Saved |
 |---|---|
@@ -9,37 +9,37 @@ The data, the display and the search all see that one form, so a search reads a 
 | `011 44 20 7946 0958`, `+44 20 7946 0958` | `+44-2079460958` |
 | `512-555-0142 x204` | `+1-5125550142,204` |
 
-- **The rules are Google's** (libphonenumber), through the Python `phonenumbers` library that framework already depends on. Framework uses it only to check a number, never to
+- **The rules are Google's** (libphonenumber), through the Python `phonenumbers` library that the framework depends on. The framework uses it only to check a number, never to
   rewrite one. `shared/phone.py` has the two functions: `normalize(text, region)` and `home_region()`.
 - **A number typed with no country code is read in the country of System Settings** (`country`; the United States on the shop's site). Nobody types a country code for
   a number in their own country. A site with no country reads a number only when it has its `+`.
 - **The form is the framework's Phone field form** (`"<isd>-" + <number>`, `frappe/public/js/frappe/form/controls/phone.js`), not plain E.164 (`+15125550142`). The
   reason is search: Global Search reads `+1-5125550142` as the words `+1` and `5125550142`, so a search for `5125550142` or `512555` finds it. E.164 is one
-  `replace("-", "")` away, and a later switch of a field to framework's Phone type needs no data change.
-- **An extension follows a comma** (`,204`), the dial-pause sign that framework's own pattern for a Data field with the option Phone accepts.
+  `replace("-", "")` away, and a later switch of a field to the framework's Phone type needs no data change.
+- **An extension follows a comma** (`,204`), the dial-pause sign that the framework's pattern for a Data field with the option Phone accepts.
 
 ## One hook for every DocType (`phone/hook.py`)
 
 A `doc_events` `"*"` `before_validate` hook rewrites every phone field of every DocType, so no DocType needs a hook of its own. A field is a phone when
-framework marks it so: the type **Phone**, or the type **Data** with the option **Phone** (Contact's phone rows, Address, Lead, Opportunity, Employee, User, Company...), on the
+the framework marks it so: the type **Phone**, or the type **Data** with the option **Phone** (Contact's phone rows, Address, Lead, Opportunity, Employee, User, Company...), on the
 document and on each of its child rows. The field list comes from the DocType's cached meta (one pass over its fields, no database read), so a DocType with no
 phone field costs almost nothing. It runs after the Workflow guard's `before_validate` hook, which compares what the user sent with the saved record.
 
 `before_validate` runs on every save path (the Desk form, the REST API, Data Import, the shop, code that calls `doc.save()`), before the framework's field checks. The framework's
-check of the type Phone (`validate_phone_number_with_country_code`) still runs after it, and accepts the saved form.
+check of the type Phone (`validate_phone_number_with_country_code`) runs after it, and accepts the saved form.
 
 ### A number that is not valid
 
 `555-0142` (no area code), a UK number typed without its code, `+1 (999) 555-0142` (999 is no area code) and the like are not valid numbers. What happens depends on who typed them:
 
 - **A person typed it: the save is refused** with "Not a valid phone number", naming the number and asking for the country code. A person is:
-  - a save from the Desk form (`frappe.form_dict.cmd` is `frappe.desk.form.save.savedocs`, the command framework's form sends), and
+  - a save from the Desk form (`frappe.form_dict.cmd` is `frappe.desk.form.save.savedocs`, the command the framework's form sends), and
   - a call of the shop's checkout (`cmd` starts with `webshop.`, or with `hub_erp.shop.` for the guest checkout).
 - **Anything else keeps the number as typed**, and it can be found for clean-up: a feed, a REST call, an app's code, a background job, **Data Import**
-  (`frappe.flags.in_import`), a patch, an install and a migrate (the framework's flags). Nothing is lost and no import row fails. A rewritten number always has the shape `+<digits>-<digits>`, so the
+  (`frappe.flags.in_import`), a patch, an install and a migrate (the framework's flags). Nothing is lost and no import row fails. A rewritten number has the shape `+<digits>-<digits>`, so the
   numbers to fix are a list filter, `phone` not like `+%-%`, on the DocType's list (for Contact Phone, a report on the table).
 
-The signal is the request's command, with framework's flags for the bulk paths first, because nothing in framework says "a person typed this". A save through `frappe.client.save`
+The signal is the request's command, with the framework's flags for the bulk paths first, because nothing in the framework says "a person typed this". A save through `frappe.client.save`
 (Quick Entry, an edit in a list) is a person's too, but an integration calls the same command, so it keeps a bad number as typed.
 
 Only a number whose text changed is refused. A person who saves a record that holds an old bad number is not stopped by a number they did not touch; a valid
@@ -49,10 +49,10 @@ old number in another form is rewritten on that save.
 
 In a Desk form, every **Data** field with the option **Phone** is shown as the framework's Phone control: the flag, the country picker, set to the country of System Settings,
 and the number box. It includes the phone rows of a table. The field type stays Data, so no stored value, import or report changes, and no new picker was written: the script only
-asks framework's `make_control` for `ControlPhone` in place of `ControlData`, and marks the box's wrapper as type Phone, because framework's style that puts the flag inside
+asks the framework's `make_control` for `ControlPhone` in place of `ControlData`, and marks the box's wrapper as type Phone, because the framework's style that puts the flag inside
 the box is keyed on that type. A box outside a form (the list's filter row, a dialog) stays as it is, since a filter is text to match.
 
-Limits of framework's control that remain: it joins what a person types to the country's code with a dash and splits a saved value at its dash, so an old number typed as `(512) 555-0142`
+Limits of the framework's control that remain: it joins what a person types to the country's code with a dash and splits a saved value at its dash, so an old number typed as `(512) 555-0142`
 shows as `0142` until the clean-up (below) rewrites it; and it loads the flags from `flagcdn.com`.
 
 ## Search
@@ -61,11 +61,11 @@ shows as `0142` until the clean-up (below) rewrites it; and it loads the flags f
 Property Setter, `search/indexes.py`), the start of a number through Global Search (an `in_global_search` Property Setter on the same field, `service/desk/search.py`). No hidden
 field is kept. Both Property Setters are made once on every install and migrate, so a company that changes one in Customize Form keeps its choice.
 
-## What was checked in ERP and framework first
+## What was checked in the ERP and the framework first
 
 | Built-in | Fits? | Why |
 |---|---|---|
-| `phonenumbers` (framework's dependency) | Used | It parses every way of typing a number and knows each country's rules. |
+| `phonenumbers` (the framework's dependency) | Used | It parses every way of typing a number and knows each country's rules. |
 | The type **Phone** | No | The field type of a standard field cannot be changed (Customize Form refuses Data to Phone), and its server check refuses every number without a `+`, which breaks Data Import. Its control does not clean what is typed. Its control is used, on the Data field. |
 | `validate_phone_number_with_country_code` | No, as it is | It checks and never rewrites, and it has no default country. The saved form passes it. |
 | CRM app's `parse_phone_number` | No | Its default country is India, and it is the CRM app's private code. |
@@ -77,14 +77,14 @@ field is kept. Both Property Setters are made once on every install and migrate,
 
 - `Customer.mobile_no` is a Read Only field with the option Mobile, not a phone field. It is fetched from the primary contact's `mobile_no`, which the hook has cleaned.
 - A write that skips hooks (`frappe.db.set_value`, `db_set`, raw SQL) is not cleaned. Write through `doc.save()` / `doc.insert()`, or call `normalize` first.
-- A Data field's value is at most 20 characters for the framework's pattern check, so a number with a long extension can be refused by framework, not by this hook.
-- A site that never ran the clean-up keeps old numbers as they were typed until each record is saved.
-- A known existing bug, filed as separate follow-up work: framework's `Contact.set_primary` blanks a `mobile_no` written on a Contact that has no phone rows, so the
+- A Data field's value is at most 20 characters for the framework's pattern check, so a number with a long extension can be refused by the framework, not by this hook.
+- A site that never ran the clean-up keeps old numbers as typed until each record is saved.
+- A known bug, filed as follow-up work: the framework's `Contact.set_primary` blanks a `mobile_no` written on a Contact that has no phone rows, so the
   phone of a shop guest checkout (`webshop...cart.update_party`) is lost on save. This change does not fix it.
 
 ## Old numbers
 
-The one-time clean-up (rewriting the numbers already stored, copying the clean `mobile_no` into each Customer, dropping the old hidden field `phone_digits` that earlier versions made on Customer and
+The one-time clean-up (rewriting the stored numbers, copying the clean `mobile_no` into each Customer, dropping the old hidden field `phone_digits` that earlier versions made on Customer and
 Contact, and rebuilding the Global Search entries of Contact and Customer) is a script run by hand after a deploy, kept outside this repository. Deploy this version first: a site that has the
 old code makes `phone_digits` again on every migrate.
 

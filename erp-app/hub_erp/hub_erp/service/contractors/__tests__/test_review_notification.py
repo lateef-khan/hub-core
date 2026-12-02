@@ -1,6 +1,6 @@
 # License: MIT
-"""The three Notifications on a Task that a contractor finished. Their texts are Jinja that framework renders and their conditions are
-Python that framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
+"""The three Notifications on a Task that a contractor finished. Their texts are Jinja that the framework renders and their conditions are
+Python that the framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
 
 from types import SimpleNamespace
 from unittest import mock

@@ -10,7 +10,7 @@ When the record's active Workflow has "Submit only through the Workflow" ticked,
 Workflow's transitions from the saved state: into the submitted state the record names (the Workflow's button,
 `apply_workflow`, or a call that sets the state itself), or else into any submitted state. It is the first that this
 user may take (role, condition, self approval), with the condition run on the record being submitted, not the saved
-one that framework's own check reads. None open: refused. A plain Submit gets that transition's state and Update Field
+one that the framework's own check reads. None open: refused. A plain Submit gets that transition's state and Update Field
 here, as if the user had pressed its button; the framework then checks the move as it checks any state change. A record
 inserted already submitted is checked from the first state, but its state is left for the framework to set, as the framework
 refuses a new record whose state is not the first one.

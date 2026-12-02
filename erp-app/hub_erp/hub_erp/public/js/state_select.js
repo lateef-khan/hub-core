@@ -14,7 +14,7 @@
 //   and the Address web form of /address (address_web_form.js) call it.
 //
 // Loaded by `web_include_js` (hooks.py), after hub_data.bundle.js. `box` leans on a framework version 16 control's `$input`, `set_input` and
-// `set_value`, and on the country field's `change` or `onchange`, which framework calls after its value is set. When the framework is upgraded,
+// `set_value`, and on the country field's `change` or `onchange`, which the framework calls after its value is set. When the framework is upgraded,
 // open "New Address" on /cart, pick a country and check the State box lists its states by name.
 (() => {
 	const METHOD = "hub_erp.state_list.api.states";
@@ -72,7 +72,7 @@
 		};
 	}
 
-	// The country box of a dialog as `attach` reads it: its value, and its `change` (or `onchange`), which framework calls after the value is set.
+	// The country box of a dialog as `attach` reads it: its value, and its `change` (or `onchange`), which the framework calls after the value is set.
 	function countryBox(country, changed) {
 		return {
 			val: () => country.get_value() || "",

@@ -12,7 +12,7 @@ const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../h
 
 const DESK = { title: "Desk", url: "https://desk.example.com/login", logo: "/assets/hub_erp/images/desk.svg" };
 
-// The framework version 16's page.set_title draws the title as the last breadcrumb, again on each call:
+// page.set_title of the framework version 16 draws the title as the last breadcrumb, again on each call:
 // .title-area .navbar-breadcrumbs ol > li > span.es-breadcrumbs__item > span.es-breadcrumbs__label.
 function make_page() {
 	const $title_area = jQuery("<div class='title-area'><nav class='navbar-breadcrumbs'><ol></ol></nav></div>");

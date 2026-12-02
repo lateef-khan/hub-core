@@ -25,7 +25,7 @@ HOOKS = {
 
 
 def _menu_for(roles):
-	"""The rows the framework version 16's `get_portal_sidebar_items` (frappe/website/utils.py) gives a person with these roles: the Portal
+	"""The rows `get_portal_sidebar_items` of the framework version 16 (frappe/website/utils.py) gives a person with these roles: the Portal
 	Settings menu, which `sync_menu` fills from `standard_portal_menu_items` on migrate, then the `portal_menu_items` hook.
 	A row with a role is for the people who have that role; a row with none is for everyone."""
 	rows = [*HOOKS["standard_portal_menu_items"], *HOOKS["portal_menu_items"]]

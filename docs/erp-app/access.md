@@ -17,7 +17,7 @@ Each default is the role name Hub Core's code used before the table, so a site w
 | `warranty_approver` | Maintenance Manager | The role that may override the coverage on a claim, while Support Settings' **Warranty Approver Role** is empty (`service/settings.py`). One role only | At once. The setting wins when it is set |
 | `draft_po_recipients` | Purchase User | The recipients of the "Draft Purchase Orders Ready" Notification (`purchasing/reminder_notification.py`) | Made once (the site default `hub_erp_draft_po_notification_made`) |
 | `field_service` | Projects User | Who gets the portal menu's "Field Service" row and the app drawer's Portal tile (`service/field_service.py`). A contractor user gets them through the role Supplier, which is not a choice | At once |
-| `supplier_money` | Supplier | The role of ERP's Purchase Orders and Purchase Invoices portal rows. Whoever holds it gets Hub Core's Vue pages on those two rows (`service/contractors/money_viewer.py`) | At once |
+| `supplier_money` | Supplier | The role of the Purchase Orders and Purchase Invoices portal rows. Whoever holds it gets Hub Core's Vue pages on those two rows (`service/contractors/money_viewer.py`) | At once |
 
 ## A company app's rows
 
@@ -66,10 +66,10 @@ the row keeps what it got.
 
 | What | Where a company changes it |
 | --- | --- |
-| Hub Core's own role: Hub User Manager | Not a choice: it is the Hub's API user ([Run the front door](run-the-front-door.md)). A company may add rights to it on other DocTypes in its own app |
-| Each AI agent's role, `Hub AI <agent>` | Made when missing for each agent of `agents.yaml` that signs in to ERP. Its rights are an admin's, live, in Role Permissions Manager; the company app may name its first rights once (`hub_erp_agent_rights`). Setup never resets them ([AI agent users](ai-agent-users.md)) |
-| Supplier (a contractor user) and Customer (the guest shopper) | Not a choice: ERP's and Webshop's roles for these users |
+| Hub Core's own role: Hub User Manager | Not a choice: it is the Hub's API user ([Run the front door](run-the-front-door.md)). A company may add rights to it on other DocTypes in its app |
+| Each AI agent's role, `Hub AI <agent>` | Made when missing for each agent of `agents.yaml` that signs in to the ERP. Its rights are an admin's, live, in Role Permissions Manager; the company app may name its first rights once (`hub_erp_agent_rights`). Setup never resets them ([AI agent users](ai-agent-users.md)) |
+| Supplier (a contractor user) and Customer (the guest shopper) | Not a choice: the ERP's and Webshop's roles for these users |
 | System Manager and All in module access | the framework's rules. The company's map is `hub_erp_module_access` ([Module access](module-access.md)) |
 | The sign-in roles and each external app's roles | The hooks `hub_erp_roles` and `hub_erp_external_apps` ([Company hooks](company-hooks.md)) |
 | Price Floor Override Role, Item Explorer's money columns | Their settings records ([Price floor](price-floor.md), [Item Explorer](item-explorer.md)) |
-| The role rows in the JSON of Hub Core's own DocTypes, Pages and Reports | the framework's tools, as for any ERP record. A DocType: Role Permissions Manager (a Custom DocPerm row). A Page or a Report: a Custom Role. A Page's Custom Role adds its roles to the Page's own; a Report's Custom Role takes the place of the Report's own roles, so list them all |
+| The role rows in the JSON of Hub Core's DocTypes, Pages and Reports | the framework's tools, as for any ERP record. A DocType: Role Permissions Manager (a Custom DocPerm row). A Page or a Report: a Custom Role. A Page's Custom Role adds its roles to the Page's own; a Report's Custom Role takes the place of the Report's own roles, so list them all |

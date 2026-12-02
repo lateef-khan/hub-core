@@ -12,8 +12,8 @@ to do, and Agent drafts to review, the claims in Proposed that the AI agent made
 person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles of the `service_desk` row of the [role choices](../access.md#role-choices) see it
 (default `Support Team` and `Maintenance User`), and it is the Home Page of each role of the `service_desk_home` row that has none
 (default `Support Team`), so a person with that role lands on it after sign-in, with a password or with
-the email link (framework sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
-whose role has a home page there instead). Opening `/login` when already signed in still goes to the first app's home.
+the email link (the framework sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
+whose role has a home page there). Opening `/login` when already signed in goes to the first app's home.
 **Plans to finish** shows how many draft Warranty
 Coverages have no unit (a plan sold with no unit, or with more than one; see [Drafts](warranty-coverage.md))
 and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
@@ -22,12 +22,12 @@ person** counts the visits an assignment rule could not give to a contractor by 
 and opens that list. **Results to review** counts and opens the contractor jobs that wait for the office's review (see
 [Result review](contractors.md)).
 It is the Workspace of Quality
-Management, not Hub ERP: framework opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
+Management, not Hub ERP: the framework opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
 Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,
 and Issue and Task are rows beside Warranty Claim (see [Where the screens are](../screens.md#where-the-screens-are)). A company with the module map
 `hub_erp_module_access` lists Quality Management for the service roles, or they do not see it.
 
-**Roles and rights are the company's.** Hub Core makes no Role Profile and gives no extra right to an ERP role. ERP
+**Roles and rights are the company's.** Hub Core makes no Role Profile and gives no extra right to an ERP role. The ERP
 spreads the service work over four roles, and each gives its record to a different one: `Support Team` works Issues, `Maintenance User`
 works Warranty Claims, `Projects User` works Tasks (the visits) and `Stock User` reads Serial Nos. A company app makes the Role Profiles
 it wants and grants the rights its screens need; [Rights by screen](rights-by-screen.md) lists them, for example the right to read
@@ -37,9 +37,9 @@ keeps them as data, and Hub Core no longer reads the site defaults it set (`hub_
 was made). The Workspace and its cards are made once, so a company that edits or deletes them is not put back, and a later change of the
 `service_desk` row does not reach a site that has the Workspace.
 
-**A new Issue opens in its full form** (`service/desk/issue_form.py`). ERP marks Issue "Quick Entry", and Desk's quick entry asks only
+**A new Issue opens in its full form** (`service/desk/issue_form.py`). The ERP marks Issue "Quick Entry", and Desk's quick entry asks only
 for the Subject, so a case made from a unit or from the Customer form's summary hid its customer and unit. Quick Entry is turned off with a Property
-Setter, as Customize Form does it. A site with its own Property Setter for it is left alone. It is done once (the site default
+Setter, as Customize Form does. A site with its own Property Setter for it is left alone. It is done once (the site default
 `hub_erp_issue_full_form_made`), so a company that turns Quick Entry on again in Customize Form keeps it on.
 
 **Connections.** Customer and Serial No get a "Service" group, as Customize Form's Connections tab would add it: on a
@@ -54,9 +54,9 @@ Customize Form keeps it cleared. The index is filled as documents are saved, so 
 entries.
 
 Every phone number is stored in one form (`+1-5125550142`, [Phone numbers](../phone.md)), so Ctrl+K finds a number by its digits (`5125550142`) and by
-their start (`512555`), and not by its end (`0142`). A Customer's `mobile_no` is in Global Search already (ERP). A Contact's numbers are the rows of its phone
-table, so `service/desk/search.py` also flags Contact Phone `phone` (a Property Setter, made once, like the others), puts Contact in Global Search Settings
-and rebuilds its entries: framework puts each row of a flagged child field into its Contact's entry, so every number of a contact finds it, not only the primary one.
+their start (`512555`), and not by its end (`0142`). A Customer's `mobile_no` is in Global Search already. A Contact's numbers are the rows of its phone
+table, so `service/desk/search.py` flags Contact Phone `phone` (a Property Setter, made once, like the others), puts Contact in Global Search Settings
+and rebuilds its entries: the framework puts each row of a flagged child field into its Contact's entry, so every number of a contact finds it, not only the primary one.
 
 **Checking it on a site.** `service/desk/__tests__/test_live_front_door.py`: start a test site
 (`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then

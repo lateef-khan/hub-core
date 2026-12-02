@@ -226,7 +226,7 @@ describe("the website places that call the box", () => {
 			scripts: ["address_web_form.js"],
 			frappe: { ready: (fn) => ready.push(fn) },
 		});
-		// The framework version 16's web form script makes the form in its own `frappe.ready`, which runs before this one.
+		// The web form script of the framework version 16 makes the form in its own `frappe.ready`, which runs before this one.
 		frappe.web_form = { fields_dict: { state: control, country } };
 
 		ready.forEach((fn) => fn());

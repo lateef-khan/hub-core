@@ -747,7 +747,7 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # The pack flow opens a pick sheet by its scanned number: a scanner anywhere in the Desk (public/js/scan_to_open.js) or
 # the camera button in a phone's page header (public/js/scan_camera_button.js, in `app_include_js` below).
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before the ERP
-# signs the user out (see docs/erp-app/external-apps.md). The other hides the framework's own links (About, the framework
+# signs the user out (see docs/erp-app/external-apps.md). The other hides the framework's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/erp-app/frappe-links.md. The BOM box
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/erp-app/item-explorer.md).
 # The second stylesheet is the Desk theme, empty with no Brand Color, so the framework's own look stays (branding/theme.py,

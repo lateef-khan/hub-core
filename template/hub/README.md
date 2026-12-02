@@ -173,10 +173,10 @@ With that file, Postgres is a company image like Chatwoot's: `just images-releas
 company's key (and refuse a ref that is not a release tag), and `just postgres up` builds it on a
 laptop on the downloaded `hub-postgres`. Without the file, the server pulls `hub-postgres` itself.
 
-The Chatwoot and the ERP images are the company's, and so is any image of a company app (below). Each app
+The Chatwoot and ERP images are the company's, and so is any image of a company app (below). Each app
 has one build definition, a plain `docker build` that needs no secrets and no compose file:
 `hub/chatwoot/build.sh` and `hub/erpnext/build.sh` (the base image first, then the company's on top;
-the base is tagged with the hash of its inputs, so a new `apps.json`, the framework tag or frappe_docker pin
+the base is tagged with the hash of its inputs, so a new `apps.json`, framework tag or frappe_docker pin
 builds it again). Local dev (`just <app> up`) and CI run the same script. Compose only runs an image:
 it takes the name from `HUB_APP_IMAGE`, which is `<image_registry>/<stack>-<app>:<tag>`, and never
 builds or pulls. The tag is `local` for the laptop's build, the release for CI, and the release in

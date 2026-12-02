@@ -2,7 +2,7 @@
  * (`app_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it there; with no color
  * this file is not loaded and the framework's own look stays. Nothing here names a company color.
  *
- * It sets the framework version 16's own design tokens (Espresso names and their legacy aliases), so every Desk screen changes in one
+ * It sets the design tokens of the framework version 16 (Espresso names and their legacy aliases), so every Desk screen changes in one
  * place. The framework's own shadows and border colors stay: no shadow is set and no line is colored except the active form
  * tab's 1px underline. Each value set for light is set for dark too: the light block matches :root, so a token missing
  * from the dark block would keep its light value in dark mode (branding/__tests__/test_theme.py checks it). */

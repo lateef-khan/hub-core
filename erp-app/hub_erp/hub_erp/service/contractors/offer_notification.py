@@ -2,7 +2,7 @@
 """The two Notifications on a contractor's Assignment Offer, made once by `service/apply.py` (`seed_service`).
 
 An offer (an Assignment Offer to a Supplier) is the channel by itself: the contractor answers it in Field Service, and staff answer it with
-its buttons. Both Notifications are ordinary the framework Notifications, so a company changes them in the Notification list at any
+its buttons. Both Notifications are ordinary Notifications of the framework, so a company changes them in the Notification list at any
 time: the text, the channel, who gets them, on or off. Both go to the offer's `party_email` (the Supplier's own
 `email_id`, the email of its primary contact).
 

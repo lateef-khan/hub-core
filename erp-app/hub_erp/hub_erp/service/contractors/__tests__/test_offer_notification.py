@@ -1,6 +1,6 @@
 # License: MIT
-"""The two Notifications on a contractor's Assignment Offer. Their texts are Jinja that framework renders and their conditions are Python that
-framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
+"""The two Notifications on a contractor's Assignment Offer. Their texts are Jinja that the framework renders and their conditions are Python that
+the framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
 
 from types import SimpleNamespace
 from unittest import mock

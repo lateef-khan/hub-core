@@ -1,5 +1,5 @@
 # License: MIT
-"""Keeps a user from a private file in S3 that framework does not let them read."""
+"""Keeps a user from a private file in S3 that the framework does not let them read."""
 
 import frappe
 

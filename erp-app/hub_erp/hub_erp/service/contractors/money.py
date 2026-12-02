@@ -5,7 +5,7 @@ here makes or changes an order, an invoice or a payment.
 
 The ERP's own portal rules decide what the person may read, and this file is the one place that calls them, so an
 ERP update that renames one breaks this file and no other (see docs/erp-app/service/contractor-money.md). The people are
-those ERP shows the two rows to (`money_viewer.py`):
+those the ERP shows the two rows to (`money_viewer.py`):
 
 - Which documents, for a Supplier user: `get_parents_for_user("Supplier")`, every Supplier whose Portal Users hold the
   person, contractor or not, since these pages replace the ERP's for the person and must show what the ERP showed.
@@ -358,7 +358,7 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 @frappe.whitelist()
 def get_order(name: str) -> dict:
 	"""One order, for its page: the lines, the job and the invoices that bill it. Another company's order, a draft, a
-	cancelled one, one that is not there and one that ERP's own rule does not let the person read all get the same
+	cancelled one, one that is not there and one that the ERP's own rule does not let the person read all get the same
 	refusal."""
 	suppliers = suppliers_of()
 	found = frappe.db.get_value(PURCHASE_ORDER, name, ["supplier", "docstatus"], as_dict=True)
@@ -613,7 +613,8 @@ def paid_since(suppliers: list[str] | None, since) -> float:
 @frappe.whitelist()
 def get_invoice(name: str) -> dict:
 	"""One invoice, for its page: the lines, the job and the payments. Another company's invoice, a draft, a cancelled one,
-	one that is not there and one that ERP's own rule does not let the person read all get the same refusal."""
+	one that is not there and one that the ERP's own rule does not let the person read all get the same
+	refusal."""
 	suppliers = suppliers_of()
 	found = frappe.db.get_value(PURCHASE_INVOICE, name, ["supplier", "docstatus"], as_dict=True)
 	if not found or found.docstatus != SUBMITTED or found.supplier not in suppliers:

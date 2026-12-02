@@ -26,7 +26,7 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
    Payment Entry (frappe/payments issue 204). `hub_erp.shop.payment.PaymentRequest` extends Webshop's class
    (`override_doctype_class`) and runs `set_as_paid` with raised rights.
 3. **A payment made while not signed in stays unpaid.** Webshop's `on_payment_authorized` returns at once for a Guest
-   session (`webshop/webshop/doctype/override_doctype/payment_request.py:18-19`), and the ERP version 16's own Payment Request
+   session (`webshop/webshop/doctype/override_doctype/payment_request.py:18-19`), and the Payment Request of the ERP version 16
    has no `on_payment_authorized`. So a customer who opens a Payment Request's email and pays without signing in is
    charged, sees the gateway's "Payment Success" page, and the request stays "Requested". `PaymentRequest` marks such
    a payment paid itself, with raised rights, for any Payment Request against a Sales Order: a guest's shop order

@@ -1,7 +1,7 @@
 // License: MIT
 // Tells a draft Purchase Order that was sent to the supplier ("Sent") from one that was not ("Draft"), in the list
 // and on the form (hooks.py `doctype_list_js`). The framework loads this after the ERP's own list script, so the
-// the ERP indicators stay as they are: they still answer for every submitted PO.
+// ERP's indicators stay as they are: they still answer for every submitted PO.
 (() => {
 	const settings = (frappe.listview_settings["Purchase Order"] ||= {});
 	const erpnext_indicator = settings.get_indicator;

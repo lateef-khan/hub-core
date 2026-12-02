@@ -40,7 +40,7 @@ def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
 
 
 def ensure_agent_users(known: Mapping[str, ApiPair | None]) -> dict[str, ApiPair]:
-	"""Makes each agent's role (with desk access, which ERP's MCP endpoint needs) and user (with that one role,
+	"""Makes each agent's role (with desk access, which the ERP's MCP endpoint needs) and user (with that one role,
 	on, no welcome mail) when the site lacks them. A role or user that is there is left as it is. Returns a new
 	pair for each agent whose known pair is not its user's; any old pair stops working."""
 	make_missing_roles(role_of(agent) for agent in known)

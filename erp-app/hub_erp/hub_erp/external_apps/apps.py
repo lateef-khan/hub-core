@@ -3,7 +3,7 @@
 the one whitelisted call the framed page makes.
 
 An entry shows only while the site config has the addresses its frame needs, and only for a user with
-one of its roles. The boot entries are added in `extend_bootinfo`, which framework runs on every page
+one of its roles. The boot entries are added in `extend_bootinfo`, which the framework runs on every page
 load after it has read the cached boot, so a change to the record or to the site config reaches a
 signed-in user on the next load. Nothing here depends on the boot cache.
 """

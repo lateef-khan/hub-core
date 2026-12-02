@@ -1,5 +1,5 @@
 # License: MIT
-"""A case has several issue types. A case is the ERP's Issue, and its built-in `issue_type` is one Link that ERP cannot
+"""A case has several issue types. A case is the ERP's Issue, and its built-in `issue_type` is one Link that the ERP cannot
 turn into a multi-pick, so Hub Core hides it and puts a Table MultiSelect, labelled "Issue Type", in its place.
 
 - `issue_types` (a Custom Field, `custom_fields.py`): a Table MultiSelect of the child DocType **Case Issue Type**, which has one

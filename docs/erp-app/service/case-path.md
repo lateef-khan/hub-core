@@ -6,11 +6,11 @@ chain. The forms stay the home of the work. This section is the bar that shows w
 step that is next on each form.
 
 - **The Case path bar.** A strip of five steps, **Case, Claim, Order, Shipped, Visit**, on the Issue, Warranty Claim, Sales Order, Delivery Note and
-  visit Task forms (a Sales Order and a Delivery Note only when they come from a claim, so an ordinary one is as ERP has it). In the dashboard
+  visit Task forms (a Sales Order and a Delivery Note only when they come from a claim, so an ordinary one is unchanged). In the dashboard
   of a form with no tabs, and at the top of the first tab of a tabbed form (`public/js/form_section.js`). A done step has a tick and a link to its record; the step that is next is dark and says what to do
   ("Ship items"); later steps are gray; the record on the screen says "(this)". A step the user may not read says "not shown to your role" and is never the next step. The Issue shows no bar until it has a claim.
 - **One call, and one rule.** `hub_erp.service.case_path.case_path(doctype, name)` (whitelisted) finds the claim from any record of the chain and returns the
-  `steps` (`key`, `state`, `doctype`, `name`, `action`, `this`), the `next` key, the claim's `issue`, and `claim_position` and `claim_count` (see below). Every record is read with the caller's own rights. The rule is plain Python with no framework in it
+  `steps` (`key`, `state`, `doctype`, `name`, `action`, `this`), the `next` key, the claim's `issue`, and `claim_position` and `claim_count` (see below). Every record is read with the caller's rights. The rule is plain Python with no framework in it
   (`case_path_rule.py`):
 
   | Step | Is there | Is done when |
@@ -26,7 +26,7 @@ step that is next on each form.
 - **The next-step buttons**, in the top bar, not under Create, each only when it is a step the form can take:
   - **Issue** (open, saved): **Book visit** (`visits.make_task_of_issue` opens a visit of the case's open claim; with none, the claim is made when the visit is saved, so a visit closed without saving leaves nothing) and **Solved remotely**, while the case has no claim.
   - **Warranty Claim** (not Closed or Cancelled): **Book visit** (`visits.make_task`) and **Make Sales Order** (while an item is on no order). **Make Quotation**, **Make Sales Invoice** and the stock buttons stay under Create.
-  - **Sales Order** of a claim (submitted, not Closed or On Hold, not Awaiting payment (see [Ship queue](../ship-queue.md#ship-queue)), with an item still to ship): **Ship items**, the Delivery Note that ERP's own Create > Delivery Note opens. That menu item stays.
+  - **Sales Order** of a claim (submitted, not Closed or On Hold, not Awaiting payment (see [Ship queue](../ship-queue.md#ship-queue)), with an item still to ship): **Ship items**, the Delivery Note that the ERP's own Create > Delivery Note opens. That menu item stays.
   - **Visit Task**: **Book visit** is the contractor picker (see [Service: contractors](contractors.md#service-contractors)).
 - **Solved remotely** (`public/js/solve_remotely.js`, `service/solve_remotely.py`) is for a case that needs no item and no visit. A dialog asks the **Resolution Type** (optional) and what was done (required);
   `hub_erp.service.solve_remotely.solve(issue, resolution, resolution_type)` writes the text (as text, not markup) on the Issue's Resolution Details and the type on `resolution_type`, and sets the Issue **Closed**. It refuses an empty text, an Issue that is Resolved or Closed, a case with a claim or an RMA that is not over (that work closes the case, see [Service: the case screen](case-screen.md#service-the-case-screen)), and a type that is missing or disabled.
@@ -34,4 +34,4 @@ step that is next on each form.
   "Guidance given" and "Information given", made once (`resolution_types.py`); staff rename, disable or delete them, and a deleted one is not made again. System Manager manages the list and Support Team reads it. It sits in Quality > Resolution Type in the sidebar.
 
 **Checking it.** `test_case_path_rule.py`, `test_case_path.py`, `test_solve_remotely.py`, `test_resolution_types.py` and the vitest files `case_path.test.js`, `solve_remotely.test.js`, `sales_order.test.js`, `delivery_note.test.js`,
-`task.test.js` and `form_section.test.js` check the logic with framework mocked. `test_live_case_path.py` and `test_live_solve_remotely.py` check the real chain, the rights and the Issue that closes on a test site.
+`task.test.js` and `form_section.test.js` check the logic with the framework mocked. `test_live_case_path.py` and `test_live_solve_remotely.py` check the real chain, the rights and the Issue that closes on a test site.

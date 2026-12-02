@@ -2,7 +2,7 @@
 # run again. Each agent is one Open WebUI model with a system prompt, the groups that may use it,
 # and the tools it has.
 #
-# Every <role> in `groups` must be a role that ERP sends in the `roles` claim (hub_erp_roles
+# Every <role> in `groups` must be a role that the ERP sends in the `roles` claim (hub_erp_roles
 # in the company app's hooks.py); one Open WebUI group is made for each, named like the role.
 # The one exception is `Service accounts`, the group setup makes for the hub account (below): list
 # it on every agent the Hub's programs ask (guest, phone), else Open WebUI answers "Model not

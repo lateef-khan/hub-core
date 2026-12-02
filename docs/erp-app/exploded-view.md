@@ -9,7 +9,7 @@ shop's drawing page (see [Parts diagrams in the shop](#parts-diagrams-in-the-sho
 | Field | Holds |
 | --- | --- |
 | `item` | The machine (an Item) |
-| `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERP's `get_default_bom`). It must be a BOM of `item` and not cancelled |
+| `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (`get_default_bom`). It must be a BOM of `item` and not cancelled |
 | `show_in_shop` | **Show in shop**, off by default: the shop shows the drawing to every visitor (see [Parts diagrams in the shop](#parts-diagrams-in-the-shop-exploded_viewshoppy)). Tick it once the hotspots are checked |
 | `drawing` | The source PDF (Attach) |
 | `drawing_svg`, `drawing_png` | The drawing for the web and the motion picture, made by the import (read only; see "Import from PDF") |
@@ -26,7 +26,7 @@ share a number; the drawing's 95 can be drawn 18 times. The import also fills `s
 
 **The callout field.** Hub Core does not know which BOM Item field holds the number. **Exploded View Settings** has
 "BOM Item field that holds the callout number": a list of the BOM Item fields that hold text or a whole number (Data,
-Int, Small Text, Select), so a company's own custom field is among them. A company sets it in its own setup, for
+Int, Small Text, Select), so a company's own custom field is among them. A company sets it in its setup, for
 example to `supplier_part_no`. Empty by default, and then no hotspot gets a line. Saving a field that is not in the list is
 refused.
 
@@ -45,11 +45,11 @@ The job reads page 1 of the PDF and writes, on the record:
 The SVG and the PNG are private files of the record. The shop's drawing page serves the PNG and the SVG of a drawing it shows
 through its own call (`shop.drawing_file`). It never sends the PDF.
 
-The import reads the PDF only when the user can read every File row with its URL. Framework gives the same private URL to
+The import reads the PDF only when the user can read every File row with its URL. The framework gives the same private URL to
 the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
 is Failed, and the report says: "This PDF is also attached to a record you cannot read. Ask an administrator to give
 you read access, or to run the import." The same goes for a private file with no record that the user cannot read: on
-save, framework would attach that file to the view, so the view hides the link from framework's attach hook, and the file
+save, the framework would attach that file to the view, so the view hides the link from the framework's attach hook, and the file
 is left as it was.
 
 The import also reads the BOM, to match the callouts. A user who cannot read that BOM gets the status Failed, and the
@@ -58,7 +58,7 @@ access to BOMs, or to run the import."
 
 *Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
 
-1. If the page has a **text layer**, a run of characters that is a callout number (read in the PDF's own order, across
+1. If the page has a **text layer**, a run of characters that is a callout number (read in the PDF's order, across
    or down the page) is a callout with exact text. A number drawn twice in one place (a bold) is one callout, and a
    page-picture read (step 3) that is no bigger than a callout and at least half inside it is not taken.
 2. Otherwise each small black filled shape of the commonest height is a callout (a drawing program stores digits as
@@ -136,13 +136,13 @@ says so. It does not read the page picture, so it finds no way up: only a `turn`
 
 *Libraries and licences.* Permissive only; nothing AGPL (not PyMuPDF or mutool). **pypdfium2** (BSD-3 and Apache-2.0,
 with PDFium) reads the vector data and draws the PNG, and **Pillow** (MIT-CMU) draws the digits for OCR. Both come with
-ERP (pdfplumber needs pypdfium2) and framework, so the app lists neither. **tesseract** (Apache-2.0) is a program, not a
+the ERP (pdfplumber needs pypdfium2) and the framework, so the app lists neither. **tesseract** (Apache-2.0) is a program, not a
 Python package, and about 30 MB: the company ERP image installs it with apt (`tesseract-ocr`,
 `tesseract-ocr-eng`; the kit's `image/Dockerfile` does, as root, then back to `frappe`), and so does the test-site
 tool's `site.Dockerfile`. A company whose own Dockerfile builds the image must add the same step.
 
 **PDFs with a path in front of the header.** Some drawing PDFs begin with the network path they were saved from, then
-`%PDF-1.6`. Readers accept that, but framework's upload check for JavaScript in a PDF (pypdf) does not: it failed with
+`%PDF-1.6`. Readers accept that, but the framework's upload check for JavaScript in a PDF (pypdf) does not: it failed with
 "Cannot find Root object in pdf" on both drawings tried, so they could not be attached at all. `exploded_view/pdf_file.py`
 is mixed into File (`extend_doctype_class` in `hooks.py`, as the S3 app does) and runs the same check on the bytes from the
 header on. The file is saved as it was uploaded, and a PDF with nothing in front is checked as before.
@@ -193,7 +193,7 @@ cannot be saved (the field is required). The side panel with nothing selected co
 lists the BOM numbers that no callout has.
 
 **Look.** The editor adds no look of its own. Its buttons are Desk's (`btn btn-default btn-sm`, `btn-primary` for Save and for the Add tool
-while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are framework 16's `--radius-lg` (pane and
+while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are the framework's `--radius-lg` (pane and
 side panel), `--radius` and `--radius-sm`. In the form the pane takes the shape of the page (`--ev-aspect`, the page's width over its
 height, which the viewer sets), so the whole drawing fills it from the top on open, up to the height of the window.
 
@@ -212,7 +212,7 @@ To mount it elsewhere: `hub_erp.exploded_view.createEditor({spots, callouts, onC
 The Desk page **Exploded View** (`/app/exploded-view-viewer/<Exploded View>`, and `?callout=<number>` to fly to a callout)
 shows the drawing with a box at every callout. A click on a box, a search hit, or the ‹ › buttons (for a number drawn in
 several places) flies the camera to the callout and fills the side panel with the BOM lines that carry the number:
-name, part code (a link to the Item), quantity in the machine, and ERP's price and stock. It is for the roles that
+name, part code (a link to the Item), quantity in the machine, and the ERP's price and stock. It is for the roles that
 may read an Exploded View. Where it opens from:
 
 - the **Exploded View** form: the "Open in the viewer" button (once the record has a drawing);
@@ -231,7 +231,7 @@ search (keys work while the viewer has focus).
 **Search** matches the callout number, the part code and the part name of the first BOM line; the exact callout comes first,
 then the exact code, then callouts and codes that start with the text. `11~3` is read as `11-3`, as the drawing writes it.
 
-**Price and stock** come from ERP when a callout is picked, never from the drawing: the price is the Item Price of the
+**Price and stock** come from the ERP when a callout is picked, never from the drawing: the price is the Item Price of the
 Selling Settings price list that holds today (a quantity break, a price in another UOM, and a price for one customer, supplier or batch are not used), and the stock is the Bin
 quantity in the Buying Settings stock warehouse (every warehouse when none is set), less what customer orders have
 reserved. No price shows "No price", never a made-up one. `get_part_info(item_codes)` gives both, `drawings_for_part(item_code)`
@@ -244,7 +244,7 @@ hotspots stay in the page's own space, and `public/js/exploded_view/turn.js` map
 whole page (`motion`, drawn once at 3 pixels per point, which the browser only scales while the camera moves) and
 `sharpen(region, pixelsPerPoint)` (the part on the stage drawn at its size, laid over the motion picture 250 ms after the camera
 stops, only when the camera is closer than the motion picture reaches). The page is read from the file on the record (`drawing`),
-by the user's own session, so a private file works. A view with no `drawing` but a `drawing_png` (the shop's) is drawn from the
+by the user's session, so a private file works. A view with no `drawing` but a `drawing_png` (the shop's) is drawn from the
 importer's pictures instead: the PNG is the motion picture, and the sharp picture is cut from the SVG (`drawing_svg`, in the
 page's points), or from the PNG when there is no SVG. Both pictures are of the page as it is, so they are drawn turned by the
 view's `turn`, as the PDF is.
@@ -253,10 +253,10 @@ view's `turn`, as the PDF is.
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
 `get_view`, `partInfo(itemCodes)` a promise of `get_part_info`'s answer, and `edit` the hotspot editor (see above). It returns `select(callout)`, `reset()`, `setHotspots(rows, keep)`, `camera()`,
 `refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The shop's
-page also gives `lineView(line)` (its own block for each BOM line: `{node, show(info)}`), `openLabel` (the label of the button to the
+page also gives `lineView(line)` (its block for each BOM line: `{node, show(info)}`), `openLabel` (the label of the button to the
 first part's page; with no `itemUrl` address there is no button) and `source` (the panel's last line when nothing is picked). The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
 and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
-and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and framework 16's
+and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and the framework's
 `--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
 
 **Speed** (a large drawing: one A3 page, about 55,000 paths, about 340 callouts; headless Chrome, no GPU, on a busy build machine): a
@@ -299,7 +299,7 @@ The page is the viewer (`parts_diagram.bundle.js`, `public/js/exploded_view/shop
 one. On a phone the drawing fills the screen. A picked number opens the panel as a bottom sheet under the drawing, and the
 drawing gets shorter and keeps the callout in view. "Whole drawing" closes the sheet.
 
-**The buy panel** follows Webshop's own rules (`public/js/exploded_view/shop_panel.js`), so it never sells what the part's page would not:
+**The buy panel** follows Webshop's rules (`public/js/exploded_view/shop_panel.js`), so it never sells what the part's page would not:
 
 | Case | The panel shows |
 | --- | --- |
@@ -311,8 +311,8 @@ drawing gets shorter and keeps the callout in view. "Whole drawing" closes the s
 | Not sold online (no published Website Item) | "Not sold online" and "Ask us about this part". The name and code still show |
 | One callout, many parts | One block for each BOM line, each with its own price, stock and button |
 
-The price and stock are Webshop's own `get_product_info_for_website`, so the shop's price list, Pricing Rules, "Hide Price for
-Guest" and the website warehouse apply. Add to cart is Webshop's own `update_cart`. It sets the part's quantity in the cart,
+The price and stock are Webshop's `get_product_info_for_website`, so the shop's price list, Pricing Rules, "Hide Price for
+Guest" and the website warehouse apply. Add to cart is Webshop's `update_cart`. It sets the part's quantity in the cart,
 so the panel asks for what is in the cart plus the quantity picked, and shows "In your cart: N". A guest's first Add to cart
 starts guest checkout and reloads the page (see [Guest checkout](shop/guest-checkout/index.md)). The address keeps the callout, so the drawing comes back at it
 and the part is added. A signed-in customer adds in place: "Added to your cart · View cart".

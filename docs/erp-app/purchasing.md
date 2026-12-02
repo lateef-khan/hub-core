@@ -41,7 +41,7 @@ first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
 **Who gets the email** (`purchasing/recipients.py`) comes from the ERP's own Contacts, and the mark wins.
 To is every Contact linked to the PO's supplier (a Dynamic Link to that Supplier) whose Purchase Order
 email is To. CC is every such Contact whose Purchase Order email is CC. The PO's own Contact
-(`contact_email`, which ERP fills from the PO's Supplier Contact, `contact_person`) is in CC when that
+(`contact_email`, which the ERP fills from the PO's Supplier Contact, `contact_person`) is in CC when that
 Contact is marked CC, and in To otherwise. An address is listed once (case does not matter), an address in
 To is never also in CC, and a Contact with no email is skipped. A Contact of another supplier is never
 used. With nobody in To the send is refused: "set the PO's Supplier Contact to one not marked CC, or mark

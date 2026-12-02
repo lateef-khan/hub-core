@@ -23,7 +23,7 @@ ABOUT_ACTION = "frappe.ui.toolbar.show_about"
 
 
 def is_frappe_help_item(item) -> bool:
-	"""True for a help item that opens the framework's About dialog or a framework or the ERP web page."""
+	"""True for a help item that opens the framework's About dialog or a web page of the framework or the ERP."""
 	if item.item_type == "Action":
 		return ABOUT_ACTION in (item.action or "")
 	parsed = urlparse(item.route or "")

@@ -28,7 +28,7 @@ def names(arrangement):
 	return [row["link_to"] for row in arrangement]
 
 
-# The ERP version 16's Quality sidebar as it ships, down to the end of its Maintenance section.
+# The Quality sidebar of the ERP version 16 as it ships, down to the end of its Maintenance section.
 QUALITY_SIDEBAR = (
 	("Link", "Workspace", "Quality", 0),
 	("Section Break", None, None, 0),

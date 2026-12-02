@@ -1,4 +1,4 @@
-# Self-hosted the ERP, the front door, for local development. Settings and secrets come from
+# The ERP, self-hosted, as the front door, for local development. Settings and secrets come from
 # .secrets.env, which each recipe writes from the ERPNEXT_* keys in secrets/<env>.env. A setting
 # with a local default is written ${NAME:-default} below, so a near-empty dev.env works.
 #

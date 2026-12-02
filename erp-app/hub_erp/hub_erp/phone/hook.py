@@ -14,7 +14,7 @@ A number that is not valid (`555-0142`, a UK number typed without its code) is r
 
 Any other save keeps the number as typed, and it can be found for clean-up (`phone not like '+%-%'`): a feed, a REST
 call, the code of an app, Data Import (`frappe.flags.in_import`), a patch, an install, a migrate. The signal is the
-command of the request (`frappe.form_dict.cmd`, which framework sets for every call of `/api/method`), and the framework's own
+command of the request (`frappe.form_dict.cmd`, which the framework sets for every call of `/api/method`), and the framework's own
 flags for an import, a patch, an install and a migrate. A save in a background job has no command, so it is not a
 person. Quick Entry and an edit in a list save through `frappe.client.*`, which an integration calls too, so they
 keep a bad number as typed.

@@ -151,7 +151,7 @@ class TestOrderingLive(IntegrationTestCase):
 				f"The ordering job raised the line of OL-P1 from 60.0 to 140.0 to match the draft Purchase Order {first}."
 			],
 		)
-		# The grown draft can be submitted, which ERP refuses when the Material Request line stays at 60.
+		# The grown draft can be submitted, which the ERP refuses when the Material Request line stays at 60.
 		frappe.get_doc("Purchase Order", first).submit()
 		self.assertEqual(frappe.db.get_value("Material Request", request, "status"), "Ordered")
 		self.assertEqual(indented("OL-P1"), 0)

@@ -14,7 +14,7 @@
 // The list comes from `hub_erp.state_list.api.states` (state_list/api.py). The server checks the state again on every save
 // (state_list/validate.py), so a feed or an import cannot save one that is not on the list.
 //
-// This leans on the framework version 16's `replace_field` of a form's layout and of a dialog (public/js/frappe/form/layout.js), which makes the
+// This leans on `replace_field` of the framework version 16, on a form's layout and on a dialog (public/js/frappe/form/layout.js), which makes the
 // new control with `frappe.ui.form.make_control`, and so by the field type: the new box's own field type is "Hub State", so the
 // control is `frappe.ui.form.ControlHubState`, defined here. A form puts its own field back on the control at its next refresh,
 // and the control stays. It leans on ControlAutocomplete's own methods `set_data`, `format_for_input`, `get_input_value` and

@@ -1,7 +1,7 @@
 // License: MIT
 // One phone box for every phone field in a Desk form. A Data field with the option "Phone" (Contact's phone rows, Address, Lead,
 // Employee and the rest) is shown as the framework's own Phone control, the flag, the country picker (set to the country of System
-// Settings) and the number box, which framework shows for the field type Phone. The field type stays Data, so no stored value and no
+// Settings) and the number box, which the framework shows for the field type Phone. The field type stays Data, so no stored value and no
 // import changes. Loaded by `app_include_js` (hooks.py). It patches the framework at run time and changes no framework file.
 //
 // The control stores what a person typed after the country's code ("+1-5125550142"); the server writes every phone to one form

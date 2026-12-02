@@ -9,10 +9,10 @@ nothing). It changes no ERP field; the one native field it opens is `supplier_pa
 with a Supplier Part Number and no Item gets the one Item whose Suppliers table (Item Supplier) has that part
 number for the quotation's supplier. The number is matched without regard to case or the spaces around it.
 When no Item has it, or more than one does, the line stays empty and the save stops with one message that names
-every such row (and, for two Items, both): ERP needs an Item on each line, so a person picks it in the row.
+every such row (and, for two Items, both): the ERP needs an Item on each line, so a person picks it in the row.
 
 **2. `purchase_order`** (Link, Supplier Quotation, after Supplier Name). A quotation with a Purchase Order is a
-PI and is checked on every save; one without is an ordinary quotation and is left alone (its lines lose any
+PI and is checked on every save; one without is an ordinary quotation, left alone (its lines lose any
 check columns). The PO must be the quotation's supplier's. The form lists only that supplier's POs that are not
 cancelled.
 
@@ -31,7 +31,7 @@ a person writes `decision` and `note`.
 The price list is the supplier's `default_price_list`, else Buying Settings' `buying_price_list`. `list_rate` is
 the rate the ERP's lookup (`erpnext.stock.get_item_details.get_price_list_rate_for`) gives for the line's
 item and unit: the Item Price of this supplier, or of no supplier, valid on the PI date. Its price list
-currency is converted the way ERP converts a line's price list rate. The tolerance is Buying Settings'
+currency is converted the way the ERP converts a line's price list rate. The tolerance is Buying Settings'
 `pi_price_tolerance` (percent, either way). The result of a line is the first that fits:
 
 | Result | When | Decisions |
@@ -43,9 +43,9 @@ currency is converted the way ERP converts a line's price list rate. The toleran
 | Match | `change_pct` is 0 | none |
 | Missing on PI | A PO item the PI has no line for: the check adds a line with quantity 0 | Remove from PO, Ask supplier |
 
-A Missing on PI line has the PO line's item and unit, quantity 0 and rate 0. It goes away by itself once the
+A Missing on PI line has the PO line's item and unit, quantity 0 and rate 0. It goes away once the
 PI has a line for the item, and keeps its decision and note while the PI lacks it. A quotation with Missing
-lines saves although ERP refuses a quantity of 0: `before_validate` lets those lines through (and still
+lines saves although the ERP refuses a quantity of 0: `before_validate` lets those lines through (and still
 refuses 0 on every other line, unless Buying Settings allows it in Supplier Quotations: the ERP's
 `before_validate`, which runs first, reads that option into the quotation's `allow_zero_qty` flag).
 A draft with a Purchase Order shows "Check again" (`public/js/supplier_quotation.js`), which saves the form
@@ -61,17 +61,17 @@ the lines Item Code, Supplier Part Number, Quantity and Rate. Checked on a live 
   piece 1 in the Data Import log, where "Export errored rows" gives the file back.
 - A value in the Item Code cell that is no Item (for example the supplier's number put there) is what Data
   Import's value mapping works on: the Preview step lists it, and the person picks the Item or skips the row.
-  Framework does the mapping before any save, so it covers numbers piece 1 cannot place, such as one number on two
+  The framework does the mapping before any save, so it covers numbers piece 1 cannot place, such as one number on two
   Items.
-- `supplier_part_no`, which ERP hides and makes read-only on a line, is shown and made editable once so a
+- `supplier_part_no`, which the ERP hides and makes read-only on a line, is shown and made editable once so a
   person can read and type it on the form (three Property Setters on Supplier Quotation Item
   `supplier_part_no`: `hidden` 0, `read_only` 0, `in_list_view` 1). Data Import offers it either way. The site
   default `hub_erp_pi_part_no_field_opened` records it, so a later change in Customize Form stays.
-- ERP's "Auto insert Price List Rate if missing" (Stock Settings, on by default) adds an Item Price at a
+- The ERP's "Auto insert Price List Rate if missing" (Stock Settings, on by default) adds an Item Price at a
   line's rate while a Supplier Quotation is validated. For a PI that would write unchecked prices into the list
-  and then match them, so `supplier_pi/no_price_insert.py` makes that one step add nothing for a Supplier
-  Quotation that has a `purchase_order`, Data Import included. It wraps ERP's `insert_item_price` (before
-  every request and background job, as the S3 fixes are installed); the setting itself is not changed, and a
-  plain quotation, a Sales Order or a Purchase Order add their Item Price as before. A form asks ERP for a
-  line's details with only the quotation's name, so for it the saved quotation is read; an unsaved new
+  and match them, so `supplier_pi/no_price_insert.py` makes that step add nothing for a Supplier
+  Quotation that has a `purchase_order`, Data Import included. It wraps the ERP's `insert_item_price` (before
+  every request and background job, as the S3 fixes are installed); the setting is not changed, and a
+  plain quotation, a Sales Order or a Purchase Order add their Item Price as before. A form asks the ERP for a
+  line's details with only the quotation's name, so the saved quotation is read; an unsaved new
   quotation is not yet a PI.

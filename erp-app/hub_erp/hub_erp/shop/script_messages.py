@@ -3,7 +3,7 @@
 
 The framework fills `frappe._messages`, the dictionary `__()` reads, only on Desk. On a web page it stays empty, so the
 Translation list (and the app's own translation files) reached the Python and Jinja strings of the shop but not
-those of its scripts. The page `/shop_script_messages.js` (www/) is a script that framework renders for each visitor, in
+those of its scripts. The page `/shop_script_messages.js` (www/) is a script that the framework renders for each visitor, in
 their language, the way it renders `/website_script.js`; `web_include_js` loads it first on every web page, so the
 other scripts find `frappe._messages` filled.
 

@@ -203,7 +203,7 @@ jobs:
       # The tests run on a mock of the framework and the ERP that accepts any name, and Ruff does not read them, so an
       # import of a name the pinned ERP lacks passed both (get_default_warehouse did). This step downloads
       # the framework and the ERP source at the pinned versions (files only: no install, no bench, no site) and has
-      # Pyright report each framework or the ERP import or attribute that is not there, with the file and line.
+      # Pyright report each import or attribute of the framework or the ERP that is not there, with the file and line.
       # Pyright is an npm package, so the step comes after Node is set up. The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
       # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
       # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,

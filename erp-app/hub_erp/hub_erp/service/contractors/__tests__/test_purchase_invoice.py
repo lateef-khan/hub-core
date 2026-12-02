@@ -32,7 +32,7 @@ def invoice(*orders, name="PINV-NEW", is_return=0):
 
 
 class Column:
-	"""A column of `frappe.qb.DocType(...)`: the comparisons and `&` that framework's query builder lets a query use."""
+	"""A column of `frappe.qb.DocType(...)`: the comparisons and `&` that the framework's query builder lets a query use."""
 
 	def __eq__(self, other):
 		return Column()
@@ -96,7 +96,7 @@ def site():
 	hooks = {"read": lambda locking: None}
 
 	def get_all(doctype, filters=None, fields=None, order_by=None, limit=None, pluck=None):
-		"""The framework version 16's `get_all`: it has no `for_update`, so a call with one fails as it does on a site."""
+		"""`get_all` of the framework version 16: it has no `for_update`, so a call with one fails as it does on a site."""
 		assert doctype == "Assignment Offer"
 		order = filters["purchase_order"]
 		return [offers[order]] if order in offers else []

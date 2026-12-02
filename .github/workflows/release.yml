@@ -57,7 +57,7 @@ jobs:
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}" || true
 
-  # The hub_erp the framework app (erp-app/hub_erp/README.md), as a files-only image on GHCR:
+  # The framework app hub_erp (erp-app/hub_erp/README.md), as a files-only image on GHCR:
   # ghcr.io/lateef-khan/hub-erp:<version>. It holds no framework and cannot run.
   erp-image:
     runs-on: [self-hosted, hubcore-lab]

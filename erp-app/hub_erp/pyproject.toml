@@ -60,9 +60,9 @@ target-version = "py314"
 quote-style = "double"
 indent-style = "tab"
 
-# Pyright here checks one thing: that a framework or the ERP name hub_erp imports or reads exists in the
-# pinned source. It is not a type check, so every other rule is off. The framework and the ERP source is
-# linked in .frappe-source/ by the CI step "Frappe and the ERP names" (.github/workflows/ci.yml); the
+# Pyright here checks one thing: that a name of the framework or the ERP that hub_erp imports or reads exists in the
+# pinned source. It is not a type check, so every other rule is off. The source of the framework and the ERP is
+# linked in .frappe-source/ by the CI step "Frappe and ERPNext names" (.github/workflows/ci.yml); the
 # tests run on a mock of the framework and so cannot say whether a name is real, and are left out.
 [tool.pyright]
 include = ["hub_erp"]

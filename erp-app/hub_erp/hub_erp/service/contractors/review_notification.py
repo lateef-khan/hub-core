@@ -1,7 +1,7 @@
 # License: MIT
 """The three Notifications on a Task that a contractor finished, made once by `service/apply.py` (`seed_service`).
 
-They are ordinary the framework Notifications on the Task, so a company changes them in the Notification list at any time: the text,
+They are ordinary Notifications of the framework on the Task, so a company changes them in the Notification list at any time: the text,
 the channel, who gets them, on or off. Each fires when the Task's status changes (the contractor's Finish, the office's review).
 
 - **Contractor result to review**, turned off. An email to the office's shared inbox when a result waits for review. Hub Core

@@ -101,7 +101,7 @@ def private_thumbnail(file) -> str | None:
 
 
 def remove_private_thumbnail(file, method=None) -> None:
-	"""The File `on_trash` hook: deletes the small version of a private picture, which framework's own delete of
+	"""The File `on_trash` hook: deletes the small version of a private picture, which the framework's own delete of
 	`thumbnail_url` cannot find."""
 	for extension in SMALL_EXTENSIONS:
 		path = _private_path(file, extension)

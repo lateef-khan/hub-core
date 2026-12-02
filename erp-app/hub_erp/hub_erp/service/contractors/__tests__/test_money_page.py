@@ -1,5 +1,5 @@
 # License: MIT
-"""Which addresses and which people the money pages answer for. That framework asks this renderer before its own and
+"""Which addresses and which people the money pages answer for. That the framework asks this renderer before its own and
 that the page then renders in the portal frame is checked on a test site (the release prod-copy test)."""
 
 from importlib import import_module

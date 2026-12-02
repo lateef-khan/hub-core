@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // The framework's view switcher, with the layout submenu it builds for the List row: a function that gives the rows. The rows
-// have the shape of the framework version 16's `get_layout_menu_items` and `get_cross_view_layout_items`.
+// have the shape of `get_layout_menu_items` and `get_cross_view_layout_items` of the framework version 16.
 function load({
 	doctype = "Sales Order",
 	registered = ["Sales Order"],

@@ -4,7 +4,7 @@
 The ordering job (`ordering/job.py`) sets a Supplier Group's `last_order_date` when it has made the group's draft
 Purchase Orders. This Notification fires on that change: the users with the buyers' roles (the table's `draft_po_recipients` row,
 default Purchase User, `access/choices.py`) get a bell entry (and an email) that points to the group's draft Purchase
-Orders. It is the ordinary the framework Notification, not a standard one, so
+Orders. It is an ordinary Notification of the framework, not a standard one, so
 users change it in the Notification list at any time: who gets it, the text, the bell or the email, the CC.
 
 It is made on the first run only, and only when a Notification of that name is not there. A site default then

@@ -17,7 +17,7 @@ class Refused(Exception):
 
 
 class ErpnextRefusal(Exception):
-	"""Stands in for `frappe.ValidationError`, which ERP raises when its own check says no."""
+	"""Stands in for `frappe.ValidationError`, which the ERP raises when its own check says no."""
 
 
 class Row(dict):

@@ -1,7 +1,7 @@
 // License: MIT
 // Hides the framework's own links from the Desk, for every user: its documentation, its About dialog and its
 // support page. Loaded by `app_include_js` (hooks.py). It patches the framework at run time and changes no
-// the framework file. The Help menu rows that come from Navbar Settings are hidden by site setup instead
+// framework file. The Help menu rows that come from Navbar Settings are hidden by site setup instead
 // (help_menu/help_menu.py).
 //
 // Each patch leans on how the framework version 16 builds a screen. When the framework is upgraded, open the Apps screen's
@@ -72,7 +72,7 @@
 	};
 
 	// Some docs links are written into a field's own text, such as the "Learn more" after Item's UOM
-	// table, or the "See Item" in a description. Take every link to a framework or the ERP host out of
+	// table, or the "See Item" in a description. Take every link to a host of the framework or the ERP out of
 	// the page as it is drawn: a "Learn more" link goes, and any other link stays as plain text. Text
 	// a person is editing is left alone, so saving a form never saves the change.
 	const FRAPPE_HOST = /(^|\.)(frappe\.io|erpnext\.com)$/i;

@@ -40,7 +40,7 @@ Bootstrap theme, and the shop already uses its own Website Theme ("Hub Shop"). W
 From the one color the browser makes every shade (CSS relative color syntax, `oklch(from ...)`, which needs
 Chrome or Edge 119, Safari 16.4 or Firefox 128; an older browser keeps the framework's look for those parts):
 
-- **Desk** (`public/css/hub_desk_theme.css`), on the framework version 16's own design tokens, in light and dark: a soft
+- **Desk** (`public/css/hub_desk_theme.css`), on the design tokens of the framework version 16, in light and dark: a soft
   tinted sidebar with icons in the main color and the selected item a stronger tint; filled primary
   buttons, checkboxes, the picked date, the progress bar and the focus ring; workspace links, the active
   tab's underline and the number in number cards in the main color; a very soft tint on the page head.

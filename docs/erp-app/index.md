@@ -25,7 +25,7 @@ has its own folder.
 - [Site defaults](site-defaults.md): System Settings, Print Settings and CRM defaults set on install and migrate
 - [Brand](brand.md): The company's name and logo in the framework's settings, and the theme of one main color
 - [The company's sign-in page](sign-in-page.md): A company app's own page at `/login`, on the framework's own sign-in
-- [the framework's own links](frappe-links.md): the framework's documents, forum and support links taken out of the Desk
+- [The framework's own links](frappe-links.md): the framework's documents, forum and support links taken out of the Desk
 - [Module access](module-access.md): Each user's blocked modules, worked out from their roles
 - [Usernames](usernames.md): A new user's username is their first name
 - [S3](s3.md): The bucket for attachments and backups, and four fixes to the S3 app

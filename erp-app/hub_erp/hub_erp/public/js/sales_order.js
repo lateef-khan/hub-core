@@ -1,6 +1,6 @@
 // License: MIT
 // The Sales Order form (hooks.py `doctype_js`): an order that bills a Warranty Claim shows the Case path bar (case_path.js) and, while
-// items are still to go out and it is not Awaiting payment, the button "Ship items", the Delivery Note that ERP's own Create > Delivery Note opens.
+// items are still to go out and it is not Awaiting payment, the button "Ship items", the Delivery Note that the ERP's own Create > Delivery Note opens.
 // A new Set Fulfillment Point on the order moves every line to it, as the ERP's Set Source Warehouse does for line warehouses
 // (shipping/fulfillment_points.py fills a line that has none on save).
 frappe.provide("hub_erp.service");

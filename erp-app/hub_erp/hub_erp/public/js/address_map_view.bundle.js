@@ -2,7 +2,7 @@
 // The framework's own Map view for a DocType whose place is a Link to an Address (Map Settings, hub_erp/maps/map_view.py). The
 // List Client Script that Map Settings makes for the DocType calls `address_map_view`. The framework runs that script after the
 // DocType's own list scripts, so these settings are the last word:
-// - `get_coords_method` turns on the Map entry of the view menu, which framework shows only for a DocType with a point field.
+// - `get_coords_method` turns on the Map entry of the view menu, which the framework shows only for a DocType with a point field.
 //   The framework's Map view never calls it; it names the call below.
 // - `refresh` runs after the framework's Map view drew the page (it finds no point on the records), reads the points of the
 //   records on the page from their Addresses, and draws them with the shared pins (map/pin_layer.js) as the Map view's

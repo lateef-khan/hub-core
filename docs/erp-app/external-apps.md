@@ -24,7 +24,7 @@ What a user sees:
 
 - **The tile** shows only for a user with one of the app's roles, and only while the site config has
   every address its `url` names, so no tile shows before `setup.apply` ran. The boot
-  entries are added in `extend_bootinfo`, which framework runs after it reads the cached boot, so a change
+  entries are added in `extend_bootinfo`, which the framework runs after it reads the cached boot, so a change
   to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
   same entries.
 - **The page** `external-app` (`hub_erp/page/external_app/`) asks

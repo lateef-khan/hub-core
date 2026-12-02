@@ -22,7 +22,7 @@ def file(name="a1b2c3", is_private=1, owner="staff@example.com", attached_to=("S
 
 
 def can_read(readable_records):
-	"""The framework version 16's File read rule (`frappe.has_permission` on a File: the "All" role's read, then
+	"""The File read rule of the framework version 16 (`frappe.has_permission` on a File: the "All" role's read, then
 	`frappe.core.doctype.file.file.has_permission`), with `readable_records` as `{user: {(doctype, name)}}`."""
 
 	def has_permission(doctype, ptype, doc, user):

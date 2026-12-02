@@ -5,7 +5,7 @@ The ERP's Issue Type is a flat list with a `description`. The Issue Type DocType
 it (`case_issue_types.py`). A site that installs Hub Core gets it:
 
 - the fields of a tree (`service/custom_fields.py`): `parent_issue_type`, `is_group`, and the hidden `lft`, `rgt` and
-  `old_parent` that framework's nested set keeps;
+  `old_parent` that the framework's nested set keeps;
 - `is_tree`, a DocType-level Property Setter (`apply_issue_type_tree`). A Custom Field cannot switch a DocType's flags;
 - the controller (`IssueTypeTree`, `override_doctype_class` in `hooks.py`): the ERP's own controller plus the framework's
   `NestedSet`;

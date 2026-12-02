@@ -3,7 +3,7 @@
 Apps that are built with UI-kit (Desk pages, the website page Field Service, and parts of a Desk form) share one project, `frontend/`: its own npm package (Vue, UI-kit, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
 (`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first.
-`src/pages/contractor_money/` is a second website page: the Purchase Orders and Purchase Invoices of everyone who is shown the ERP's portal rows for them (a Supplier user, contractor or not, and a desk user) (see [Service: a contractor's Purchase Orders and Purchase Invoices](service/contractor-money.md)). It uses a few of Field Service's helpers (`field_service/lib/`).
+`src/pages/contractor_money/` is a second website page: the Purchase Orders and Purchase Invoices of everyone who is shown the portal rows for them (a Supplier user, contractor or not, and a desk user) (see [Service: a contractor's Purchase Orders and Purchase Invoices](service/contractor-money.md)). It uses a few of Field Service's helpers (`field_service/lib/`).
 `src/pages/customer_360/` is not a page either: it is the summary at the top of the Customer form (see [Service: the Customer summary and search](service/customer-360.md#service-the-customer-summary-and-search)), mounted by `public/js/customer.js` with `mountPart`.
 `src/pages/address_suggestions/` is not a page either: it is the list of address suggestions under every Address Line 1 box,
 in the Desk and the shop (see [Maps: Address suggestions](maps.md#address-suggestions-geolocationautocomplete)), mounted by
@@ -14,7 +14,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 | Where | Is |
 | --- | --- |
 | `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` (Desk) or `mountApp(App, host, options, [router])` (a website page, as Field Service does) |
-| `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
+| `src/pages/<page>/` | The page's components, helpers and tests (`*.test.js`) |
 | `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points UI-kit's overlays at the element, and returns `show(route)` and `destroy`. `mountPart` does the same for a part of a form or a dialog, with `hub-ui` only, and returns `destroy` |
 | `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
 | `src/shared/style.css` | The few rules of Tailwind's reset that a UI-kit component leans on, and the undo of Bootstrap's label margin, inside `.hub-ui` |
@@ -35,17 +35,17 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
   `mountPage` adds it to a UI-kit page's element. The Exploded View viewer in a form is not a page and has no `hub-page`.
 - **Add a page.** Make `src/pages/<page>/main.js` (copy `field_service/main.js`, or `customer_360/main.js` for a part of a form) and its components. Make the Desk page
   (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
-  (framework adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
+  (the framework adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
   `show(frappe.get_route().slice(1))` on each `on_page_show`. Its calls are whitelisted functions in Python. `build.mjs` finds the page
   by its folder, and the tests by their names.
 - **Build.** `node build.mjs` (`npm run build` here) builds each page to `hub_erp/public/frontend/<page>/<page>.js` and `.css`, one classic
-  script and one stylesheet; git ignores them. `node build.mjs <page>` builds one. Framework's `bench build --app hub_erp` runs `yarn build`
+  script and one stylesheet; git ignores them. `node build.mjs <page>` builds one. `bench build --app hub_erp` runs `yarn build`
   of an app that has a `build` script, after its own bundles, and the app's `package.json` has one: `npm --prefix frontend ci
-  --include=dev && npm --prefix frontend run build`. Both image builds already run `bench build --app hub_erp` (the ops kit's
+  --include=dev && npm --prefix frontend run build`. Both image builds run `bench build --app hub_erp` (the ops kit's
   Dockerfile and `erp-app/test-site/site.Dockerfile`), so they need nothing new, but the build needs network, `yarn` (frappe_docker's image has
-  it) and Node 20.19 or newer. Without `node_modules` in the app, framework runs `yarn install --frozen-lockfile` first and fails: run the app's
+  it) and Node 20.19 or newer. Without `node_modules` in the app, the framework runs `yarn install --frozen-lockfile` first and fails: run the app's
   `npm ci` as the image does. CI runs the tests (`npm ci && npm test` in `frontend/`, Vitest, jsdom and Vue Test Utils) and the build.
-- **`@framework/ui`.** The framework 16's `apps/frappe/ui` is not used so far: it is a Vite-host package that builds on UI-kit and pulls in
+- **`@framework/ui`.** The framework's `apps/frappe/ui` (version 16) is not used so far: it is a Vite-host package that builds on UI-kit and pulls in
   its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
   Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
 
@@ -76,36 +76,36 @@ store (`QueryClient`), shared by every tool on it, so two tools that read the sa
 - **Call.** `call(method, args, options)` is the one door both use. Use it only for a call whose answer is not kept and that changes
   nothing kept, such as a draft that is not saved yet (`make_*`). `options`: `signal` (an `AbortSignal`: the call stops and the promise
   rejects with the signal's reason), `silent` (no framework dialog: a refusal only rejects), `type: "GET"` (a method that allows only
-  GET), and Desk's `btn`, `freeze` and `freeze_message`. A refusal rejects with a `CallError`: `answer` is framework's answer, `exc_type`
+  GET), and Desk's `btn`, `freeze` and `freeze_message`. A refusal rejects with a `CallError`: `answer` is the framework's answer, `exc_type`
   its exception, and `serverReason(error)` the server's sentence, for a screen that says it in place.
-- **How the call goes.** On a Desk page, a call goes through Desk's own `frappe.call`, so a refusal opens framework's dialog, `freeze`
+- **How the call goes.** On a Desk page, a call goes through Desk's `frappe.call`, so a refusal opens the framework's dialog, `freeze`
   and `btn` work, and an ended session goes to the login. On a website page, and for a `silent` call anywhere, it goes through `fetch`
   as JSON with the page's CSRF token. The website's `frappe.call` has no handler for HTTP 400, 401 or 500, so such a call would never
   end. Desk's opens a dialog for a refusal even when it is told to be silent. A website call that is not `silent` shows the server's
-  messages in framework's "Message" dialog.
+  messages in the framework's "Message" dialog.
 - **Key names.** The first part of a key is the DocType the answer is about (`"Item"`), so a change to that DocType clears it. An answer
   that is about no one DocType has a fixed name that starts with `hub:` (`"hub:external-apps"`, `"hub:scan"`): lowercase letters,
   digits, `_`, `.` and `-`. `keyOf` makes every key and throws for any other first part, so a page's name (`"item-explorer"`) is
-  refused. Pick the DocType whose change makes the answer wrong; a form's script uses `frm.doctype`. A grid's own keys are made with
+  refused. Pick the DocType whose change makes the answer wrong; a form's script uses `frm.doctype`. A grid's keys are made with
   `keyOf` too (`item_explorer/query_keys.js`, `contractor_explorer/grid_keys.js`).
 - **Defaults** (`data/store.js`). `staleTime` is 0: a read asks the server again each time, unless it names a longer `staleTime` (the
   Explorer grids trust a page for 5 minutes). An answer that no screen shows is dropped after 5 minutes (`gcTime`). There is no read
-  again on the return to the browser tab (`refetchOnWindowFocus: false`): `act` and framework's change messages already clear what
+  again on the return to the browser tab (`refetchOnWindowFocus: false`): `act` and the framework's change messages clear what
   changed, and a read again on each return would ask the server for every grid page on screen. There is no retry: Desk's call
   already showed the refusal, and a retry would show it again.
-- **Clearing.** After the commit of each save, insert and delete, framework sends `list_update` to the DocType's room (as for its own
+- **Clearing.** After the commit of each save, insert and delete, the framework sends `list_update` to the DocType's room (as for its own
   list view). The first kept answer about a DocType joins that room (`frappe.realtime.doctype_subscribe`, `data/changes.js`). A
   `list_update` marks the DocType's kept answers old 1 second later (one clear for a burst of saves, such as a submit and its lines),
   and those on screen are read again. A message for a DocType with nothing kept clears nothing. The page never leaves a room,
-  because the framework's list of the same DocType may still need it. Framework sends nothing for `frappe.db.set_value`, raw SQL, an
+  because the framework's list of the same DocType may still need it. The framework sends nothing for `frappe.db.set_value`, raw SQL, an
   import, a patch or a migrate, and nothing while the socket is down; a website page has no socket. For these, the short keep time is
-  the backstop. A change that Hub Core makes outside `act` (a Desk form's own save) can call `clear(doctype)`.
+  the backstop. A change that Hub Core makes outside `act` (a Desk form's save) can call `clear(doctype)`.
 - **The lint rule.** `npm run lint` in `erp-app/hub_erp` (`lint/data_calls.mjs`; CI and `scripts/pipeline-lint.sh` run it) fails on
   `new QueryClient` and on a direct call (`frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, `fetch(`) in Hub Core's
   front-end code (`hub_erp/` and `frontend/src/`). It does not read the module itself, tests (they may fake the module), the
   libraries in `public/js/lib/` or the built pages. A call with a real reason to stay direct has a comment with
   `data-call-ok: <reason>` on its line, or on a comment line just above it. Today two do: the file upload of Field Service (a form,
-  not JSON), and the shop's wrap of the Webshop app's own `frappe.call`.
+  not JSON), and the shop's wrap of the Webshop app's `frappe.call`.
 
 ## The shared list (a list that loads more as the user scrolls)
 
