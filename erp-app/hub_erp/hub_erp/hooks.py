@@ -442,7 +442,6 @@ doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 # (docs/erp-app/access.md).
 # `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
-	"hub_erp.job_events.apply.apply_monitor",
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.barcodes.apply.apply_barcodes",
@@ -467,7 +466,6 @@ after_install = [
 	"hub_erp.branding.brand_fields.apply_brand_fields",
 ]
 after_migrate = [
-	"hub_erp.job_events.apply.apply_monitor",
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.barcodes.apply.apply_barcodes",

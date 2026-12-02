@@ -51,7 +51,6 @@ class MonitorLine(BaseModel):
 	# The class name of the job's error, set by the framework when the job raised.
 	exception: str | None = None
 	hub_core_items: list[MonitorItem] = Field(default_factory=list)
-	hub_core_items_dropped: int = 0
 
 	@field_validator("timestamp", mode="before")
 	@classmethod

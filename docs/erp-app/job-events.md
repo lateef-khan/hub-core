@@ -2,16 +2,16 @@
 
 `hub_erp` records each background job run, and the items a job works on, with the framework's own monitor
 (`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/job_events/`). A span is one
-unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding, so there is
-no shape of our own. A later nightly job converts the monitor log and ships the spans to the site's S3 bucket,
-where a page reads them.
+unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A later
+nightly job converts the monitor log and ships the spans to the site's S3 bucket, where a page reads them.
 
 ## The monitor
 
-The framework's monitor writes one JSON line per request and per background job run. Hub Core turns it on: the
-`apply_monitor` step of `after_install` and `after_migrate` sets `monitor: 1` in the site's `site_config.json`, so
-every company gets it on its next update. Every background job run is one line, so one span, with no change to
-the job. A job line holds:
+The framework's monitor writes one JSON line per request and per background job run, when the site's config has
+`monitor: 1`. The later shipping piece turns it on, together with rotation and clean-up of
+`logs/monitor.json.log`: the log needs a retention and size limit, and its request lines carry IP addresses. Until
+then, nothing is recorded. With it on, every job run is one line, so one span, with no change to the job.
+A job line holds:
 
 - `job.method`, the job's dotted method (for a scheduled job, its Scheduled Job Type's method), `job.scheduled`
   and `job.wait`, its time in the queue (microseconds).
@@ -20,10 +20,10 @@ the job. A job line holds:
 - `hub_core_items`, the items the job recorded with `job_item` (below).
 
 The framework's `before_job` and `after_job` hooks start and stop the monitor, also when the job fails. The line
-waits in a Redis list until it is appended to the bench's `logs/monitor.json.log`. The framework does that every few
-minutes (its scheduler's `all` event). Hub Core's own `after_job` hook (`items.flush_now`) runs after the
-framework's and appends the line at once, so a Redis restart does not lose it. A failed flush is logged and left to
-the scheduler.
+waits in a Redis list until the scheduler's `all` event appends it to `logs/monitor.json.log`. Hub Core's
+`after_job` hook (`items.flush_now`) runs after the framework's and appends the job's own line at once, under the
+framework's `monitor_flush` file lock, so a Redis restart does not lose it. It does not touch Redis, so the
+scheduler writes the line again later. A failed write is logged.
 
 The one accepted loss: a process that is killed hard (out of memory, say) writes no line, so its job run and its
 items are not recorded.
@@ -42,9 +42,9 @@ for message in messages:
 ```
 
 - The item ends OK, or ERROR with `error.type` when the block raises. `error.type` is the exception's class, such
-  as `KeyError` or `frappe.exceptions.ValidationError`; never its message. The error still reaches the job.
+  as `frappe.exceptions.ValidationError`; never its message. The error still reaches the job.
 - Each item goes into the job's monitor line as it starts, so the items done before a crash are kept.
-- One job run records at most 1,000 items. Past that, items are counted (`hub_core_items_dropped`), not recorded.
+- One job run records at most 1,000 items. Past that, items are not recorded, and a warning is logged once.
 - With the monitor off, or outside a background job, nothing is recorded.
 - The name and every attribute key must be on the allow-list (below). A name that is not on it records no item,
   and the name is logged. A key that is not on it is dropped.
@@ -85,20 +85,19 @@ The company itself is never in an attribute name. It is in the resource, `servic
 
 - The job run is the root span: its name and `code.function.name` are `job.method` (a job with no dotted name, a
   lambda say, is `unnamed job`). It starts at `timestamp` and lasts `duration`. It carries `hub_core.site`,
-  `hub_core.job.wait_us`, `hub_core.job.scheduled`, and `hub_core.job.items_dropped` when items were dropped. Its
-  status is OK, or ERROR with `error.type` from `exception`.
-- Each item is a child span with its own start, end, status and attributes. An item the line was written during
-  ends with the run.
+  `hub_core.job.wait_us` and `hub_core.job.scheduled`. Its status is ERROR with `error.type` from `exception`, else
+  unset, never OK: a job that fails with a database error the framework does not tag (`InternalError`,
+  `QueryDeadlockError`, `QueryTimeoutError`, `RetryBackgroundJobError` on its last try) has no `exception`.
+- Each item is a child span with its own start, end, status and attributes. An unfinished item ends with the run.
 - Request lines are skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped
-  and logged. Two flushes at once can write a line twice; a job line seen twice gives one request.
-- The trace id is the line's `uuid`, and the span ids come from it, so converting a line again gives the same spans.
+  and logged. A job line written twice (by the job and the scheduler) gives one request.
+- The ids come from the line's `uuid`, so converting a line again gives the same spans.
 
-The spans are plain dicts in the OTLP JSON encoding, so no OpenTelemetry package is needed: the SDK makes spans
-only for code that runs now.
+The spans are plain dicts, so no OpenTelemetry package is needed.
 
 ## The resource
 
-The resource says which program wrote the spans. The converter reads OpenTelemetry's own environment variables:
+The converter reads the resource from OpenTelemetry's own environment variables:
 
 | Variable | Gives |
 | --- | --- |

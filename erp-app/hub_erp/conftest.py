@@ -95,6 +95,7 @@ FRAPPE_MODULES = (
 	"frappe.utils.nestedset",
 	"frappe.utils.pdf",
 	"frappe.utils.password",
+	"frappe.utils.synchronization",
 	"frappe.utils.user",
 	"frappe.utils.verified_command",
 	"frappe.website",

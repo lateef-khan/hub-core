@@ -23,12 +23,9 @@ SITE = f"{PREFIX}site"
 JOB_WAIT = f"{PREFIX}job.wait_us"
 # True for a job the scheduler started.
 JOB_SCHEDULED = f"{PREFIX}job.scheduled"
-# The items past the cap of one job run (items.py), not recorded.
-ITEMS_DROPPED = f"{PREFIX}job.items_dropped"
 
-# The keys of the job's monitor line that hold its items and the items past the cap.
+# The key of the job's monitor line that holds its items.
 ITEMS_KEY = "hub_core_items"
-ITEMS_DROPPED_KEY = "hub_core_items_dropped"
 
 # Under this key a span name maps to the attributes every item may carry.
 EVERY_SPAN = "*"

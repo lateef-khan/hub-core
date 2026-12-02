@@ -4,7 +4,7 @@
 Used by the later nightly job that ships the day's spans. Each background job line becomes one
 `ExportTraceServiceRequest`: a root span for the job run, and a child span for each of its items. Request lines are
 skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped and logged, and a job line
-seen twice (two flushes at once can write one line twice) is written once.
+seen twice (the job's own flush and the scheduler's both write it) is written once.
 
 The spans are plain dicts in the OTLP JSON encoding (hex ids, 64-bit integers as strings, enums as integers), so no
 OpenTelemetry package is needed: the SDK makes spans for code that runs now, with new random ids, and these spans
@@ -29,7 +29,6 @@ from hub_erp.job_events import privacy
 from hub_erp.job_events.names import (
 	CODE_FUNCTION_NAME,
 	ERROR_TYPE,
-	ITEMS_DROPPED,
 	JOB_SCHEDULED,
 	JOB_WAIT,
 	SITE,
@@ -105,10 +104,16 @@ def _spans(record: MonitorLine) -> list[dict]:
 		JOB_WAIT: record.job.wait,
 		JOB_SCHEDULED: record.job.scheduled,
 		ERROR_TYPE: privacy.clean_value(record.exception) if record.exception else None,
-		ITEMS_DROPPED: record.hub_core_items_dropped or None,
 	}
 	run = _span(
-		trace_id, run_id, None, name, start, end, attributes, STATUS_ERROR if record.exception else STATUS_OK
+		trace_id,
+		run_id,
+		None,
+		name,
+		start,
+		end,
+		attributes,
+		STATUS_ERROR if record.exception else STATUS_UNSET,
 	)
 	items = [
 		_item(trace_id, run_id, _span_id(record.uuid, str(number)), item, end)

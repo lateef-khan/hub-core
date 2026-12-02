@@ -53,7 +53,8 @@ def test_a_job_line_is_one_otlp_request_with_the_job_run_as_its_root_span():
 	# 2026-12-02 22:00:00 UTC is 1796248800 (date -u), plus 0.25 s; the run took 1.5 s.
 	assert run["startTimeUnixNano"] == "1796248800250000000"
 	assert run["endTimeUnixNano"] == "1796248801750000000"
-	assert run["status"] == {"code": 1}
+	# No exception in the line: the run's status is left unset, never OK.
+	assert run["status"] == {}
 	assert _attributes(run) == {
 		"code.function.name": {"stringValue": "hub_erp.coverage.restamp_all"},
 		"hub_core.site": {"stringValue": "erp"},
@@ -89,7 +90,7 @@ def test_each_item_is_a_child_span_of_the_job_run():
 		# An item the line was written during has no end: it ends with the run.
 		{"name": "acme_custom.mail.draft_reply", "start": 1796248800700000000, "attributes": {}},
 	]
-	(request,) = convert([_line(hub_core_items=items, hub_core_items_dropped=3)], RESOURCE)
+	(request,) = convert([_line(hub_core_items=items)], RESOURCE)
 	run, done, failed, open_item = _spans(request)
 
 	assert {done["parentSpanId"], failed["parentSpanId"], open_item["parentSpanId"]} == {run["spanId"]}
@@ -106,7 +107,6 @@ def test_each_item_is_a_child_span_of_the_job_run():
 	}
 	assert open_item["endTimeUnixNano"] == run["endTimeUnixNano"]
 	assert open_item["status"] == {}
-	assert _attributes(run)["hub_core.job.items_dropped"] == {"intValue": "3"}
 
 
 def test_converting_a_line_again_gives_the_same_spans():
