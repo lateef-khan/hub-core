@@ -12,14 +12,6 @@ dependencies = [
     "Avalara==26.10.1",
     # The circuit breaker of the address services, with its state in the framework's cache Redis (hub_erp/geolocation/outages.py).
     "pybreaker==1.4.1",
-    # Job spans (hub_erp/job_events/): OpenTelemetry's tracing API and SDK (both Stable), the stable OTLP encoder of
-    # spans and the semantic convention names. Pinned exactly; the SDK pins the semantic conventions itself.
-    "opentelemetry-api==1.45.3",
-    "opentelemetry-sdk==1.45.3",
-    "opentelemetry-exporter-otlp-proto-common==1.45.3",
-    "opentelemetry-semantic-conventions==0.66b3",
-    # The encoder's message turned into JSON (job_events/writer.py); the range opentelemetry-proto 1.45.3 accepts.
-    "protobuf>=5.0,<8.0",
 ]
 
 [project.optional-dependencies]

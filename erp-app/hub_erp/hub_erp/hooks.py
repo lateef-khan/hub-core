@@ -442,6 +442,7 @@ doctype_tree_js = {"Issue Type": "public/js/issue_type_tree.js"}
 # (docs/erp-app/access.md).
 # `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
+	"hub_erp.job_events.apply.apply_monitor",
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.barcodes.apply.apply_barcodes",
@@ -466,6 +467,7 @@ after_install = [
 	"hub_erp.branding.brand_fields.apply_brand_fields",
 ]
 after_migrate = [
+	"hub_erp.job_events.apply.apply_monitor",
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.barcodes.apply.apply_barcodes",
@@ -798,10 +800,7 @@ before_request = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
-# Every background job run is one span in the bench's logs/job-events/ (job_events/, docs/erp-app/job-events.md): started
-# first here, so the span holds the other hooks too, and ended by `after_job`, which the framework calls also when the job fails.
 before_job = [
-	"hub_erp.job_events.spans.start_job_run",
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
@@ -809,7 +808,9 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
-after_job = ["hub_erp.job_events.spans.end_job_run"]
+# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md). This runs after
+# the framework's own `after_job` hooks, so after `frappe.monitor.stop`, and writes the line to logs/monitor.json.log at once.
+after_job = ["hub_erp.job_events.items.flush_now"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.

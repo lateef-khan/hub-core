@@ -76,6 +76,7 @@ FRAPPE_MODULES = (
 	"frappe.email.doctype.email_template.email_template",
 	"frappe.installer",
 	"frappe.model",
+	"frappe.monitor",
 	"frappe.model.naming",
 	"frappe.model.rename_doc",
 	"frappe.model.workflow",

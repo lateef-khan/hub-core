@@ -1,10 +1,10 @@
 # License: MIT
-"""Keeps personal data out of a job span. The day files go to a bucket and to a browser, so this is a rule in code,
-not a review habit.
+"""Keeps personal data out of a job's items. The monitor log becomes day files that go to a bucket and to a browser,
+so this is a rule in code, not a review habit.
 
-- A span name made by `job_span` must be on the allow-list (names.py, or an app's hook). An unknown name records no
-  span.
-- An attribute passes only when its key is on the allow-list for every span or for the span's name.
+- An item name given to `job_item` must be on the allow-list (names.py, or an app's hook). An unknown name records no
+  item.
+- An attribute passes only when its key is on the allow-list for every item or for the item's name.
 - A value is a text, a number or a yes/no. A text is cut to 128 characters, and a text that holds an email address is
   dropped.
 """
@@ -37,12 +37,12 @@ def allow_list() -> dict[str, frozenset[str]]:
 
 
 def known_name(name: str, allowed: dict[str, frozenset[str]]) -> bool:
-	"""Whether a span made by `job_span` may have this name."""
+	"""Whether an item given to `job_item` may have this name."""
 	return name != EVERY_SPAN and name in allowed and clean_value(name) == name
 
 
 def clean(name: str, attributes: dict[str, object], allowed: dict[str, frozenset[str]]) -> dict[str, Value]:
-	"""The attributes a span of this name may carry, with their values cleaned. Every other one is dropped."""
+	"""The attributes an item of this name may carry, with their values cleaned. Every other one is dropped."""
 	keys = allowed.get(EVERY_SPAN, frozenset()) | allowed.get(name, frozenset())
 	kept = {}
 

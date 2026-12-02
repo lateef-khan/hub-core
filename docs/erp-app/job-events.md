@@ -1,46 +1,59 @@
-# Job spans
+# Job events
 
-`hub_erp` records job work as OpenTelemetry spans and writes them to local files
-(`erp-app/hub_erp/hub_erp/job_events/`). A span is one unit of work with a start, an end, and an OK or an
-error. The files use the standard OTLP JSON encoding, so there is no shape of our own. A later nightly job ships the
-closed day files to the site's S3 bucket and deletes them; a page reads them from there. This page covers only
-the writing.
+`hub_erp` records each background job run, and the items a job works on, with the framework's own monitor
+(`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/job_events/`). A span is one
+unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding, so there is
+no shape of our own. A later nightly job converts the monitor log and ships the spans to the site's S3 bucket,
+where a page reads them.
 
-## What every job gets
+## The monitor
 
-Nothing to add. Every background job run is one span, from the app's `before_job` and `after_job` hooks
-(`spans.start_job_run`, `spans.end_job_run`):
+The framework's monitor writes one JSON line per request and per background job run. Hub Core turns it on: the
+`apply_monitor` step of `after_install` and `after_migrate` sets `monitor: 1` in the site's `site_config.json`, so
+every company gets it on its next update. Every background job run is one line, so one span, with no change to
+the job. A job line holds:
 
-- The span's name and `code.function.name` are the job's dotted method, such as `hub_erp.coverage.restamp_all`.
-  The page filters on it. A job with no dotted name (a lambda) is `unnamed job`.
-- `hub_core.site` is the site the job ran for.
-- The status is OK, or ERROR with `error.type` when the job raised. `error.type` is the exception's class, such as
-  `KeyError` or `frappe.exceptions.ValidationError`. The exception's message is never recorded.
-- A try that the framework retries after a deadlock is not recorded. The last try is.
+- `job.method`, the job's dotted method (for a scheduled job, its Scheduled Job Type's method), `job.scheduled`
+  and `job.wait`, its time in the queue (microseconds).
+- `timestamp` (UTC) and `duration` (microseconds), `site` and `uuid`.
+- `exception`, the class name of the job's error, when the job raised. The message is never in the line.
+- `hub_core_items`, the items the job recorded with `job_item` (below).
+
+The framework's `before_job` and `after_job` hooks start and stop the monitor, also when the job fails. The line
+waits in a Redis list until it is appended to the bench's `logs/monitor.json.log`. The framework does that every few
+minutes (its scheduler's `all` event). Hub Core's own `after_job` hook (`items.flush_now`) runs after the
+framework's and appends the line at once, so a Redis restart does not lose it. A failed flush is logged and left to
+the scheduler.
+
+The one accepted loss: a process that is killed hard (out of memory, say) writes no line, so its job run and its
+items are not recorded.
 
 ## What a job adds for its items
 
-A job that wants a span per item wraps each item in `job_span`:
+A job that wants a span per item wraps each item in `job_item`:
 
 ```python
-from hub_erp.job_events import job_span
+from hub_erp.job_events import job_item
 
 for message in messages:
-	with job_span("acme_custom.mail.draft_reply", {"gen_ai.request.model": model}) as span:
+	with job_item("acme_custom.mail.draft_reply", {"gen_ai.request.model": model}) as item:
 		reply = draft(message)
-		span.set_attribute("acme.mail.outcome", "drafted")
+		item.set_attribute("acme.mail.outcome", "drafted")
 ```
 
-- The span ends OK, or ERROR with `error.type` when the block raises. The error still reaches the job.
-- A `job_span` inside a job run is a child of the run's span. A `job_span` inside another is its child, for steps.
-- The name and every attribute key must be on the allow-list (below). A name that is not on it records no span,
+- The item ends OK, or ERROR with `error.type` when the block raises. `error.type` is the exception's class, such
+  as `KeyError` or `frappe.exceptions.ValidationError`; never its message. The error still reaches the job.
+- Each item goes into the job's monitor line as it starts, so the items done before a crash are kept.
+- One job run records at most 1,000 items. Past that, items are counted (`hub_core_items_dropped`), not recorded.
+- With the monitor off, or outside a background job, nothing is recorded.
+- The name and every attribute key must be on the allow-list (below). A name that is not on it records no item,
   and the name is logged. A key that is not on it is dropped.
 
 ## The allow-list
 
-The day files go to a bucket and then to a browser, so the allow-list keeps personal data out in code:
+The spans go to a bucket and then to a browser, so the allow-list keeps personal data out in code:
 
-- No span name or attribute may hold an email address, a name, a phone number, a subject, a body or free text.
+- No item name or attribute may hold an email address, a name, a phone number, a subject, a body or free text.
   Use counts, outcomes, model names, and a record's name (an ERP document ID) when the job needs a link.
 - A text value is cut to 128 characters. A text that holds an email address is dropped.
 - A value is a text, a number or a yes/no. Any other value is dropped.
@@ -52,10 +65,10 @@ guidance asks of an application (a reverse domain is only for names shared acros
 prefix names whoever defines the attribute:
 
 - Hub Core's own keys start with `hub_core.`. The prefix is one constant, `PREFIX` in `job_events/names.py`.
-  Hub Core's allow-list is the `ATTRIBUTES` dict in the same file: `*` lists the keys every span may carry, and
-  each other entry lists the keys of one span name.
-- A company app that defines keys of its own prefixes them with its own app name (for example `acme.`), and adds its
-  span names and keys in its `hooks.py`, with no change to Hub Core:
+  Hub Core's allow-list is the `ATTRIBUTES` dict in the same file: `*` lists the keys every item may carry, and
+  each other entry lists the keys of one item name.
+- A company app that defines keys of its own prefixes them with its own app name (for example `acme.`), and adds
+  its item names and keys in its `hooks.py`, with no change to Hub Core:
 
 ```python
 hub_erp_job_span_attributes = {
@@ -65,21 +78,27 @@ hub_erp_job_span_attributes = {
 
 The company itself is never in an attribute name. It is in the resource, `service.namespace` (below).
 
-## The files
+## The converter
 
-- Folder: the bench's `logs/job-events/<YYYY-MM-DD>/` (UTC day). File: `<host>-<pid>.otlp.jsonl`, one per process
-  per day. A worker that forks a process per job makes one file per job run.
-- Each line is one OTLP JSON `ExportTraceServiceRequest`: one span with its resource and scope. Ids are hex, as
-  the OTLP JSON encoding says.
-- Each span is written when it ends, at once (`SimpleSpanProcessor`). A batch in memory dropped spans in a burst,
-  and a killed worker would lose it.
-- A file holds at most 50 MB. Past that, the process's spans of that day are dropped and logged once (the
-  first drop of each file is logged).
-- A span that cannot be written is logged. Nothing here raises into the job.
+`job_events.convert.convert(lines)` reads the lines of `logs/monitor.json.log` and gives one OTLP JSON
+`ExportTraceServiceRequest` per job line:
+
+- The job run is the root span: its name and `code.function.name` are `job.method` (a job with no dotted name, a
+  lambda say, is `unnamed job`). It starts at `timestamp` and lasts `duration`. It carries `hub_core.site`,
+  `hub_core.job.wait_us`, `hub_core.job.scheduled`, and `hub_core.job.items_dropped` when items were dropped. Its
+  status is OK, or ERROR with `error.type` from `exception`.
+- Each item is a child span with its own start, end, status and attributes. An item the line was written during
+  ends with the run.
+- Request lines are skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped
+  and logged. Two flushes at once can write a line twice; a job line seen twice gives one request.
+- The trace id is the line's `uuid`, and the span ids come from it, so converting a line again gives the same spans.
+
+The spans are plain dicts in the OTLP JSON encoding, so no OpenTelemetry package is needed: the SDK makes spans
+only for code that runs now.
 
 ## The resource
 
-The resource says which program wrote the spans. It reads OpenTelemetry's own environment variables:
+The resource says which program wrote the spans. The converter reads OpenTelemetry's own environment variables:
 
 | Variable | Gives |
 | --- | --- |
@@ -87,13 +106,3 @@ The resource says which program wrote the spans. It reads OpenTelemetry's own en
 | `OTEL_RESOURCE_ATTRIBUTES` | More resource attributes, such as `service.namespace=<stack>` and `deployment.environment.name=prod` |
 
 `service.version` is the `hub_erp` version.
-
-## The libraries
-
-The OpenTelemetry Python tracing API and SDK are Stable; logs are not, which is why these are spans. The versions
-are pinned exactly in `erp-app/hub_erp/pyproject.toml`. The ready-made file exporters are not stable, so the writer
-(`job_events/writer.py`) is a small `SpanExporter` of our own. It encodes with the stable `encode_spans` of
-`opentelemetry-exporter-otlp-proto-common` and protobuf's `MessageToDict`, then writes the ids in hex.
-
-The framework's own monitor (`monitor: 1`) is not used: it is not OpenTelemetry, it waits in Redis, and its log file
-is never cut.
