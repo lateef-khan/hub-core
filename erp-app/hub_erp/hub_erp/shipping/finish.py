@@ -50,7 +50,7 @@ def finish_pick_list(name: str, no_tracking: int = 0) -> dict:
 	if not (tracking or cint(no_tracking)):
 		frappe.throw(_("Scan the tracking number, or the No tracking code, first."))
 
-	# The ERP's own checks are the gate for each step, so a refusal says what ERP says.
+	# The ERP's own checks are the gate for each step, so a refusal says what the ERP says.
 	step(_("submit the Pick List"), pick_list.submit)
 
 	notes = step(_("make the Delivery Note"), lambda: make_delivery_notes(name))

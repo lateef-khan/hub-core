@@ -1,4 +1,4 @@
-# ERPNext, the front door: `just erpnext <recipe>`. The recipes are Hub Core's
+# The ERP, the front door: `just erpnext <recipe>`. The recipes are Hub Core's
 # (hub/erpnext/erpnext.just); the image is apps.json and image/Dockerfile.
 
 set allow-duplicate-recipes

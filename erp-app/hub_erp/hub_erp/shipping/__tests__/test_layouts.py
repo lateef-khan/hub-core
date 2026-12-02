@@ -22,7 +22,7 @@ def tab_row(stage, tab_name, show=1):
 
 @pytest.fixture
 def site():
-	"""The List Filters for everyone on Sales Order, by name, as Frappe stores them."""
+	"""The List Filters for everyone on Sales Order, by name, as the framework stores them."""
 	state = {"layouts": {}, "made": [], "deleted": [], "changed": {}, "points": [], "row_names": {}}
 	counter = iter(range(1, 1000))
 

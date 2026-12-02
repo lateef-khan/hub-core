@@ -3,7 +3,7 @@
 
 Odoo 19's `monthly_demand` counts the stock that leaves the warehouse (to customers, to production, to
 other warehouses). It does not count a move between two places inside the warehouse, scrap, or returns.
-This is the same count on ERPNext's Stock Ledger Entry. Every row counted:
+This is the same count on the ERP's Stock Ledger Entry. Every row counted:
 
 - is not cancelled, and has `actual_qty` below 0 (it left);
 - sits in a warehouse inside the stock warehouse (`lft` and `rgt` of the Warehouse tree);

@@ -1,23 +1,23 @@
 # License: MIT
 """The Short button of the pack flow (`public/js/delivery_note_short.js`): a part ran out halfway through a pick sheet.
 
-Without it the order's reservation stays on stock that is not on the shelf, and ERPNext refuses to recount the bin
+Without it the order's reservation stays on stock that is not on the shelf, and the ERP refuses to recount the bin
 until someone unreserves (a Stock Reconciliation is refused while any stock of its items is reserved, and stock cannot
 go out below the reserved stock). `mark_short` does, in one request and one transaction:
 
-1. Unreserves the line with ERPNext's own `cancel_stock_reservation_entries`. ERPNext unreserves a whole Stock
+1. Unreserves the line with the ERP's own `cancel_stock_reservation_entries`. The ERP unreserves a whole Stock
    Reservation Entry, never part of one, so the line's whole hold goes, scanned units too. It is asked for the order's
    line (`voucher_detail_no`) alone, so the order's other lines keep their reservation and need no new one. The units
    the note keeps are reserved again in step 3.
 2. Makes and submits a Stock Entry (Material Issue) of the missing units from the line's warehouse, with a remark
    that names the note and the order. The count is right at once, so nothing can reserve the missing units again. It
-   comes after the unreserve, because ERPNext refuses stock going out below the reserved stock. It is submitted as the
+   comes after the unreserve, because the ERP refuses stock going out below the reserved stock. It is submitted as the
    user, so a user without the Stock Entry submit right is refused and the request changes nothing. If the part was
    only misplaced, a stock count puts it back later.
 3. Follows Stock Settings > "Ship Queue: Partly Reserved Orders" (`settings.py`). "Ship whole orders only": the draft
    Delivery Note is deleted, so the parts go back to their bins. "Allow part shipments": the note keeps what is
    scanned (a line with nothing left leaves it), and ships it as it is. The units the line keeps are reserved again
-   for the order's line with ERPNext's own reserve, so no other order can take them before the note ships.
+   for the order's line with the ERP's own reserve, so no other order can take them before the note ships.
 4. Works the order's stage out again (`orders.refresh_order`, the ship queue's own rule), so the order is Back
    ordered whenever a line it still has to ship is not reserved. There is no stage of its own for this.
 
@@ -136,7 +136,7 @@ def whole_packs(row, keep: float) -> bool:
 
 
 def reserve_again(row, qty: float) -> None:
-	"""Reserves `qty` stock units for the note's line on its Sales Order line again, with ERPNext's own reserve."""
+	"""Reserves `qty` stock units for the note's line on its Sales Order line again, with the ERP's own reserve."""
 	frappe.get_doc(SALES_ORDER, row.against_sales_order).create_stock_reservation_entries(
 		items_details=[
 			{
@@ -153,7 +153,7 @@ def reserve_again(row, qty: float) -> None:
 
 def make_material_issue(note, row, qty: float):
 	"""A submitted Stock Entry (Material Issue) of `qty` stock units of the line's part from the line's warehouse,
-	made and submitted as the user, so ERPNext checks their create and submit rights."""
+	made and submitted as the user, so the ERP checks their create and submit rights."""
 	entry = frappe.new_doc(STOCK_ENTRY)
 	entry.stock_entry_type = MATERIAL_ISSUE
 	entry.company = note.company

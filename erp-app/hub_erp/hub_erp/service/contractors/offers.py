@@ -4,7 +4,7 @@
 `validate_rule`, `start` and `expire_offers`.
 
 - A saved visit with no contractor, not started and not finished, whose rule offers by itself (`start`, from the
-  runner's `on_update`), is offered in a merged job (`shared/merged_jobs.py`) after the save (`advance`). Frappe does not
+  runner's `on_update`), is offered in a merged job (`shared/merged_jobs.py`) after the save (`advance`). The framework does not
   run the rule on a save (`offer_rules/offer_rule.py`), so a visit's ToDos do not stop it.
 - The offer is an Assignment Offer to the best-ranked contractor the rule may offer it to (the Contractor Explorer's
   ranking, the steps of the rule). The record is the channel: the contractor answers in Field Service (`offer_portal.py`),
@@ -92,7 +92,7 @@ def on_task_update(doc, method=None) -> None:
 				{"assignment_status": BOOKED if doc.get("contractor") else None, "assignment_note": note}
 			)
 	if doc.get("assignment_status") != NEEDS_PERSON:
-		# Frappe does not run the dispatcher rule on a save (`dispatcher_rule.py`), so a visit that does not need a person
+		# The framework does not run the dispatcher rule on a save (`dispatcher_rule.py`), so a visit that does not need a person
 		# any more has the rule's ToDo closed here.
 		dispatcher_rule.close_dispatcher_todos(doc)
 

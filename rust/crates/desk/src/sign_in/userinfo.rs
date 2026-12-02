@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use url::Url;
 
-/// What ERPNext says about the person who just signed in.
+/// What the ERP says about the person who just signed in.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Userinfo {
     pub email: Option<String>,
@@ -11,7 +11,7 @@ pub struct Userinfo {
 }
 
 impl Userinfo {
-    /// Reads ERPNext's `openid_profile` with the person's access token.
+    /// Reads the ERP's `openid_profile` with the person's access token.
     pub async fn fetch(
         http: &reqwest::Client,
         url: Url,

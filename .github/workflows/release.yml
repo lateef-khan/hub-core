@@ -57,8 +57,8 @@ jobs:
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}" || true
 
-  # The hub_erp Frappe app (erp-app/hub_erp/README.md), as a files-only image on GHCR:
-  # ghcr.io/lateef-khan/hub-erp:<version>. It holds no Frappe and cannot run.
+  # The hub_erp the framework app (erp-app/hub_erp/README.md), as a files-only image on GHCR:
+  # ghcr.io/lateef-khan/hub-erp:<version>. It holds no framework and cannot run.
   erp-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -93,7 +93,7 @@ jobs:
           pip install -e ".[test]"
           python -m pytest -q
 
-      # hub_erp/__init__.py carries version 0.0.0; the tag is the version Frappe shows.
+      # hub_erp/__init__.py carries version 0.0.0; the tag is the version the framework shows.
       - name: Version from the tag
         run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" erp-app/hub_erp/hub_erp/__init__.py
 

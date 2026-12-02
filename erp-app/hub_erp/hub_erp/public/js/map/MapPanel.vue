@@ -1,6 +1,6 @@
 <!-- License: MIT -->
 <!--
-The map the Field Service page and the Contractor Explorer share, on Frappe's own Leaflet and tiles
+The map the Field Service page and the Contractor Explorer share, on the framework's own Leaflet and tiles
 (`frappe.utils.map_defaults`). It draws a pin for each point that has a place (map/pin_layer.js), fits the map to them, and reports the point
 whose pin is clicked (`pick`). A point is `{ id, lat, lng, label }`. With `heat`, a Heat box on the map turns on a
 heat layer of the points (map/heat_layer.js).

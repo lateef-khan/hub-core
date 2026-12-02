@@ -1,9 +1,9 @@
 # License: MIT
-"""Frappe's own Map view for a DocType whose place is a Link to an Address, with no patch of Frappe.
+"""The framework's own Map view for a DocType whose place is a Link to an Address, with no patch of the framework.
 
-Frappe's Map view draws a DocType that has a `location` field or `latitude` and `longitude` fields. A visit (Task) has
+The framework's Map view draws a DocType that has a `location` field or `latitude` and `longitude` fields. A visit (Task) has
 neither: its place is its Service Address, which has the point (geolocation/geocoding/). Each row of Map Settings (a DocType, its
-Address field and its Label field) gets a List Client Script, "Hub Core Map: <DocType>". Frappe runs a Client Script after
+Address field and its Label field) gets a List Client Script, "Hub Core Map: <DocType>". The framework runs a Client Script after
 the DocType's own list scripts, so it can turn the Map entry on and draw the pins itself: it calls the shared
 `hub_erp.maps.address_map_view` (public/js/address_map_view.js), which reads the points of the records on the page from
 `get_points`.
@@ -21,7 +21,7 @@ ROWS = "map_doctypes"
 ADDRESS = "Address"
 CLIENT_SCRIPT = "Client Script"
 SCRIPT_PREFIX = "Hub Core Map: "
-# Frappe's largest list page.
+# The framework's largest list page.
 MAX_NAMES = 2500
 
 

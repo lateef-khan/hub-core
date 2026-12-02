@@ -1,6 +1,6 @@
 # License: MIT
-"""The seam of the theme: the two stylesheets Frappe loads on every page, `/hub_desk_theme.css` (Desk, `app_include_css`)
-and `/hub_web_theme.css` (website pages, `web_include_css`), rendered as Frappe renders a `www` page: the page's
+"""The seam of the theme: the two stylesheets the framework loads on every page, `/hub_desk_theme.css` (Desk, `app_include_css`)
+and `/hub_web_theme.css` (website pages, `web_include_css`), rendered as the framework renders a `www` page: the page's
 `get_context`, then its template."""
 
 import re

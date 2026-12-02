@@ -1,6 +1,6 @@
 # License: MIT
 """The calls behind Field Service, the website page `/field-service` (`www/field-service.html`, `frontend/`). The page
-says "job"; ERPNext keeps "visit".
+says "job"; the ERP keeps "visit".
 
 It has no data of its own. A visit is the Task of `visits.py`, and the page reads and writes the fields the Task form
 does, with the caller's own rights, so the hooks of `visits.py` still move the claim and its Issue.
@@ -20,7 +20,7 @@ A visit is a Task that serves a Warranty Claim or a Maintenance Schedule row. Th
 with the caller's rights and left out when the caller may not read them (Maintenance User may read the Address and the
 Contact; see docs/erp-app/service/rights-by-screen.md).
 
-A visit taken away from the caller is one whose ERPNext assignment (the ToDo) to the caller was Cancelled, as it is when
+A visit taken away from the caller is one whose ERP assignment (the ToDo) to the caller was Cancelled, as it is when
 the office assigns it to someone else or cancels the Task, and which the caller has no other live assignment to. The Task
 goes on for whoever has it. The caller sees it only in Done, as Cancelled, with no customer, address, unit, problem or
 parts, and may not start or complete it.
@@ -48,7 +48,7 @@ ADDRESS = "Address"
 
 DONE = field_jobs.DONE
 COMPLETION_STATUSES = (visits.PARTIAL, visits.FULL)
-# What Frappe's Signature field stores: a PNG as a data URL. A phone's pad is far below the cap.
+# What the framework's Signature field stores: a PNG as a data URL. A phone's pad is far below the cap.
 SIGNATURE_PREFIX = "data:image/png;base64,"
 MAX_SIGNATURE_LENGTH = 400_000
 MAX_SESSION_HOURS = 24
@@ -184,7 +184,7 @@ def taken_away(task: str) -> bool:
 
 
 def assigned_names(todo_statuses: tuple[str, ...]) -> list[str]:
-	"""The Tasks ERPNext's Assign To (a ToDo) gave the caller."""
+	"""The Tasks the ERP's Assign To (a ToDo) gave the caller."""
 	return frappe.get_all(
 		"ToDo",
 		filters={

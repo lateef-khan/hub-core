@@ -1,12 +1,12 @@
 # License: MIT
 """One stored form for a phone number: `+<country code>-<national number>`, for example `+1-5125550142`.
 
-It is the form Frappe's own Phone field stores (`"<isd>-" + <number>`), so a later switch of a field to that type
+It is the form the framework's own Phone field stores (`"<isd>-" + <number>`), so a later switch of a field to that type
 needs no data change. It is not plain E.164 (`+15125550142`) on purpose: Global Search reads a number as the words
 `+1` and `5125550142` (`-` and `+` split words), so a search for the number or for its start finds it. E.164 is one
 `replace("-", "")` away.
 
-The library is `phonenumbers`, a dependency of Frappe itself. Frappe uses it only to check a number, never to
+The library is `phonenumbers`, a dependency of the framework itself. The framework uses it only to check a number, never to
 rewrite one.
 """
 

@@ -1,6 +1,6 @@
 # License: MIT
-"""The two Notifications on a contractor's Assignment Offer. Their texts are Jinja that Frappe renders and their conditions are Python that
-Frappe evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
+"""The two Notifications on a contractor's Assignment Offer. Their texts are Jinja that framework renders and their conditions are Python that
+framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -92,7 +92,7 @@ def test_the_job_email_names_the_job_from_the_visits_fields():
 
 @pytest.mark.parametrize(("status", "sent"), [("Accepted", True), ("Offered", False), ("Declined", False)])
 def test_the_job_email_is_sent_for_an_accept_with_the_frappe_a_notification_condition_gets(status, sent):
-	# Frappe evaluates a Notification's condition with a `frappe` that has only `utils`.
+	# The framework evaluates a Notification's condition with a `frappe` that has only `utils`.
 	frappe = SimpleNamespace(utils=fake_frappe().utils)
 
 	assert bool(eval(module.ACCEPTED_CONDITION, {"doc": offer(status), "frappe": frappe})) is sent
@@ -113,7 +113,7 @@ def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_
 	assert f'<a href="{SITE_URL}/field-service?tab=offers">Open in Field Service</a>' in message
 
 
-# Frappe's Data field holds 140 characters unless a DocType says more (the Notification `subject`
+# The framework's Data field holds 140 characters unless a DocType says more (the Notification `subject`
 # field says nothing more), and a migrate refuses a longer value. An install does not check it, so only a test can.
 DATA_FIELD_LENGTH = 140
 

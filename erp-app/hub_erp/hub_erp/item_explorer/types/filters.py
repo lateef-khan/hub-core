@@ -10,7 +10,7 @@ class Filters:
 	bom: str = ""
 	item_group: str = ""
 	warehouse: str = ""
-	# What the page's Filter button says about the Item, in Frappe's own filter format: a list of
+	# What the page's Filter button says about the Item, in the framework's own filter format: a list of
 	# `[doctype, fieldname, operator, value]` (see `shop/catalog_filters.parse`). It applies to the Item of every row.
 	item_filters: list[list] = field(default_factory=list)
 	# A second BOM to compare the chosen one with: the grid then shows what changed from it to `bom`. Needs `bom`.

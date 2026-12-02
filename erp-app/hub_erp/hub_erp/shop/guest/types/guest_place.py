@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Each field goes into an ERPNext Data field, which holds 140 characters.
+# Each field goes into an ERP Data field, which holds 140 characters.
 FIELD_LENGTH = 140
 
 

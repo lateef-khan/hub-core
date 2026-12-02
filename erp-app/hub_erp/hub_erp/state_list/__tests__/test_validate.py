@@ -1,8 +1,8 @@
 # License: MIT
-"""The seams are the save hook `check_states`, called the way Frappe calls it on a document, and the whitelisted `states`. The
-database is a stand-in with the real ISO 3166-2 rows Hub Core ships (`data/iso_3166_2.json`) and Frappe's own Country codes
+"""The seams are the save hook `check_states`, called the way the framework calls it on a document, and the whitelisted `states`. The
+database is a stand-in with the real ISO 3166-2 rows Hub Core ships (`data/iso_3166_2.json`) and the framework's own Country codes
 (`us`, `ca`, `de`). Expected values are ISO's: `US-TX` Texas, `CA-ON` Ontario, `DE-BY` Bayern. The list of state boxes is
-hub_erp's own `hub_erp_state_fields` (hooks.py), as Frappe's `get_hooks` gathers it: each field's value in a list."""
+hub_erp's own `hub_erp_state_fields` (hooks.py), as the framework's `get_hooks` gathers it: each field's value in a list."""
 
 import json
 from pathlib import Path
@@ -28,7 +28,7 @@ class Refused(Exception):
 
 
 class Record:
-	"""A document as the hook reads it: fields, a meta that knows labels, and the saved copy Frappe keeps on it."""
+	"""A document as the hook reads it: fields, a meta that knows labels, and the saved copy the framework keeps on it."""
 
 	def __init__(self, doctype, saved=None, **values):
 		self.doctype = doctype
@@ -54,7 +54,7 @@ def address(state, country="United States", saved=None):
 
 @pytest.fixture
 def site():
-	"""A site in the United States, with Frappe's Country list and the ISO rows."""
+	"""A site in the United States, with the framework's Country list and the ISO rows."""
 	with (
 		mock.patch.object(module, "frappe") as validate_frappe,
 		mock.patch.object(lookup, "frappe") as lookup_frappe,

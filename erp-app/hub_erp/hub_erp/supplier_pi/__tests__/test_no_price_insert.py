@@ -11,7 +11,7 @@ from hub_erp.supplier_pi import no_price_insert as module
 
 @pytest.fixture
 def erpnext():
-	"""ERPNext's `get_item_details` module with an `insert_item_price` that keeps the contexts it is given."""
+	"""The ERP's `get_item_details` module with an `insert_item_price` that keeps the contexts it is given."""
 	inserted = []
 	get_item_details = types.ModuleType("erpnext.stock.get_item_details")
 	get_item_details.insert_item_price = inserted.append

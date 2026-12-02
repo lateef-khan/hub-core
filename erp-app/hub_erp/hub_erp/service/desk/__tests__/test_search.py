@@ -19,7 +19,7 @@ def setter_doc(made, values):
 
 @pytest.fixture
 def site():
-	"""A site where no flag is made yet, with ERPNext's Global Search Settings listing nothing."""
+	"""A site where no flag is made yet, with the ERP's Global Search Settings listing nothing."""
 	made = {}
 	settings = SimpleNamespace(allowed_in_global_search=[])
 	settings.append = lambda _table, row: settings.allowed_in_global_search.append(SimpleNamespace(**row))

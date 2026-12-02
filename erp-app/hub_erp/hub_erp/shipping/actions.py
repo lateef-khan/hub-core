@@ -6,13 +6,13 @@ action works on that point's lines of each ticked order. With no point it works 
 whose lines are all on one point has one work: the whole order.
 
 - "Print pick sheets": for each ticked work in Ready, one draft Delivery Note of its reserved stock, made with
-  ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
+  the ERP's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
   It carries only the work's lines. `pick_sheet` is the one place a work's note is made: a Partner point's send is
   the same note (`partner_send.py`). Its lines are in bin order, and it is marked for the part scan check (`scan.py`)
   when the point has that step. The list then prints them all as
   one PDF, in the Delivery Note's default print format, so a company changes what is printed there, not here. The
   orders move to Picking.
-- "Reserve stock": for each ticked work in Back ordered, ERPNext's own Sales Order reserve, one order at a time in
+- "Reserve stock": for each ticked work in Back ordered, the ERP's own Sales Order reserve, one order at a time in
   queue order (priority first, then the oldest), so the first orders get the stock first. With "Allow part
   shipments" (`settings.py`) a partly reserved work in Ready (or With partner) gets its missing lines topped up too. With "Fill whole
   orders first" an order whose missing lines the free stock cannot fully cover is skipped.
@@ -24,7 +24,7 @@ whose lines are all on one point has one work: the whole order.
 
 "Reserve stock" also runs by itself when stock comes in (`auto_reserve.py`), through `reserve_order`.
 
-ERPNext 16 refuses a Pick List for an order that has reserved stock, so the pick sheet is the draft Delivery Note.
+The ERP version 16 refuses a Pick List for an order that has reserved stock, so the pick sheet is the draft Delivery Note.
 Both check the user's right on each order first, then lock the order and work out its stage again, so two people
 running an action at once cannot pick or reserve one order twice. Each order runs on its own savepoint: one that
 fails is rolled back and reported, and the others go on.
@@ -198,7 +198,7 @@ def pick_sheet(
 	if rest is not None:
 		work &= set(rest)
 
-	# ERPNext maps a stock line with no reservation at its full quantity; a work's note carries only reserved stock,
+	# The ERP maps a stock line with no reservation at its full quantity; a work's note carries only reserved stock,
 	# but a rest keeps what it held.
 	reserved = {row.name for row in rows if flt(row.stock_reserved_qty) > 0}
 	note.items = [
@@ -313,7 +313,7 @@ def notes_to_hand_over(name: str, point: str) -> list[str]:
 
 @frappe.whitelist(methods=["POST"])
 def hand_over_note(name: str) -> dict:
-	"""The Hand over button on a pick sheet that waits for hand-over: submits that Delivery Note. ERPNext's own checks
+	"""The Hand over button on a pick sheet that waits for hand-over: submits that Delivery Note. The ERP's own checks
 	stay the gate (a note of an unpaid order is refused, `payment_hold.py`); a refusal undoes the request."""
 	frappe.has_permission(DELIVERY_NOTE, "submit", doc=name, throw=True)
 	if frappe.db.get_value(DELIVERY_NOTE, {"name": name, "docstatus": 0, HAND_OVER_FIELD: 1}, "name") != name:
@@ -398,8 +398,8 @@ def reserve_order(
 
 
 def reserve(order, lines: list[ReserveLine], whole_order: bool) -> None:
-	"""ERPNext's own Sales Order reserve, for the work's `lines`. When the work is every stock line of the order it is
-	the reserve of the whole order. Otherwise ERPNext is given the work's lines, each
+	"""The ERP's own Sales Order reserve, for the work's `lines`. When the work is every stock line of the order it is
+	the reserve of the whole order. Otherwise the ERP is given the work's lines, each
 	for what it still needs; it reserves no more than is free, as it does for the whole order."""
 	if whole_order:
 		order.create_stock_reservation_entries(notify=False)
@@ -416,7 +416,7 @@ def reserve(order, lines: list[ReserveLine], whole_order: bool) -> None:
 		for line in lines
 		if line.unreserved_qty > TOLERANCE
 	]
-	# ERPNext reads no details as "every line of the order".
+	# The ERP reads no details as "every line of the order".
 	if details:
 		order.create_stock_reservation_entries(items_details=details, notify=False)
 

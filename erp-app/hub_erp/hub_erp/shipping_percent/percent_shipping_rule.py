@@ -1,9 +1,9 @@
 # License: MIT
-"""What the Shipping % of a band changes in ERPNext's Shipping Rule class (`hooks.py` `extend_doctype_class`).
+"""What the Shipping % of a band changes in the ERP's Shipping Rule class (`hooks.py` `extend_doctype_class`).
 
-ERPNext's Shipping Rule gives each band of a "Net Total" or "Net Weight" rule one fixed Shipping Amount. A band with a
+The ERP's Shipping Rule gives each band of a "Net Total" or "Net Weight" rule one fixed Shipping Amount. A band with a
 Shipping % above 0 here charges that percent of the net total instead, for a price list such as "over 100 is 15% of the
-parts total". Only the amount lookup changes: ERPNext still picks the band, adds the row to the taxes table with the
+parts total". Only the amount lookup changes: the ERP still picks the band, adds the row to the taxes table with the
 rule's account and cost center, and converts it to the order's currency, so the Hub Core tax service still sees the
 row as freight (`tax_service/request_builder.py`).
 
@@ -45,7 +45,7 @@ class PercentShippingRule:
 				)
 
 	def get_shipping_amount_from_rules(self, value):
-		# A cart emptied of its last item has no net total yet (None). ERPNext reads that as 0, so do the same.
+		# A cart emptied of its last item has no net total yet (None). The ERP reads that as 0, so do the same.
 		value = flt(value)
 
 		band = matching_band(self.get("conditions"), value)
@@ -57,7 +57,7 @@ class PercentShippingRule:
 
 
 def matching_band(bands, value):
-	"""The band ERPNext's own lookup picks for `value`: the first with no To Value, or one that holds it."""
+	"""The band the ERP's own lookup picks for `value`: the first with no To Value, or one that holds it."""
 	for band in bands:
 		if not band.to_value or flt(band.from_value) <= value <= flt(band.to_value):
 			return band

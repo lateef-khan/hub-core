@@ -1,7 +1,7 @@
 # License: MIT
 """A new Issue opens in its full form, not in Desk's quick entry.
 
-ERPNext marks Issue "Quick Entry", and Desk's quick entry shows only the mandatory fields: for an Issue, the Subject. So a case
+The ERP marks Issue "Quick Entry", and Desk's quick entry shows only the mandatory fields: for an Issue, the Subject. So a case
 made from a unit ("Issue +" on a Serial No) or from the summary on a Customer form lost its customer and its unit from sight, and the person
 pressed "Edit Full Form" to name them. Turning Quick Entry off is a Property Setter, as Customize Form makes one. A site that has
 a Property Setter for it, a company's choice, is left alone. It is done once (the site default `MADE`): Customize Form deletes

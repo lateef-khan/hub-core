@@ -1,8 +1,8 @@
 # License: MIT
-"""Lets Frappe take a drawing PDF that has text in front of its header.
+"""Lets the framework take a drawing PDF that has text in front of its header.
 
 Dyaco's drawing PDFs begin with the network path they were saved from, and then `%PDF-1.6`. PDF readers accept that:
-the header may be anywhere in the first 1024 bytes. But Frappe's check for JavaScript on upload (`File.check_content`,
+the header may be anywhere in the first 1024 bytes. But the framework's check for JavaScript on upload (`File.check_content`,
 with pypdf) reads the offsets in the file from the start of the bytes, so it cannot find the Root object, and the
 upload fails with "Cannot find Root object in pdf". Both Dyaco drawings tried failed, and so does the "Import from
 PDF" action, which needs the PDF attached.

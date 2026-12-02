@@ -1,5 +1,5 @@
 # License: MIT
-"""The visit: a technician's trip to a unit is ERPNext's Task, so one calendar, one assignment and one timesheet path
+"""The visit: a technician's trip to a unit is the ERP's Task, so one calendar, one assignment and one timesheet path
 serve every kind of field work.
 
 - "Book visit" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
@@ -9,8 +9,8 @@ serve every kind of field work.
   opens from the Issue and is marked `make_claim`: saving it makes its claim in the same save (`claim_on_insert`), since a visit
   serves a claim. A visit closed without saving leaves nothing.
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
-  pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
-- A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
+  pending rows, dated on the row. The ERP's own "Maintenance Visit" buttons stay.
+- A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as the ERP's
   Maintenance Visit does when it is submitted:
   - the Warranty Claim: Working, or Completed and Partially Completed, is Work In Progress; Completed and Fully
     Completed is Closed, with the date, the user who closed it and the Task's Work Done, and its Issue is Resolved
@@ -21,7 +21,7 @@ serve every kind of field work.
   the new date, and the claim takes the new Work Done when this visit is the one that closed it.
 - A Completed visit of a claim or of a schedule row needs its Completion Status (`require_completion_status`).
 - A Warranty Claim cannot be made Cancelled while one of its Tasks is open (`refuse_cancel_with_open_task`). Warranty
-  Claim is not submittable, so ERPNext's own rule for visits, in `on_cancel`, never runs on it.
+  Claim is not submittable, so the ERP's own rule for visits, in `on_cancel`, never runs on it.
 - A new Timesheet row on a claim's Task is billable unless the claim's visit time is covered (`default_billable`:
   `warranty_gate.labor_covered`), a default a person can change after the first save.
 """
@@ -59,7 +59,7 @@ WATCHED = (
 
 
 def waiting(status: str | None, review_date) -> bool:
-	"""Whether a contractor's finished visit waits for the office's review. ERPNext's daily job turns a Pending Review
+	"""Whether a contractor's finished visit waits for the office's review. The ERP's daily job turns a Pending Review
 	Task into Overdue once its Review Date has passed and its planned end is behind it, so an Overdue Task that still has a
 	Review Date waits too. A Task is given a Review Date only by a contractor's Finish, and loses it when it leaves review
 	(`review.drop_review_date`)."""
@@ -68,7 +68,7 @@ def waiting(status: str | None, review_date) -> bool:
 
 @frappe.whitelist()
 def make_task(source_name: str, target_doc=None):
-	"""Opens a visit for a Warranty Claim, like ERPNext's "Task" button on an Issue. The Task is not saved until
+	"""Opens a visit for a Warranty Claim, like the ERP's "Task" button on an Issue. The Task is not saved until
 	the person saves it."""
 	claim = frappe.get_doc(WARRANTY_CLAIM, source_name)
 	claim.check_permission("read")
@@ -241,7 +241,7 @@ def update_claim(task) -> None:
 	"""Working, or Partially Completed: the claim is Work In Progress. Pending Review (a contractor's job waiting for the office)
 	moves nothing, except that it reopens a claim this visit's approval closed (Undo approval). Fully Completed: it is Closed, with
 	the resolution of its visit. A Completed visit that did not finish last leaves the claim as the last one set it. Written
-	straight to the claim, as ERPNext's visit does, since the person who completes a visit may not edit claims."""
+	straight to the claim, as the ERP's visit does, since the person who completes a visit may not edit claims."""
 	values = claim_values(task)
 	if not values:
 		return
@@ -310,7 +310,7 @@ def closed_the_claim(task) -> bool:
 
 
 def update_schedule_row(task) -> None:
-	"""A Completed visit marks its row as ERPNext's Maintenance Visit does; a visit that leaves Completed puts
+	"""A Completed visit marks its row as the ERP's Maintenance Visit does; a visit that leaves Completed puts
 	it back."""
 	if task.status == COMPLETED:
 		values = {"completion_status": task.completion_status, "actual_date": task.completed_on or today()}
@@ -324,7 +324,7 @@ def update_schedule_row(task) -> None:
 
 def require_completion_status(doc, method=None) -> None:
 	"""The `validate` hook of Task: a Completed visit of a claim or of a schedule row says how it ended. The
-	field is also mandatory in the form; Frappe's server does not read that rule."""
+	field is also mandatory in the form; the framework's server does not read that rule."""
 	if (
 		doc.status == COMPLETED
 		and (doc.warranty_claim or doc.maintenance_schedule_detail)

@@ -7,7 +7,7 @@ The expected results come from the design notes: a key that fails is tried again
 1, 5 and 30 minutes (merged_jobs.py); a service that does not answer is passed over for 10 minutes and its admins get one
 alert that a rollback does not drop (outages.py); an Address no service could be asked for spends no try (address.py).
 
-Frappe here keeps what it would keep: a value written is saved on commit and dropped on rollback, and so is a job queued
+The framework here keeps what it would keep: a value written is saved on commit and dropped on rollback, and so is a job queued
 "after commit", as `frappe.db.rollback` resets `after_commit`. Both Redis servers are fakeredis; the clock is moved by the
 test (time_machine)."""
 
@@ -31,7 +31,7 @@ START = 1_800_000_000
 
 
 class Database:
-	"""Frappe's database as the run uses it: the Addresses, and what a commit saves and a rollback drops."""
+	"""The framework's database as the run uses it: the Addresses, and what a commit saves and a rollback drops."""
 
 	def __init__(self, names):
 		self.rows = {
@@ -81,7 +81,7 @@ class Callbacks:
 
 
 class Run:
-	"""The site: Frappe, its job queue and its workers, two address services and the Addresses."""
+	"""The site: the framework, its job queue and its workers, two address services and the Addresses."""
 
 	def __init__(self, names):
 		self.db = Database(names)
@@ -207,7 +207,7 @@ def make_run():
 
 
 def tick(run, minutes):
-	"""`minutes` go by; Frappe's scheduler runs the merged jobs' every-minute event, and the workers work the jobs."""
+	"""`minutes` go by; the framework's scheduler runs the merged jobs' every-minute event, and the workers work the jobs."""
 	run.clock.shift(minutes * 60)
 	merged_jobs.move_due_keys()
 	run.work_queued_jobs()

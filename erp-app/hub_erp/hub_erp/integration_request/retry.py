@@ -1,11 +1,11 @@
 # License: MIT
-"""Retry on Frappe's Integration Request: a failed request goes again, under the same Request ID, through the retry of
+"""Retry on the framework's Integration Request: a failed request goes again, under the same Request ID, through the retry of
 the service that made it.
 
 A service names its retry in the `hub_erp_integration_retry` hook: a dict of Integration Request Service to the dotted
 path of a function that takes the Integration Request (`hooks.py` names Hub Core's partner send and cancel). The
 function checks what it needs (the partner send checks that the person may change the Sales Order) and returns what
-the form shows. Frappe's own services (payments) name none, so their requests get no Retry.
+the form shows. The framework's own services (payments) name none, so their requests get no Retry.
 """
 
 import frappe

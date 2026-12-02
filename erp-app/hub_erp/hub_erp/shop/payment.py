@@ -1,16 +1,16 @@
 # License: MIT
-"""Paying for a shop order on Frappe 16, where three of Webshop's payment steps fail for a customer.
+"""Paying for a shop order on the framework version 16, where three of Webshop's payment steps fail for a customer.
 
 A shop customer has the Customer role. Customers see their orders through the portal rule
 (`has_website_permission`), not through Desk rights, and Desk rights are not safe to give them: they would
 then read orders through the REST API. Two steps need more than the portal rule gives:
 
-1. The Pay button. Webshop's order page links to ERPNext's `make_payment_request`
-   (webshop/templates/pages/order.html:41). Since ERPNext commit a5c83dd11e (2026-02-16) it refuses a user
+1. The Pay button. Webshop's order page links to the ERP's `make_payment_request`
+   (webshop/templates/pages/order.html:41). Since the ERP commit a5c83dd11e (2026-02-16) it refuses a user
    without the Create right on Payment Request or the Read right on the order
    (erpnext/accounts/doctype/payment_request/payment_request.py:589-590), so a customer gets a 403.
    `make_payment_request` below stands in for it (`override_whitelisted_methods` in hooks.py). A user who
-   passes ERPNext's own two checks gets ERPNext's method, unchanged. Anyone else gets a Payment Request
+   passes the ERP's own two checks gets the ERP's method, unchanged. Anyone else gets a Payment Request
    only for a Sales Order or Sales Invoice the portal rule lets them read, made with raised rights.
 
 2. Marking the request paid. After the card is charged, the gateway page calls the Payment Request's
@@ -58,7 +58,7 @@ GUEST_PAYS_PER_HOUR = 20
 
 @frappe.whitelist()
 def make_payment_request(**args):
-	"""Stands in for ERPNext's `make_payment_request` (`override_whitelisted_methods` in hooks.py)."""
+	"""Stands in for the ERP's `make_payment_request` (`override_whitelisted_methods` in hooks.py)."""
 	if _passes_erpnext_checks(args.get("dt"), args.get("dn")):
 		return erpnext_make_payment_request(**args)
 	return make_shop_payment_request(args.get("dt"), args.get("dn"))
@@ -95,7 +95,7 @@ def pay_guest_order(order: str, exp: str):
 def raised_payment_request(order):
 	"""The Payment Request for the order, made with raised rights."""
 	# Only these arguments, and the payer's email from the order and not from the caller: with raised rights,
-	# nothing else of the caller's reaches ERPNext. Without it ERPNext uses the order's owner, and Webshop makes
+	# nothing else of the caller's reaches the ERP. Without it the ERP uses the order's owner, and Webshop makes
 	# the order with raised rights, so the gateway would get "Administrator" as the payer's email.
 	with system_permissions():
 		return erpnext_make_payment_request(
@@ -108,7 +108,7 @@ def raised_payment_request(order):
 
 
 def _passes_erpnext_checks(doctype, name) -> bool:
-	"""True when ERPNext's own two permission checks (payment_request.py:589-590) would pass."""
+	"""True when the ERP's own two permission checks (payment_request.py:589-590) would pass."""
 	if not isinstance(doctype, str) or not isinstance(name, str):
 		return False
 	return bool(

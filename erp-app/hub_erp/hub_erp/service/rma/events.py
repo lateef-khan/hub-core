@@ -8,10 +8,10 @@ document, the hook below tells the line, and the RMA works out its status again.
 
 - A return Delivery Note, a return Sales Invoice that updates stock, or a Stock Entry that was the line's receipt
   sets `received_qty` and `received_on` when it is submitted.
-- A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one ERPNext makes when a
+- A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one ERP makes when a
   return Delivery Note is submitted with Issue Credit Note (it is found through the Delivery Note). A credit
   note that returns no unit voids the coverage of the unit, as a return that takes it back does.
-- The credit note ERPNext makes from a return Delivery Note takes the Delivery Note's `rma`.
+- The credit note the ERP makes from a return Delivery Note takes the Delivery Note's `rma`.
 - A Delivery Note that delivers the order row a line's replacement button made sets `returned_on`,
   `replacement_serial_no` and `delivery_note`, and takes the coverage of the old unit over to the new one
   (`coverage.move`).
@@ -118,8 +118,8 @@ def _received(doc) -> None:
 
 
 def _credit_note_remembers_rma(doc) -> None:
-	"""The credit note ERPNext makes from a return Delivery Note with Issue Credit Note does not copy `rma`
-	(`no_copy`), so it takes the RMA of the Delivery Note here, after ERPNext submitted it."""
+	"""The credit note the ERP makes from a return Delivery Note with Issue Credit Note does not copy `rma`
+	(`no_copy`), so it takes the RMA of the Delivery Note here, after the ERP submitted it."""
 	if not doc.get("rma") or not doc.get("issue_credit_note"):
 		return
 	for name in frappe.get_all(

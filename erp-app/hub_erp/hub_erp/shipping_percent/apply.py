@@ -1,7 +1,7 @@
 # License: MIT
 """Makes the Shipping % field on every install and migrate of hub_erp (`hooks.py`).
 
-It does nothing on a site without ERPNext: Shipping Rule Condition is ERPNext's.
+It does nothing on a site without the ERP: Shipping Rule Condition is the ERP's.
 """
 
 import frappe

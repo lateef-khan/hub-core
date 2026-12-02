@@ -1,7 +1,7 @@
 // License: MIT
 // The Customer list (hooks.py `doctype_list_js`): one search box, the first of the standard filter row, for a name, phone, email,
 // serial no or order number. It asks the Customer 360 search (`hub_erp.service.customer_360.find`) and the list shows the
-// customers it found; with the box empty the list is Frappe's own. Frappe loads this after ERPNext's list script, so ERPNext's
+// customers it found; with the box empty the list is the framework's own. The framework loads this after the ERP's list script, so the ERP's
 // onload runs first and stays.
 //
 // Inside a Chatwoot Dashboard App tab (the list framed by Chatwoot, whose origin is `frappe.boot.hub_desk_origin`), the box is filled
@@ -56,7 +56,7 @@
 		// The customers the box found, or null while it asks nothing. A search that found none is [""]: no Customer has that name.
 		let customers = null;
 
-		// Frappe's Data control runs `onchange` once typing pauses; the search box keeps only the newest answer.
+		// The framework's Data control runs `onchange` once typing pauses; the search box keeps only the newest answer.
 		const searching = hub_erp.search.box({
 			text: () => box.get_value(),
 			ask: (query) => hub_erp.data.read("Customer", FIND, { query }),
@@ -78,8 +78,8 @@
 			area.standard_filters_wrapper
 		);
 		area.standard_filters_wrapper.prepend(box.wrapper);
-		// Frappe turns every box in `fields_dict` into a filter on the field of that name, and this box is no field of Customer.
-		// Out of it, the box is left alone by Frappe's own filter code, and the list adds what it found to its filters here.
+		// The framework turns every box in `fields_dict` into a filter on the field of that name, and this box is no field of Customer.
+		// Out of it, the box is left alone by the framework's own filter code, and the list adds what it found to its filters here.
 		delete listview.page.fields_dict[FIELD];
 
 		const origin = frappe.boot?.hub_desk_origin;

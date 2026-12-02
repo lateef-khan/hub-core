@@ -1,13 +1,13 @@
 # License: MIT
-"""Frappe's link search of a DocType that has a search rule.
+"""The framework's link search of a DocType that has a search rule.
 
 A Link box with no `query` of its own asks `frappe.desk.search.search_link`, and the search router (`router.py`) hands a
-DocType with a rule to this query. Frappe's own search matches the text anywhere in the name and in every search field (`LIKE '%text%'`), then
+DocType with a rule to this query. The framework's own search matches the text anywhere in the name and in every search field (`LIKE '%text%'`), then
 sorts by relevance: no index can serve that, so a big table is read whole (4.8 seconds a call on 470,000 serials).
 `link_query` finds by the rule instead (`engine.find`), where each part reads an index.
 
-The columns are the ones Frappe's own search gives: the name, the title field, then the search fields (Customize Form), for
-the person to read and not to search by. A search field the DocType does not have is left out. As in Frappe's own search, a
+The columns are the ones the framework's own search gives: the name, the title field, then the search fields (Customize Form), for
+the person to read and not to search by. A search field the DocType does not have is left out. As in the framework's own search, a
 disabled document is left out unless the caller's filters hold `include_disabled`.
 """
 
@@ -36,7 +36,7 @@ def link_query(
 	link_fieldname=None,
 ):
 	"""The page of the documents of `doctype` that `txt` finds by its rule, as rows of the shown columns (dicts when the caller
-	asks for dicts). The caller's filters, page and rights are Frappe's own (`get_list`).
+	asks for dicts). The caller's filters, page and rights are the framework's own (`get_list`).
 
 	The function is also its own endpoint, so it checks what `search_widget` checks before it calls a standard query: it
 	searches a DocType with a rule only, and User Permissions are skipped only for a link field that is marked to skip them.

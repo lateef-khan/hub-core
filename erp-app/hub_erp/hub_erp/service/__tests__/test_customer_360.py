@@ -102,8 +102,8 @@ def site():
 
 
 def whole_word_hits(index, text, limit, doctype, denied):
-	"""What Frappe's `global_search.search` answers: the documents of `doctype` (and of no DocType the caller may not read)
-	whose content, the values of its fields joined by " ||| ", has a word that starts with `text`: Frappe asks the FULLTEXT index
+	"""What the framework's `global_search.search` answers: the documents of `doctype` (and of no DocType the caller may not read)
+	whose content, the values of its fields joined by " ||| ", has a word that starts with `text`: the framework asks the FULLTEXT index
 	for `+text*` in boolean mode."""
 	if doctype in denied:
 		return []
@@ -432,7 +432,7 @@ def numbers(site):
 		if synced:
 			site.index.append({"doctype": doctype, "name": name, "content": content})
 
-	# Peak's primary contact has the mobile +1 303 555 0100, which Peak holds too (ERPNext copies it into the Customer).
+	# Peak's primary contact has the mobile +1 303 555 0100, which Peak holds too (the ERP copies it into the Customer).
 	saved("Customer", PEAK, ["+1-3035550100"])
 	saved("Customer", HARBOR)
 	saved("Contact", "Peak Desk", ["+1-3035550100"], customers_of=[PEAK])
@@ -623,7 +623,7 @@ def customer_content(name, *fields):
 
 @pytest.fixture
 def named_customers(site):
-	"""Customers in the Global Search index, with their content as Frappe writes it."""
+	"""Customers in the Global Search index, with their content as the framework writes it."""
 	site.frappe.get_meta.return_value.has_field.return_value = True
 	contents = {
 		JANE: customer_content(

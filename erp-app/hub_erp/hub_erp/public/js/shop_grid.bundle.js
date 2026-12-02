@@ -2,7 +2,7 @@
 // The shop's scrolling product list: a Vue app (the shared virtual list in its "window" mode) that the shop script
 // (shop_finished_good_filter.js) mounts in Webshop's grid area. It is a bundle, loaded on every web page like the other
 // `web_include_js` scripts; the script that mounts it does so only on a shop list with the finished good filter on.
-// Vue is Frappe's own copy, found by the bundle build (see package.json).
+// Vue is the framework's own copy, found by the bundle build (see package.json).
 import { createApp, h, reactive, ref } from "vue";
 import ShopGrid from "./shop_grid/ShopGrid.vue";
 

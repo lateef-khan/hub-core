@@ -6,7 +6,7 @@ a state that changed (or whose country changed) is changed to the stored code wh
 list (`Texas`, `US-TX`, `tx` all become `TX`), and the save is refused when it names none. A state with no country cannot be judged and is refused too. A state that did not change
 is left alone, so an old record with a free-text state still saves, and the clean-up of old data is a separate script.
 
-A country with no ISO code in Frappe's Country list cannot be judged either; its state is kept as typed.
+A country with no ISO code in the framework's Country list cannot be judged either; its state is kept as typed.
 """
 
 import frappe

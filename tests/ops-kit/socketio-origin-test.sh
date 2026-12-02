@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs hub/erpnext/nginx/hub-nginx-entrypoint.sh on frappe_docker's /socket.io block (copied from its
 # frappe.conf.template) and a stand-in for its nginx-entrypoint.sh that fills in the template the same way.
-# Frappe's realtime server (apps/frappe/realtime/middlewares/authenticate.js) accepts a browser only when the
+# The framework's realtime server (apps/frappe/realtime/middlewares/authenticate.js) accepts a browser only when the
 # host name of the Host header equals the host name of the Origin header, so in the filled-in file those two
 # must agree. X-Frappe-Site-Name must stay what FRAPPE_SITE_NAME_HEADER says, a site name or a nginx variable
 # such as a host map's, so that one frontend serves many sites and each socket joins its own.

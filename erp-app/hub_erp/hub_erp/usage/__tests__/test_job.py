@@ -185,7 +185,7 @@ def test_an_item_past_its_end_of_life_is_left_alone(site):
 		item("P3", end_of_life="0000-00-00"),
 	]
 	module.recompute_usage()
-	# The End of Life of today counts as past, as in ERPNext. Only P3 is read, and it has no outflow.
+	# The End of Life of today counts as past, as in the ERP. Only P3 is read, and it has no outflow.
 	assert written(site) == {}
 	assert set(site.reorder.call_args.args[1]) == {"P3"}
 

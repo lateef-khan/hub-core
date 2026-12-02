@@ -55,7 +55,7 @@ describe("what the page gives the app", () => {
 		expect(JSON.parse(appsInit.body)).toEqual({});
 	});
 
-	// Frappe's page writes `frappe.csrf_token` after the page's own scripts, so a call must read it when it goes out, not when the
+	// The framework's page writes `frappe.csrf_token` after the page's own scripts, so a call must read it when it goes out, not when the
 	// app starts.
 	it("sends the token the page has at the moment of the call", async () => {
 		const frappe = frappeWith(undefined);
@@ -79,10 +79,10 @@ describe("what the page gives the app", () => {
 		expect(fetcher.mock.calls[0][0]).toBe("/api/method/hub_erp.service.contractors.portal.get_visit");
 	});
 
-	// Frappe's answer to a call with no valid token, as the site sent it (400, `CSRFTokenError`).
+	// The framework's answer to a call with no valid token, as the site sent it (400, `CSRFTokenError`).
 	const csrfRefusal = { exc_type: "CSRFTokenError", exception: "frappe.exceptions.CSRFTokenError: Invalid Request", _server_messages: messagesOf("Invalid Request") };
 
-	// A refusal is a `CallError` (data/call.js) that holds Frappe's answer, so a screen reads `exc_type` or the reason.
+	// A refusal is a `CallError` (data/call.js) that holds the framework's answer, so a screen reads `exc_type` or the reason.
 	it("rejects a call the server answered with 400, so the page can say it failed", async () => {
 		onPage(frappeWith(), fetching(false, csrfRefusal, 400));
 		const options = pageOptions(page(boot));
@@ -98,7 +98,7 @@ describe("what the page gives the app", () => {
 		await expect(options.call("my_visits")).rejects.toMatchObject({ answer: {}, status: 502 });
 	});
 
-	// Every call but a silent one shows the server's reason in Frappe's dialog, as Frappe's own `frappe.call` does. A silent call is
+	// Every call but a silent one shows the server's reason in the framework's dialog, as the framework's own `frappe.call` does. A silent call is
 	// for a screen that says the sentence in place.
 	describe("the server's reason", () => {
 		const refusal = { exc_type: "CannotAcceptOnline", _server_messages: messagesOf("This job cannot be accepted online. Please call the office.") };

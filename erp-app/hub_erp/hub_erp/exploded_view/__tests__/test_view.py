@@ -10,7 +10,7 @@ from hub_erp.exploded_view import view as module
 
 
 class Record(SimpleNamespace):
-	"""A document or a child row: attributes, and Frappe's `get`."""
+	"""A document or a child row: attributes, and the framework's `get`."""
 
 	def get(self, key, default=None):
 		return getattr(self, key, default)

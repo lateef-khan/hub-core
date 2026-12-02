@@ -5,7 +5,7 @@ The company picks the pricing of each contractor (Supplier `labor_pricing`). The
 they are the prices of two service Items, the visit fee and the labor hour (Support Settings), on the contractor's buying
 Price List (Supplier `default_price_list`). The purchase invoice of the visit then uses the same prices.
 
-No Frappe here but the translation, so the rules can be tested without a site.
+No framework here but the translation, so the rules can be tested without a site.
 """
 
 from dataclasses import dataclass
@@ -98,7 +98,7 @@ def _hours(hours: float) -> str:
 
 def choose_price(prices: list[dict], price_list: str, item_code: str, supplier: str, on: date) -> dict | None:
 	"""The Item Price of `item_code` on `price_list` that holds `on`: one made for this supplier wins over one for every
-	supplier, then the one valid from the latest day. ERPNext reads a buying price the same way."""
+	supplier, then the one valid from the latest day. The ERP reads a buying price the same way."""
 	found = [
 		price
 		for price in prices

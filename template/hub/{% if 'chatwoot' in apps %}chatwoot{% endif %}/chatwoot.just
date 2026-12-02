@@ -83,7 +83,7 @@ check-contact-guard inbox_identifier url="http://localhost:53000":
 
 # A signed-out visit must leave for the login URL (the hub program's /desk/open), and sign-out must
 # tell the frame's parent (Hub Core's hub_glue.rb). Run after every version change.
-# Prove the hub origin (ERPNext) can frame Desk.
+# Prove the hub origin (the ERP) can frame Desk.
 check-hub desk_url hub_origin login_url:
     ../hub/chatwoot/check-hub.sh {{desk_url}} {{hub_origin}} {{login_url}}
 

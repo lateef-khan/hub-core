@@ -8,7 +8,7 @@ document (the form's own, or the same table row's when the DocType is a table), 
 System Settings. The Desk's drop-down (public/js/state_box.js, public/js/state_forms.js) and the save check
 (validate.py) both read this list, so they cannot disagree.
 
-Frappe gathers a dict key field by field from every app, in install order, so for the same DocType and state field the
+The framework gathers a dict key field by field from every app, in install order, so for the same DocType and state field the
 last installed app's country wins. A blank country takes the row out.
 """
 

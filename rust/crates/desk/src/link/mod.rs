@@ -21,7 +21,7 @@ impl LinkPerson {
     }
 
     /// Makes the Chatwoot user for the person, or adopts the one that already has their email:
-    /// they proved the email by signing in with ERPNext, so that user is theirs. Puts the user
+    /// they proved the email by signing in with the ERP, so that user is theirs. Puts the user
     /// in the account and the inboxes, turns their alerts on, and marks them ready. A user
     /// already marked ready is left alone.
     ///

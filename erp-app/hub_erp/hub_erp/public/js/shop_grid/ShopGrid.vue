@@ -5,7 +5,7 @@ answered; it asks for the next pages itself. It draws only the rows on screen, e
 parts a row holds by the width of the screen (3, 2 on a phone, 1 in the list view). Under the grid are real links to the pages
 before and after, so a visitor or a crawler that does not scroll can still reach every part. It says which page the top of the list is on
 (`start`) so the page address can follow, and keeps its parts and place for the visit back from a part's page.
-Everything it says comes in `labels`, so the strings stay in the shop script, where Frappe finds them for translation. -->
+Everything it says comes in `labels`, so the strings stay in the shop script, where the framework finds them for translation. -->
 <template>
 	<div class="shop-grid" :class="`shop-grid-${view}`" :style="{ '--shop-grid-cols': cols }">
 		<div v-if="countText" class="shop-grid-count" role="status">{{ countText }}</div>

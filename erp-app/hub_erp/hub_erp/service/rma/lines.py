@@ -3,7 +3,7 @@
 
 Another document's hook (`events.py`) or a button (`actions.py`) tells a line what happened to its unit: it came
 in, a credit note was made, the replacement went out. The line is written with `frappe.db.set_value`, as
-ERPNext does for the progress fields of an order, so a submitted RMA changes without being saved again. The
+the ERP does for the progress fields of an order, so a submitted RMA changes without being saved again. The
 RMA's `modified` moves with it, so a form that was open before shows the "document has been modified" notice
 instead of saving old values over the new ones.
 """

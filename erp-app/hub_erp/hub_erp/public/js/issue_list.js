@@ -1,8 +1,8 @@
 // License: MIT
 // The Issue list (hooks.py `doctype_list_js`): a standard filter "Issue Type" for the types of a case. Issue's own `issue_type`
-// is hidden (service/case_issue_types.py), and Frappe does not make a standard filter of a Table MultiSelect, so this box
+// is hidden (service/case_issue_types.py), and the framework does not make a standard filter of a Table MultiSelect, so this box
 // filters on the Link of the Case Issue Type rows. A case with several types shows when any of them is the one picked.
-// Frappe loads this after ERPNext's list script, so a filter that ERPNext adds stays.
+// The framework loads this after the ERP's list script, so a filter that ERP adds stays.
 (() => {
 	const settings = (frappe.listview_settings["Issue"] ||= {});
 	const erpnext_configs = settings.custom_filter_configs;

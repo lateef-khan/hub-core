@@ -1,5 +1,5 @@
 // License: MIT
-// What every frappe-ui app of hub_erp does to start: the Desk page makes an element and calls `mountPage` with its root
+// What every framework UI kit app of hub_erp does to start: the Desk page makes an element and calls `mountPage` with its root
 // component and what Desk gives the app (shared/host.js); a part of a Desk form or dialog calls `mountPart`. The app's
 // `main.js` is the only file that knows its own name.
 import { createApp, h, reactive } from "vue";
@@ -7,7 +7,7 @@ import { createApp, h, reactive } from "vue";
 import "./style.css";
 import { HOST } from "./host.js";
 
-// frappe-ui teleports its overlays (a Select's list, a Dialog) to this key's element. They go inside the page, where its
+// The framework's UI kit teleports its overlays (a Select's list, a Dialog) to this key's element. They go inside the page, where its
 // styles reach them, and not to `body`.
 const PORTAL_TARGET = Symbol.for("frappe-ui:portal-target");
 

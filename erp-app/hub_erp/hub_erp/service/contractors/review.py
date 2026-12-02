@@ -1,9 +1,9 @@
 # License: MIT
 """The office's review of a contractor's finished job (a "Result review").
 
-A contractor's Finish (`portal.finish_visit`) leaves the Task in ERPNext's own status Pending Review, due for review on its
+A contractor's Finish (`portal.finish_visit`) leaves the Task in the ERP's own status Pending Review, due for review on its
 Review Date. The office reviews it on the Task, with three buttons (`public/js/task.js`). Each call needs the right to write the
-Task, which ERPNext gives the role Projects User; a company narrows that in Role Permissions.
+Task, which ERP gives the role Projects User; a company narrows that in Role Permissions.
 
 - `approve_result`: the Task is Completed, with the contractor's result and finish day. The office may correct the hours first.
   For the hourly pay types the Purchase Order's Labor Hour line then holds the real hours (`purchase_order.change_labor_hours`).
@@ -11,7 +11,7 @@ Task, which ERPNext gives the role Projects User; a company narrows that in Role
   shows and the Notification "Result sent back" sends), and the contractor finishes it again. There is no limit on rounds.
 - `undo_approval`: a Completed contractor job goes back to Pending Review, until a Purchase Invoice exists for its order.
 
-A Pending Review Task that ERPNext's daily job turned Overdue (`visits.waiting`) is reviewed the same way. A job that leaves
+A Pending Review Task that ERP's daily job turned Overdue (`visits.waiting`) is reviewed the same way. A job that leaves
 review some other way, such as a status the office sets by hand on the Task form, loses its Review Date (`drop_review_date`). A staff technician's
 visit has no review: `phone_visit.complete_visit` completes it.
 """
@@ -40,7 +40,7 @@ def waiting_job(task: str):
 
 
 def drop_review_date(doc, method=None) -> None:
-	"""The `validate` hook of Task: a contractor's job that is not Pending Review or Overdue loses its Review Date. ERPNext
+	"""The `validate` hook of Task: a contractor's job that is not Pending Review or Overdue loses its Review Date. The ERP
 	turns an open Task Overdue without a save, so a date left on a job the office moved to Working by hand would later make
 	it look like a result that waits for review (`visits.waiting`)."""
 	if doc.get("contractor") and doc.status not in (visits.PENDING_REVIEW, visits.OVERDUE):
@@ -166,7 +166,7 @@ def undo_approval(task: str) -> dict:
 	finished_on = getdate(doc.completed_on or today())
 	doc.status = visits.PENDING_REVIEW
 	doc.save()
-	# ERPNext clears Completed On when a Completed Task is reopened, so the finish day is written back after the save.
+	# The ERP clears Completed On when a Completed Task is reopened, so the finish day is written back after the save.
 	doc.db_set({"completed_on": finished_on, "review_date": finish_rules.review_due(finished_on)})
 
 	doc.add_comment("Info", _("{0} undid the approval.").format(frappe.session.user))

@@ -216,7 +216,7 @@ fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not()
         let (hub, _ctx) = start_hub();
         let open = || Request::get("/desk/open").body(Body::empty()).unwrap();
 
-        // The sign-in sends the browser on to ERPNext. The route does not wait for the sweep
+        // The sign-in sends the browser on to the ERP. The route does not wait for the sweep
         // that runs in the background.
         let mut location = None;
         for _ in 0..100 {

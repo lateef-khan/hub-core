@@ -1,8 +1,8 @@
-# Self-hosted ERPNext, the front door, for local development. Settings and secrets come from
+# Self-hosted the ERP, the front door, for local development. Settings and secrets come from
 # .secrets.env, which each recipe writes from the ERPNEXT_* keys in secrets/<env>.env. A setting
 # with a local default is written ${NAME:-default} below, so a near-empty dev.env works.
 #
-# ERPNext runs on MariaDB, not on the shared PostgreSQL server, so its database server is part of
+# The ERP runs on MariaDB, not on the shared PostgreSQL server, so its database server is part of
 # this project. Nothing local survives `just erpnext down`.
 #
 # The image is built by hub/erpnext/build.sh from frappe_docker's Containerfile with the apps in the
@@ -28,10 +28,10 @@ x-after-migrate: &after-migrate
 services:
   # Writes the database and redis addresses into sites/common_site_config.json, then exits. It also
   # points the realtime server's sign-in call at the backend (webserver_host and webserver_port, which
-  # Frappe 16.54 reads), unless the file already has them. The call then goes straight to gunicorn with
+  # the framework version 16.54 reads), unless the file already has them. The call then goes straight to gunicorn with
   # the site name the socket joined, for any site on the bench, and not through the visitor's public
-  # address (hub-nginx-entrypoint.sh has the why). Last, it points Frappe's PDF maker (chromium_path) at
-  # the image's own Chromium, unless the file already has a chromium_path. Without it Frappe downloads a
+  # address (hub-nginx-entrypoint.sh has the why). Last, it points the framework's PDF maker (chromium_path) at
+  # the image's own Chromium, unless the file already has a chromium_path. Without it the framework downloads a
   # Chromium that cannot start in this image, and a Chrome PDF comes out with no pages (Hub Core's
   # docs/erp-app/install.md, "PDFs and Chromium"). It runs on every `up`, so every company gets all of it on its
   # next update.
@@ -86,7 +86,7 @@ services:
       hub-core.run-once: "true"
 
   # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
-  # default is 127.0.0.1, but the frontend is another container. Without it Frappe sees plain HTTP and
+  # default is 127.0.0.1, but the frontend is another container. Without it the framework sees plain HTTP and
   # leaves Secure off the session cookie. Any address is fine: nothing but the frontend can reach the
   # backend's port, which is not published.
   backend:
@@ -98,7 +98,7 @@ services:
   # host name, so the tunnel's hostname needs no site of its own.
   frontend:
     <<: [*erpnext, *after-migrate]
-    # Writes the frame header (only ERPNext itself may frame ERPNext) and makes the realtime Origin match
+    # Writes the frame header (only the ERP itself may frame the ERP) and makes the realtime Origin match
     # the visitor's Host, then starts frappe_docker's nginx-entrypoint.sh.
     command: ["hub-nginx-entrypoint.sh"]
     environment:

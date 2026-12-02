@@ -6,12 +6,12 @@ import { invalidPicks } from "./picks.js";
 const PROGRESS_FROM = 5;
 const FORM_WAIT_MS = 30000;
 
-// Customer and Supplier are not asked for on a new Purchase Order or Material Request: ERPNext's item trigger only
+// Customer and Supplier are not asked for on a new Purchase Order or Material Request: the ERP's item trigger only
 // refuses a row on a document with no Company, or a Sales Order with no Customer (validate_company_and_party).
 const PARTY = { "Sales Order": { fieldname: "customer", label: "Customer" } };
 
-// Adds the picks to `frm`'s table, one at a time. The item goes in through ERPNext's own `item_code` trigger, so
-// the price, UOM and warehouse fill in as when a person types the part (the way Frappe's "Add Multiple" does).
+// Adds the picks to `frm`'s table, one at a time. The item goes in through the ERP's own `item_code` trigger, so
+// the price, UOM and warehouse fill in as when a person types the part (the way the framework's "Add Multiple" does).
 // A part on one row of the table has its UOM and quantity set; a part on two rows or more is left alone, and named.
 // The quantity is in the part's stock UOM (the tray's UOM), so the row's UOM is set to it before the quantity: the
 // item trigger puts the Item's Sales UOM or Purchase UOM on the row. A trigger may not return its server call (the

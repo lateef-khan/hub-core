@@ -1,9 +1,9 @@
 # License: MIT
 """The setup check of a Workflow with "Submit only through the Workflow" ticked (`hooks.py` `extend_doctype_class`).
 
-With the box ticked, a record reaches a submitted state only through a transition, and Frappe submits it as the user
+With the box ticked, a record reaches a submitted state only through a transition, and the framework submits it as the user
 who takes it. A role on such a transition without the Submit right on the DocType could press the button and only get
-Frappe's "not permitted" error, so the save of the Workflow is refused and names the roles. Frappe's own checks of the
+the framework's "not permitted" error, so the save of the Workflow is refused and names the roles. The framework's own checks of the
 Workflow run first and are left as they are.
 """
 

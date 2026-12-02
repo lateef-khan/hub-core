@@ -4,9 +4,9 @@
     bench --site erp execute hub_erp.front_door.passwords.lock_passwords
     bench --site erp execute hub_erp.front_door.passwords.unlock_passwords
 
-Locked, the login page hides the password form and Frappe refuses every password sign-in, the
+Locked, the login page hides the password form and the framework refuses every password sign-in, the
 Administrator's too. API keys still work. Break-glass for Administrator is on the server:
-`bench --site erp browse --user Administrator`. Frappe refuses to lock when no other sign-in is on,
+`bench --site erp browse --user Administrator`. The framework refuses to lock when no other sign-in is on,
 so run `email.apply_email` first.
 """
 

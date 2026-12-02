@@ -7,7 +7,7 @@ the PI is for (the Supplier Quotation's `purchase_order`, a draft):
 
 - writes each accepted price as a new dated Item Price (pi_prices.py);
 - sets the PO line's quantity and rate to the accepted ones, and adds or removes the lines the person said to.
-  An item is on one line of the PO and one line of the PI, as ERPNext keeps it; Apply refuses an item on more
+  An item is on one line of the PO and one line of the PI, as the ERP keeps it; Apply refuses an item on more
   lines;
 - points each PO line to its PI line (`supplier_quotation` and `supplier_quotation_item`), and writes the PI's
   number and date in the PO's `order_confirmation_no` and `order_confirmation_date`;
@@ -70,7 +70,7 @@ def _apply(sq) -> dict:
 		action = actions[line.name]
 		row = free_rows.pop(line.item_code, None)
 		if action is Action.OPEN:
-			# Its PO line stays as it is, unlinked: ERPNext refuses a link to a PI line of another rate.
+			# Its PO line stays as it is, unlinked: the ERP refuses a link to a PI line of another rate.
 			open_items.append(line.item_code)
 			continue
 		if action is Action.REMOVE:
@@ -157,7 +157,7 @@ def _add_row(po, line: PiLine):
 
 
 def _check_one_line_per_item(rows, where: str) -> None:
-	"""Apply pairs one PI line with one PO line. ERPNext's setup wizard turns Buying Settings'
+	"""Apply pairs one PI line with one PO line. The ERP's setup wizard turns Buying Settings'
 	`allow_multiple_items` on, so a PO or a PI may hold an item on two lines; refuse those."""
 	seen = set()
 	for row in rows:
@@ -171,7 +171,7 @@ def _check_one_line_per_item(rows, where: str) -> None:
 
 
 def _check_unit(row, line: PiLine) -> None:
-	"""ERPNext links a PO line only to a PI line in the same unit, and Apply converts no quantity or price."""
+	"""The ERP links a PO line only to a PI line in the same unit, and Apply converts no quantity or price."""
 	if row.uom != line.uom:
 		raise PiApplyError(
 			frappe._(

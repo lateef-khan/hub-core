@@ -3,7 +3,7 @@
 DocType, standard or custom, is on the list or on `scan.NOT_STATES`; every listed box is a Data field of its DocType with its
 country field; and every listed DocType that is not a table runs the save check.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On a
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked). On a
 bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.state_list.__tests__.test_live_state_boxes

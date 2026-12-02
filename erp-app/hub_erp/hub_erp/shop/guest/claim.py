@@ -32,7 +32,7 @@ def claim_guest_orders(login_manager=None) -> None:
 		# A count, not any(): every customer is linked, not only those up to the first new link.
 		new_links = sum(link_user(customer, user) for customer in customers)
 		if new_links:
-			# The email link signs in on a GET, which Frappe does not commit by itself (it commits the session).
+			# The email link signs in on a GET, which framework does not commit by itself (it commits the session).
 			frappe.db.commit()
 	except Exception:  # noqa: BLE001 - a sign-in must never fail here; the failure goes to the Error Log
 		frappe.log_error(title="Guest orders could not be linked at sign-in", message=frappe.get_traceback())

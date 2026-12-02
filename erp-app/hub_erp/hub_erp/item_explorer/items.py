@@ -83,10 +83,10 @@ def read_items(item_codes: list[str]) -> dict[str, ItemInfo]:
 def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) -> dict:
 	"""The `frappe.get_list` arguments for the Items in one of the groups (every group when `item_groups` is None)
 	whose code and name have the text typed under the Item and Item Name headings (`texts`, by column), and that pass
-	the page's Filter button (`item_filters`, Frappe's `[doctype, fieldname, operator, value]`). A filter on a table of
+	the page's Filter button (`item_filters`, the framework's `[doctype, fieldname, operator, value]`). A filter on a table of
 	Item joins the table, so the query is distinct: an Item with several matching rows in the table is listed once.
 
-	A text is found anywhere in its column through the Item rule's index (ERPNext's Item Search Index, docs/erp-app/search.md),
+	A text is found anywhere in its column through the Item rule's index (the ERP's Item Search Index, docs/erp-app/search.md),
 	and the Items it gives are read again with the text; when the index cannot answer, the Item table is read for the
 	text. A text shorter than the rule's fewest characters filters nothing yet."""
 	filters = []
@@ -151,7 +151,7 @@ def count_items(item_groups, texts: dict[str, str], item_filters: list[list]) ->
 
 
 def read_alternatives(item_codes: list[str]) -> dict[str, list[str]]:
-	"""The alternative parts of each part, from ERPNext's Item Alternative, each list sorted."""
+	"""The alternative parts of each part, from the ERP's Item Alternative, each list sorted."""
 	if not item_codes:
 		return {}
 	rows = frappe.db.sql(

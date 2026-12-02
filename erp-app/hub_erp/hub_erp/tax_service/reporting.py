@@ -9,7 +9,7 @@ refunded against the invoice it gives back, and a cancelled one is voided. A fai
 cancel. The call is made before the other hooks of the submit or the cancel, but it cannot be undone with them: when a
 later hook or the database stops the submit, the service keeps the sale (a second submit changes it, as the provider
 records under the same code), and when one stops the cancel, the sale stays void in the service while the invoice
-stays submitted in ERPNext. An invoice with no row on the Tax Account, or for a customer exempt from sales tax, is not
+stays submitted in the ERP. An invoice with no row on the Tax Account, or for a customer exempt from sales tax, is not
 reported: the Tax Account is the switch, and an exempt sale makes no call. With it off, which is the default, the
 service is only asked for estimates.
 """

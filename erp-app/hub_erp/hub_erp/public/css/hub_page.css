@@ -15,7 +15,7 @@
 	text-overflow: clip;
 }
 
-/* The coverage view (public/js/service_coverage.js): a status line, then the frappe-ui list of the components. Its text keeps
+/* The coverage view (public/js/service_coverage.js): a status line, then the framework UI kit list of the components. Its text keeps
    the page's colour; only the indicator's dot is coloured. */
 .hub-coverage-status,
 .hub-unit-fact {

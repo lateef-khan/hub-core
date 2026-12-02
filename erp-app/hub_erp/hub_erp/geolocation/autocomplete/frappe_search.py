@@ -1,10 +1,10 @@
 # License: MIT
-"""Frappe's own address search, the "New Address" dialog Frappe opens from a Customer or Supplier when "Enable Address
+"""The framework's own address search, the "New Address" dialog the framework opens from a Customer or Supplier when "Enable Address
 Autocompletion" is on (`frappe.ui.AddressAutocompleteDialog`). Its one server call is overridden
 (`override_whitelisted_methods` in hooks.py), so it asks Hub ERP's address services in their order, with their fallback,
-in place of Frappe's own Geoapify, HERE and Nominatim code.
+in place of the framework's own Geoapify, HERE and Nominatim code.
 
-It answers as Frappe's call does: a list of {"label", "value"}, `value` being the JSON of the Address fields the dialog
+It answers as the framework's call does: a list of {"label", "value"}, `value` being the JSON of the Address fields the dialog
 saves.
 """
 

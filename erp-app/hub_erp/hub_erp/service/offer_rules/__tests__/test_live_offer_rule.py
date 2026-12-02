@@ -1,10 +1,10 @@
 # License: MIT
-"""Checks of the "Offer in Turn" rule type on a real ERPNext site, with Frappe's own Assignment Rule code.
+"""Checks of the "Offer in Turn" rule type on a real ERP site, with the framework's own Assignment Rule code.
 
-The first test is the guard for a Frappe update: it runs Frappe's real save-time `apply` with an offer rule turned on and
-fails if Frappe runs the rule, as it would if Frappe renamed the methods `offer_rule.OfferInTurn` changes.
+The first test is the guard for a framework update: it runs the framework's real save-time `apply` with an offer rule turned on and
+fails if the framework runs the rule, as it would if the framework renamed the methods `offer_rule.OfferInTurn` changes.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On a
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked). On a
 bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.offer_rules.__tests__.test_live_offer_rule
@@ -154,7 +154,7 @@ class TestOfferRuleLive(IntegrationTestCase):
 		).insert()
 
 	def test_frappe_skips_an_enabled_offer_rule_on_a_save_and_leaves_every_todo_as_it_is(self):
-		# A close condition that holds would have Frappe close every ToDo of the Task, if Frappe ran the rule.
+		# A close condition that holds would have the framework close every ToDo of the Task, if the framework ran the rule.
 		self.offer_rule(close_condition="1")
 		task = frappe.get_doc({"doctype": "Task", "subject": "OR project task"}).insert()
 		assign_to.add(

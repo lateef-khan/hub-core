@@ -1,6 +1,6 @@
 // License: MIT
 // The cinematic 2D viewer of an Exploded View: the drawing, a hotspot at each callout, a camera that flies to a callout,
-// search, and a side panel with the callout's parts. It is plain DOM with no framework and no Frappe call of its own,
+// search, and a side panel with the callout's parts. It is plain DOM with no framework and no framework call of its own,
 // so Desk and the shop can both mount it. See `mountViewer`.
 import { clamp, frame, limits, overview, toDrawing, zoomAt } from "./camera.js";
 import { openDrawing } from "./drawing.js";
@@ -358,7 +358,7 @@ export function mountViewer(host, options) {
 		if (lines.length) fillSheet(sheet, lines);
 	}
 
-	// One block per BOM line: its name, code and quantity at once, and ERPNext's price and stock when they arrive. An answer
+	// One block per BOM line: its name, code and quantity at once, and the ERP's price and stock when they arrive. An answer
 	// for a callout the user has left is dropped.
 	function fillSheet(sheet, lines) {
 		const ticket = ++infoRequest;

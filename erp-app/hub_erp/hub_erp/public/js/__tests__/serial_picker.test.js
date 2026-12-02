@@ -44,7 +44,7 @@ describe("the rows of registered serials", () => {
 	});
 });
 
-// Frappe's link search answers `value` and a `description` of the search fields: the model, then the customer.
+// The framework's link search answers `value` and a `description` of the search fields: the model, then the customer.
 const FOUND = [
 	{ value: "T85-JA-0001", description: "T85, T85 Treadmill, PARAMOUNT SPORTS" },
 	{ value: "T85-JA-0010", description: "T85, T85 Treadmill, Jane Alvarez" },

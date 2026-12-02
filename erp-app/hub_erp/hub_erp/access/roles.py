@@ -26,7 +26,7 @@ def ensure_own_role(name: str, desk_access: bool) -> bool:
 
 
 def make_missing_roles(names: Iterable[str]) -> list[str]:
-	"""Makes each of `names` that the site lacks. A role that is there, such as ERPNext's own Support Team, is left as
+	"""Makes each of `names` that the site lacks. A role that is there, such as the ERP's own Support Team, is left as
 	it is. Returns the roles it made."""
 	made = []
 	for name in names:

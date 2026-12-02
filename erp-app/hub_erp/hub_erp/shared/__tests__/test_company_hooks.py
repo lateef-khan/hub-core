@@ -72,7 +72,7 @@ def test_no_functions_when_no_app_names_any(hooks):
 
 
 def test_settings_take_each_fields_last_installed_apps_value(hooks):
-	# Frappe gathers a dict key field by field: {"currency": "EUR"} then {"currency": "USD", ...}.
+	# The framework gathers a dict key field by field: {"currency": "EUR"} then {"currency": "USD", ...}.
 	hooks["hub_erp_company"] = {"currency": ["EUR", "USD"], "country": ["United States"]}
 	assert hook_settings("hub_erp_company") == {"currency": "USD", "country": "United States"}
 

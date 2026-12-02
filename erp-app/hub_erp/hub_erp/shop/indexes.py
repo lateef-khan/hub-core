@@ -11,7 +11,7 @@ about 70, and the plain list about 40 instead of 190.
   table and sorts it. This one gives the order and holds every column of the count, so the count reads the index alone
   and a page stops after its last row.
 - BOM Item (`parent`, `item_code`): the machine filter reads the part codes of a BOM (`parent = bom`, select
-  `item_code`). Frappe indexes `parent` alone, so each line is fetched from the table, scattered over the table by its
+  `item_code`). The framework indexes `parent` alone, so each line is fetched from the table, scattered over the table by its
   random name. This one holds the part code, so the read stays inside the index.
 
 An index is not data: a second run finds it and does nothing.

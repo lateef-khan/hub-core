@@ -37,7 +37,7 @@ def sales_order(*lines, docstatus=0, set_warehouse="Stores - X", before=None):
 def site():
 	"""Points "Counter" and "Dock" have warehouses; "Back room" has none. SERVICE is no stock item."""
 	warehouses = {"Counter": "Store - X", "Dock": "Dock - X", "Back room": None, "Ship queue": None}
-	# ERPNext's own defaults: BOLT's Item Default is "Stores - X"; NUT has none, so Stock Settings' "Main - X" is used.
+	# The ERP's own defaults: BOLT's Item Default is "Stores - X"; NUT has none, so Stock Settings' "Main - X" is used.
 	item_defaults = {"BOLT": "Stores - X"}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
@@ -103,7 +103,7 @@ def test_a_submitted_order_keeps_its_warehouses(site):
 
 
 # The captain's decision: a draft whose Shipping Rule goes from "Store pickup" (point Counter, with the store warehouse)
-# to "Ground" (Ship queue, no warehouse) gets back the warehouse ERPNext gives a new line.
+# to "Ground" (Ship queue, no warehouse) gets back the warehouse the ERP gives a new line.
 def test_a_line_that_leaves_the_store_point_for_one_with_no_warehouse_gets_erpnexts_warehouse_back(site):
 	before = sales_order(
 		line("Counter", "Store - X", name="1"), line("Counter", "Store - X", "NUT", name="2")
@@ -129,7 +129,7 @@ def test_a_warehouse_a_person_changed_stays_when_the_line_leaves_the_store_point
 	assert order.set_warehouse == "Aisle 4 - X"
 
 
-# The warehouse ERPNext gives a new line: the item's default, then its item group's, then its brand's, then Stock Settings'.
+# The warehouse the ERP gives a new line: the item's default, then its item group's, then its brand's, then Stock Settings'.
 @pytest.mark.parametrize(
 	("item", "group", "brand", "expected"),
 	[
@@ -156,7 +156,7 @@ def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_stock_setting
 		assert module.erpnext_warehouse("BOLT", "X") == expected
 
 
-# ERPNext's get_item_warehouse uses Stock Settings' warehouse only when it is of the line's company.
+# The ERP's get_item_warehouse uses Stock Settings' warehouse only when it is of the line's company.
 def test_a_line_that_leaves_the_store_point_keeps_the_store_warehouse_when_stock_settings_is_of_another_company(
 	site,
 ):

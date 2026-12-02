@@ -2,8 +2,8 @@
 // The buttons of Shop Catalog Settings.
 // "Publish now" runs the catalog rule (shop/catalog_rule.py) over every Item in the background, with the settings as
 // saved, and the server sends a message with the counts when it is done.
-// "Set item filters" and "Set BOM filters" in a row open Frappe's filter picker (the one a list view and a Number Card
-// use) on Item and keep the picks, in Frappe's filter format, in the row. The server checks them when the settings are saved.
+// "Set item filters" and "Set BOM filters" in a row open the framework's filter picker (the one a list view and a Number Card
+// use) on Item and keep the picks, in the framework's filter format, in the row. The server checks them when the settings are saved.
 frappe.ui.form.on("Shop Catalog Settings", {
 	refresh(frm) {
 		frm.add_custom_button(__("Publish now"), () => {
@@ -11,7 +11,7 @@ frappe.ui.form.on("Shop Catalog Settings", {
 				frappe.msgprint(__("Save the settings first. The job reads the saved settings."));
 				return;
 			}
-			// The job changes Items later; Frappe's change messages clear what is kept of them then.
+			// The job changes Items later; the framework's change messages clear what is kept of them then.
 			hub_erp.data.act("hub_erp.shop.catalog_rule.enqueue_publish_now", {}, { clears: [] }).then(() =>
 				frappe.show_alert({
 					message: __("Publishing the catalog. You get a message when it is done."),

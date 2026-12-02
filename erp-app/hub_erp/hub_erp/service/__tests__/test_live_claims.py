@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of intake and order on a real ERPNext site: an Issue that names a unit, the Warranty Claim made from
+"""Checks of intake and order on a real ERP site: an Issue that names a unit, the Warranty Claim made from
 it, what the coverage says on both, and the parts table.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_claims
 

@@ -1,7 +1,7 @@
 # License: MIT
 """The dealer group of Support Settings: a dealer is a Customer in it, or in a group under it.
 
-ERPNext keeps a dealer that buys from the company as a Customer, in a Customer Group (its Sales Partner is a
+The ERP keeps a dealer that buys from the company as a Customer, in a Customer Group (its Sales Partner is a
 commission record). The group is the company's to change; the first one is made once (`seeds.py`).
 """
 

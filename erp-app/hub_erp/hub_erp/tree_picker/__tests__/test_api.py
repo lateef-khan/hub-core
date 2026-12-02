@@ -66,7 +66,7 @@ TABLE = [
 for record in TABLE:
 	record["label"] = {"Bin 1": "Loading Dock", "Truck 1": "Van of the north route"}.get(record["name"])
 
-# The app that replaces Frappe's search_widget (Hub Core's search router, hooks.py override_whitelisted_methods).
+# The app that replaces the framework's search_widget (Hub Core's search router, hooks.py override_whitelisted_methods).
 ROUTER = "hub_erp.search.router.search_widget"
 
 
@@ -100,7 +100,7 @@ def _get_list(doctype, filters=(), fields=(), order_by=None, limit_start=0, limi
 
 
 def _search_widget(doctype, txt, filters=None, page_length=10, **_kwargs):
-	"""A stand-in for Frappe's search_widget: rows whose first value is the name, found by the name or a search field."""
+	"""A stand-in for the framework's search_widget: rows whose first value is the name, found by the name or a search field."""
 	found = [
 		r for r in TABLE if txt.lower() in r["name"].lower() or txt.lower() in (r["label"] or "").lower()
 	]

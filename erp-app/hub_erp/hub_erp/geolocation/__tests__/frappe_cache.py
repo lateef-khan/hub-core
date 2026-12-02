@@ -1,6 +1,6 @@
 # License: MIT
-"""Frappe's cache for the geolocation tests: an in-memory Redis (fakeredis), with the helpers of Frappe's `RedisWrapper`
-the modules use. As Frappe's, a key is made with the site's name and is bytes, and a value is pickled."""
+"""The framework's cache for the geolocation tests: an in-memory Redis (fakeredis), with the helpers of the framework's `RedisWrapper`
+the modules use. As the framework's, a key is made with the site's name and is bytes, and a value is pickled."""
 
 import pickle
 

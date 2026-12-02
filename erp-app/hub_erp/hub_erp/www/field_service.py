@@ -23,7 +23,7 @@ def get_context(context):
 	context.no_cache = 1
 	context.show_sidebar = True
 	context.title = _("Field Service")
-	# Not named `boot`: the base template's own `boot` is Frappe's.
+	# Not named `boot`: the base template's own `boot` is the framework's.
 	context.field_service_boot = field_service.page_boot()
 
 	return context

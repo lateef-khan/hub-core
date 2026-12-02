@@ -5,7 +5,7 @@ An estimate is a `SalesOrder` transaction with `commit` off (a `ReturnOrder` for
 and keeps nothing, so asking again for the same document name is safe. A commit is a `SalesInvoice` with `commit` on,
 a refund is a `ReturnInvoice` with negative amounts that names the invoice it gives back, and a void is AvaTax's
 `DocVoided` on the type the sale was recorded as. A commit and a refund go through CreateOrAdjustTransaction, so a
-second one under the same code (ERPNext undid the first submit) changes the recorded sale instead of being refused.
+second one under the same code (the ERP undid the first submit) changes the recorded sale instead of being refused.
 
 The SDK's calls return a `requests` response, so this file reads the status code and the JSON body itself.
 """

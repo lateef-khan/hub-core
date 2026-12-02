@@ -11,7 +11,7 @@ A row is `{name, parent, title, has_children, pickable}` (and `match` in a searc
 is the DocType's title field (an Employee's name), or None. The field's `set_query` filters choose the rows a person can
 pick (`pickable`). A group the filters leave out still comes when a row under it is picked,
 so the tree keeps its shape; a person opens it but cannot pick it. Reads go through `frappe.get_list`, so a person sees
-only the rows their roles and user permissions let them see, as in Frappe's own list (`frappe.desk.search.search_widget`).
+only the rows their roles and user permissions let them see, as in the framework's own list (`frappe.desk.search.search_widget`).
 """
 
 import copy
@@ -54,7 +54,7 @@ class _Tree:
 		# The search gets the filters as the form gave them.
 		self.given_filters = copy.deepcopy(filters)
 
-		# As Frappe's own list: a disabled row is not offered, unless the field's filters say `include_disabled`.
+		# As the framework's own list: a disabled row is not offered, unless the field's filters say `include_disabled`.
 		include_disabled = isinstance(filters, dict) and filters.pop("include_disabled", 0) == 1
 		self.filters = _conditions(filters)
 		if meta.has_field("disabled") and not include_disabled:
@@ -128,7 +128,7 @@ class _Tree:
 
 
 def _link_search():
-	"""Frappe's search of a Link box, or what an app puts in its place (Hub Core's search router, docs/erp-app/search.md)."""
+	"""The framework's search of a Link box, or what an app puts in its place (Hub Core's search router, docs/erp-app/search.md)."""
 	replaced = (frappe.get_hooks("override_whitelisted_methods") or {}).get(
 		"frappe.desk.search.search_widget"
 	)

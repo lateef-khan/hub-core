@@ -1,11 +1,11 @@
 # License: MIT
 """Reads the company's values from the `hub_erp_*` keys of the installed apps' `hooks.py`.
 
-Frappe gathers a hook key from every installed app, in install order, into one list
+The framework gathers a hook key from every installed app, in install order, into one list
 (`frappe.get_hooks`). The company app installs after hub_erp (`required_apps = ["hub_erp"]`), so
 for a single value the last app's wins. A list key is the values of every app together.
 
-A dict key is gathered field by field: Frappe makes each field a list of every app's values for it,
+A dict key is gathered field by field: the framework makes each field a list of every app's values for it,
 in install order. So `{"currency": "USD"}` reads back as `{"currency": ["USD"]}`.
 """
 

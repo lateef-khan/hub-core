@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of Field Service on a real ERPNext site: the calls behind the website page `/field-service`, with the rights of
+"""Checks of Field Service on a real ERP site: the calls behind the website page `/field-service`, with the rights of
 a person who has only the roles Maintenance User, Projects User and Stock User.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_phone_visit
 
@@ -42,7 +42,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_masters,
 )
 
-# What a person needs for Field Service: the roles ERPNext gives Tasks, Warranty Claims and Serial Nos.
+# What a person needs for Field Service: the roles the ERP gives Tasks, Warranty Claims and Serial Nos.
 TECHNICIAN_ROLES = ("Maintenance User", "Projects User", "Stock User")
 TECHNICIAN = "sc-technician@example.com"
 COLLEAGUE = "sc-colleague@example.com"

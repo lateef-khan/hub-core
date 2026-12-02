@@ -8,7 +8,7 @@
   (`claim.py`) and how the daily fold finds the guest Customers of one email (`fold.py`). It is indexed for those
   lookups.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing.
 """
 

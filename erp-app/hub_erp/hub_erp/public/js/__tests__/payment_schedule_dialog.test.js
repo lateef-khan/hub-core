@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// Frappe's grid_row.js draws the row pencil only when the table's `in_place_edit` is false, so `true` is what hides it.
+// The framework's grid_row.js draws the row pencil only when the table's `in_place_edit` is false, so `true` is what hides it.
 function open_dialog(fields) {
 	class Dialog {
 		constructor(opts) {

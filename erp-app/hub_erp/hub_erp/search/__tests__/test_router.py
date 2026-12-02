@@ -1,6 +1,6 @@
 # License: MIT
-"""The router hands every search to Frappe's own `search_link` / `search_widget` (a fake here) and picks only the query.
-The arguments are the ones a box sends (Frappe v16.54 `link.js`, ERPNext v16.50 `sales_common.js`)."""
+"""The router hands every search to the framework's own `search_link` / `search_widget` (a fake here) and picks only the query.
+The arguments are the ones a box sends (the framework version 16.54 `link.js`, the ERP version 16.50 `sales_common.js`)."""
 
 from unittest import mock
 
@@ -22,7 +22,7 @@ def frappe_search():
 
 
 def link_box(**sent):
-	"""What a Link box sends to `search_link`, with Frappe's defaults for what it leaves out."""
+	"""What a Link box sends to `search_link`, with the framework's defaults for what it leaves out."""
 	return {
 		"doctype": "Item",
 		"txt": "bolt",
@@ -37,7 +37,7 @@ def link_box(**sent):
 
 
 def dialog(**sent):
-	"""What the Advanced Search or Add Multiple dialog sends to `search_widget`, with Frappe's defaults."""
+	"""What the Advanced Search or Add Multiple dialog sends to `search_widget`, with the framework's defaults."""
 	return {
 		"doctype": "Item",
 		"txt": "bolt",

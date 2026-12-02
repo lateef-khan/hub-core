@@ -6,7 +6,7 @@ import pytest
 
 from hub_erp.shop import script_messages as module
 
-# What Frappe's extractor answers for a script: (file, string, context, line).
+# What the framework's extractor answers for a script: (file, string, context, line).
 SCRIPT = [
 	("a.js", "Fits {0} finished goods", None, 1),
 	("a.js", "Show more", None, 2),
@@ -23,7 +23,7 @@ def fresh_scan():
 
 
 def translate(table):
-	"""A stand-in for `_`: the table has "text" or "text:context" keys, as Frappe's translation dict does."""
+	"""A stand-in for `_`: the table has "text" or "text:context" keys, as the framework's translation dict does."""
 
 	def lookup(message, context=None):
 		return table.get(f"{message}:{context}") or table.get(message) or message

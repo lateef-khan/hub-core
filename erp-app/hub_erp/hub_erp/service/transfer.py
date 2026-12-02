@@ -2,7 +2,7 @@
 """A second owner: a support user moves a registered unit to its new owner, or voids its warranty.
 
 Both are deliberate actions with a reason, called from the buttons of the Serial No form
-(`public/js/serial_warranty.js`). The reason is kept where ERPNext keeps such things: the voided coverage's Void Reason,
+(`public/js/serial_warranty.js`). The reason is kept where the ERP keeps such things: the voided coverage's Void Reason,
 and a Comment on the Serial No.
 
 - `transfer_unit` makes the unit the new owner's. The warranty follows the unit and keeps its dates

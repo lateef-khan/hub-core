@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the RMA on a real ERPNext site: each outcome from request to done, with ERPNext's own documents.
+"""Checks of the RMA on a real ERP site: each outcome from request to done, with the ERP's own documents.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.rma.__tests__.test_live
 

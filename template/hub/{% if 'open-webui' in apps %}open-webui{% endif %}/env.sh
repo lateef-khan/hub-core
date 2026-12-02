@@ -69,7 +69,7 @@ for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_HUB_PASSWORD OPENWEBUI_PHONE_WEBHOOK_SE
     OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_SECRET OPENWEBUI_SETUP_TOKEN; do
     share "$key" "$key"
 done
-# desk calls ERPNext from its container, so the internal address comes first.
+# desk calls the ERP from its container, so the internal address comes first.
 share OPENWEBUI_DESK_ERP_URL OPENWEBUI_ERP_INTERNAL_URL ERPNEXT_HOST_NAME
 # The browser's sign-in page is always the public address.
 share OPENWEBUI_DESK_ERP_PUBLIC_URL ERPNEXT_HOST_NAME

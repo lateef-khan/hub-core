@@ -1,6 +1,6 @@
 # License: MIT
-"""Checks of the shop's list indexes (`indexes.py`) on a real ERPNext site with Webshop. They need a bench, so they are
-skipped where Frappe is not installed. On a bench or a test site (`erp-app/test-site/test-site.sh`):
+"""Checks of the shop's list indexes (`indexes.py`) on a real ERP site with Webshop. They need a bench, so they are
+skipped where the framework is not installed. On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_indexes
 """

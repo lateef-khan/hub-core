@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The Customer list as Frappe builds it when it runs the list script's onload: the standard filter row with ERPNext's own
+// The Customer list as the framework builds it when it runs the list script's onload: the standard filter row with the ERP's own
 // boxes, and the list's own filters (here one: Customer Group is Retail).
 function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 	const erpnext_onload = vi.fn();
@@ -27,7 +27,7 @@ function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 		value: "",
 		get_value: () => box.value,
 		set_input: (value) => (box.value = value),
-		// Frappe's set_value runs the field's onchange.
+		// The framework's set_value runs the field's onchange.
 		set_value: (value) => ((box.value = value), box.df.onchange()),
 	};
 	const row = { prepend: vi.fn() };

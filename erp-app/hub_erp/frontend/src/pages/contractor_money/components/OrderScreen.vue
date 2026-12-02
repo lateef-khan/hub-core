@@ -1,6 +1,6 @@
 <!-- License: MIT -->
 <!-- One Purchase Order of a contractor user (`money.get_order`): its number, status, amount, date and share billed; the job card (the job,
-its customer and unit); the Purchase Invoices that bill it; the lines; and Download PDF (Frappe's print view). Read only. An order the
+its customer and unit); the Purchase Invoices that bill it; the lines; and Download PDF (the framework's print view). Read only. An order the
 person may not read, and one that is not there, say the same: this purchase order is not available. -->
 <template>
 	<div class="space-y-3">
@@ -71,7 +71,7 @@ const failed = ref(false);
 const missing = ref(false);
 
 // A refusal (another company's order, a draft, none by that name) and a call that did not get through are told apart by the
-// server's `exc_type`: Frappe rejects a refused call with its answer (field_service/lib/page_options.js).
+// server's `exc_type`: the framework rejects a refused call with its answer (field_service/lib/page_options.js).
 const REFUSED = "PermissionError";
 async function load() {
 	loading.value = true;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// Frappe's __ puts the values in the text's {0}, {1}...
+// The framework's __ puts the values in the text's {0}, {1}...
 const translate = (text, values = []) => text.replace(/\{(\d+)\}/g, (_, index) => values[index]);
 const load = (overrides = {}) => runDeskScript("service_coverage.js", { ...overrides, globals: { __: translate } }).hub_erp.service;
 
@@ -11,7 +11,7 @@ const ROWS = [
 	{ component: "Motor", covered_until: null, covered: 1, lifetime: 1 },
 	{ component: "Cosmetic / wear", covered_until: "2027-04-20", covered: 0, lifetime: 0 },
 ];
-// The place `mount_coverage_list` fills with the frappe-ui list (frontend/src/pages/coverage_list/).
+// The place `mount_coverage_list` fills with the framework UI kit list (frontend/src/pages/coverage_list/).
 const LIST = '<div class="hub-coverage-list"></div>';
 const BUNDLE = ["/assets/hub_erp/frontend/coverage_list/coverage_list.css", "/assets/hub_erp/frontend/coverage_list/coverage_list.js"];
 

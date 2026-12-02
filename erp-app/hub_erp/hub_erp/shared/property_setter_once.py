@@ -11,7 +11,7 @@ def make_property_setter_once(
 ) -> bool:
 	"""Makes the Property Setter for `prop` of `doctype` (of its field `fieldname`, or of the DocType when None).
 
-	Frappe names it `<DocType>-<field or main>-<property>` (property_setter.py `autoname`). One that is there is a
+	The framework names it `<DocType>-<field or main>-<property>` (property_setter.py `autoname`). One that is there is a
 	company's choice from Customize Form, so it stays as it is, whatever its value. A site default records that
 	the setter was made once, or was there already. Customize Form deletes a setter whose value goes back to the
 	field's own value (a flag unticked, customize_form.py), so a setter that is gone but recorded is the company's

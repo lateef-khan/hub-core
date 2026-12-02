@@ -120,7 +120,7 @@ ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
 
 def found_boms(txt, *, built=True, filters=None):
 	"""The BOM numbers `search_boms` finds on a database of six BOMs, its query run as MariaDB would run it: the Items
-	in ERPNext's Item Search Index, and Test Company's BOMs the only ones the user may read."""
+	in the ERP's Item Search Index, and Test Company's BOMs the only ones the user may read."""
 	db = sqlite3.connect(":memory:")
 	db.row_factory = sqlite3.Row
 	# MariaDB's LIKE: `%` and `_` are wildcards, a backslash makes the next character plain, case is ignored.
@@ -148,7 +148,7 @@ def found_boms(txt, *, built=True, filters=None):
 		"HEX-500": "Hex bolt",
 	}.items():
 		site.add("Item", code, item_name=name)
-	# A template: ERPNext's Item Search Index leaves it out.
+	# A template: the ERP's Item Search Index leaves it out.
 	site.add("Item", "F90", item_name="Sole F90 frame", has_variants=1)
 	site.item_search_index(ITEM_INDEX, built=built)
 	db.executemany("INSERT INTO `tabItem` VALUES (?)", [(row["name"],) for row in site.tables["Item"]])

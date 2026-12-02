@@ -1,7 +1,7 @@
 # License: MIT
 """Who "Send to supplier" mails: the PO's own contact, and the supplier's Contacts marked To or CC.
 
-ERPNext's Contacts hold the supplier's people. This app adds one field to Contact, `purchase_order_email`
+The ERP's Contacts hold the supplier's people. This app adds one field to Contact, `purchase_order_email`
 (blank, To or CC), and a Contact linked to the PO's supplier with it set is a recipient. The mark wins: the
 To list is every Contact marked To, and the CC list is every Contact marked CC. The email of the PO's own
 Contact (`contact_email`, from its `contact_person`) is in CC when that Contact is marked CC, and in To
@@ -70,7 +70,7 @@ def collect_recipients(
 
 
 def _addresses(text: str | None) -> list[str]:
-	"""The addresses in `text`. Frappe's `split_emails` splits on commas only and reads a new line as a space."""
+	"""The addresses in `text`. The framework's `split_emails` splits on commas only and reads a new line as a space."""
 	return split_emails((text or "").replace("\r", ",").replace("\n", ","))
 
 

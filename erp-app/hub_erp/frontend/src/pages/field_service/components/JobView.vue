@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- "One job" (ERPNext's visit, the Task), in three tabs. Details: who and where (Call, Navigate), the unit and its coverage, the problem.
+<!-- "One job" (the ERP's visit, the Task), in three tabs. Details: who and where (Call, Navigate), the unit and its coverage, the problem.
 Parts: the claim's parts, read-only. Finish: the timer, and what the technician writes when the work is done: how it ended, Work Done,
 the signature. One Complete job button writes the same Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim and
 its Issue close by the Task's own hooks. -->

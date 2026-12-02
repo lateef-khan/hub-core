@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the Issue Type tree on a real ERPNext site: the root group, a child under a group, the Tree view's rows, the
+"""Checks of the Issue Type tree on a real ERP site: the root group, a child under a group, the Tree view's rows, the
 refusals a nested set makes, and an Issue that still names its type.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_issue_type_tree
 

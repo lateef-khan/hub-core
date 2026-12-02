@@ -1,5 +1,5 @@
 # License: MIT
-"""The Purchase Invoice of a contractor's job (ERPNext's own buying flow: the invoice is made from the job's Purchase Order).
+"""The Purchase Invoice of a contractor's job (the ERP's own buying flow: the invoice is made from the job's Purchase Order).
 
 The company makes the invoice (self-billing), so the contractor types no invoice number. The invoice is one per job.
 
@@ -91,7 +91,7 @@ def invoices_of(order: str, except_name: str | None = None) -> list[str]:
 @frappe.whitelist(methods=["POST"])
 def make_purchase_invoice(task: str) -> dict:
 	"""The button "Make Purchase Invoice" of an approved contractor job: a draft invoice from the job's Purchase Order, made with
-	ERPNext's own mapper, for the office to check, add lines to and submit. A job that has an invoice already opens that one.
+	the ERP's own mapper, for the office to check, add lines to and submit. A job that has an invoice already opens that one.
 	Needs the right to read the Task and to create a Purchase Invoice. Returns the invoice's name as `purchase_invoice`, and
 	`made`: whether it is new."""
 	frappe.db.get_value(TASK, task, "name", for_update=True)

@@ -1,7 +1,7 @@
 # License: MIT
-"""The finish of a Pick List in the pack flow: submit the list, make its Delivery Note(s) with ERPNext's own
+"""The finish of a Pick List in the pack flow: submit the list, make its Delivery Note(s) with the ERP's own
 `create_delivery`, put the tracking on them, submit them. The expected order and the tracking on the notes come from
-the task's spec; ERPNext (`create_delivery`, `Document.submit`) is the fake at the edge."""
+the task's spec; the ERP (`create_delivery`, `Document.submit`) is the fake at the edge."""
 
 import sys
 from unittest import mock
@@ -17,7 +17,7 @@ class Refused(Exception):
 
 
 class ErpnextRefusal(Exception):
-	"""Stands in for `frappe.ValidationError`, which ERPNext raises when its own check says no."""
+	"""Stands in for `frappe.ValidationError`, which ERP raises when its own check says no."""
 
 
 class Row(dict):
@@ -54,7 +54,7 @@ class Doc:
 
 
 class Site:
-	"""One open Pick List `STO-PICK-1` and the Delivery Notes ERPNext makes from it."""
+	"""One open Pick List `STO-PICK-1` and the Delivery Notes the ERP makes from it."""
 
 	def __init__(self, frappe, log):
 		self.frappe, self.log = frappe, log
@@ -125,7 +125,7 @@ def test_finish_submits_the_list_then_makes_the_note_then_submits_it_with_the_tr
 
 
 def test_every_note_a_pick_list_makes_gets_the_tracking_and_is_submitted(site):
-	# ERPNext makes one note for each customer and address set of the list.
+	# The ERP makes one note for each customer and address set of the list.
 	site.made = ["MAT-DN-2", "MAT-DN-1"]
 	answer = module.finish_pick_list("STO-PICK-1")
 	assert [entry[2:] for entry in submitted(site)[1:]] == [

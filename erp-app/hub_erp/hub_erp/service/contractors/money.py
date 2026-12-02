@@ -1,26 +1,26 @@
 # License: MIT
-"""The Purchase Orders and Purchase Invoices a contractor user reads on ERPNext's own portal rows, `/purchase-orders` and
+"""The Purchase Orders and Purchase Invoices a contractor user reads on the ERP's own portal rows, `/purchase-orders` and
 `/purchase-invoices` (the Vue pages of `frontend/src/pages/contractor_money/`, served by `money_page.py`). Read only: nothing
 here makes or changes an order, an invoice or a payment.
 
-ERPNext's own portal rules decide what the person may read, and this file is the one place that calls them, so an
-ERPNext update that renames one breaks this file and no other (see docs/erp-app/service/contractor-money.md). The people are
-those ERPNext shows the two rows to (`money_viewer.py`):
+The ERP's own portal rules decide what the person may read, and this file is the one place that calls them, so an
+ERP update that renames one breaks this file and no other (see docs/erp-app/service/contractor-money.md). The people are
+those ERP shows the two rows to (`money_viewer.py`):
 
 - Which documents, for a Supplier user: `get_parents_for_user("Supplier")`, every Supplier whose Portal Users hold the
-  person, contractor or not, since these pages replace ERPNext's for the person and must show what ERPNext showed.
-  ERPNext's own list (`get_transaction_list`) reads the same Suppliers, but it ignores a filter on docstatus (so it would
+  person, contractor or not, since these pages replace the ERP's for the person and must show what the ERP showed.
+  The ERP's own list (`get_transaction_list`) reads the same Suppliers, but it ignores a filter on docstatus (so it would
   list drafts) and keeps only the fields of its own row, so the lists here query by those Suppliers.
-- Which documents, for a desk user: ERPNext's list reads them by the user's own rights (`frappe.get_list`), whatever
+- Which documents, for a desk user: the ERP's list reads them by the user's own rights (`frappe.get_list`), whatever
   Supplier they belong to, and so do the lists here (`records`). A desk user's job is shown only for a Task their rights
   let them read.
 - Which jobs: a job is Hub Core's, so a Supplier user is shown the jobs of their Suppliers that are still contractors
   (`job_contractors`); a Supplier the office disabled or moved out of the contractor group shows no job.
-- One document, for everyone: `frappe.has_website_permission(doc)`, ERPNext's hook for Purchase Order and Purchase
+- One document, for everyone: `frappe.has_website_permission(doc)`, the ERP's hook for Purchase Order and Purchase
   Invoice, which passes a person only for a Supplier whose Portal Users hold them, a desk user included.
-- The PDF is Frappe's print view (`/printview`), which asks the same rule.
+- The PDF is the framework's print view (`/printview`), which asks the same rule.
 
-Payment Entry has no portal rule in ERPNext. A Supplier user reads Payment Entries only through the narrow reads here
+Payment Entry has no portal rule in the ERP. A Supplier user reads Payment Entries only through the narrow reads here
 (`payment_entries`): those that reference an invoice the person may read, with the date, the reference no. (the check) and
 the amount. A desk user reads them by their own rights. A Journal Entry payment is not read, so such an invoice shows only
 "Paid".
@@ -106,7 +106,7 @@ INVOICE_FIELDS = [
 
 
 def suppliers_of() -> list[str]:
-	"""The Suppliers whose Portal Users hold the caller: ERPNext's answer for the person, contractor or not. A person
+	"""The Suppliers whose Portal Users hold the caller: the ERP's answer for the person, contractor or not. A person
 	who is shown neither portal row is refused."""
 	check_viewer()
 
@@ -122,8 +122,8 @@ def listed_suppliers() -> list[str] | None:
 
 def records(doctype: str, suppliers: list[str] | None, filters: dict, *, condition=None, **read) -> list:
 	"""The documents of `doctype` that pass `filters` and that the caller's list may show. A Supplier user reads the
-	documents of their Suppliers past their own rights, as ERPNext's portal list does. A desk user (`suppliers` is None)
-	reads them by their own rights, as ERPNext's list does for them. `condition` is a search condition of the query builder
+	documents of their Suppliers past their own rights, as the ERP's portal list does. A desk user (`suppliers` is None)
+	reads them by their own rights, as the ERP's list does for them. `condition` is a search condition of the query builder
 	(`desk_search`) that goes into the same read."""
 	if suppliers is None:
 		return frappe.get_list(doctype, filters=with_condition(doctype, filters, condition), **read)
@@ -136,7 +136,7 @@ def records(doctype: str, suppliers: list[str] | None, filters: dict, *, conditi
 
 
 def with_condition(doctype: str, filters: dict, condition) -> dict | list:
-	"""`filters`, and `condition` too when there is one: Frappe's `filters` hold a condition of the query builder among the
+	"""`filters`, and `condition` too when there is one: the framework's `filters` hold a condition of the query builder among the
 	filter rows."""
 	if condition is None:
 		return filters
@@ -169,7 +169,7 @@ def refuse_order() -> None:
 
 
 def amount_of(row) -> float:
-	"""The total ERPNext shows: the rounded total unless the document turns rounding off."""
+	"""The total the ERP shows: the rounded total unless the document turns rounding off."""
 	return row.rounded_total if row.rounded_total and not row.disable_rounded_total else row.grand_total
 
 
@@ -307,7 +307,7 @@ def jobs_of(orders: list[str], contractors: list[str] | None) -> dict[str, dict]
 
 @frappe.whitelist()
 def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -> dict:
-	"""The submitted Purchase Orders of the caller's Suppliers, the newest first, a page at a time: the orders ERPNext
+	"""The submitted Purchase Orders of the caller's Suppliers, the newest first, a page at a time: the orders the ERP
 	still has to bill (`to_bill`: status To Receive and Bill or To Bill, so not Closed or On Hold) or fully billed
 	(`billed`). `search` is the start of an order's number, or its job (`job_orders`)."""
 	suppliers = listed_suppliers()
@@ -358,14 +358,14 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 @frappe.whitelist()
 def get_order(name: str) -> dict:
 	"""One order, for its page: the lines, the job and the invoices that bill it. Another company's order, a draft, a
-	cancelled one, one that is not there and one that ERPNext's own rule does not let the person read all get the same
+	cancelled one, one that is not there and one that ERP's own rule does not let the person read all get the same
 	refusal."""
 	suppliers = suppliers_of()
 	found = frappe.db.get_value(PURCHASE_ORDER, name, ["supplier", "docstatus"], as_dict=True)
 	if not found or found.docstatus != SUBMITTED or found.supplier not in suppliers:
 		refuse_order()
 
-	# ERPNext's own rule for one document, asked on top of the Supplier check above.
+	# The ERP's own rule for one document, asked on top of the Supplier check above.
 	doc = frappe.get_doc(PURCHASE_ORDER, name)
 	if not frappe.has_website_permission(doc):
 		refuse_order()
@@ -613,13 +613,13 @@ def paid_since(suppliers: list[str] | None, since) -> float:
 @frappe.whitelist()
 def get_invoice(name: str) -> dict:
 	"""One invoice, for its page: the lines, the job and the payments. Another company's invoice, a draft, a cancelled one,
-	one that is not there and one that ERPNext's own rule does not let the person read all get the same refusal."""
+	one that is not there and one that ERP's own rule does not let the person read all get the same refusal."""
 	suppliers = suppliers_of()
 	found = frappe.db.get_value(PURCHASE_INVOICE, name, ["supplier", "docstatus"], as_dict=True)
 	if not found or found.docstatus != SUBMITTED or found.supplier not in suppliers:
 		refuse_invoice()
 
-	# ERPNext's own rule for one document, asked on top of the Supplier check above.
+	# The ERP's own rule for one document, asked on top of the Supplier check above.
 	doc = frappe.get_doc(PURCHASE_INVOICE, name)
 	if not frappe.has_website_permission(doc):
 		refuse_invoice()

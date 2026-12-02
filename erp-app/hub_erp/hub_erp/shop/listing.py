@@ -14,9 +14,9 @@ published parts) the first page took about 2.4 seconds:
 `wrap` makes a subclass of `ProductQuery` that changes those two steps, and what a search term filters by (see below):
 
 - The count is the database's: `count(*)` over Webshop's own query (the same filters, order and start), so it counts
-  the same rows and sends one. Frappe's list view counts the same way (`frappe/desk/reportview.py` `get_count`).
-- The party and the price list are read once for the page, in Webshop's order, and each part gets ERPNext's `get_price`
-  with them, as `get_product_info_for_website` gives it. The price stays ERPNext's, part by part: a Pricing Rule may be
+  the same rows and sends one. The framework's list view counts the same way (`frappe/desk/reportview.py` `get_count`).
+- The party and the price list are read once for the page, in Webshop's order, and each part gets the ERP's `get_price`
+  with them, as `get_product_info_for_website` gives it. The price stays the ERP's, part by part: a Pricing Rule may be
   for one part, its group or its brand.
 - The "in stock" mark is one query for the page for each Website Warehouse, over the Bins of the warehouse and, for a
   group, of every warehouse under it (as `group_stock.py` reads one part). A part on back order, or one that is not a

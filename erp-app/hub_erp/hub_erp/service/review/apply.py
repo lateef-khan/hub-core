@@ -1,8 +1,8 @@
 # License: MIT
 """Sets up the review of an AI agent's drafts on every install and migrate of hub_erp (`hooks.py`) and in site setup:
-the review Workflows of Warranty Claim and Task, and Track Changes where ERPNext has it off.
+the review Workflows of Warranty Claim and Task, and Track Changes where the ERP has it off.
 
-It does nothing on a site without ERPNext: the DocTypes are ERPNext's. A second run changes nothing.
+It does nothing on a site without the ERP: the DocTypes are the ERP's. A second run changes nothing.
 """
 
 import frappe

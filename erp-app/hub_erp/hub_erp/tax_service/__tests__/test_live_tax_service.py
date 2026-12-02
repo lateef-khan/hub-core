@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the tax service on a real ERPNext site: the DocTypes and fields exist, and a Quotation, a Sales Order and a
-Sales Invoice get the provider's tax in their Tax Account row, with the totals worked out by ERPNext. Avalara's SDK client is
+"""Checks of the tax service on a real ERP site: the DocTypes and fields exist, and a Quotation, a Sales Order and a
+Sales Invoice get the provider's tax in their Tax Account row, with the totals worked out by the ERP. Avalara's SDK client is
 the only thing replaced; the settings, the hooks, the provider list and the documents are the site's own.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework
 mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.tax_service.__tests__.test_live_tax_service

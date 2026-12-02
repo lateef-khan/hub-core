@@ -1,4 +1,4 @@
-// Runs a part scan plug (`part_scan.js` and the plug's script, as `doctype_js` loads them) against a fake of ERPNext's
+// Runs a part scan plug (`part_scan.js` and the plug's script, as `doctype_js` loads them) against a fake of the ERP's
 // scanner, so a test scans into the files that ship.
 import { vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
@@ -31,7 +31,7 @@ export function short_lines(lines) {
 		.map((l) => l.name);
 }
 
-// The fake behind `hub_erp.data` (desk_script.js): a refusal rejects as data/call.js does, with Frappe's answer in `answer`.
+// The fake behind `hub_erp.data` (desk_script.js): a refusal rejects as data/call.js does, with the framework's answer in `answer`.
 function serverOf(lines) {
 	return (method, args) => {
 		server.calls.push({ method, args });
@@ -55,7 +55,7 @@ export function resetServer() {
 // The scripts a DocType loads, in the order hooks.py `doctype_js` gives them.
 const SHARED = { "Delivery Note": ["part_scan.js", "pack_finish.js"], "Pick List": ["part_scan.js", "pack_finish.js"] };
 
-// ERPNext's scanner as far as the scripts use it (barcode_scanner.js of ERPNext 16.50): `update_table` takes the row
+// The ERP's scanner as far as the scripts use it (barcode_scanner.js of the ERP version 16.50): `update_table` takes the row
 // `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
 class BarcodeScanner {
 	static made = [];

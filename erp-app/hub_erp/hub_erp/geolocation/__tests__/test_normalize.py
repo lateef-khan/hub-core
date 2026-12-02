@@ -1,7 +1,7 @@
 # License: MIT
 """The cleaner gives every service's place one style. The state is the code of ISO 3166-2 (`US-OH` Ohio is stored `OH`,
 `DE-BB` Brandenburg is stored `BB`). The US rules are USPS Publication 28 (https://pe.usps.com/text/pub28/welcome.htm):
-Appendix C1 for the street types, section 233 for the direction words, and the ZIP+4 form 12345-6789. ERPNext names the US
+Appendix C1 for the street types, section 233 for the direction words, and the ZIP+4 form 12345-6789. The ERP names the US
 "United States" in its Country list."""
 
 import json

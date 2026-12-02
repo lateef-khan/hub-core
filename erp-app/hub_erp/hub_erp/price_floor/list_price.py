@@ -1,7 +1,7 @@
 # License: MIT
-"""A price list's price for a line, by ERPNext's own Item Price lookup, and the line's "Quick Price" pick.
+"""A price list's price for a line, by the ERP's own Item Price lookup, and the line's "Quick Price" pick.
 
-`rate_on_list` is ERPNext's `get_price_list_rate`, asked about another price list: the Item Price of the line's unit
+`rate_on_list` is the ERP's `get_price_list_rate`, asked about another price list: the Item Price of the line's unit
 (or the stock unit, times the conversion factor), valid on the order's date, for the customer or for anyone, then the
 variant's template when the variant has none, and converted from the list's currency to the order's. It does not
 write an Item Price, as the order's own price list lookup can: that happens only when the context has a rate.
@@ -29,7 +29,7 @@ def rate_on_list(price_list: str, doc, row) -> float | None:
 			"uom": context.uom or item.stock_uom,
 			"conversion_factor": context.conversion_factor or 1,
 			"price_list": price_list,
-			# ERPNext asks the new list's currency and rate, not the order's.
+			# The ERP asks the new list's currency and rate, not the order's.
 			"price_list_currency": None,
 			"plc_conversion_rate": None,
 			"rate": None,

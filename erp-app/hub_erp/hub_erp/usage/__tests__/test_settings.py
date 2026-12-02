@@ -13,7 +13,7 @@ from hub_erp.usage import settings as module
 	[
 		("From usage", True),
 		("Typed by hand", False),
-		# A site where nobody has saved the mode yet gets the default, ERPNext's own reorder.
+		# A site where nobody has saved the mode yet gets the default, the ERP's own reorder.
 		(None, False),
 	],
 )

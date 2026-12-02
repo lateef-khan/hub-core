@@ -4,12 +4,12 @@
 The theme is data, not code. Its SCSS lives in `theme/overrides.scss` (Bootstrap variables, compiled before
 Bootstrap) and `theme/custom.scss` (rules, compiled after the website styles). Every install and migrate
 writes those two files into the record, so the files in git are the source of truth, and saves the theme
-only when a file changed (Frappe compiles the theme on save).
+only when a file changed (the framework compiles the theme on save).
 
 The colours are four Color records, made once. A company that wants another accent points the theme's
 Primary Color at its own Color record, or changes the record's value; this step never writes either back.
 
-Website Settings points at the theme only while its Website Theme is empty or Frappe's own "Standard". A
+Website Settings points at the theme only while its Website Theme is empty or the framework's own "Standard". A
 theme a person chose there stays.
 
 The theme sets no Google Font: that makes every visitor's browser call fonts.googleapis.com.
@@ -24,7 +24,7 @@ COLOR_DOCTYPE = "Color"
 WEBSITE_SETTINGS = "Website Settings"
 
 THEME_NAME = "Hub Shop"
-# Frappe's own theme: the one a site has until someone picks another.
+# The framework's own theme: the one a site has until someone picks another.
 STANDARD_THEME = "Standard"
 
 THEME_DIR = Path(__file__).parent / "theme"
@@ -37,7 +37,7 @@ COLORS = {
 	"Shop White": "#ffffff",
 }
 
-# The theme's settings, written when the record is made. Frappe 16 does not read Light Color, so it is
+# The theme's settings, written when the record is made. The framework version 16 does not read Light Color, so it is
 # set only to keep the form complete; overrides.scss sets $light.
 THEME_FIELDS = {
 	"custom": 1,

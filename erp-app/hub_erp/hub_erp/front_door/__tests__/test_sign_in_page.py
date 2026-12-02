@@ -2,7 +2,7 @@
 """The seams of the company sign-in page: the page renderer that answers for `/login` (`CompanySignInPage`), and the
 context of the page that holds the company's page (`www/hub_sign_in.py`).
 
-What Frappe 16's own `/login` does is from `frappe/www/login.py`: `get_context` sends a signed-in person on with
+What the framework version 16's own `/login` does is from `frappe/www/login.py`: `get_context` sends a signed-in person on with
 `frappe.Redirect`, sets `provider_logins` for each usable Social Login Key and `ldap_settings` when LDAP is on, and
 `send_login_link` uses 10 minutes when System Settings has no link lifetime. Two-factor is System Settings'
 `enable_two_factor_auth` and `two_factor_method` (`frappe/twofactor.py`)."""
@@ -33,7 +33,7 @@ class Redirect(Exception):
 
 
 def a_site(company_page=COMPANY_PAGE, two_factor=0, two_factor_method="OTP App", expiry=10):
-	"""A stand-in Frappe for a site with these settings. The hook is gathered as Frappe gathers a dict key."""
+	"""A stand-in the framework for a site with these settings. The hook is gathered as the framework gathers a dict key."""
 	frappe = mock.MagicMock()
 	frappe.get_hooks.side_effect = lambda key: company_page if key == "hub_erp_sign_in_page" else []
 	system_settings = {
@@ -105,7 +105,7 @@ LDAP = {"enabled": True, "method": "frappe.integrations.doctype.ldap_settings.ld
 
 
 def frappes_own_context(context, **more):
-	"""What Frappe 16's `login.get_context` sets that the shell hands on, on a site with no social login and no LDAP."""
+	"""What the framework version 16's `login.get_context` sets that the shell hands on, on a site with no social login and no LDAP."""
 	context.update(
 		app_name="Acme",
 		logo="/files/acme-logo.png",
@@ -120,12 +120,12 @@ def frappes_own_context(context, **more):
 
 
 def frappes_context_with_google_and_ldap(context):
-	"""Frappe's context on a site with an enabled Google Social Login Key and LDAP on."""
+	"""The framework's context on a site with an enabled Google Social Login Key and LDAP on."""
 	return frappes_own_context(context, provider_logins=[GOOGLE], social_login=True, ldap_settings=LDAP)
 
 
 def frappes_sanitize_redirect(redirect):
-	"""Frappe 16's `sanitize_redirect` on https://erp.example.com: it refuses only an address with another host."""
+	"""The framework version 16's `sanitize_redirect` on https://erp.example.com: it refuses only an address with another host."""
 	if not redirect or not urlparse(redirect).netloc:
 		return redirect
 

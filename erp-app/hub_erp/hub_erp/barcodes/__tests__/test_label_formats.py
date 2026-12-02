@@ -32,7 +32,7 @@ def test_a_new_site_gets_a_part_label_for_item_and_a_bin_label_for_warehouse(sit
 
 
 def test_a_label_prints_a_code_or_name_with_markup_characters_as_text():
-	# Frappe's print environment does not autoescape, so the template must.
+	# The framework's print environment does not autoescape, so the template must.
 	env = jinja2.Environment(autoescape=False)
 	part = env.from_string(module.PART_LABEL_HTML).render(
 		doc={"item_code": "A&B-1", "item_name": "Bolt <M8>"}

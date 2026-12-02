@@ -24,7 +24,7 @@ fn sweep(chatwoot: &MockServer, erp: &MockServer) -> Sweep {
     )
 }
 
-/// ERPNext's `User` document as `GET api/resource/User/<name>` answers.
+/// The ERP's `User` document as `GET api/resource/User/<name>` answers.
 fn erp_user(enabled: u8, roles: &[&str]) -> String {
     json!({"data": {
         "name": "ignored",
@@ -34,7 +34,7 @@ fn erp_user(enabled: u8, roles: &[&str]) -> String {
     .to_string()
 }
 
-/// ERPNext finds the user whose email is `email`, named `name`, and answers its document.
+/// The ERP finds the user whose email is `email`, named `name`, and answers its document.
 async fn mount_erp_user_named(erp: &MockServer, email: &str, name: &str, answer: ResponseTemplate) {
     Mock::given(method("GET"))
         .and(path("/api/resource/User"))
@@ -63,7 +63,7 @@ async fn mount_erp_user(erp: &MockServer, email: &str, answer: ResponseTemplate)
     mount_erp_user_named(erp, email, email, answer).await;
 }
 
-/// ERPNext has no user with the email `email`.
+/// The ERP has no user with the email `email`.
 async fn mount_no_erp_user(erp: &MockServer, email: &str) {
     Mock::given(method("GET"))
         .and(path("/api/resource/User"))
@@ -145,7 +145,7 @@ async fn sweep_removes_user_whose_erp_user_is_off() {
         bodies(&chatwoot, "DELETE", &platform("accounts/2/account_users")).await,
         vec![json!({"user_id": 3})]
     );
-    // Marked not ready first, with the ERPNext user kept, so a failed leave is tried again.
+    // Marked not ready first, with the ERP user kept, so a failed leave is tried again.
     assert_eq!(
         bodies(&chatwoot, "PATCH", &platform("users/3")).await,
         vec![json!({"custom_attributes": {"hub_erp_user": SAM, "hub_desk_ready": false}})]

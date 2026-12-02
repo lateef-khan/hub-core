@@ -6,7 +6,7 @@ import pytest
 
 from hub_erp.service.dealers import settings as module
 
-# Customer Groups as ERPNext's tree keeps them (lft, rgt): All > Dealers > (Online, Specialty); All > Retail.
+# Customer Groups as the ERP's tree keeps them (lft, rgt): All > Dealers > (Online, Specialty); All > Retail.
 TREE = {
 	"All Customer Groups": (1, 10),
 	"Dealers": (2, 7),

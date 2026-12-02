@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-/// The ERPNext roles that give access to Chatwoot: a user who holds any one of them may come in.
+/// The ERP roles that give access to Chatwoot: a user who holds any one of them may come in.
 ///
 /// Read from a comma-separated list. Spaces around a name and empty items are dropped.
 #[derive(Debug, Clone, Deserialize)]

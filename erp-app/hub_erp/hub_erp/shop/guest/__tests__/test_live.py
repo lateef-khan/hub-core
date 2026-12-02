@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of guest checkout on a real ERPNext site with Webshop, with the answers worked out by hand.
+"""Checks of guest checkout on a real ERP site with Webshop, with the answers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.guest.__tests__.test_live
 
@@ -211,7 +211,7 @@ class TestGuestCheckoutLive(IntegrationTestCase):
 		with mock.patch("frappe.sendmail"):
 			order = frappe.get_doc("Sales Order", checkout.place_order())
 		other = shopper.make_shopper()
-		# ERPNext's portal rule reads the session user, whatever user is passed.
+		# The ERP's portal rule reads the session user, whatever user is passed.
 		frappe.set_user(other)
 
 		self.assertFalse(frappe.has_website_permission(order, "read", other))

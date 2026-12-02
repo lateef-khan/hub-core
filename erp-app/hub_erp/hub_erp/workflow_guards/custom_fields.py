@@ -1,12 +1,12 @@
 # License: MIT
-"""The two boxes on Frappe's Workflow that turn the guards on, made on every install and migrate.
+"""The two boxes on the framework's Workflow that turn the guards on, made on every install and migrate.
 
 - `submit_only_through_workflow` "Submit only through the Workflow": a plain Submit (the form's Submit, the REST API)
   is taken as one of the Workflow's Submit transitions, or refused (`submit_guard.py`).
 - `enforce_allow_edit` "Enforce Only Allow Edit For on the server": a user who may not edit the record's state may
   change only its state (`edit_guard.py`).
 
-Both are off on every Workflow, so a Workflow nobody ticks works as Frappe made it. Frappe's `create_custom_fields`
+Both are off on every Workflow, so a Workflow nobody ticks works as the framework made it. The framework's `create_custom_fields`
 makes a field that is missing and brings one that is there back to this declaration, so a second run changes nothing.
 """
 

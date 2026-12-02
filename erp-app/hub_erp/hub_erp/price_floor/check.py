@@ -2,7 +2,7 @@
 """The price floor check: a Sales Order or Quotation line may not be priced below the floor of the order's price list.
 
 A Price List with a Floor Price List (`custom_fields.py`) says: an order on it may not sell an item for less than the
-item's price on that list (`floor_list.py`). ERPNext's own Item Price lookup gives the floor (`list_price.py`), and the
+item's price on that list (`floor_list.py`). The ERP's own Item Price lookup gives the floor (`list_price.py`), and the
 line's net rate is compared with it. The net rate is the price the customer pays for a unit after the line discount and
 the order's discount, so a price typed into Rate, a discount and a discount on the whole order are all held to the
 floor. The order's price list follows the customer (the Customer's, then its group's Default Price List), so a retail

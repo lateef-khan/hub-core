@@ -3,8 +3,8 @@
 // (public/js/data/, docs/erp-app/frappe-ui-pages.md "Getting data"). `field` is the field's `{doctype, filters, reference_doctype}`.
 //
 // Every answer is kept in the page's one store under a key whose first part is the tree's DocType, so a save of that
-// DocType anywhere (Frappe's `list_update`, or "Create a new ...") clears it, and two fields with the same filters share it.
-// The calls are silent: a failure shows in the list ("Could not load the list"), not in a Frappe dialog.
+// DocType anywhere (the framework's `list_update`, or "Create a new ...") clears it, and two fields with the same filters share it.
+// The calls are silent: a failure shows in the list ("Could not load the list"), not in a framework dialog.
 import { keyOf, read, sharedClient } from "../data/index.js";
 
 export const METHOD = "hub_erp.tree_picker.api.rows";

@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of a delivery to a dealer on a real ERPNext site: it makes no coverage and writes "Sold Through" and
+"""Checks of a delivery to a dealer on a real ERP site: it makes no coverage and writes "Sold Through" and
 "Shipped On" on the unit, and cancelling the delivery, returning it, and cancelling the return keep the unit true.
 
-They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
+They need a bench, so they are skipped where the framework is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.dealers.__tests__.test_live_dealers

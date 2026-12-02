@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of a second owner on a real ERPNext site: a unit moved to a new owner with its warranty, and a warranty voided.
+"""Checks of a second owner on a real ERP site: a unit moved to a new owner with its warranty, and a warranty voided.
 They run as a person with the roles of a person who takes the call (see ROLES in test_live_send_items.py).
 
-They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
+They need a bench, so they are skipped where the framework is not installed. On a bench or a test site
 (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_transfer

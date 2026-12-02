@@ -1,7 +1,7 @@
 // License: MIT
 // The Provider list is the tax providers the installed apps list in hooks.py (hub_erp_tax_providers), so the server
 // sends the names when the form loads. A row of the Companies table takes a Tax Account of its own company: a leaf
-// account of the Tax type (an ERPNext Account belongs to one company).
+// account of the Tax type (an ERP Account belongs to one company).
 frappe.ui.form.on("Tax Service Settings", {
 	setup(frm) {
 		frm.set_query("tax_account", "companies", (_doc, cdt, cdn) => {

@@ -2,7 +2,7 @@
 """Every Role and Custom DocPerm row Hub Core's own roles get, on a site that has none of them yet.
 
 The expected rows are a literal list taken from main 5144577a, where this same test ran on the code before it moved
-into `access/`: the move changes no row. A new Custom DocPerm row starts the way Frappe 16 makes one
+into `access/`: the move changes no row. A new Custom DocPerm row starts the way the framework version 16 makes one
 (`frappe.permissions.add_permission` sets `read`, and `custom_docperm.json` defaults `export` on)."""
 
 from types import SimpleNamespace
@@ -13,7 +13,7 @@ import pytest
 from hub_erp.access import hub_roles, override_rights, rights, roles
 from hub_erp.service import settings
 
-# The rights of a DocPerm row in Frappe v16 (frappe/core/doctype/docperm/docperm.json).
+# The rights of a DocPerm row in the framework version 16 (frappe/core/doctype/docperm/docperm.json).
 EVERY_RIGHT = (
 	"select", "read", "write", "create", "delete", "submit", "cancel", "amend",
 	"mask", "report", "export", "import", "share", "print", "email", "impersonate", "if_owner",
@@ -37,7 +37,7 @@ EXPECTED_PERMS = (
 EXPECTED_ROLES = {
 	"Hub User Manager": (0, 0),
 	"Hub-Staff": (1, 0),
-	# ERPNext's own roles, there before: left as they were.
+	# The ERP's own roles, there before: left as they were.
 	"Support Team": (1, 0),
 	"Maintenance User": (1, 0),
 	"Maintenance Manager": (1, 0),
@@ -66,7 +66,7 @@ class Doc(SimpleNamespace):
 
 
 class Site:
-	"""A site with ERPNext's DocTypes and roles, and none of Hub Core's own roles or rights."""
+	"""A site with the ERP's DocTypes and roles, and none of Hub Core's own roles or rights."""
 
 	def __init__(self):
 		self.doctypes = {"Warranty Claim", "Item", "User"}

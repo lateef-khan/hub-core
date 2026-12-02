@@ -8,7 +8,7 @@ move a record out of "Proposed".
 
 It changes only the two Workflows this app made ("Warranty Claim Review", "Task Review") and only the Approve
 transitions out of "Proposed". A company that wants self approval off again unticks it after this runs once;
-Frappe's Patch Log keeps it from running again.
+the framework's Patch Log keeps it from running again.
 """
 
 import frappe

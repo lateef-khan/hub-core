@@ -1,5 +1,5 @@
 # License: MIT
-"""A service's place, cleaned (normalize.py), with the Country found in ERPNext's own Country list and the state found in
+"""A service's place, cleaned (normalize.py), with the Country found in the ERP's own Country list and the state found in
 Hub Core's list of states and provinces (state_list/)."""
 
 import frappe
@@ -16,7 +16,7 @@ def cleaned(service: str, place: Place) -> Place:
 
 
 def erpnext_country(code: str, name: str) -> str:
-	"""ERPNext's name of the country with the 2-letter `code` (its Country list keeps the code in lower case), else of
+	"""The ERP's name of the country with the 2-letter `code` (its Country list keeps the code in lower case), else of
 	the one named `name`; blank when neither is there."""
 	if code:
 		found = frappe.db.get_value(COUNTRY, {"code": code.lower()}, "name", cache=True)

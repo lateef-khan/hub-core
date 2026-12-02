@@ -112,7 +112,7 @@ def test_a_unit_that_can_be_split_keeps_its_fraction():
 
 
 def test_a_level_above_the_quantity_orders_back_up_to_the_level():
-	"""The design report's example: level 50, quantity 20, projected 5. ERPNext's own reorder orders
+	"""The design report's example: level 50, quantity 20, projected 5. The ERP's own reorder orders
 	max(20, 50 - 5) = 45; ordering only the row quantity would leave the part below its level."""
 	assert quantity_to_order(part(order_point=50, reorder_qty=20), StockLevels(actual=5)) == 45
 

@@ -2,7 +2,7 @@
 """A part ship: a Delivery Note that ships less than it held, and the rest that stays on a draft note. Used by a
 partner send's rest (`partner_send.make_backorder`) and by the shipped step (`shipped.py`), so the rule is in one place.
 
-Quantities are in stock units, by order line (`so_detail`). Plain Python: no Frappe, so it reads the same anywhere."""
+Quantities are in stock units, by order line (`so_detail`). Plain Python: no framework, so it reads the same anywhere."""
 
 from hub_erp.shipping.stage import TOLERANCE
 

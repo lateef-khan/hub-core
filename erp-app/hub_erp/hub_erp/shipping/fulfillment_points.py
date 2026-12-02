@@ -4,7 +4,7 @@
 A fulfillment point is one kind of outbound work: Ship (we pick, pack and send), Pickup (we pick and pack, the buyer
 collects) or Partner (a partner does the work with our stock and tells us when it ships). Each point has its own queue. The point is set per line, as SAP sets a
 shipping point on each order item, so one order can have lines on two points. The order's `set_fulfillment_point` is
-the default for its lines, as ERPNext's `set_warehouse` (Set Source Warehouse) is for the lines' `warehouse`.
+the default for its lines, as the ERP's `set_warehouse` (Set Source Warehouse) is for the lines' `warehouse`.
 
 On each save of a Sales Order (`validate`, and `before_update_after_submit` for a line added by Update Items), a line
 with no point gets one. First match wins:
@@ -31,8 +31,8 @@ from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shipping.stage import SHIP
 
 FULFILLMENT_POINT = "Fulfillment Point"
-# The line's point, and the order's default for its lines. They have different names, as ERPNext's `warehouse` and
-# `set_warehouse` do: Frappe's list puts a filter into the order's filter box of the same name, even a filter on a line.
+# The line's point, and the order's default for its lines. They have different names, as the ERP's `warehouse` and
+# `set_warehouse` do: the framework's list puts a filter into the order's filter box of the same name, even a filter on a line.
 POINT_FIELD = "fulfillment_point"
 ORDER_POINT_FIELD = "set_fulfillment_point"
 HOOK = "hub_erp_fulfillment_point"

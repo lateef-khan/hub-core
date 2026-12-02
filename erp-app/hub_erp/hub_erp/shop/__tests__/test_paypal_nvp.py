@@ -25,7 +25,7 @@ EXPECTED = {
 
 
 def frappe_reply(content_type):
-	"""Frappe's `make_post_request` for this body: a dict only for exactly `text/plain; charset=utf-8`."""
+	"""The framework's `make_post_request` for this body: a dict only for exactly `text/plain; charset=utf-8`."""
 	if content_type == "text/plain; charset=utf-8":
 		return parse_qs(NVP_BODY)
 

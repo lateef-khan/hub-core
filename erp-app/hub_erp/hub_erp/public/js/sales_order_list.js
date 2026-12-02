@@ -4,7 +4,7 @@
 // also for partly reserved orders in Ready, and "Hand over" for a Pickup point's orders in Ready for pickup
 // (shipping/actions.py). In a fulfillment point's tab the list
 // filters on the point of the order's lines; the actions then work on that point's lines only.
-// Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
+// The framework loads this after the ERP's own list script, so the ERP's onload and its actions run first and stay.
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
 	// What the shipping buttons change: the orders and the notes (pick sheets) made for them.
@@ -151,7 +151,7 @@
 		];
 	}
 
-	// No `format`: Frappe prints each note in the Delivery Note's default print format, so a company's own default
+	// No `format`: the framework prints each note in the Delivery Note's default print format, so a company's own default
 	// (a Property Setter on Delivery Note) is what the packer gets.
 	function pdf_url(notes) {
 		const query = new URLSearchParams({

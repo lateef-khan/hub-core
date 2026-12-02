@@ -3,7 +3,7 @@
 
 Webshop lists an Item when it has a published Website Item. This rule makes and publishes those Website Items. The
 settings hold rows. A row takes the enabled Items of its Item Groups (and their subgroups), that match its item
-filters, and that are on the BOM of an Item that matches its BOM filters (`catalog_filters`: Frappe's own filters, on
+filters, and that are on the BOM of an Item that matches its BOM filters (`catalog_filters`: the framework's own filters, on
 any Item field). An Item is in the rule when any row takes it. With "Only items with a price" it must also have a price
 for every shopper today in the shop's Price List (Webshop Settings). It builds on Webshop: `make_website_item` makes the
 record, and Webshop's own Item hook already unpublishes the Website Item of a disabled Item.
@@ -160,7 +160,7 @@ def _read_row(saved) -> Row | None:
 
 
 def with_subgroups(groups: list[str]) -> list[str]:
-	"""The groups and every group below them, by Frappe's own tree walk. A group that does not exist is left out."""
+	"""The groups and every group below them, by the framework's own tree walk. A group that does not exist is left out."""
 	names = set()
 	for group in groups:
 		if frappe.db.exists(ITEM_GROUP, group):

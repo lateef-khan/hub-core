@@ -8,7 +8,7 @@ from hub_erp.shipping import orders as module
 
 
 class Row(dict):
-	"""A row as Frappe returns it: a dict whose keys read as attributes too."""
+	"""A row as the framework returns it: a dict whose keys read as attributes too."""
 
 	__getattr__ = dict.get
 
@@ -59,7 +59,7 @@ def site():
 			),
 		],
 		# The order lines on draft Delivery Notes, each on its own note "DN-<line>", and the notes of those that were
-		# discarded: Frappe sets only the note's own docstatus, so their lines still read as drafts.
+		# discarded: the framework sets only the note's own docstatus, so their lines still read as drafts.
 		"drafts": [],
 		"discarded": [],
 		# The draft Delivery Notes marked for hand-over (a Pickup point's pick sheets), and the stock units of each

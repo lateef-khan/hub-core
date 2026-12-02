@@ -1,8 +1,8 @@
 # License: MIT
-"""Checks of the ordering job on a real ERPNext site, with numbers worked out by hand.
+"""Checks of the ordering job on a real ERP site, with numbers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> set-config allow_tests true
     bench --site <site> run-tests --module hub_erp.ordering.__tests__.test_live
@@ -114,7 +114,7 @@ class TestOrderingLive(IntegrationTestCase):
 			).insert()
 		frappe.db.set_single_value("Buying Settings", "stock_warehouse", TOP)
 		frappe.db.set_single_value("Stock Settings", "auto_indent", 0)
-		# ERPNext's own default. The setup wizard turns it on, so a site that ran the wizard hides the bug.
+		# The ERP's own default. The setup wizard turns it on, so a site that ran the wizard hides the bug.
 		frappe.db.set_single_value("Buying Settings", "allow_multiple_items", 0)
 
 	def tearDown(self):
@@ -151,7 +151,7 @@ class TestOrderingLive(IntegrationTestCase):
 				f"The ordering job raised the line of OL-P1 from 60.0 to 140.0 to match the draft Purchase Order {first}."
 			],
 		)
-		# The grown draft can be submitted, which ERPNext refuses when the Material Request line stays at 60.
+		# The grown draft can be submitted, which ERP refuses when the Material Request line stays at 60.
 		frappe.get_doc("Purchase Order", first).submit()
 		self.assertEqual(frappe.db.get_value("Material Request", request, "status"), "Ordered")
 		self.assertEqual(indented("OL-P1"), 0)
@@ -191,7 +191,7 @@ class TestOrderingLive(IntegrationTestCase):
 		frappe.get_doc("Purchase Order", draft.name).submit()
 
 	def test_a_level_above_the_quantity_orders_back_up_to_the_level_like_erpnexts_own_reorder(self):
-		"""The design report's example: level 50, quantity 20, 5 in stock. ERPNext orders max(20, 50 - 5) = 45."""
+		"""The design report's example: level 50, quantity 20, 5 in stock. The ERP orders max(20, 50 - 5) = 45."""
 		make_item("OL-P1", level=50, quantity=20)
 		receive("OL-P1", 5)
 		(order,) = self.run_job().purchase_orders

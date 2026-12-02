@@ -7,7 +7,7 @@ from datetime import date
 @dataclass(frozen=True)
 class PoLine:
 	"""One Purchase Order line, as the supplier's Excel shows it. There is no rate and no amount: the
-	price stays inside ERPNext."""
+	price stays inside the ERP."""
 
 	item_code: str
 	supplier_part_no: str

@@ -11,7 +11,7 @@ BOOT_KEY = "hub_tree_doctypes"
 def extend_boot(bootinfo) -> None:
 	"""`boot_session` hook."""
 	# A DocType-level Property Setter can turn "Is Tree" on or off without touching the DocType row (Hub Core makes Issue
-	# Type a tree this way), so the row alone does not say. Frappe's own `get_meta` applies the Property Setters, but one
+	# Type a tree this way), so the row alone does not say. The framework's own `get_meta` applies the Property Setters, but one
 	# call per DocType is too slow for the boot: two small reads give the same answer.
 	setters = frappe.get_all(
 		"Property Setter",

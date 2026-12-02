@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the search engine's sub-queries (`engine.py`) on a real ERPNext site with MariaDB: the cut-offs the engine used
+"""Checks of the search engine's sub-queries (`engine.py`) on a real ERP site with MariaDB: the cut-offs the engine used
 to have (50 linked customers, 1,000 documents an index leaves out, 1,000 Global Search hits, an Item index that cannot
 answer, 1,000 jobs of a desk user's money search) are gone, and the database does the whole question in one query.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On a
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework mocked). On a
 bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.search.__tests__.test_live_engine
@@ -34,11 +34,11 @@ MARK = "ZQSEARCH"
 
 
 def no_answer(txt, fields) -> None:
-	"""An index that cannot answer, as ERPNext's Item Search Index does for a text that 25,000 Items hold."""
+	"""An index that cannot answer, as the ERP's Item Search Index does for a text that 25,000 Items hold."""
 
 
 def insert(doctype: str, rows: list[dict]) -> None:
-	"""`rows` straight into the table of `doctype`, each with the standard columns Frappe fills when it saves."""
+	"""`rows` straight into the table of `doctype`, each with the standard columns the framework fills when it saves."""
 	stamp = now()
 	standard = {
 		"owner": "Administrator",

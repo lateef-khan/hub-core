@@ -20,7 +20,7 @@ CAPS = ("butt", "round", "square")
 JOINS = ("miter", "round", "bevel")
 # A white shape this much of the page is the paper, and the SVG draws its own.
 PAPER_SHARE = 0.9
-# The most bytes a drawing's SVG may have: Frappe's default limit for a file (10 MB), which a site may change.
+# The most bytes a drawing's SVG may have: the framework's default limit for a file (10 MB), which a site may change.
 MAX_BYTES = 10 * 1024 * 1024
 
 

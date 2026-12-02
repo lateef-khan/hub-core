@@ -1,7 +1,7 @@
 # License: MIT
 """Keeps `payments` and `webshop` before `hub_erp` in the site's list of installed apps.
 
-Frappe resolves a hook by that list, and for a DocType class override or a whitelisted method override the app
+The framework resolves a hook by that list, and for a DocType class override or a whitelisted method override the app
 that comes last wins. hub_erp overrides Webshop's Payment Request class (payment.py), so it must come after
 Webshop. `required_apps` makes that so on a site that gets hub_erp after webshop. A site that had hub_erp first
 and then got webshop would have the order the other way round, and Webshop's class would win over the fix

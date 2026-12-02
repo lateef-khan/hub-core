@@ -7,11 +7,11 @@ whose saved layouts it wants grouped:
 The function takes nothing and returns the groups, in menu order. A group is `{"label": ..., "layouts": [{"name": ...,
 "label": ...}]}`: `label` is the submenu's row, and each layout is a saved layout (a List Filter) of the DocType, by its
 `name` (its name in the menu) and the `label` its row shows inside the submenu. A function says which layouts belong
-together from the records its app keeps, not from the layouts' names. A layout it does not name stays where Frappe puts it.
+together from the records its app keeps, not from the layouts' names. A layout it does not name stays where the framework puts it.
 
 `public/js/layout_menu_groups.js` asks `layout_menu_groups` for the DocType of the open list, only when the boot lists
 the DocType (`extend_boot`). The call runs only the functions the hooks list for that DocType, never a path from the
-client. A failed call leaves the menu as Frappe builds it.
+client. A failed call leaves the menu as the framework builds it.
 """
 
 import frappe

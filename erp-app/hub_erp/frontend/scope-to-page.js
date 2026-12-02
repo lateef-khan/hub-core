@@ -1,6 +1,6 @@
 // License: MIT
 // Puts every rule that styles a bare element (`select`, `input`, `html`, `:focus-visible`) under the pages' class, so a page's
-// stylesheet, which stays loaded in Desk after the page is left, does not restyle Desk's own controls. frappe-ui's Tailwind
+// stylesheet, which stays loaded in Desk after the page is left, does not restyle Desk's own controls. The framework's UI kit's Tailwind
 // preset writes those rules outside Tailwind's `important` option (the forms plugin, the select arrow, the focus ring, the
 // font), and `corePlugins.preflight: false` does not turn them off.
 //
@@ -26,7 +26,7 @@ scopeToPage.postcss = true;
 function scope(selector) {
 	const text = selector.trim();
 
-	// Already inside the page, or a class (a name frappe-ui owns).
+	// Already inside the page, or a class (a name the framework's UI kit owns).
 	if (text.startsWith(".") || text.includes(WITHIN)) return text;
 
 	// `html` and `body` hold the page's element, so the page's element stands for them.

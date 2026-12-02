@@ -1,7 +1,7 @@
 # License: MIT
 """Where and when a unit was installed, from its Installation Note.
 
-ERPNext's Installation Note records the day and the address a delivered unit was set up, and nothing reads it
+The ERP's Installation Note records the day and the address a delivered unit was set up, and nothing reads it
 back. On submit, each unit in its items gets `installed_at` (the note's address), `installation_date` and
 `installation_note` (the note) on its Serial No (`custom_fields.py`). So the installed base of a customer is a
 list of Serial Nos (`report/installed_base/`).
@@ -92,7 +92,7 @@ def latest_note(serial_no: str, cancelled: str, customer: str | None):
 def forget_if_moved(serial_no: str) -> None:
 	"""Clears the unit's installation record when the unit is back in a warehouse, or is another customer's.
 
-	A unit that is back in stock still names its customer at this point (ERPNext erases the customer a moment
+	A unit that is back in stock still names its customer at this point (the ERP erases the customer a moment
 	later), so the warehouse is what says it left."""
 	unit = frappe.db.get_value(
 		SERIAL_NO, serial_no, ["customer", "warehouse", "installation_note"], as_dict=True

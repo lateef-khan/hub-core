@@ -1,6 +1,6 @@
-{#- Frappe 16's own template (frappe/templates/emails/login_with_email_link.html) with one change: the
+{#- the framework version 16's own template (frappe/templates/emails/login_with_email_link.html) with one change: the
 link is the short address from front_door/sign_in_link.py. Later-installed apps win, so this file is the
-one Frappe renders. After a Frappe upgrade, compare it with Frappe's. -#}
+one framework renders. After a framework upgrade, compare it with the framework's. -#}
 {% set sign_in_link = short_sign_in_link(link) %}
 <h1 class="email-title">{{ _("Login with email link") }}</h1>
 <div class="email-body">

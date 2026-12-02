@@ -1,7 +1,7 @@
 # License: MIT
 """Lets the tests run with pytest alone, with no bench and no site.
 
-Frappe is not installed where the tests run. When it is not importable, put a mock in its place
+The framework is not installed where the tests run. When it is not importable, put a mock in its place
 for every module the app imports. The tests then patch what they need on the module under test.
 """
 
@@ -155,11 +155,11 @@ if not _frappe_is_installed():
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
 	# `_("text")` gives the text back, so a test can read a message.
 	sys.modules["frappe"]._ = lambda text, *_args, **_kwargs: text
-	# `flt(value)` reads a blank or missing number as 0.0, as Frappe's does.
+	# `flt(value)` reads a blank or missing number as 0.0, as the framework's does.
 	sys.modules["frappe.utils"].flt = lambda value, *_args, **_kwargs: float(value or 0)
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
-	# hub_erp's page renderer for the contractor money pages extends Frappe's, so the stand-ins must be classes. `TemplatePage`
+	# hub_erp's page renderer for the contractor money pages extends the framework's, so the stand-ins must be classes. `TemplatePage`
 	# keeps what it is made with, so a test reads which page the renderer made and what it set on it.
 	sys.modules["frappe.website.page_renderers.base_renderer"].BaseRenderer = type(
 		"BaseRenderer",
@@ -184,7 +184,7 @@ if not _frappe_is_installed():
 	sys.modules["payments.payment_gateways.doctype.paypal_settings.paypal_settings"].PayPalSettings = type(
 		"PayPalSettings", (), {}
 	)
-	# hub_erp's Issue Type class extends ERPNext's and Frappe's nested set, so the stand-ins must be classes.
+	# hub_erp's Issue Type class extends the ERP's and the framework's nested set, so the stand-ins must be classes.
 	sys.modules["erpnext.support.doctype.issue_type.issue_type"].IssueType = type("IssueType", (), {})
 	sys.modules["frappe.utils.nestedset"].NestedSet = type("NestedSet", (), {})
 	# hub_erp's Payment Request class extends Webshop's, so the stand-in must be a class.

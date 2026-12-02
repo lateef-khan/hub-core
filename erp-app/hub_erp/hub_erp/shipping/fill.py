@@ -8,7 +8,7 @@ from hub_erp.shipping.types.reserve_line import ReserveLine
 
 
 def stock_needed(lines: Iterable[ReserveLine]) -> dict[tuple[str, str], float] | None:
-	"""The stock the order still needs per (item, warehouse), or None when ERPNext cannot reserve a line it needs."""
+	"""The stock the order still needs per (item, warehouse), or None when the ERP cannot reserve a line it needs."""
 	needed: dict[tuple[str, str], float] = {}
 	for line in lines:
 		if line.unreserved_qty <= TOLERANCE:

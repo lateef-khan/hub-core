@@ -245,7 +245,7 @@ def test_a_document_is_found_by_a_link_to_a_document_the_linked_rule_finds(site)
 	assert engine.find("Task", "varez", rule=rule) == []
 
 
-# --- an outside index: ERPNext's Item Search Index ----------------------------------------------------------------------
+# --- an outside index: the ERP's Item Search Index ----------------------------------------------------------------------
 
 ITEM_INDEX = "erpnext.stock.doctype.item.item_search.get_item_search_candidates"
 

@@ -1,5 +1,5 @@
 // The map the Field Service page and the Contractor Explorer share (hub_erp/public/js/map/MapPanel.vue), as a caller uses
-// it, drawn by Leaflet 1.2.0, the version Frappe ships. jsdom lays nothing out, so the map is given a size: Leaflet reads
+// it, drawn by Leaflet 1.2.0, the version the framework ships. jsdom lays nothing out, so the map is given a size: Leaflet reads
 // it from the map's element, and the cluster group draws only the pins inside it.
 import { flushPromises, mount } from "@vue/test-utils";
 import L from "leaflet";

@@ -2,7 +2,7 @@
 """The two shared users the AI tools used before each agent had its own user (docs/erp-app/ai-agent-users.md).
 
 Hub Core made them on every site up to v0.36.0: `hub-agent@erp.invalid` (role `Hub Agent`, it drafted records) and
-`hub-ai@erp.invalid` (role `Hub AI Reader`, it read ERPNext for the company's AI tools). Hub Core no longer makes or
+`hub-ai@erp.invalid` (role `Hub AI Reader`, it read the ERP for the company's AI tools). Hub Core no longer makes or
 uses them. Site setup turns each one off (Enabled unticked), so its key stops working. Its key, roles and the
 records it made stay as they are, for the trail. Nothing in Hub Core turns them on again.
 """

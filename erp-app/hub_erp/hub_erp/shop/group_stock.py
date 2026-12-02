@@ -9,7 +9,7 @@ A shop whose warehouse is a group of 2,039 bin locations ran about 4,080 queries
 24 parts ran past the 120-second time-out.
 
 `install()` wraps both functions. For a group warehouse each reads the Bins of every warehouse under the group (the
-`lft`/`rgt` of the warehouse tree, the group itself included, as ERPNext's `get_child_warehouses`) in one query.
+`lft`/`rgt` of the warehouse tree, the group itself included, as the ERP's `get_child_warehouses`) in one query.
 Everything else is as Webshop has it: the sales UOM's conversion factor, the expired batches taken off each warehouse
 (Webshop's own `adjust_qty_for_expired_items`), and the answer. A warehouse that is not a group, or no warehouse, goes
 to Webshop's own function. Webshop's source is not ours to edit, so hooks.py runs `install()` before every web request

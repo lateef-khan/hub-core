@@ -1,7 +1,7 @@
 # License: MIT
-"""The Purchase Orders and Purchase Invoices of the people ERPNext's portal shows the two rows to. The rights are the point:
+"""The Purchase Orders and Purchase Invoices of the people the ERP's portal shows the two rows to. The rights are the point:
 each call is tried as a person who is shown neither row, as a Supplier user (contractor or not) asking for another
-company's money, as that user with their own, and as a desk user, on a small fake database. ERPNext's own functions
+company's money, as that user with their own, and as a desk user, on a small fake database. The ERP's own functions
 (`get_parents_for_user`, `has_website_permission`, `is_website_user`) are the only things faked by name; the real ones run in the release
 prod-copy test."""
 
@@ -369,7 +369,7 @@ def site():
 
 	def get_list(doctype, **kwargs):
 		"""`frappe.get_list`: what `get_all` finds, less the documents the caller's own rights hide. A caller with no right on
-		the DocType is refused, as Frappe refuses them."""
+		the DocType is refused, as the framework refuses them."""
 		if doctype in no_right:
 			raise Denied(f"No permission for {doctype}")
 		return get_all(doctype, by_rights=True, **kwargs)
@@ -386,7 +386,7 @@ def site():
 		# The role of the rows comes from the role table, with no company app's row.
 		mock.patch.object(choices, "frappe") as role_table,
 		mock.patch.object(choices, "hook_functions", return_value=[]),
-		# ERPNext's own rule: a website user is a user whose type is Website User.
+		# The ERP's own rule: a website user is a user whose type is Website User.
 		mock.patch.object(
 			money_viewer, "is_website_user", side_effect=lambda: who.user_type == "Website User"
 		),
@@ -457,7 +457,7 @@ NOT_FOR_YOU = "Purchase Orders and Purchase Invoices are for suppliers. Ask the 
 def test_a_person_who_is_shown_neither_portal_row_is_refused_before_any_money_is_read(
 	site, call, user, roles
 ):
-	"""ERPNext shows the two rows to the Supplier role. A person with it who works for no contractor is not refused."""
+	"""The ERP shows the two rows to the Supplier role. A person with it who works for no contractor is not refused."""
 	site.companies.return_value = []
 	site.who.user, site.who.roles = user, roles
 
@@ -803,7 +803,7 @@ def test_an_order_that_erpnexts_own_rule_does_not_let_the_person_read_is_refused
 
 
 def test_a_contractor_user_also_on_a_supplier_that_is_no_contractor_reads_that_suppliers_money_too(site):
-	"""The pages replace ERPNext's for the person, so they show what ERPNext showed: the orders and invoices of every
+	"""The pages replace the ERP's for the person, so they show what the ERP showed: the orders and invoices of every
 	Supplier whose Portal Users hold them. Not A Contractor's lines have no job."""
 	site.tables["Purchase Order"].append(order("PO-9", supplier="Not A Contractor", day="2026-11-05"))
 	site.tables["Purchase Invoice"].append(invoice("PINV-8", supplier="Not A Contractor", day="2026-11-05"))
@@ -872,7 +872,7 @@ def test_a_supplier_user_who_is_no_contractor_is_refused_another_suppliers_order
 
 
 def test_a_supplier_the_office_took_out_of_the_contractors_shows_its_money_but_no_job(site):
-	"""Acme Repair was disabled or moved out of the contractor group: its orders and invoices stay ERPNext's, its jobs are
+	"""Acme Repair was disabled or moved out of the contractor group: its orders and invoices stay the ERP's, its jobs are
 	Hub Core's and are no longer shown or found."""
 	site.companies.return_value = []
 
@@ -905,7 +905,7 @@ def desk_user(site):
 def test_a_desk_user_reads_the_submitted_orders_and_invoices_of_every_supplier_that_their_rights_allow(
 	desk_user,
 ):
-	"""ERPNext's own list reads a desk user's documents by the user's own rights, whatever Supplier they belong to."""
+	"""The ERP's own list reads a desk user's documents by the user's own rights, whatever Supplier they belong to."""
 	assert sorted(names(module.my_orders()["orders"])) == ["PO-1", "PO-3"]
 	assert names(module.my_orders("billed")["orders"]) == ["PO-2"]
 	assert sorted(names(module.my_invoices("not_paid")["invoices"])) == ["PINV-2", "PINV-5"]
@@ -974,7 +974,7 @@ def test_a_desk_user_finds_the_order_of_a_job_past_the_first_thousand_jobs_their
 def test_a_desk_user_on_no_suppliers_portal_users_is_refused_one_order_and_one_invoice_like_erpnexts_own_page(
 	desk_user,
 ):
-	"""ERPNext's page for one document asks the Portal Users rule, which a desk user passes only for their own Suppliers."""
+	"""The ERP's page for one document asks the Portal Users rule, which a desk user passes only for their own Suppliers."""
 	with pytest.raises(Denied, match="This purchase order is not yours."):
 		module.get_order("PO-1")
 	with pytest.raises(Denied, match="This invoice is not yours."):
@@ -990,7 +990,7 @@ def test_a_desk_user_reads_the_payments_of_every_invoice_their_rights_allow(desk
 
 
 def test_a_desk_user_is_not_shown_a_payment_their_rights_hide(desk_user):
-	"""ERPNext's desk refuses them the Payment Entry, so its date, check no. and amount are not shown."""
+	"""The ERP's desk refuses them the Payment Entry, so its date, check no. and amount are not shown."""
 	desk_user.parents[:] = ["Acme Repair"]
 	desk_user.hidden.add("PE-1")
 
@@ -1004,7 +1004,7 @@ def test_a_desk_user_is_not_shown_a_payment_their_rights_hide(desk_user):
 def test_a_desk_user_with_no_right_on_payment_entry_or_task_gets_the_lists_without_payments_or_jobs(
 	desk_user,
 ):
-	"""ERPNext's own list works for them (a Purchase User reads invoices but no Payment Entry), so the pages do too."""
+	"""The ERP's own list works for them (a Purchase User reads invoices but no Payment Entry), so the pages do too."""
 	desk_user.parents[:] = ["Acme Repair"]
 	desk_user.no_right.update({"Payment Entry", "Task"})
 
@@ -1019,7 +1019,7 @@ def test_a_desk_user_with_no_right_on_payment_entry_or_task_gets_the_lists_witho
 
 
 def test_a_user_of_a_custom_user_type_reads_by_their_own_rights_as_erpnexts_own_list_does(desk_user):
-	"""ERPNext reads by Portal Users only for a Website User; any other user type reads by its rights."""
+	"""The ERP reads by Portal Users only for a Website User; any other user type reads by its rights."""
 	desk_user.who.user_type = "Field Office"
 
 	assert sorted(names(module.my_orders()["orders"])) == ["PO-1", "PO-3"]

@@ -1,5 +1,5 @@
 # License: MIT
-"""Rebuilds `data/iso_3166_2.json`, the list of states and provinces that Hub Core loads into ERPNext's Code List.
+"""Rebuilds `data/iso_3166_2.json`, the list of states and provinces that Hub Core loads into the ERP's Code List.
 
 The source is the Debian `iso-codes` package (https://salsa.debian.org/iso-codes-team/iso-codes), file `data/iso_3166-2.json`,
 which follows the ISO 3166-2 standard and is released under LGPL-2.1-or-later. To refresh the list:

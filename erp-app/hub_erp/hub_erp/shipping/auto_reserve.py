@@ -1,16 +1,16 @@
 # License: MIT
 """Reserves stock for waiting orders by itself when stock comes in, so staff need not click "Reserve stock".
 
-ERPNext reserves by itself only when a Sales Order is submitted with stock on hand, or when a Purchase Receipt comes
+The ERP reserves by itself only when a Sales Order is submitted with stock on hand, or when a Purchase Receipt comes
 from a Purchase Order made for the order (Stock Settings > "Auto Reserve Stock for Sales Order on Purchase"). Stock
 from any other document reserves nothing. So any Stock Ledger Entry that adds stock to a warehouse asks for a
 merged job (`shared/merged_jobs.py`) for its item and warehouse, with the document as the note: a Purchase Receipt,
 a Stock Entry receipt or transfer, a Stock Reconciliation, a customer return, and the entry a cancelled Delivery
 Note makes. Every one of them writes Stock Ledger Entries, so one hook on that DocType covers them all. A burst of
-documents shares one running job and one waiting job, so an import of many documents does not fill Frappe's queue.
+documents shares one running job and one waiting job, so an import of many documents does not fill the framework's queue.
 For a Stock Reconciliation of an item with no batch or serial number the
 `actual_qty` of the entry does not tell what came in (0 on submit, the old balance on cancel), so for it the rise of
-the balance counts, as ERPNext's own `get_stock_reco_qty_shift` works it out: on submit over the balance before, on
+the balance counts, as the ERP's own `get_stock_reco_qty_shift` works it out: on submit over the balance before, on
 cancel over the quantity the reconciliation had set.
 
 For each item and warehouse the job runs "Reserve stock" (`actions.reserve_order`, the code the button uses) as
@@ -20,7 +20,7 @@ warehouse. It takes them in queue order, and the ship queue's two choices in
 Stock Settings apply as they do for the button. Each order it reserves gets a comment that names every document of the
 run that brought the part in, and is committed on its own.
 
-It runs only while ERPNext's Stock Settings > "Auto Reserve Stock" is on. The button stays for a company that turns
+It runs only while the ERP's Stock Settings > "Auto Reserve Stock" is on. The button stays for a company that turns
 it off, and for after a priority change. One order that fails is logged in the Error Log and the others go on.
 """
 
@@ -80,7 +80,7 @@ def reco_rise(balance: float, balance_before: float) -> float:
 def balance_before(entry) -> float:
 	"""The balance of the item in the warehouse just before a Stock Reconciliation entry.
 
-	For a submitted reconciliation it is the latest earlier entry of another document, as ERPNext's
+	For a submitted reconciliation it is the latest earlier entry of another document, as the ERP's
 	`get_previous_sle` reads it. A cancel goes back from the balance the reconciliation set, which is the quantity on
 	its line; its entry's own balance is the old one put back.
 	"""

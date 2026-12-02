@@ -1,7 +1,7 @@
 # License: MIT
 """The rules of an RMA: what a line needs, when it is done, and the status of the whole RMA.
 
-Plain functions with no Frappe in them, so the code that fills an RMA (`events.py`, `actions.py`) and the tests
+Plain functions with no framework in them, so the code that fills an RMA (`events.py`, `actions.py`) and the tests
 use the same rule. A line is any object with `outcome`, `receive_unit` (from its RMA Type), `received_on`,
 `credit_note`, `returned_on` and `warranty_claim_closed`.
 """
@@ -12,7 +12,7 @@ REFUND = "Refund"
 REPLACE = "Replace"
 REPAIR = "Repair"
 RETURN = "Return"
-# The unit stays the customer's, so it is never put into stock (no ERPNext field says who owns stock).
+# The unit stays the customer's, so it is never put into stock (no ERP field says who owns stock).
 CUSTOMER_KEPT = (REPAIR, RETURN)
 
 DRAFT = "Draft"

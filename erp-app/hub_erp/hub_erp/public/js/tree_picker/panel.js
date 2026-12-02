@@ -262,7 +262,7 @@ export function makePanel(control) {
 		}
 	}
 
-	// A table row's list goes outside the table, which hides what passes its edge, as Frappe does with its own list
+	// A table row's list goes outside the table, which hides what passes its edge, as the framework does with its own list
 	// (grid_row.js): in the table's field, under the box.
 	const host = document.createElement("div");
 	const gridField = control.$input_area.closest(".grid-field")[0];

@@ -1,4 +1,4 @@
-# What an app needs when CI builds its image and the server only pulls it: Chatwoot and ERPNext, and
+# What an app needs when CI builds its image and the server only pulls it: Chatwoot and the ERP, and
 # any app of the company with an image of its own (hub/README.md, "Add an image to a company app").
 # The app's justfile imports this file after app.just and sets nothing: the app is the name of its folder.
 # `just images-release` builds the image of every app that imports it, by running the app's

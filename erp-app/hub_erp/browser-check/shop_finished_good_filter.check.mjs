@@ -8,7 +8,7 @@
 // script, in one page, with a stand-in for the server. It ticks a finished good and counts the cards. It also checks the
 // drawing cards above the list (shop_drawing_cards.js): one card, the carousel and its one-time hint, and the
 // "See it on the drawing" link on a part's page. And it checks the scrolling list of parts (shop_grid.bundle.js): the bundle is
-// built here with Vite, from the same files Frappe builds, and the list is scrolled, counted, left and come back to.
+// built here with Vite, from the same files the framework builds, and the list is scrolled, counted, left and come back to.
 //
 //   git clone --depth 1 --branch version-16 https://github.com/frappe/webshop /tmp/webshop
 //   WEBSHOP_DIR=/tmp/webshop npm run check:shop
@@ -34,8 +34,8 @@ const read = (...parts) => readFileSync(join(...parts), "utf8");
 const webshopJs = (name) => read(webshopDir, "webshop/public/js/product_ui", name);
 const jquery = read(dirname(createRequire(import.meta.url).resolve("jquery")), "jquery.min.js");
 
-// A bundle of public/js, built as Frappe's `bench build` builds it (a classic script): the scrolling list (with Vue in it), and the one
-// door to the server (hub_data.bundle.js), which the filter's calls go through. Vite and the Vue plugin are the frappe-ui pages'
+// A bundle of public/js, built as the framework's `bench build` builds it (a classic script): the scrolling list (with Vue in it), and the one
+// door to the server (hub_data.bundle.js), which the filter's calls go through. Vite and the Vue plugin are the framework UI kit pages'
 // (frontend/, `npm ci` there first).
 async function buildBundle(entry, name) {
 	const frontend = join(app, "frontend");
@@ -160,7 +160,7 @@ function server(method, args, enabled, levels, size) {
 	throw new Error(`Unexpected call ${method}`);
 }
 
-// --- The page: Webshop's markup, Frappe's globals as stand-ins, Webshop's scripts, then the filter ------------------
+// --- The page: Webshop's markup, the framework's globals as stand-ins, Webshop's scripts, then the filter ------------------
 
 const prelude = `
 	window.__ = (text, values) => (values || []).reduce((out, value, n) => out.replace("{" + n + "}", value), text);
@@ -247,7 +247,7 @@ async function open({ enabled = true, levels = LEVELS.two, kind = "list", width 
 		}
 		return server(method, args, enabled, levels, size);
 	});
-	// Frappe answers a page with `no-store`, which turns off the browser's back-forward cache: Back loads the page again.
+	// The framework answers a page with `no-store`, which turns off the browser's back-forward cache: Back loads the page again.
 	await page.route("http://shop.test/**", (route) =>
 		route.fulfill({ contentType: "text/html", headers: { "cache-control": "no-store" }, body: pageHtml(kind, cardHeight) }),
 	);

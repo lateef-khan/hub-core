@@ -4,7 +4,7 @@
 The card was made once (`service/desk/workspace.py`) to count the drafts of the shared agent user
 `hub-agent@erp.invalid`, which Hub Core no longer uses: each agent drafts as its own user (`ai_agents/identity.py`).
 This sets the card's filters to the ones a new site gets, only when they are still the old ones. A card the company
-changed or deleted is left as it is; Frappe's Patch Log keeps this from running again.
+changed or deleted is left as it is; the framework's Patch Log keeps this from running again.
 """
 
 import json

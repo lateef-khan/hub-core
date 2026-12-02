@@ -1,4 +1,4 @@
-/// The cookie that holds the OAuth `state` between the redirect to ERPNext and the redirect
+/// The cookie that holds the OAuth `state` between the redirect to the ERP and the redirect
 /// back.
 pub(in crate::sign_in) const STATE_COOKIE: &str = "desk_oauth_state";
 
@@ -6,7 +6,7 @@ const PATH: &str = "/desk";
 const LIFETIME_SECONDS: u32 = 600;
 
 /// `Set-Cookie` text that stores `value`. `HttpOnly`, so a page script cannot read it; `Lax`,
-/// so the browser still sends it on the redirect back from ERPNext.
+/// so the browser still sends it on the redirect back from the ERP.
 pub(in crate::sign_in) fn set(value: &str, secure: bool) -> String {
     format!(
         "{STATE_COOKIE}={value}; Path={PATH}; Max-Age={LIFETIME_SECONDS}; HttpOnly; SameSite=Lax{}",

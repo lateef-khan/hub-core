@@ -1,7 +1,7 @@
 // License: MIT
 // The title of a Warranty Claim, in the list and on the form (hooks.py `doctype_list_js`): its real status. The
 // review Workflow's state ("Proposed") shows only while a draft still waits for a person, so a claim that a visit
-// closed never reads "Proposed". Frappe loads this after ERPNext's own list script and wraps what it finds.
+// closed never reads "Proposed". The framework loads this after the ERP's own list script and wraps what it finds.
 (() => {
 	const settings = (frappe.listview_settings["Warranty Claim"] ||= {});
 	const erpnext_indicator = settings.get_indicator;

@@ -16,8 +16,8 @@ export function money(amount, currency, locale) {
 	return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount ?? 0);
 }
 
-// Frappe's print view of a document. No format is named, so it prints in the document type's default print format (else Standard),
-// and it asks ERPNext's own rule whether the person may read the document.
+// The framework's print view of a document. No format is named, so it prints in the document type's default print format (else Standard),
+// and it asks the ERP's own rule whether the person may read the document.
 export function printUrl(doctype, name) {
 	return `/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}`;
 }

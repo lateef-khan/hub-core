@@ -2,9 +2,9 @@
 """The queue tabs of each fulfillment point: one saved list layout of Sales Order per stage the point shows, for
 everyone, in the point's order.
 
-Frappe calls them List Filters; a List Filter with no user is a layout every user sees in the list's layout menu, in
+The framework calls them List Filters; a List Filter with no user is a layout every user sees in the list's layout menu, in
 `layout_order`. A tab's filters are on the order's lines: the line's point, and the stage of that point's work
-(`orders.py`). Frappe joins the lines table once for both, so both hold on one line, and the list shows each order
+(`orders.py`). The framework joins the lines table once for both, so both hold on one line, and the list shows each order
 once. So an order with lines on two points is in each point's tabs, by the stage of that point's lines.
 
 The stages of each point type are fixed (`stage.TYPE_STAGES`). The point chooses which show, their names and their
@@ -123,7 +123,7 @@ def sync_tabs(point: str, rows, enabled: bool) -> None:
 
 
 def rename_tabs(old: str, new: str, rows, enabled: bool) -> None:
-	"""A point was renamed (Fulfillment Point `after_rename`; Frappe has already moved the lines and the other links to
+	"""A point was renamed (Fulfillment Point `after_rename`; the framework has already moved the lines and the other links to
 	`new`). The tabs of `old` filter on its name, so they are pointed at `new` first, or they would no longer be its tabs.
 	A tab name that starts with "<old>: " starts with "<new>: " now, in the Tabs table and on the layout; a name staff
 	chose stays. A tab that staff changed in Desk is theirs and is not touched."""

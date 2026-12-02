@@ -2,13 +2,13 @@
 """Sets each user's blocked modules from their roles, by the company's module map.
 
 The map is the company app's hook key `hub_erp_module_access`: each role, and the modules it shows.
-A user sees the union of the modules of all their roles, plus the modules of `All` (Frappe's role
+A user sees the union of the modules of all their roles, plus the modules of `All` (the framework's role
 for every user), and every other module is blocked for them (`User.block_modules`, which hides it
 from the dock, the sidebars, workspaces, desktop icons and dashboards). `System Manager` sees
 everything. This is navigation only: roles and DocType permissions stay the lock on the data. With
 no map, nothing here changes a user.
 
-A User `validate` hook does it on every save, so the rows save with the user. Frappe copies a Role
+A User `validate` hook does it on every save, so the rows save with the user. The framework copies a Role
 Profile's roles into `User.roles` in the user's own `validate`, and `Role Profile.on_update` saves every
 user on the profile, so a change to a Role Profile reaches the user here too. Module Profile also
 writes `block_modules` in that `validate`, before this hook, so the map wins over a Module Profile.
@@ -27,7 +27,7 @@ from hub_erp.shared.company_hooks import hook_map
 
 MAP_KEY = "hub_erp_module_access"
 SYSTEM_MANAGER = "System Manager"
-# Frappe's role for every user. Its modules are the ones every user sees.
+# The framework's role for every user. Its modules are the ones every user sees.
 EVERY_USER = "All"
 
 

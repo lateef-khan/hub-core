@@ -1,7 +1,7 @@
 # License: MIT
-"""The Item Reorder row the usage job keeps on each stock item: ERPNext's own reorder rule, filled in.
+"""The Item Reorder row the usage job keeps on each stock item: the ERP's own reorder rule, filled in.
 
-ERPNext reorders an item when its stock in `warehouse_group` falls to `warehouse_reorder_level`, and it
+The ERP reorders an item when its stock in `warehouse_group` falls to `warehouse_reorder_level`, and it
 orders `warehouse_reorder_qty`. This module keeps one such row per enabled stock item with the level and
 quantity the usage rule works out (`rule.py`). Every row with request type Purchase whose `warehouse` is
 inside the stock warehouse belongs to the job. The job keeps one of them per item, on the item's shelf: it

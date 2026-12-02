@@ -9,7 +9,7 @@ class ShipmentLine(BaseModel):
 
 	model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
-	# The Sales Order Item's name: ERPNext's `so_detail` on a Delivery Note line.
+	# The Sales Order Item's name: the ERP's `so_detail` on a Delivery Note line.
 	so_detail: str | None = Field(default=None, min_length=1)
 	item_code: str | None = Field(default=None, min_length=1)
 	# In the order line's unit (its UOM), as the order has it.

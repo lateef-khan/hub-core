@@ -15,7 +15,7 @@ from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 
 def day_of(value):
-	"""Frappe's `getdate` for the two shapes the tests give: a datetime, or the site's "YYYY-MM-DD HH:MM:SS"."""
+	"""The framework's `getdate` for the two shapes the tests give: a datetime, or the site's "YYYY-MM-DD HH:MM:SS"."""
 	return value.date() if isinstance(value, datetime) else date.fromisoformat(str(value)[:10])
 
 

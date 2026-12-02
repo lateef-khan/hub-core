@@ -1,6 +1,6 @@
 // License: MIT
 // The one Desk helper of the State / Province drop-down (docs/erp-app/state-province.md). `hub_erp.state_box.use(layout, fieldname, country)`
-// turns one state box of a form, a table row's form or a dialog into Frappe's own Autocomplete control with the states and
+// turns one state box of a form, a table row's form or a dialog into the framework's own Autocomplete control with the states and
 // provinces of its country: the box shows the name (Texas) and the field keeps the code (TX). The field type stays Data, so no
 // stored value, import or report changes. `country` is where the box's country comes from, as the list of state boxes names it
 // (`hub_erp_state_fields`, state_list/fields.py): a field of the same document (the form's, or the table row's own) or of the same
@@ -14,11 +14,11 @@
 // The list comes from `hub_erp.state_list.api.states` (state_list/api.py). The server checks the state again on every save
 // (state_list/validate.py), so a feed or an import cannot save one that is not on the list.
 //
-// This leans on Frappe 16's `replace_field` of a form's layout and of a dialog (public/js/frappe/form/layout.js), which makes the
+// This leans on the framework version 16's `replace_field` of a form's layout and of a dialog (public/js/frappe/form/layout.js), which makes the
 // new control with `frappe.ui.form.make_control`, and so by the field type: the new box's own field type is "Hub State", so the
 // control is `frappe.ui.form.ControlHubState`, defined here. A form puts its own field back on the control at its next refresh,
 // and the control stays. It leans on ControlAutocomplete's own methods `set_data`, `format_for_input`, `get_input_value` and
-// `validate` too. When Frappe is upgraded, open an Address, pick a country and check the State box lists its states by name.
+// `validate` too. When the framework is upgraded, open an Address, pick a country and check the State box lists its states by name.
 (() => {
 	const METHOD = "hub_erp.state_list.api.states";
 	const SITE_COUNTRY = "System Settings";
@@ -84,13 +84,13 @@
 				this.loaded = false;
 				super.make_input();
 
-				// Frappe's own handler opens the list on focus. This one runs first when there is no country to list.
+				// The framework's own handler opens the list on focus. This one runs first when there is no country to list.
 				this.$input.on("focus", () => this.ask_for_country());
 				this.watch_country();
 				this.load_states();
 			}
 
-			// Frappe keeps a form's controls when it opens another record of the same DocType, and refreshes them.
+			// The framework keeps a form's controls when it opens another record of the same DocType, and refreshes them.
 			refresh_input() {
 				const answer = super.refresh_input();
 				if (this.country() !== this.loaded_for) this.load_states();
@@ -193,7 +193,7 @@
 	}
 
 	// Turns the box `fieldname` of `layout` (a form's or a table row form's layout, or a dialog) into the drop-down of the states of
-	// `country`. A box that is already one, a layout without the box, or a Frappe without the Autocomplete control is left as it is.
+	// `country`. A box that is already one, a layout without the box, or a framework without the Autocomplete control is left as it is.
 	function use(layout, fieldname, country) {
 		const control = layout?.fields_dict?.[fieldname];
 		if (!control || !country || !frappe.ui.form.ControlAutocomplete) return control;

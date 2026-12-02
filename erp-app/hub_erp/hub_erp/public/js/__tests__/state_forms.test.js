@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // state_forms.js with the list of state boxes in the boot, as state_list/fields.py puts it there, and the helper of state_box.js
-// as a spy: what this file decides is which boxes the helper gets, each with its country. Frappe 16's QuickEntryForm draws its
-// dialog in `render_dialog`; ERPNext's Customer Quick Entry has `state` and `country_address` boxes.
+// as a spy: what this file decides is which boxes the helper gets, each with its country. The framework version 16's QuickEntryForm draws its
+// dialog in `render_dialog`; the ERP's Customer Quick Entry has `state` and `country_address` boxes.
 const LISTED = {
 	Address: { state: "country" },
 	"Tax Rule": { billing_state: "billing_country", shipping_state: "shipping_country" },

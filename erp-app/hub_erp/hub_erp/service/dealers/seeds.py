@@ -1,7 +1,7 @@
 # License: MIT
 """The dealer setup a site starts with: the Customer Group "Dealers", named in Support Settings.
 
-It is made once, the first time the setting has never been saved, and only when ERPNext's setup has made the root
+It is made once, the first time the setting has never been saved, and only when the ERP's setup has made the root
 Customer Group. A setting the company cleared stays clear. It is a group of groups, so a company can sort its dealers
 into child groups, such as one for each sales channel.
 """

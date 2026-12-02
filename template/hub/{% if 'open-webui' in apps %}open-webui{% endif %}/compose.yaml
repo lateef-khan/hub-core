@@ -55,9 +55,9 @@ services:
       CORS_ALLOW_ORIGIN: ${PUBLIC_URL:-http://localhost:${HOST_PORT:-3080}};${DESK_FRONTEND_URL:-http://desk.${STACK_NAME}.localhost:53000}
       # PostgreSQL on the shared server. Not SQLite.
       DATABASE_URL: ${DATABASE_URL:-postgres://openwebui:openwebui@postgres:5432/openwebui}
-      # Staff sign in with ERPNext (OAuth client `open-webui`, made by `just erpnext front-door-setup`).
-      # OAUTH_SCOPES is `all`, without `openid`: ERPNext signs ID tokens HS256 and has no jwks_uri.
-      # Frappe reads a Basic header as an API key, so the secret goes in the body.
+      # Staff sign in with the ERP (OAuth client `open-webui`, made by `just erpnext front-door-setup`).
+      # OAUTH_SCOPES is `all`, without `openid`: the ERP signs ID tokens HS256 and has no jwks_uri.
+      # The framework reads a Basic header as an API key, so the secret goes in the body.
       # The public address, never OPENWEBUI_ERP_INTERNAL_URL: every address in the document is the
       # public one (the issuer), so the container must reach ERPNEXT_HOST_NAME for sign-in to work.
       OPENID_PROVIDER_URL: ${ERP_URL:?ERPNEXT_HOST_NAME must be set in secrets/<env>.env}/.well-known/openid-configuration
@@ -207,7 +207,7 @@ services:
       OPENWEBUI_CALLS_FALLBACK_TEAM_ID: ${CALLS_FALLBACK_TEAM_ID:-}
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
-      # Staff sign-in to Chatwoot with ERPNext (OAuth client `desk`), and the sweep.
+      # Staff sign-in to Chatwoot with the ERP (OAuth client `desk`), and the sweep.
       # OPENWEBUI_ERP_INTERNAL_URL, else ERPNEXT_HOST_NAME (env.sh).
       OPENWEBUI_DESK_ERP_URL:
       OPENWEBUI_DESK_ERP_PUBLIC_URL:
@@ -215,7 +215,7 @@ services:
       OPENWEBUI_DESK_CLIENT_SECRET:
       OPENWEBUI_DESK_ROLE:
       OPENWEBUI_DESK_PUBLIC_URL:
-      # The ERPNext API user that `just erpnext setup` makes and writes.
+      # The ERP API user that `just erpnext setup` makes and writes.
       OPENWEBUI_DESK_ERP_API_KEY:
       OPENWEBUI_DESK_ERP_API_SECRET:
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}

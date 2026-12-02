@@ -1,7 +1,7 @@
 # License: MIT
 """Compare two BOMs, and find the previous version of one.
 
-ERPNext's `get_bom_diff(bom1, bom2)` (the BOM Comparison Tool's call) reads both BOMs and says what changed
+The ERP's `get_bom_diff(bom1, bom2)` (the BOM Comparison Tool's call) reads both BOMs and says what changed
 from `bom1` to `bom2`: lines only `bom2` has (`added`), lines only `bom1` has (`removed`), lines in both whose
 fields differ (`row_changed`, with the fields) and the fields of the BOM itself (`changed`). It matches lines on
 `item_code`: each line of `bom2` is diffed with the last line of `bom1` that has its part, and `row_changed`
@@ -10,7 +10,7 @@ gives the line's place in `bom2`. The grid asks for it with the older BOM as
 values are text formatted for the screen.
 
 The previous version of a BOM is the same item's newest submitted BOM that was made before it (its `creation`):
-ERPNext's BOM has no date field, and a site can rename a BOM, so the name's version number is not used.
+the ERP's BOM has no date field, and a site can rename a BOM, so the name's version number is not used.
 """
 
 import frappe
@@ -28,7 +28,7 @@ COLUMN_OF = {"bom_no": "bom"}
 
 
 def read_diff(older: str, newer: str) -> dict:
-	"""ERPNext's own diff, from `older` to `newer`. It throws when they are the same BOM, and checks that the user may read both."""
+	"""The ERP's own diff, from `older` to `newer`. It throws when they are the same BOM, and checks that the user may read both."""
 	return frappe.get_attr("erpnext.manufacturing.doctype.bom.bom.get_bom_diff")(older, newer)
 
 

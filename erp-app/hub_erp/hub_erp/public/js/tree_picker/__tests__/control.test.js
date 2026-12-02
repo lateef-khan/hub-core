@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { install } from "../control.js";
 
-// Frappe's make_control picks a control by the field's type. The tree picker takes every Link field of a form (and of
+// The framework's make_control picks a control by the field's type. The tree picker takes every Link field of a form (and of
 // the rows of a form's tables) whose list is a tree, and every Table MultiSelect field of a form whose child table links to
-// a tree, and leaves every other field to Frappe.
+// a tree, and leaves every other field to the framework.
 function load({ trees = ["Warehouse", "Item Group", "Issue Type"], args = {} } = {}) {
 	class ControlLink {
 		constructor(opts) {
@@ -20,7 +20,7 @@ function load({ trees = ["Warehouse", "Item Group", "Issue Type"], args = {} } =
 			this.stock_list_shown = true;
 		}
 	}
-	// Frappe's Table MultiSelect is its Link control whose list is the child table's Link field's (table_multiselect.js).
+	// The framework's Table MultiSelect is its Link control whose list is the child table's Link field's (table_multiselect.js).
 	class ControlTableMultiSelect extends ControlLink {
 		get_options() {
 			return META[this.df.options].fields.find((df) => df.fieldtype === "Link").options;

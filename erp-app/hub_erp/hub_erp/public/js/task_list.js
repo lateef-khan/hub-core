@@ -1,7 +1,7 @@
 // License: MIT
-// The title of a Task, in the list and on the form (hooks.py `doctype_list_js`): its real status, as ERPNext shows
-// it. The review Workflow's state ("Proposed") shows only while a draft still waits for a person. Frappe loads this
-// after ERPNext's own list script and wraps its indicator.
+// The title of a Task, in the list and on the form (hooks.py `doctype_list_js`): its real status, as the ERP shows
+// it. The review Workflow's state ("Proposed") shows only while a draft still waits for a person. The framework loads this
+// after the ERP's own list script and wraps its indicator.
 (() => {
 	const settings = (frappe.listview_settings["Task"] ||= {});
 	const erpnext_indicator = settings.get_indicator;

@@ -9,7 +9,7 @@ from hub_erp.s3 import local_copies
 
 
 class FrappeFile:
-	"""Frappe's File insert, as far as the disk goes: its `before_insert` writes the bytes and sets a local
+	"""The framework's File insert, as far as the disk goes: its `before_insert` writes the bytes and sets a local
 	`file_url`; with S3 on, the S3 app's `before_insert` hook then points `file_url` at the object."""
 
 	def __init__(self, site, file_url, writes, s3=True):
@@ -24,7 +24,7 @@ class FrappeFile:
 		pass
 
 	def insert(self):
-		# Frappe's `run_method("before_insert")`: the controller's method, then the doc_events hooks.
+		# The framework's `run_method("before_insert")`: the controller's method, then the doc_events hooks.
 		self.before_insert()
 		if self.s3:
 			self.file_url = "/s3/" + self.file_url.lstrip("/")
@@ -99,7 +99,7 @@ def test_a_file_kept_on_the_disk_stays_there(site):
 
 
 def test_a_path_another_file_row_still_has_stays_on_the_disk(site):
-	# A File from before the bucket, attached again: Frappe gives the new File the old File's path.
+	# A File from before the bucket, attached again: the framework gives the new File the old File's path.
 	site.write("/private/files/manual.pdf")
 	site.rows.append("/private/files/manual.pdf")
 	again = File(site, "/private/files/manual.pdf", writes=None)
@@ -133,7 +133,7 @@ def test_an_insert_that_rolls_back_deletes_nothing(site):
 def test_the_file_class_hooks_py_builds_leaves_no_copy_on_the_disk(site):
 	from hub_erp import hooks
 
-	# Frappe's `_get_extended_class`: the mixins of `extend_doctype_class`, last one first, then the controller.
+	# The framework's `_get_extended_class`: the mixins of `extend_doctype_class`, last one first, then the controller.
 	mixins = [
 		getattr(importlib.import_module(module), attribute)
 		for module, _, attribute in (

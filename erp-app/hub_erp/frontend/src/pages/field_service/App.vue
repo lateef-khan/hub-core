@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- Field Service's frame: no frame of its own, since ERPNext's portal has the header, the side menu and the footer around it. The day tabs
+<!-- Field Service's frame: no frame of its own, since the ERP's portal has the header, the side menu and the footer around it. The day tabs
 are a row at the top of the job list, on every screen size. The screens are the job list (`/field-service`) and one job
 (`/field-service/<job>`), by the router. A red bar shows when the browser is offline. One `main` holds the screens, so a screen adds no side
 space of its own. -->

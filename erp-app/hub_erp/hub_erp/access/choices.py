@@ -1,7 +1,7 @@
 # License: MIT
 """The roles each Hub Core screen or action uses: Hub Core's rows, then each company app's (docs/erp-app/access.md).
 
-Which ERPNext role works the Service Desk, reviews an AI agent's drafts or opens Field Service is the company's choice.
+Which ERP role works the Service Desk, reviews an AI agent's drafts or opens Field Service is the company's choice.
 Hub Core names a default for each, and those defaults are the role names its code always used, so a site with no company
 row keeps them. A company app replaces a row with a function under `hub_erp_role_choices` in its hooks.py that returns
 its rows. A row for a key that already has one replaces it, so the last installed app's wins.
@@ -34,13 +34,13 @@ SUPPLIER_MONEY = "supplier_money"
 SINGLE = frozenset({WARRANTY_APPROVER})
 
 HUB_CORE_CHOICES = (
-	# The roles that see the Service Desk Workspace: ERPNext's `Support Team` works Issues, `Maintenance User` works
+	# The roles that see the Service Desk Workspace: the ERP's `Support Team` works Issues, `Maintenance User` works
 	# Warranty Claims (`service/desk/workspace.py`).
 	RoleChoice(SERVICE_DESK, ("Support Team", "Maintenance User")),
 	# The roles whose home page becomes the Service Desk, when they have none.
 	RoleChoice(SERVICE_DESK_HOME, ("Support Team",)),
 	# The roles that edit and accept a Warranty Claim an AI agent drafted (`service/review/workflows.py`). "Support
-	# Team" is not in ERPNext's permissions for Warranty Claim, so its users need that grant.
+	# Team" is not in the ERP's permissions for Warranty Claim, so its users need that grant.
 	RoleChoice(CLAIM_REVIEWERS, ("Maintenance User", "Support Team")),
 	# The roles that edit and accept a visit (Task) an AI agent drafted.
 	RoleChoice(VISIT_REVIEWERS, ("Projects User",)),
@@ -52,9 +52,9 @@ HUB_CORE_CHOICES = (
 	# Who gets the "Draft Purchase Orders Ready" bell (`purchasing/reminder_notification.py`).
 	RoleChoice(DRAFT_PO_RECIPIENTS, ("Purchase User",)),
 	# Who gets the portal's "Field Service" row and the drawer's Portal tile (`service/field_service.py`). A contractor
-	# gets them through the role Supplier, which is ERPNext's and not a choice.
+	# gets them through the role Supplier, which is the ERP's and not a choice.
 	RoleChoice(FIELD_SERVICE, ("Projects User",)),
-	# The role of ERPNext's Purchase Orders and Purchase Invoices portal rows (`standard_portal_menu_items`). Who holds it
+	# The role of the ERP's Purchase Orders and Purchase Invoices portal rows (`standard_portal_menu_items`). Who holds it
 	# gets Hub Core's Vue pages on those two rows (`service/contractors/money_viewer.py`).
 	RoleChoice(SUPPLIER_MONEY, ("Supplier",)),
 )

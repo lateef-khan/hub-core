@@ -1,10 +1,10 @@
 # License: MIT
-"""The price list's rate for a PI line, found by ERPNext's own price lookup.
+"""The price list's rate for a PI line, found by the ERP's own price lookup.
 
 The price list is the supplier's `default_price_list`, else Buying Settings' `buying_price_list`. The lookup
 is the one a Purchase Order uses (`erpnext.stock.get_item_details.get_price_list_rate_for`): the Item Price
 of this supplier, or of no supplier, that is valid on the PI's date, in the line's unit. Its rate is in the
-price list's currency, so it is converted to the PI's currency the way ERPNext converts a line's price list
+price list's currency, so it is converted to the PI's currency the way the ERP converts a line's price list
 rate: times the price list's rate to the company currency, divided by the PI's rate to the company currency.
 """
 

@@ -1,7 +1,7 @@
 # License: MIT
-"""Checks of the catalog rule on a real ERPNext site with Webshop, with the answers worked out by hand.
+"""Checks of the catalog rule on a real ERP site with Webshop, with the answers worked out by hand.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with the framework
 mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_catalog_rule
@@ -530,7 +530,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		):
 			catalog_rule.publish_and_tell()
 
-		# Frappe also sends doc_update and list_update events for each Website Item saved: only the msgprint counts.
+		# The framework also sends doc_update and list_update events for each Website Item saved: only the msgprint counts.
 		messages = [call for call in publish_realtime.call_args_list if call.args[:1] == ("msgprint",)]
 		self.assertEqual(
 			messages,

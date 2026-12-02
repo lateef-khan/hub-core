@@ -7,8 +7,8 @@
 - Item and Item Group `tax_group`: a Tax Group. An Item with none follows its Item Group, which follows the
   group above it (tax_codes.py). Both sit under the Taxes table of their form.
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields

@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- The frame of the Purchase Orders and Purchase Invoices pages: none of its own, since ERPNext's portal has the header, the side menu and
+<!-- The frame of the Purchase Orders and Purchase Invoices pages: none of its own, since the ERP's portal has the header, the side menu and
 the footer around it. The screens are the orders, the invoices and one order or one invoice, by the router. A red bar shows when the
 browser is offline. -->
 <template>

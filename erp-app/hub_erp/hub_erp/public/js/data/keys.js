@@ -6,7 +6,7 @@
 
 export const FIXED_PREFIX = "hub:";
 
-// Frappe's rule for a DocType's name (letters, numbers, spaces, underscores and hyphens), with the capital first letter every
+// The framework's rule for a DocType's name (letters, numbers, spaces, underscores and hyphens), with the capital first letter every
 // DocType has, so a page's own name ("item-explorer") is not taken for one.
 const DOCTYPE_NAME = /^\p{Lu}[\p{L}\p{N} _-]*$/u;
 const FIXED_NAME = /^hub:[a-z0-9][a-z0-9_.-]*$/;

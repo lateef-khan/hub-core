@@ -1,5 +1,5 @@
-/* frappe-ui's tokens and utilities, under .hub-ui (tailwind.config.js). Desk has its own reset, so the few rules of
-   Tailwind's that a frappe-ui component leans on are here, and only inside the page. */
+/* The framework's UI kit's tokens and utilities, under .hub-ui (tailwind.config.js). Desk has its own reset, so the few rules of
+   Tailwind's that a framework UI kit component leans on are here, and only inside the page. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

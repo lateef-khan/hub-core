@@ -1,7 +1,7 @@
 # License: MIT
 """The order rule of one part: how much to order now, from what it has and what is on the way.
 
-Plain functions with no Frappe in them, so the job (`job.py`) and the tests use the same rule.
+Plain functions with no framework in them, so the job (`job.py`) and the tests use the same rule.
 
     available   = actual - reserved
     in_transit  = ordered + indented + draft Purchase Order lines that no Material Request is behind
@@ -13,7 +13,7 @@ when stock and what is on the way do not cover it: it drives `available + in_tra
 point is never below 0. So a part with no usage (order point 0) is ordered exactly when a backorder is not
 covered, and one that is covered (a backorder of 10, nothing on hand, 70 on the way, order point 60) is not.
 
-When due, the quantity is the larger of two numbers, as in ERPNext's own reorder: the Item Reorder row's quantity
+When due, the quantity is the larger of two numbers, as in the ERP's own reorder: the Item Reorder row's quantity
 (typed, or `cover_days` of usage) plus the uncovered backorder (the part that stock and what is on the way do not
 cover), and what it takes to get back to the order point (`order_point - projected`). The second is the larger when
 the order point is above the quantity (a long lead time and a short cover). It is raised to the supplier's minimum,
@@ -42,7 +42,7 @@ def quantity_to_order(part: OrderPart, levels: StockLevels) -> float:
 
 
 def quantity_in_uom(quantity: float, conversion_factor: float | None, must_be_whole: bool) -> float:
-	"""A quantity in the stock UOM, as a Purchase Order row of another UOM counts it, as ERPNext's own reorder does."""
+	"""A quantity in the stock UOM, as a Purchase Order row of another UOM counts it, as the ERP's own reorder does."""
 	converted = quantity / (conversion_factor or 1.0)
 	return (
 		float(ceil(round(converted, FLOAT_PRECISION))) if must_be_whole else round(converted, FLOAT_PRECISION)

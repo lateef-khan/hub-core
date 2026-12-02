@@ -4,7 +4,7 @@
 // scan on that form:
 //
 // - `doctype`: the DocType, and what the messages call the document ("X is not on this Delivery Note.").
-// - `in_flow(doc)`: whether the document is in the pack flow. Only then is it scanned, and ERPNext's own Scan Barcode box
+// - `in_flow(doc)`: whether the document is in the pack flow. Only then is it scanned, and the ERP's own Scan Barcode box
 //   is hidden: it adds a row for any part and +1 to any qty (both boxes on one form would count each scan twice).
 // - `lines`, `count`, `target`: the lines table, the field a scan counts into, and the field it may not go past. Both
 //   count stock units.
@@ -12,9 +12,9 @@
 // - Optional: `flow_fields` (fields whose change can move the document in or out of the flow), `refresh(frm)`,
 //   `after_scan(frm)` (runs after each counted scan), `after_save(frm, answer)` (runs when the server has the scan: the
 //   answer says which lines are still short), `skip_tracking(frm)` (the "No tracking" code was scanned; a document that
-//   takes no tracking leaves it out) and `scanner_options` (more options for ERPNext's scanner).
+//   takes no tracking leaves it out) and `scanner_options` (more options for the ERP's scanner).
 //
-// The packer scans each part's package, or types its part number, with ERPNext's own `erpnext.utils.BarcodeScanner`.
+// The packer scans each part's package, or types its part number, with the ERP's own `erpnext.utils.BarcodeScanner`.
 // One scan counts one package: one unit, or one pack when the Item Barcode has a UOM (a carton). The count is in stock
 // units and is capped at the target, so a pack scan counts what is in the pack. With Prompt Qty on, a scan asks how
 // many packages. A part that is not on the document, a part that is complete and a count past the line are refused; a
@@ -27,7 +27,7 @@
 // the order scanned. The server keeps the scan rules, so a write it refuses puts the line's count back. A save of the form
 // waits for those writes: it writes the browser's counts, and a write still queued would add its scan a second time.
 // A document the server does not have in the flow yet (a new one, or one whose `flow_fields` changed and are not saved)
-// keeps its counts in the browser until the form is saved, as ERPNext's own scan does.
+// keeps its counts in the browser until the form is saved, as the ERP's own scan does.
 (() => {
 	frappe.provide("hub_erp.part_scan");
 
@@ -79,7 +79,7 @@
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
 
 		const events = {
-			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
+			// The framework runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
 			// packer scans the parts with no click.
 			refresh(frm) {
 				toggle_erpnext_box(frm);
@@ -101,7 +101,7 @@
 				const scanner = new (part_scanner(plug))({
 					frm,
 					scan_field_name: plug.scan_field,
-					// Finds a part by its Item Barcode as ERPNext does, and by its typed part number too.
+					// Finds a part by its Item Barcode as the ERP does, and by its typed part number too.
 					scan_api: "hub_erp.shipping.scan.scan_part",
 					items_table_name: plug.lines,
 					qty_field: plug.count,
@@ -135,7 +135,7 @@
 		frappe.ui.form.on(plug.doctype, events);
 	};
 
-	// The scanner of one plug: ERPNext's, counting in stock units a package at a time, with a clear refusal for a part that
+	// The scanner of one plug: the ERP's, counting in stock units a package at a time, with a clear refusal for a part that
 	// is not on the document, a part that is complete and a count that goes past the line, and with no bin step.
 	function part_scanner(plug) {
 		// Stock units still to scan on a line.
@@ -177,7 +177,7 @@
 				);
 			}
 
-			// One package a scan, or as many as the packer enters, never more than the line has left. ERPNext's own version
+			// One package a scan, or as many as the packer enters, never more than the line has left. The ERP's own version
 			// has no cap on an entered count and opens its quantity dialog when the form has lines.
 			set_item(row, item_code) {
 				const add = (packages) => {

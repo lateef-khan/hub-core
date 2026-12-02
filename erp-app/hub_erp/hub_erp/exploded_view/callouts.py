@@ -9,7 +9,7 @@ A callout is the number printed beside a part. It comes from one of three places
 3. **The page as a picture**, for numbers drawn with lines or a page that is a scan: the words OCR finds on it
    (`ocr.read_words`). Both the box and the number are OCR's.
 
-Everything here is plain functions over `pdf_page.Page`, with no Frappe and no OCR program in them.
+Everything here is plain functions over `pdf_page.Page`, with no framework and no OCR program in them.
 """
 
 import math

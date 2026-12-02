@@ -10,7 +10,7 @@ dynamic = ["version"]
 dependencies = [
     # Avalara's own AvaTax SDK, for the tax service's Avalara provider (hub_erp/tax_service/providers/avalara.py).
     "Avalara==26.10.1",
-    # The circuit breaker of the address services, with its state in Frappe's cache Redis (hub_erp/geolocation/outages.py).
+    # The circuit breaker of the address services, with its state in the framework's cache Redis (hub_erp/geolocation/outages.py).
     "pybreaker==1.4.1",
 ]
 
@@ -20,18 +20,18 @@ test = [
     "jinja2",
     "botocore",
     "openpyxl",
-    # Checks ERPNEXT_S3_BACKUP_CRON. Frappe installs it in a bench.
+    # Checks ERPNEXT_S3_BACKUP_CRON. The framework installs it in a bench.
     "croniter",
-    # The Exploded View importer's libraries. ERPNext (through pdfplumber) and Frappe install both in a bench, so the app itself lists neither.
+    # The Exploded View importer's libraries. The ERP (through pdfplumber) and the framework install both in a bench, so the app itself lists neither.
     "pypdfium2",
     "pillow",
-    # The phone number rules (hub_erp/shared/phone.py). Frappe installs it in a bench, so the app itself lists none.
+    # The phone number rules (hub_erp/shared/phone.py). The framework installs it in a bench, so the app itself lists none.
     "phonenumbers~=9.0.23",
-    # One quick retry of an address service call (hub_erp/geolocation/geocoding/geocoder.py). Frappe installs it in a bench.
+    # One quick retry of an address service call (hub_erp/geolocation/geocoding/geocoder.py). The framework installs it in a bench.
     "tenacity~=9.1.2",
-    # The typed shapes, such as the Shipment the shipped step takes (hub_erp/shipping/types/shipment.py). Frappe installs it in a bench.
+    # The typed shapes, such as the Shipment the shipped step takes (hub_erp/shipping/types/shipment.py). The framework installs it in a bench.
     "pydantic~=2.12.5",
-    # Redis for the circuit breaker's storage. Frappe installs it in a bench.
+    # Redis for the circuit breaker's storage. The framework installs it in a bench.
     "redis~=7.1.0",
     # An in-memory Redis for the tests of the merged jobs and the circuit breaker.
     "fakeredis~=2.40.0",
@@ -60,10 +60,10 @@ target-version = "py314"
 quote-style = "double"
 indent-style = "tab"
 
-# Pyright here checks one thing: that a Frappe or ERPNext name hub_erp imports or reads exists in the
-# pinned source. It is not a type check, so every other rule is off. The Frappe and ERPNext source is
-# linked in .frappe-source/ by the CI step "Frappe and ERPNext names" (.github/workflows/ci.yml); the
-# tests run on a mock of Frappe and so cannot say whether a name is real, and are left out.
+# Pyright here checks one thing: that a framework or the ERP name hub_erp imports or reads exists in the
+# pinned source. It is not a type check, so every other rule is off. The framework and the ERP source is
+# linked in .frappe-source/ by the CI step "Frappe and the ERP names" (.github/workflows/ci.yml); the
+# tests run on a mock of the framework and so cannot say whether a name is real, and are left out.
 [tool.pyright]
 include = ["hub_erp"]
 exclude = ["**/__tests__"]

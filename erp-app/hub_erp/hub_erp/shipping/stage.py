@@ -1,14 +1,14 @@
 # License: MIT
-"""The ship queue stage of a Sales Order, worked out from what ERPNext records. Nobody sets it by hand.
+"""The ship queue stage of a Sales Order, worked out from what the ERP records. Nobody sets it by hand.
 
 The rules, first match wins:
 
 - not in the queue: not submitted, Closed or Cancelled, or nothing left to ship;
-- On hold: ERPNext's own status On Hold (Status > Hold), which a person sets;
+- On hold: the ERP's own status On Hold (Status > Hold), which a person sets;
 - Shipped: every line delivered;
 - Awaiting payment: the customer must pay first and has not paid yet. An order needs no payment first when the
   amount due (its Rounded Total, or its Grand Total when rounding is off) is 0 (all warranty) or it has a Payment
-  Terms Template (a credit-terms customer ships first and pays the invoice). It is paid when ERPNext's Advance Payment
+  Terms Template (a credit-terms customer ships first and pays the invoice). It is paid when the ERP's Advance Payment
   Status is Fully Paid, or the advance paid (`advance_paid`) covers the amount due, so a card taken by phone and
   entered as a Payment Entry releases it too, or its submitted Sales Invoices cover the amount due and owe nothing
   (the payment was taken on the invoice). It comes before Picking: a Delivery Note for it is refused
@@ -81,7 +81,7 @@ PROGRESS = (
 	COLLECTED,
 )
 
-# ERPNext's Advance Payment Status of an order whose Payment Requests are all paid.
+# The ERP's Advance Payment Status of an order whose Payment Requests are all paid.
 FULLY_PAID = "Fully Paid"
 
 # Quantities are floats: a difference smaller than this is rounding, not stock.

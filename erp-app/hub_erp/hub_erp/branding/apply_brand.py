@@ -1,10 +1,10 @@
 # License: MIT
-"""Puts the company's name and logo where Frappe shows its own.
+"""Puts the company's name and logo where the framework shows its own.
 
 Desk's login page, navbar and tab then show the company and not "Frappe". Frappe CRM, when it is
 installed, is set the same way, through FCRM Settings' Branding tab: its name, logo and favicon.
 
-Two marks of ERPNext are text, not a logo, and go the same way. An email ends with "Sent via ERPNext"
+Two marks of the ERP are text, not a logo, and go the same way. An email ends with "Sent via ERPNext"
 unless System Settings turns the standard footer off (saving it sets the default the mail code reads).
 A website page, the login page among them, ends with "Built on Frappe" unless Website Settings
 has its own "powered by" text.

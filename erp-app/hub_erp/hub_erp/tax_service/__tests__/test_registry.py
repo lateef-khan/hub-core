@@ -1,6 +1,6 @@
 # License: MIT
 """Providers are listed under `hub_erp_tax_providers` in an app's hooks.py: a name and the dotted path of a class.
-Frappe merges the lists of every installed app, so another app adds a provider without a change to Hub ERP."""
+The framework merges the lists of every installed app, so another app adds a provider without a change to Hub ERP."""
 
 from unittest import mock
 

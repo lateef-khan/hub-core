@@ -1,7 +1,7 @@
 # License: MIT
 """Issue Analytics by Issue Type: for each issue type, how many cases were opened in each week, month, quarter or year.
 
-Hub Core's version of ERPNext's Issue Analytics with "Based On: Issue Type", which reads the one `issue_type` field that is
+Hub Core's version of the ERP's Issue Analytics with "Based On: Issue Type", which reads the one `issue_type` field that is
 hidden now (`service/case_issue_types.py`). A case counts once under each type it has, so the rows add up to more than the
 number of cases when a case has two types. The cases with no type are in the "Not set" row."""
 

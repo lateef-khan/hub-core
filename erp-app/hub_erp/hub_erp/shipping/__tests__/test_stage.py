@@ -1,5 +1,5 @@
 # License: MIT
-"""The stage rules come from the design (data/hubcore-ship-board-design, section 4.1) and ERPNext 16's own fields:
+"""The stage rules come from the design (data/hubcore-ship-board-design, section 4.1) and the ERP version 16's own fields:
 `status`, `per_delivered`, a Sales Order Item's `stock_reserved_qty` (reserved minus delivered) and a draft Delivery
 Note line's `against_sales_order`."""
 
@@ -87,7 +87,7 @@ def test_an_order_whose_every_stock_line_is_reserved_is_ready():
 
 
 def test_a_partly_delivered_line_needs_only_the_rest_reserved():
-	# 5 ordered, 3 delivered: ERPNext's stock_reserved_qty is what is held for the 2 still to ship.
+	# 5 ordered, 3 delivered: the ERP's stock_reserved_qty is what is held for the 2 still to ship.
 	assert ship_stage(order((2, 2), per_delivered=60), part_shipments=False) == READY
 
 
@@ -138,7 +138,7 @@ def test_a_fully_paid_order_is_ready():
 
 
 def test_a_payment_entry_that_covers_the_total_releases_an_order_whose_status_did_not_change():
-	# A card taken by phone: ERPNext adds it to advance_paid but leaves Advance Payment Status alone.
+	# A card taken by phone: the ERP adds it to advance_paid but leaves Advance Payment Status alone.
 	state = order((5, 5), grand_total=120, payment_status="Not Requested", advance_paid=120)
 	assert ship_stage(state, part_shipments=False) == READY
 

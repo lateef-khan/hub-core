@@ -9,7 +9,7 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
-- Issue `issue_types`: the types of a case, a Table MultiSelect labelled "Issue Type" that takes the place of ERPNext's single
+- Issue `issue_types`: the types of a case, a Table MultiSelect labelled "Issue Type" that takes the place of the ERP's single
   `issue_type`, which is hidden (`case_issue_types.py`). The Issue fields below follow it.
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
   chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
@@ -29,8 +29,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   of an Issue with no claim yet), and how it ended
   (`completion_status`, `work_done`, `signed_by`, `customer_signature`).
 
-Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERPNext field is changed or made read-only; the one it hides is Issue's
+The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERP field is changed or made read-only; the one it hides is Issue's
 `issue_type` (`case_issue_types.py`).
 """
 
@@ -59,7 +59,7 @@ WARRANTY_CLAIM = "Warranty Claim"
 SERIAL_NO = "Serial No"
 TASK = "Task"
 
-# The last field before the "Details" section. ERPNext's Task has a tab break right after `description`, so a field
+# The last field before the "Details" section. The ERP's Task has a tab break right after `description`, so a field
 # placed there falls in the Dependencies tab; this places the visit in the first tab, with the planned window.
 TASK_ANCHOR = "is_milestone"
 
@@ -70,7 +70,7 @@ OVERRIDE_PERMLEVEL = 1
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each follows an ERPNext field."""
+	"""Makes the fields of every doctype. Each follows an ERP field."""
 	create_custom_fields(
 		{
 			ITEM: after(item_plan_fields(), "max_discount") + after(item_term_fields(), "is_warranty_plan"),
@@ -90,14 +90,14 @@ def apply_custom_fields() -> None:
 
 
 def issue_type_fields() -> list[dict]:
-	"""The case's issue types, where ERPNext's `issue_type` is. The label is the old field's, so the form reads as before."""
+	"""The case's issue types, where the ERP's `issue_type` is. The label is the old field's, so the form reads as before."""
 	return [
 		{
 			"fieldname": CASE_ISSUE_TYPES_FIELD,
 			"fieldtype": "Table MultiSelect",
 			"options": CASE_ISSUE_TYPE,
 			"label": "Issue Type",
-			# The box of a Table MultiSelect is Frappe's Link box with the field's own filters (the child's are not read).
+			# The box of a Table MultiSelect is the framework's Link box with the field's own filters (the child's are not read).
 			"link_filters": '[["Issue Type", "is_group", "=", 0]]',
 			"description": "What the case is about. Pick one or more types that have no types under them.",
 		},
@@ -105,7 +105,7 @@ def issue_type_fields() -> list[dict]:
 
 
 def issue_type_tree_fields() -> list[dict]:
-	"""The tree fields of Warehouse (`parent_warehouse`, `is_group`, `lft`, `rgt`, `old_parent`) on Issue Type. Frappe's
+	"""The tree fields of Warehouse (`parent_warehouse`, `is_group`, `lft`, `rgt`, `old_parent`) on Issue Type. The framework's
 	nested set fills `lft`, `rgt` and `old_parent`; nobody edits them. `is_tree` is a Property Setter (`issue_type_tree.py`)."""
 	return [
 		{
@@ -152,7 +152,7 @@ def item_plan_fields() -> list[dict]:
 
 
 def item_term_fields() -> list[dict]:
-	"""On the Sales tab, after the plan field, so a non-stock Item (whose Warranty Period ERPNext hides) shows them."""
+	"""On the Sales tab, after the plan field, so a non-stock Item (whose Warranty Period the ERP hides) shows them."""
 	return [
 		{
 			"fieldname": "warranty_terms_section",
@@ -325,7 +325,7 @@ def claim_link_fields() -> list[dict]:
 
 
 def claim_coverage_fields() -> list[dict]:
-	"""The coverage override, in the issue details of ERPNext's Warranty Claim."""
+	"""The coverage override, in the issue details of the ERP's Warranty Claim."""
 	return [
 		{
 			"fieldname": "section_coverage_override",

@@ -1,7 +1,7 @@
 // License: MIT
 // The button of Shop Finished Good Filter Settings.
-// "Set filters" opens Frappe's filter picker (the one a list view and a Number Card use) on Item and keeps the picks,
-// in Frappe's filter format, in the page. The server checks them when the settings are saved.
+// "Set filters" opens the framework's filter picker (the one a list view and a Number Card use) on Item and keeps the picks,
+// in the framework's filter format, in the page. The server checks them when the settings are saved.
 frappe.ui.form.on("Shop Finished Good Filter Settings", {
 	set_filters(frm) {
 		frappe.model.with_doctype("Item", () => {

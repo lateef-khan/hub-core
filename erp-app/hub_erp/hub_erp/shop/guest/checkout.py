@@ -7,15 +7,15 @@ and this email has not placed too many orders in the last hour), and after it:
 
 - the order's contact email is the guest's email, so the Payment Request, the gateway and the staff see a real
   address and not the shopper's reserved one;
-- a User exists for that email, so the guest can sign in with the email link later (Frappe sends no link to an
-  email without a User). The User has no password and gets no welcome email. Frappe caps new Users an hour
+- a User exists for that email, so the guest can sign in with the email link later (the framework sends no link to an
+  email without a User). The User has no password and gets no welcome email. The framework caps new Users an hour
   (`throttle_user_limit`); past the cap the order stands and the guest has the mailed link only. When the email is
-  the email of a Contact of an account (a Customer that is not a guest Customer), no User is made: Frappe would
+  the email of a Contact of an account (a Customer that is not a guest Customer), no User is made: the framework would
   write the guest's typed name over the Contact's name, even when the Contact has a User under another email. The
   guest keeps the mailed link, and staff invite the account's person the usual way;
 - with a Guest Customer Group set, the email is matched (`join_email`). An email no Contact has yet gets a Contact
   linked to the guest's Customer, so a later sign-in with the email finds that Customer (Webshop's `get_party`) and
-  ERPNext makes no other Customer for it. An email that an account (a Customer that is not a guest Customer) has, on a
+  the ERP makes no other Customer for it. An email that an account (a Customer that is not a guest Customer) has, on a
   Contact or as a Portal User, puts a note on the timeline of the order and of the guest's Customer: "Same email as
   <account>". The order stays on the guest's Customer at the guest's prices, and is never moved to the account. With no
   Guest Customer Group, nothing is matched. The reply is the same whether or not the email matched, so a stranger
@@ -69,7 +69,7 @@ def place_shopper_order() -> str:
 	try:
 		ensure_account(email, full_name)
 	except frappe.ValidationError:
-		# Frappe's cap on new Users an hour. The order is placed; the guest still has the link in the mail.
+		# The framework's cap on new Users an hour. The order is placed; the guest still has the link in the mail.
 		frappe.clear_messages()
 		frappe.log_error(title="Guest account could not be made", message=frappe.get_traceback())
 

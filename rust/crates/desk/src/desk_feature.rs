@@ -18,7 +18,7 @@ pub struct DeskFeature;
 
 impl DeskFeature {
     /// The sign-in routes and the sign-out page are public: staff reach them from their browsers, and
-    /// ERPNext sends them back. The sweep that takes out those who lost access is a job. New staff
+    /// the ERP sends them back. The sweep that takes out those who lost access is a job. New staff
     /// are put in every inbox of the company's inbox file that Chatwoot has once by its name,
     /// looked up at the start and at each sweep. Sign-in does not need an inbox, so an inbox it
     /// cannot match, or a Chatwoot that does not answer, only leaves a note.

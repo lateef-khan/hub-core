@@ -1,5 +1,5 @@
 # License: MIT
-"""Hub Core runs the "Offer in Turn" rules itself; Frappe skips them (`offer_rule.py`).
+"""Hub Core runs the "Offer in Turn" rules itself; the framework skips them (`offer_rule.py`).
 
 - `on_update`, on every save of every record (`hooks.py` `doc_events` "*"): when the record's DocType has an enabled offer
   rule, the code of each party type those rules offer to starts its offers. It runs whatever ToDos the record has.
@@ -30,7 +30,7 @@ def offer_rules_key(doctype: str) -> str:
 
 
 def offer_rules(doctype: str) -> list[str]:
-	"""The enabled offer rules of the DocType. Cached as Frappe caches its rules; a rule's save clears it."""
+	"""The enabled offer rules of the DocType. Cached as the framework caches its rules; a rule's save clears it."""
 	rows = get_doctype_map(
 		RULE,
 		offer_rules_key(doctype),

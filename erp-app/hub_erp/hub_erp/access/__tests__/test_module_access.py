@@ -7,7 +7,7 @@ import pytest
 
 from hub_erp.access import module_access as apply
 
-# The modules.txt of frappe, erpnext, crm and a company app in Frappe 16.52.
+# The modules.txt of frappe, erpnext, crm and a company app in the framework version 16.52.
 SITE_MODULES = [
 	*("Core", "Website", "Workflow", "Email", "Custom", "Geo", "Desk", "Integrations", "Printing"),
 	*("Contacts", "Automation", "System", "Build", "Data", "Users"),
@@ -163,7 +163,7 @@ def test_saving_a_user_sets_the_blocked_modules_from_their_roles():
 
 
 def test_a_new_role_changes_the_blocked_modules_on_the_next_save():
-	"""A Role Profile edit adds a role to every user on it; Frappe then saves each user."""
+	"""A Role Profile edit adds a role to every user on it; the framework then saves each user."""
 	user = FakeUser("ana@example.com", ["Stock User"])
 	apply.set_blocked_modules(user)
 	user.roles.append(SimpleNamespace(role="Sales User"))

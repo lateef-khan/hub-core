@@ -2,7 +2,7 @@
 # run again. Each agent is one Open WebUI model with a system prompt, the groups that may use it,
 # and the tools it has.
 #
-# Every <role> in `groups` must be a role that ERPNext sends in the `roles` claim (hub_erp_roles
+# Every <role> in `groups` must be a role that ERP sends in the `roles` claim (hub_erp_roles
 # in the company app's hooks.py); one Open WebUI group is made for each, named like the role.
 # The one exception is `Service accounts`, the group setup makes for the hub account (below): list
 # it on every agent the Hub's programs ask (guest, phone), else Open WebUI answers "Model not
@@ -50,10 +50,10 @@ base_model: REPLACE-WITH-THE-PROVIDER-MODEL-ID
 
 # The MCP servers the agents may call. The value of a header is the NAME of a key in
 # secrets/<env>.env, not the secret itself. An `agent_headers` header sends each agent its own key,
-# <NAME>_<AGENT> (the agent id in upper case, - as _): ERPNext's own MCP endpoint takes one this way, so
-# each agent that lists `erp` reads ERPNext as its own user, with only the rights an admin gives its role
+# <NAME>_<AGENT> (the agent id in upper case, - as _): the ERP's own MCP endpoint takes one this way, so
+# each agent that lists `erp` reads the ERP as its own user, with only the rights an admin gives its role
 # there (`just erpnext setup` makes the user and writes ERPNEXT_AGENT_AUTH_<AGENT>; run it before
-# `just open-webui setup`). Give an agent only the ERPNext tools its prompt uses.
+# `just open-webui setup`). Give an agent only the ERP tools its prompt uses.
 servers:
   kb:
     url: http://hub-agents:8801/kb/mcp

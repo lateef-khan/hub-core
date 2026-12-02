@@ -1,5 +1,5 @@
 # License: MIT
-"""The sources of a unit's service history that ERPNext and this app have today (`history.py`)."""
+"""The sources of a unit's service history that ERP and this app have today (`history.py`)."""
 
 import frappe
 from frappe import _

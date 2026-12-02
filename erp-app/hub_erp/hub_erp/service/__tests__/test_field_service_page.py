@@ -7,7 +7,7 @@ import pytest
 
 from hub_erp.service.contractors import contractor_user
 
-# Frappe loads the controller of `www/field-service.html` as the module `hub_erp.www.field_service` (it turns a "-" in the
+# The framework loads the controller of `www/field-service.html` as the module `hub_erp.www.field_service` (it turns a "-" in the
 # file name into "_"), so a normal import fails if the file is named any other way.
 from hub_erp.www import field_service as page
 

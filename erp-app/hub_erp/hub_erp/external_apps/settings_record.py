@@ -10,7 +10,7 @@ ROWS = "apps"
 
 
 def read_apps() -> list[ExternalApp]:
-	"""The list the record holds now. Frappe caches the record and clears it on every save."""
+	"""The list the record holds now. The framework caches the record and clears it on every save."""
 	settings = frappe.get_cached_doc(SETTINGS)
 	return [app_from_row(row) for row in settings.get(ROWS) or []]
 

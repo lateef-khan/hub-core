@@ -1,12 +1,12 @@
 # License: MIT
 """A merged job: a background job that many requests share. A request that comes while it waits or runs joins it.
 
-A caller says "run this job for these keys" (`run_soon`) and does not handle bursts itself. Frappe refuses new jobs
+A caller says "run this job for these keys" (`run_soon`) and does not handle bursts itself. The framework refuses new jobs
 once 500 wait (`QueueOverloaded`), so one job per request fails in a burst. Here the keys go on a list in the job queue
 Redis (`redis-queue`, which saves to disk on a production site; the cache Redis drops old keys), and at most 2 jobs of
 a kind exist: 1 running and 1 waiting.
 
-- A request adds its keys after the save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back
+- A request adds its keys after the save commits (`frappe.db.after_commit`, as the ERP does), so a save that rolls back
   adds nothing. The asks of one save are gathered and added at once, so a document of many lines makes one push. Then it
   queues a job, unless a copy of the job is waiting. A copy that only runs does not count: it may
   have looked at the list already, so one more job is queued to take the new keys.
@@ -42,8 +42,8 @@ from rq.exceptions import AbandonedJobError
 from hub_erp.shared.types.try_later import TryLater
 
 PIECE = 200
-# The waits before the 2nd, 3rd and 4th try of a key that failed. RQ's own delayed jobs never run on Frappe's workers
-# (they start no RQ scheduler), so the waiting keys are moved by Frappe's scheduler, every minute.
+# The waits before the 2nd, 3rd and 4th try of a key that failed. RQ's own delayed jobs never run on the framework's workers
+# (they start no RQ scheduler), so the waiting keys are moved by the framework's scheduler, every minute.
 WAITS_SECONDS = (60, 5 * 60, 30 * 60)
 TRIES = len(WAITS_SECONDS) + 1
 # One job runs this long at most. It stops starting new pieces at RUN_SECONDS and hands the rest to a new job.
@@ -160,7 +160,7 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 
 def on_job_failed(job, connection, *exc_info) -> None:
 	"""The job's `on_failure`: RQ calls it when the job raised, and from its cleanup when the job's worker was killed
-	(`AbandonedJobError`). Frappe's own `on_failure` runs too, as it does for any job.
+	(`AbandonedJobError`). The framework's own `on_failure` runs too, as it does for any job.
 
 	Only for a killed worker does it hand the turn back, since a killed job never did, and start the job again for the
 	keys left. It runs outside any site, so it opens the job's own site."""

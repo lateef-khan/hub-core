@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of the installed base on a real ERPNext site: an Installation Note fills the Serial No, a return or a
+"""Checks of the installed base on a real ERP site: an Installation Note fills the Serial No, a return or a
 cancel clears it, and the Installed Base and Service History reports list a customer's units and one unit's events.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_installed_base
 

@@ -17,12 +17,12 @@ from hub_erp.access.choices import SERVICE_DESK, SERVICE_DESK_HOME, roles_for
 from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX
 
 MODULE = "Hub ERP"
-# Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none (`code_only_modules` in hooks.py), so a
+# The framework opens a Workspace inside the sidebar of its module, and Hub ERP has none (`code_only_modules` in hooks.py), so a
 # Workspace of Hub ERP opens inside whichever sidebar sorts first, Accounts. The Service Desk is a Workspace of Quality
 # Management, whose sidebar holds the service screens and a row for it (navigation/placements.py).
 WORKSPACE_MODULE = "Quality Management"
 WORKSPACE = "Service Desk"
-# `/desk/<slug of the Workspace>`. Frappe sends a user whose role has a home page here after sign-in.
+# `/desk/<slug of the Workspace>`. The framework sends a user whose role has a home page here after sign-in.
 HOME_PAGE = "desk/service-desk"
 
 AGENT_DRAFTS = "Agent drafts to review"
@@ -106,7 +106,7 @@ NEEDS_A_PERSON = {
 }
 
 # A job a contractor finished waits for the office's review (`contractors/review.py`): its Task is Pending Review, or Overdue
-# once ERPNext's daily job has passed its Review Date (`visits.waiting`). The shortcut counts them and opens ERPNext's own Task
+# once the ERP's daily job has passed its Review Date (`visits.waiting`). The shortcut counts them and opens the ERP's own Task
 # list, which shows how long each one has waited (its last change, and its Review Date).
 RESULTS_TO_REVIEW = {
 	"label": "Results to review",

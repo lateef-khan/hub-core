@@ -1,5 +1,5 @@
 // License: MIT
-// Frappe's own default tile (`frappe.utils.map_defaults`, frappe/public/js/frappe/utils/utils.js), and the boot's tile
+// The framework's own default tile (`frappe.utils.map_defaults`, frappe/public/js/frappe/utils/utils.js), and the boot's tile
 // setting as maps/tiles.py sends it. Geoapify's free plan asks for "Powered by Geoapify" on the map.
 import { describe, expect, it } from "vitest";
 

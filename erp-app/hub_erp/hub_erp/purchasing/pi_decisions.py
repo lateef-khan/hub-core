@@ -26,7 +26,7 @@ from hub_erp.supplier_pi.rule import (
 	REMOVE_FROM_PO,
 )
 
-# The checks that need no decision: ERPNext's price for the supplier is the PI's, give or take the tolerance.
+# The checks that need no decision: the ERP's price for the supplier is the PI's, give or take the tolerance.
 SELF_ACCEPTED = (MATCH, PRICE_WITHIN_TOLERANCE)
 
 

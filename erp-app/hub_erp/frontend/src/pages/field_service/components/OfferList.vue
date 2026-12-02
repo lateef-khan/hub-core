@@ -127,7 +127,7 @@ function ask(offer, mode) {
 
 // A call the server refused (the offer was answered, closed or ran out, or the connection failed) reads the list again, since the
 // offer is probably gone. The screen says the server's own sentence in place, or the general one when the server gave none, so the
-// call is `silent`: Frappe's own dialog would say the same sentence a second time.
+// call is `silent`: the framework's own dialog would say the same sentence a second time.
 async function answer(args, done) {
 	busy.value = true;
 	refused.value = "";

@@ -107,7 +107,7 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 	"""The Item field's choices: `(Item, Item name)` for each Item that can be registered, by its name or Item name.
 	The user's Item permissions (User Permissions and the like) apply.
 
-	The text is found anywhere in the code or the name through the Item rule's index (ERPNext's Item Search Index,
+	The text is found anywhere in the code or the name through the Item rule's index (the ERP's Item Search Index,
 	docs/erp-app/search.md), and the Items it gives are read again with the text; when the index cannot answer, the Item table is
 	read for the text. A text shorter than three characters finds no Item."""
 	frappe.has_permission("Item", "read", throw=True)
@@ -141,7 +141,7 @@ def _registrable_rows(query: str, params: dict, chunk: int):
 
 @frappe.whitelist()
 def item_of_serial(serial_no: str) -> str | None:
-	"""The Item of the serial `serial_no` when it exists, else None (a serial new to ERPNext: the person picks the Item).
+	"""The Item of the serial `serial_no` when it exists, else None (a serial new to the ERP: the person picks the Item).
 	It needs the permission `register_serial` needs to take the serial over, so it tells no more than that call."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	serial_no = (serial_no or "").strip()

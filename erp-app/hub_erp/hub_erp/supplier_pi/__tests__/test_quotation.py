@@ -32,7 +32,7 @@ def frappe():
 
 
 def pi(*lines, allow_zero_qty=False):
-	"""A quotation with a Missing on PI line and `lines` as (item, qty); the flag is as ERPNext's before_validate left it."""
+	"""A quotation with a Missing on PI line and `lines` as (item, qty); the flag is as the ERP's before_validate left it."""
 	items = [Row(idx=1, item_code="MOTOR-1", qty=0, result=MISSING_ON_PI)]
 	items += [
 		Row(idx=i, item_code=item, qty=qty, result=None) for i, (item, qty) in enumerate(lines, start=2)

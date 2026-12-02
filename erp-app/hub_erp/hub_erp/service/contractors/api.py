@@ -153,7 +153,7 @@ def book_visit(
 	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
 	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a
 	contractor is refused: clear its Contractor first. When the contractor accepts, the Notification "Contractor job
-	accepted" emails the job (`offer_notification.py`); this call sends no email. When it accepts, ERPNext makes a Purchase
+	accepted" emails the job (`offer_notification.py`); this call sends no email. When it accepts, the ERP makes a Purchase
 	Order for the visit (`purchase_order.py`).
 
 	`estimate_hours`: the hours the offer estimates (the Hours of the picker); with none, those of Support Settings. They

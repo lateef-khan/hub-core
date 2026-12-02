@@ -3,12 +3,12 @@
 
 A retiring part is an Item with Allow Purchase off (see `rule.py`). Nothing can be bought to fill an
 order for it, so an order past the stock would wait for ever. The Sales Order's `validate` hook refuses such
-a line, on save and on submit; the `before_update_after_submit` hook refuses what ERPNext's Update Items adds
-past the stock. The free stock of a line is what ERPNext's Bin holds in the line's own
+a line, on save and on submit; the `before_update_after_submit` hook refuses what the ERP's Update Items adds
+past the stock. The free stock of a line is what the ERP's Bin holds in the line's own
 warehouse: `actual_qty` - `reserved_qty`, the quantity other Sales Orders, and the parts of their Product
 Bundles, have not yet delivered.
 
-A Product Bundle line is no stock item, but the parts ERPNext packs for it (the order's Packed Items) are
+A Product Bundle line is no stock item, but the parts the ERP packs for it (the order's Packed Items) are
 taken from the stock like a line of their own. So a retiring part packed in a bundle is checked as well, and
 together with the order's direct lines of the same part.
 """
@@ -26,7 +26,7 @@ BIN = "Bin"
 SALES_ORDER = "Sales Order"
 SALES_ORDER_ITEM = "Sales Order Item"
 PACKED_ITEM = "Packed Item"
-# The statuses in which ERPNext stops counting a Sales Order in the Bin's `reserved_qty`.
+# The statuses in which ERP stops counting a Sales Order in the Bin's `reserved_qty`.
 NOT_RESERVING = ("Closed", "On Hold")
 
 
@@ -41,7 +41,7 @@ def refuse_retiring_parts_beyond_stock(doc, method=None) -> None:
 
 
 def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
-	"""The `before_update_after_submit` hook of Sales Order (ERPNext's Update Items): throws when the lines, and
+	"""The `before_update_after_submit` hook of Sales Order (the ERP's Update Items): throws when the lines, and
 	the parts of its Product Bundle lines, take more of a retiring part than is free, plus what the order
 	already reserves.
 
@@ -62,7 +62,7 @@ def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
 def _bundle_parts(doc) -> list[OrderLine]:
 	"""The parts of the order's own Product Bundles that take stock: one line each, at the row of its bundle.
 
-	They come from the order's Packed Items, which ERPNext builds in its `validate` and Update Items builds
+	They come from the order's Packed Items, which ERP builds in its `validate` and Update Items builds
 	again before this save. A bundle a supplier delivers, and a part with no warehouse, take none. The
 	quantity is the part's quantity times the share of its bundle line that is not yet delivered."""
 	bundles = {row.name: row for row in doc.get("items") or [] if not row.delivered_by_supplier}
@@ -115,12 +115,12 @@ def _refuse_shortfalls(lines: list[OrderLine], available: dict[tuple[str, str], 
 
 
 def _stock_quantity(row) -> float:
-	"""ERPNext fills `stock_qty` in its own `validate`, which runs before this hook."""
+	"""The ERP fills `stock_qty` in its own `validate`, which runs before this hook."""
 	return flt(row.stock_qty) or flt(row.qty) * flt(row.conversion_factor or 1)
 
 
 def _undelivered_quantity(row) -> float:
-	"""What the line still reserves in the stock UOM, as ERPNext counts it in the Bin's `reserved_qty`."""
+	"""What the line still reserves in the stock UOM, as the ERP counts it in the Bin's `reserved_qty`."""
 	return max(flt(row.qty) - flt(row.delivered_qty), 0.0) * flt(row.conversion_factor or 1)
 
 
@@ -139,7 +139,7 @@ def _bins(lines: list[OrderLine]) -> dict[tuple[str, str], tuple[float, float]]:
 
 def _reserved_by_other_orders(name: str, lines: list[OrderLine]) -> dict[tuple[str, str], float]:
 	"""The undelivered stock quantity of each part and warehouse on the other submitted Sales Orders that
-	ERPNext counts in the Bin's `reserved_qty`: their lines, and the parts of their Product Bundles."""
+	ERP counts in the Bin's `reserved_qty`: their lines, and the parts of their Product Bundles."""
 	others = {
 		"parenttype": SALES_ORDER,
 		"parent": ["!=", name],
@@ -175,7 +175,7 @@ def _reserved_by_other_orders(name: str, lines: list[OrderLine]) -> dict[tuple[s
 
 
 def _reserved_by_bundles(filters: dict) -> list[tuple[str, str, str, float]]:
-	"""The Packed Items of the Product Bundles, as ERPNext counts them: the part's quantity times the share
+	"""The Packed Items of the Product Bundles, as the ERP counts them: the part's quantity times the share
 	of its bundle line that is not yet delivered. A bundle line a supplier delivers reserves nothing."""
 	packed = [
 		row

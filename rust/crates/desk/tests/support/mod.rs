@@ -1,5 +1,5 @@
 #![allow(dead_code)] // each test file uses part of this
-//! A Chatwoot and an ERPNext that wiremock plays, and the program's parts wired to them.
+//! A Chatwoot and an ERP that wiremock plays, and the program's parts wired to them.
 
 use chatwoot::ChatwootClient;
 use desk::members::Members;
@@ -64,7 +64,7 @@ pub fn alerts(server: &MockServer) -> Alerts {
 }
 
 /// The account's three members as Chatwoot lists them: the administrator 1, Pat as agent 2 and
-/// agent 3. `linked` says, per member id, the ERPNext user and whether the member is ready.
+/// agent 3. `linked` says, per member id, the ERP user and whether the member is ready.
 pub fn agents(linked: &[(u64, &str, bool)]) -> String {
     let mut members: Vec<Value> = serde_json::from_str(&fixture("agents")).unwrap();
     for member in &mut members {

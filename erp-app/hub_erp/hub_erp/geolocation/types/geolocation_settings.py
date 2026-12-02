@@ -7,9 +7,9 @@ from hub_erp.geolocation.types.service_settings import ServiceSettings
 
 @dataclass(frozen=True)
 class GeolocationSettings:
-	"""Frappe's Geolocation Settings with Hub ERP's fields, read as plain values."""
+	"""The framework's Geolocation Settings with Hub ERP's fields, read as plain values."""
 
-	# Frappe's own "Enable Address Autocompletion".
+	# The framework's own "Enable Address Autocompletion".
 	autocomplete: bool
 	geocode_addresses: bool
 	# The Address services rows, in order: each one's name and settings. The first that answers is used.

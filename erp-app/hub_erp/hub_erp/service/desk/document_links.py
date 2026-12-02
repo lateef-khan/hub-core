@@ -2,7 +2,7 @@
 """The "Service" group in the Connections of Customer and Serial No: the unit's cases, claims, visits, coverage and
 returns on its page, and the customer's units, returns, visits and coverage on theirs.
 
-They are Frappe's Document Links, the rows that Customize Form's Connections tab writes. A link that is missing is
+They are the framework's Document Links, the rows that Customize Form's Connections tab writes. A link that is missing is
 added on every install and migrate, and one that is there is left as it is.
 """
 
@@ -66,7 +66,7 @@ def has_link(doctype: str, connection: Connection) -> bool:
 
 
 def add_links(doctype: str, connections: list[Connection]) -> None:
-	"""Adds the links through Customize Form, as a person does, so Frappe writes the rows and clears its caches."""
+	"""Adds the links through Customize Form, as a person does, so the framework writes the rows and clears its caches."""
 	form = frappe.get_doc("Customize Form")
 	form.doc_type = doctype
 	form.fetch_to_customize()

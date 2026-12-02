@@ -21,7 +21,7 @@ keep Traceback (most recent call last):
 drop   File "/usr/local/lib/python3.12/site-packages/sqlalchemy/pool/base.py", line 1272, in _checkout
 keep psycopg2.OperationalError: could not translate host name "nonexistent.invalid" to address: Name or service not known
 
-# ERPNext: the workers, the backend, nginx (the frontend), MariaDB and Redis.
+# The ERP: the workers, the backend, nginx (the frontend), MariaDB and Redis.
 keep frappe.exceptions.QueryDeadlockError: (1020, "Record has changed since last read in table 'tabContact'; try restarting transaction")
 keep ERROR	CSSStyleDeclaration: Syntax Error in Property: box-shadow:0 3px 6px #0000001a
 drop WARNING	Property: Unknown Property name. [1:10175: word-break]

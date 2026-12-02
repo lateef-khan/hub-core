@@ -17,7 +17,7 @@ class Denied(Exception):
 
 
 def sign(params):
-	"""Stands in for Frappe's get_signed_params: the signature depends on every parameter."""
+	"""Stands in for the framework's get_signed_params: the signature depends on every parameter."""
 	query = "&".join(f"{key}={value}" for key, value in params.items())
 	return f"{query}&_signature=SIG({query})"
 

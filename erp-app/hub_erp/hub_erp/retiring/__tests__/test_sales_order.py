@@ -170,7 +170,7 @@ def test_the_orders_own_product_bundle_is_counted_with_its_lines_on_save(site):
 
 
 def bundle_of(idx, qty, parts, name=None, drop_ship=0, delivered=0):
-	"""A Product Bundle line B on the order, and the Packed Items ERPNext builds for it: `parts` maps a part
+	"""A Product Bundle line B on the order, and the Packed Items the ERP builds for it: `parts` maps a part
 	to its total quantity (the bundle's quantity times the part's quantity in it) and its warehouse."""
 	name = name or f"SO-MINE-{idx}"
 	row = line(idx, "B", qty, warehouse=None, drop_ship=drop_ship, delivered=delivered)

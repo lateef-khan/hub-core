@@ -31,7 +31,7 @@ class SearchRule:
 	  that the linked DocType's own rule finds, such as a Purchase Order by the Task its accepted Assignment Offer points
 	  at. The linking record's `field` and `linked_field` need an index.
 	- `index`: the dotted path of an index that finds the text anywhere in `index_fields`, the middle of a word too, such
-	  as ERPNext's Item Search Index. It is called as `index(text, fields)` and gives the names that may hold the text,
+	  as the ERP's Item Search Index. It is called as `index(text, fields)` and gives the names that may hold the text,
 	  or None when it cannot answer (it is off, not built yet, or the text is too short or too common). The names are
 	  read again with the text, so a typed `%` or `_` is matched as typed. When it gives None, the table is read for the
 	  page only: the name from its start (the exact name first), then each of `index_fields` from its start, then the

@@ -1,14 +1,14 @@
 // License: MIT
-// Hides Frappe's own links from the Desk, for every user: its documentation, its About dialog and its
-// support page. Loaded by `app_include_js` (hooks.py). It patches Frappe at run time and changes no
-// Frappe file. The Help menu rows that come from Navbar Settings are hidden by site setup instead
+// Hides the framework's own links from the Desk, for every user: its documentation, its About dialog and its
+// support page. Loaded by `app_include_js` (hooks.py). It patches the framework at run time and changes no
+// the framework file. The Help menu rows that come from Navbar Settings are hidden by site setup instead
 // (help_menu/help_menu.py).
 //
-// Each patch leans on how Frappe 16 builds a screen. When Frappe is upgraded, open the Apps screen's
+// Each patch leans on how the framework version 16 builds a screen. When the framework is upgraded, open the Apps screen's
 // avatar menu, a form's and a report's menu, a field's and a table's help, an empty list and the
-// sidebar's Help row, and check they still show no Frappe link.
+// sidebar's Help row, and check they still show no framework link.
 (() => {
-	// The avatar menu on the Apps screen (/desk). Frappe writes its About and Frappe Support rows into
+	// The avatar menu on the Apps screen (/desk). The framework writes its About and Frappe Support rows into
 	// the menu in desktop.js (`DesktopPage.setup_avatar`) and offers no hook to remove them, so drop
 	// them from the options of the one Dropdown whose trigger is that avatar.
 	const FRAPPE_AVATAR_ROWS = ["About", "Frappe Support"];
@@ -72,7 +72,7 @@
 	};
 
 	// Some docs links are written into a field's own text, such as the "Learn more" after Item's UOM
-	// table, or the "See Item" in a description. Take every link to a Frappe or ERPNext host out of
+	// table, or the "See Item" in a description. Take every link to a framework or the ERP host out of
 	// the page as it is drawn: a "Learn more" link goes, and any other link stays as plain text. Text
 	// a person is editing is left alone, so saving a form never saves the change.
 	const FRAPPE_HOST = /(^|\.)(frappe\.io|erpnext\.com)$/i;

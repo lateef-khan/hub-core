@@ -9,8 +9,8 @@ def ensure_logo_file(file_name: str, content: bytes) -> str:
 	"""The `file_url` of the public File that holds the logo. Makes the File when there is none.
 
 	Saving a setting attaches more File rows to the logo, so a File is found by its content, not by what
-	it is attached to. It is not found by name: Frappe stores the file as `acme-logo4343a0.png`, with
-	the end of the content hash added, so a search for `acme-logo.png` never matches. Frappe itself
+	it is attached to. It is not found by name: the framework stores the file as `acme-logo4343a0.png`, with
+	the end of the content hash added, so a search for `acme-logo.png` never matches. The framework itself
 	treats public Files with the same hash as one file. A second run finds the File and makes nothing,
 	and so never uploads to S3 again.
 	"""

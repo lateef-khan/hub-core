@@ -12,7 +12,7 @@ const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../h
 
 const DESK = { title: "Desk", url: "https://desk.example.com/login", logo: "/assets/hub_erp/images/desk.svg" };
 
-// Frappe v16's page.set_title draws the title as the last breadcrumb, again on each call:
+// The framework version 16's page.set_title draws the title as the last breadcrumb, again on each call:
 // .title-area .navbar-breadcrumbs ol > li > span.es-breadcrumbs__item > span.es-breadcrumbs__label.
 function make_page() {
 	const $title_area = jQuery("<div class='title-area'><nav class='navbar-breadcrumbs'><ol></ol></nav></div>");
@@ -134,7 +134,7 @@ describe("the external app page", () => {
 	it("says No access when the server refuses, with no menu item and a Home button in the page", async () => {
 		const { frappe, page, calls } = load();
 		await refuse(calls);
-		// The page says it in place: the call opens no Frappe dialog.
+		// The page says it in place: the call opens no framework dialog.
 		expect(calls[0].options).toEqual({ silent: true });
 
 		expect(page.$title_area.text()).toBe("No access");

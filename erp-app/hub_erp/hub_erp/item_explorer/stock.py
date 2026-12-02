@@ -1,7 +1,7 @@
 # License: MIT
 """The stock columns: what each part has in the warehouse and the warehouses under it, added up.
 
-The numbers are ERPNext's Bin quantities, read the way the order rule reads them (`ordering/parts.py`), but only
+The numbers are the ERP's Bin quantities, read the way the order rule reads them (`ordering/parts.py`), but only
 for the parts on the grid. Stock is `actual_qty`, Reserved is `reserved_qty` (customer Sales Orders not yet
 delivered), On Order is `ordered_qty` (submitted Purchase Orders not yet received; drafts are not counted).
 """

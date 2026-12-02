@@ -9,7 +9,7 @@ CONTENT = b"png bytes"
 
 
 def test_a_logo_already_on_the_site_is_found_by_its_content_and_not_made_again():
-	# Frappe stores the logo as acme-logo4343a0.png, so a search by the name acme-logo.png finds nothing.
+	# The framework stores the logo as acme-logo4343a0.png, so a search by the name acme-logo.png finds nothing.
 	with mock.patch.object(brand_logo, "frappe") as frappe:
 		frappe.db.get_value.return_value = "/files/acme-logo4343a0.png"
 		assert brand_logo.ensure_logo_file("acme-logo.png", CONTENT) == "/files/acme-logo4343a0.png"

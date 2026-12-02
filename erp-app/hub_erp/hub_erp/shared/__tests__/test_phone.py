@@ -1,6 +1,6 @@
 # License: MIT
 """The expected numbers come from `phonenumbers` itself (the library's own answers for each way of typing a number,
-read from Frappe's bundled copy) and from the form Frappe's own Phone field stores (`"<isd>-" + <number>`,
+read from the framework's bundled copy) and from the form the framework's own Phone field stores (`"<isd>-" + <number>`,
 frappe/public/js/frappe/form/controls/phone.js), not from the code under test."""
 
 from unittest import mock
@@ -18,12 +18,12 @@ from hub_erp.shared import phone as module
 		("5125550142", "+1-5125550142"),
 		("1 512 555 0142", "+1-5125550142"),
 		("+1 512 555 0142", "+1-5125550142"),
-		# Frappe's own Phone field already stores this form.
+		# The framework's own Phone field already stores this form.
 		("+1-5125550142", "+1-5125550142"),
 		("800-FLOWERS", "+1-8003569377"),
 		("011 44 20 7946 0958", "+44-2079460958"),
 		("+44 20 7946 0958", "+44-2079460958"),
-		# An extension follows a comma, the dial-pause sign Frappe's own pattern allows.
+		# An extension follows a comma, the dial-pause sign the framework's own pattern allows.
 		("512-555-0142 x204", "+1-5125550142,204"),
 		# An Italian number keeps the zero that is part of it.
 		("+39 06 1234 5678", "+39-0612345678"),

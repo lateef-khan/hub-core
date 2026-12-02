@@ -10,7 +10,7 @@ from hub_erp.tax_service.types.tax_line import TaxLine
 class TaxRequest:
 	"""What a tax service is asked about one document."""
 
-	# The ERPNext name of the document. The service files its answer under it.
+	# The ERP name of the document. The service files its answer under it.
 	document_code: str
 	customer_code: str
 	# YYYY-MM-DD: the day the sale is taxed as of.

@@ -1,8 +1,8 @@
 # License: MIT
 """One PDF page read as plain data: its size, its vector paths, and how much else it holds.
 
-The reader is pypdfium2 (PDFium: BSD-3 and Apache-2.0). Frappe v16 already installs it, so the image needs nothing
-more. The importer must not use an AGPL library such as PyMuPDF. Nothing here touches Frappe.
+The reader is pypdfium2 (PDFium: BSD-3 and Apache-2.0). The framework version 16 already installs it, so the image needs nothing
+more. The importer must not use an AGPL library such as PyMuPDF. Nothing here touches the framework.
 
 Every number leaves this module in the page's own space: PDF points, the origin at the top left, y growing
 downward, as the hotspots are stored. A path's points are already moved by its own matrix and the matrices of the

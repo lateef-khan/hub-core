@@ -1,5 +1,5 @@
 // License: MIT
-// The list of address suggestions under an Address Line 1 box: one frappe-ui part for the Desk (forms, quick entry, dialogs) and
+// The list of address suggestions under an Address Line 1 box: one framework UI kit part for the Desk (forms, quick entry, dialogs) and
 // the shop (the guest card and Webshop's New Address pop-up). It is not a page: public/js/address_autocomplete.js decides which
 // boxes get it, loads this build when a person first types in one, and calls
 // `hub_erp.address_suggestions.mount(host, { input, first }, options)`.

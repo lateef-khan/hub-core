@@ -163,7 +163,7 @@ hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 						preview();
 					},
 				},
-				// Frappe's uploader makes a file private unless the document's DocType says otherwise; a receipt holds a name and an address.
+				// The framework's uploader makes a file private unless the document's DocType says otherwise; a receipt holds a name and an address.
 				{ fieldname: "proof_of_purchase", label: __("Proof of purchase"), fieldtype: "Attach" },
 				...extra.map(hub_erp.service.extra_dialog_field),
 				{ fieldtype: "Section Break" },

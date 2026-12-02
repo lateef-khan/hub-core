@@ -1,5 +1,5 @@
 // License: MIT
-// When a user signs out of ERPNext, sign them out of the apps ERPNext frames too. Before the normal
+// When a user signs out of the ERP, sign them out of the apps the ERP frames too. Before the normal
 // sign-out, load each sign-out page in a hidden frame (frappe.boot.external_apps_sign_out, set in
 // external_apps/apps.py) and give each a short time to finish.
 

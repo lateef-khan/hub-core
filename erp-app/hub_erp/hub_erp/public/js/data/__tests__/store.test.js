@@ -7,7 +7,7 @@ import { act, clear, read, sharedClient } from "../store.js";
 
 const STORE = Symbol.for("hub_erp.data.store");
 
-// Desk's `frappe.call` answering `answers[method]`, and Frappe's realtime client over a socket.io socket: `emit` sends a
+// Desk's `frappe.call` answering `answers[method]`, and the framework's realtime client over a socket.io socket: `emit` sends a
 // message to the page. As in socket.io, `off(event)` with no handler drops every handler of that event.
 function fakeFrappe(answers) {
 	const handlers = {};

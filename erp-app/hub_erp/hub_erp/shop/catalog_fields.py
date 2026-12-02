@@ -2,7 +2,7 @@
 """The mark of the catalog rule on Website Item (`shop/catalog_rule.py`): a Check, `published_by_catalog_rule`.
 
 The rule sets it on the Website Items it makes, and changes only those. A person takes one over by unticking it, and
-a Website Item that a person made has it off from the start. Frappe's `create_custom_fields` makes a field that is
+a Website Item that a person made has it off from the start. The framework's `create_custom_fields` makes a field that is
 missing and brings one that is there back to this declaration, so a second run changes nothing.
 """
 

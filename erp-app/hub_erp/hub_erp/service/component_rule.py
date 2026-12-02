@@ -1,8 +1,8 @@
 # License: MIT
-"""Which Warranty Component an Item is in: the rule, with no Frappe in it, so `components.py` and the tests use the
+"""Which Warranty Component an Item is in: the rule, with no framework in it, so `components.py` and the tests use the
 same one.
 
-A component lists the Items it covers (a spare part, or a service Item such as the labor) in two tables, as ERPNext's Pricing Rule does: **Items** and **Item Groups**,
+A component lists the Items it covers (a spare part, or a service Item such as the labor) in two tables, as the ERP's Pricing Rule does: **Items** and **Item Groups**,
 each row with **Is Excluded**. A row is any object with `component`, `is_excluded` and `item_code` or `item_group`.
 
 - A part listed in a component's Items is in that component, whatever its group is.

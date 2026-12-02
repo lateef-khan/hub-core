@@ -2,12 +2,12 @@
 """Makes the supplier's PI fields on every install and migrate of hub_erp (`hooks.py`).
 
 - The custom fields of Supplier Quotation and its lines (`custom_fields.py`), on every run.
-- Once: ERPNext's own `supplier_part_no` on a Supplier Quotation line is shown and made editable. ERPNext
+- Once: the ERP's own `supplier_part_no` on a Supplier Quotation line is shown and made editable. The ERP
   hides it and fills it from the Item, but a supplier's PI file brings the supplier's part number, and a person
   types it, so the line must show it and Data Import must take it. After the first run the three Property
   Setters are the site's: a user who changes them in Customize Form keeps the change.
 
-It does nothing on a site without ERPNext: Supplier Quotation is ERPNext's.
+It does nothing on a site without the ERP: Supplier Quotation is the ERP's.
 """
 
 import frappe

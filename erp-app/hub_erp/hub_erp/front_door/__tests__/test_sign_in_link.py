@@ -12,7 +12,7 @@ from hub_erp import hooks
 from hub_erp.front_door import sign_in_link
 from hub_erp.front_door.sign_in_link import short_sign_in_link
 
-# What Frappe 16 mails: get_url(f"/api/method/frappe.www.login.login_via_key?key={key}").
+# What the framework version 16 mails: get_url(f"/api/method/frappe.www.login.login_via_key?key={key}").
 KEY = "d41d8cd98f00b204e9800998ecf8427e"
 FRAPPE_LINK = f"https://erp.example.com/api/method/frappe.www.login.login_via_key?key={KEY}"
 SHORT_LINK = f"https://erp.example.com/signin?key={KEY}"
@@ -20,14 +20,14 @@ TEMPLATES = Path(hooks.__file__).parent / "templates" / "emails"
 
 
 def _render_email(link: str | None) -> str:
-	"""Renders the template as Frappe does: `_` and the `jinja` hook's methods are globals."""
+	"""Renders the template as the framework does: `_` and the `jinja` hook's methods are globals."""
 	env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES))
 	env.globals.update(_=lambda text: text, short_sign_in_link=short_sign_in_link)
 	return env.get_template("login_with_email_link.html").render(link=link, minutes=10, app_name="Acme ERP")
 
 
 def _redirect_for(path: str, query: str) -> str:
-	"""Frappe 16's `resolve_redirect` (frappe/website/path_resolver.py), for the first matching hook rule."""
+	"""The framework version 16's `resolve_redirect` (frappe/website/path_resolver.py), for the first matching hook rule."""
 	for rule in hooks.website_redirects:
 		pattern = rule["source"].strip("/ ") + "$"
 		if re.match(pattern, path):
@@ -80,18 +80,18 @@ def test_the_redirect_is_not_kept_by_browsers():
 	assert hooks.website_redirects[0]["redirect_http_status"] == 302
 
 
-# Frappe 16's `redirect_post_login` after a good key sends every desk user to the first app's route.
+# The framework version 16's `redirect_post_login` after a good key sends every desk user to the first app's route.
 SETUP_HOME = "https://erp.example.com/desk/home"
 
 
-# What Frappe 16's `login_via_key` answers a bad or expired key with: its plain message page.
+# What the framework version 16's `login_via_key` answers a bad or expired key with: its plain message page.
 NOT_PERMITTED_PAGE = {"type": "page", "route": "message", "http_status_code": 403}
 
 
 def _sign_in(
 	user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True, company_page=False
 ):
-	"""Runs `login_via_key` on a stand-in Frappe and returns where it sends the person."""
+	"""Runs `login_via_key` on a stand-in the framework and returns where it sends the person."""
 	response = {}
 
 	def frappes_own(key):

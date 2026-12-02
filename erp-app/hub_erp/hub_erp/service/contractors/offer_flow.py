@@ -10,7 +10,7 @@ offers, and its contractor may be offered the job again. A visit that is opened 
 Declined and Expired offers still count toward the most offers and their contractors are not offered it again, so it may
 go straight back to the Needs a Person list.
 
-No Frappe here, so the rules can be tested without a site.
+No framework here, so the rules can be tested without a site.
 """
 
 from dataclasses import dataclass

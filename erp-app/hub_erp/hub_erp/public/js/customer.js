@@ -1,8 +1,8 @@
 // License: MIT
 // The Customer form (hooks.py `doctype_js`, after service_coverage.js, form_section.js and register_serial.js): the Customer 360 summary at the top of the form, above the tabs,
 // so it shows on every tab. It is placed by `hub_erp.service.place_section`, so Desk's own CSS spaces its sides and its foot like
-// the fields below. It is a frappe-ui app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
-// that reads the customer with `hub_erp.service.customer_360.get`. The form below it is Frappe's own.
+// the fields below. It is a framework UI kit app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
+// that reads the customer with `hub_erp.service.customer_360.get`. The form below it is the framework's own.
 
 const API = "hub_erp.service.customer_360";
 const BUNDLE = "/assets/hub_erp/frontend/customer_360/";

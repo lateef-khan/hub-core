@@ -2,7 +2,7 @@
 """Makes the purchasing fields, fills their defaults and makes the starting PO Email Template and the reminder
 Notification once, on every install and migrate of hub_erp (`hooks.py`).
 
-It does nothing on a site without ERPNext: Supplier Group and Buying Settings are ERPNext's.
+It does nothing on a site without the ERP: Supplier Group and Buying Settings are the ERP's.
 """
 
 import frappe

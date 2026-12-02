@@ -1,8 +1,8 @@
 # License: MIT
 """Website Item is left out of the website search index, on every install and migrate of hub_erp (`hooks.py`).
 
-Frappe queues one `update_index_for_path` job for each Website Item it saves. "Publish now" on Shop Catalog Settings
-saves every Item, so a catalog of thousands (Spirit's is about 9,000) goes over Frappe's limit of 500 queued jobs and
+The framework queues one `update_index_for_path` job for each Website Item it saves. "Publish now" on Shop Catalog Settings
+saves every Item, so a catalog of thousands (Spirit's is about 9,000) goes over the framework's limit of 500 queued jobs and
 fails with QueueOverloaded. The Property Setter turns `index_web_pages_for_search` off for Website Item only; other web
 pages keep the site search, and the shop has its own search (`shop/search.py`).
 

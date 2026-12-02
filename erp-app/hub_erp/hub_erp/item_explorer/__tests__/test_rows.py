@@ -40,7 +40,7 @@ def line(name, item_code, qty, bom_no=None, **values):
 
 
 class Site:
-	"""What the row builder reads from ERPNext, made up: the BOMs, Items, stock, alternatives and machines."""
+	"""What the row builder reads from the ERP, made up: the BOMs, Items, stock, alternatives and machines."""
 
 	def __init__(self):
 		self.boms = {}
@@ -221,7 +221,7 @@ def test_a_sub_bom_that_makes_more_than_one_scales_its_lines_by_the_share_needed
 def test_a_sub_bom_under_a_line_in_another_uom_scales_by_the_lines_stock_quantity(site):
 	site.boms["BOM-M-001"] = [line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001", uom="Box", stock_qty=20)]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 3)]
-	# 2 Box of 10 motors each is 20 motors, and each motor uses 3 nuts: 60, as ERPNext's BOM Explorer shows.
+	# 2 Box of 10 motors each is 20 motors, and each motor uses 3 nuts: 60, as the ERP's BOM Explorer shows.
 	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 2), ("NUT", 1, 60)]
 
 

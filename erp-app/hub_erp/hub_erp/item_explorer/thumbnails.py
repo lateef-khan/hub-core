@@ -5,15 +5,15 @@ The Item Explorer's grid draws the small version, so a page of rows does not dow
 Odoo do the same). The small version fits a 128 px box, its name is a hash of the File's id, and its URL is
 `File.thumbnail_url`. It has the same scope as the original:
 
-- a public picture's small version is on the site's public files folder, as Frappe's own `File.make_thumbnail` does,
-  and Frappe deletes it with the File;
-- a private picture's small version is on the site's private files folder. Frappe serves `/private/files/` only for a
+- a public picture's small version is on the site's public files folder, as the framework's own `File.make_thumbnail` does,
+  and the framework deletes it with the File;
+- a private picture's small version is on the site's private files folder. The framework serves `/private/files/` only for a
   File that has that exact `file_url`, so its URL is the call `get_thumbnail`, which sends it only to a user who may
   read the File. `remove_private_thumbnail` deletes it with the File.
 
 When a File turns private or public, `rescope_thumbnail` makes its small version again in the new scope.
 
-The original may be on the site's disk or in S3 (`erpnext_s3_integration`, `file_url` starting `/s3/`). Frappe's own
+The original may be on the site's disk or in S3 (`erpnext_s3_integration`, `file_url` starting `/s3/`). The framework's own
 `make_thumbnail` cannot read an S3 picture, so this reads the bytes itself.
 
 `make_thumbnail(file_name)` is plain: a script can call it for the pictures that were attached before this existed.
@@ -101,7 +101,7 @@ def private_thumbnail(file) -> str | None:
 
 
 def remove_private_thumbnail(file, method=None) -> None:
-	"""The File `on_trash` hook: deletes the small version of a private picture, which Frappe's own delete of
+	"""The File `on_trash` hook: deletes the small version of a private picture, which framework's own delete of
 	`thumbnail_url` cannot find."""
 	for extension in SMALL_EXTENSIONS:
 		path = _private_path(file, extension)
@@ -111,7 +111,7 @@ def remove_private_thumbnail(file, method=None) -> None:
 
 def rescope_thumbnail(file, method=None) -> None:
 	"""The File `on_update` hook: when a File turns private or public, deletes the small version in the old scope of
-	each picture of an Item that shares its content (Frappe moves those Files with it, with no hook) and queues one in
+	each picture of an Item that shares its content (the framework moves those Files with it, with no hook) and queues one in
 	the new, so a small version never has a wider scope than its picture."""
 	before = file.get_doc_before_save()
 	if before is None or bool(before.is_private) == bool(file.is_private):

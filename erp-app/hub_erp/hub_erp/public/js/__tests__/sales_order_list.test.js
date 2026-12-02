@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The Sales Order list with ERPNext's own onload already registered, and a list with SO-1 and SO-2 ticked.
+// The Sales Order list with the ERP's own onload already registered, and a list with SO-1 and SO-2 ticked.
 function loadList(answers, filters = [], globals = {}) {
 	const erpnext_onload = vi.fn();
 	const actions = {};

@@ -16,7 +16,7 @@ class Row(dict):
 
 
 class Refused(Exception):
-	"""Stands in for frappe.ValidationError, which ERPNext raises when it refuses a document."""
+	"""Stands in for frappe.ValidationError, which ERP raises when it refuses a document."""
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ def order_lines(kwargs, reserved=None):
 
 @pytest.fixture
 def erpnext():
-	"""ERPNext's own mappers, as the actions import them."""
+	"""The ERP's own mappers, as the actions import them."""
 	selling = mock.MagicMock()
 	reservation = mock.MagicMock()
 	with mock.patch.dict(

@@ -208,7 +208,7 @@ def test_the_fits_list_of_a_published_part_has_the_total_and_a_page_of_finished_
 	assert answer["has_more"] is False
 
 
-# --- the filters: Frappe's own format, run by Frappe's own query ---------------------------------------------------
+# --- the filters: the framework's own format, run by the framework's own query ---------------------------------------------------
 
 
 class Filtering(Query):

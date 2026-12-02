@@ -2,7 +2,7 @@
 // The end of the pack flow on a Delivery Note or a Pick List (hooks.py `doctype_js` loads this file after `part_scan.js`):
 // the tracking and the finish.
 //
-// - The **Scan Tracking** box takes the tracking barcode of the carrier's label and puts it on ERPNext's own Transport
+// - The **Scan Tracking** box takes the tracking barcode of the carrier's label and puts it on the ERP's own Transport
 //   Receipt No. The server writes it at once and refuses an obvious mis-scan (this note's number, a part); see
 //   shipping/scan.py `scan_tracking`. Another open pick sheet's number opens that sheet, as in Scan Part. The note's
 //   Transporter shows under the box.

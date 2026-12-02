@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ERPNext's frontend as the ops kit starts it: hub/erpnext/nginx/hub-nginx-entrypoint.sh on frappe_docker's own
+# Runs the ERP's frontend as the ops kit starts it: hub/erpnext/nginx/hub-nginx-entrypoint.sh on frappe_docker's own
 # nginx template and nginx-entrypoint.sh, at the commit hub/erpnext/build.sh pins, in nginx 1.26.3 (the version in
 # frappe_docker's image). A stand-in backend answers each request with what it got: method, address, Authorization
 # and body. Checks that /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job> unchanged but for the
@@ -107,7 +107,7 @@ echo "ok: POST /api/ext/sole/v1/parts_orders reaches /api/method/sole.v1.parts_o
 reaches /api/ext/acme_2/v12/stock_levels /api/method/acme_2.v12.stock_levels >/dev/null
 echo "ok: GET /api/ext/acme_2/v12/stock_levels reaches /api/method/acme_2.v12.stock_levels"
 
-# Not a versioned alias, or not only lowercase letters, digits and _: passed on as it is, so Frappe answers 404.
+# Not a versioned alias, or not only lowercase letters, digits and _: passed on as it is, so the framework answers 404.
 for ask in \
     /api/ext/frappe/client/get_count \
     /api/ext/Sole/v1/parts_orders \
@@ -123,7 +123,7 @@ for ask in \
     echo "ok: $ask is not rewritten"
 done
 
-# Frappe's own addresses pass as they are.
+# The framework's own addresses pass as they are.
 for ask in '/api/method/frappe.client.get_count?doctype=Item' '/api/resource/Item?limit=1' /api/v2/method/ping; do
     reaches "$ask" "$ask" >/dev/null
     echo "ok: $ask passes as it is"

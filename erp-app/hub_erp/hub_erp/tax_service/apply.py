@@ -1,7 +1,7 @@
 # License: MIT
 """Makes the fields of the tax service on every install and migrate of hub_erp (`hooks.py`).
 
-It does nothing on a site without ERPNext: Quotation, Sales Order, Sales Invoice, Item and Item Group are ERPNext's.
+It does nothing on a site without the ERP: Quotation, Sales Order, Sales Invoice, Item and Item Group are the ERP's.
 """
 
 import frappe

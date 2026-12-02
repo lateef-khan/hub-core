@@ -11,7 +11,7 @@ from hub_erp.purchasing import custom_fields, email_template, settings
 
 @pytest.fixture
 def site():
-	"""A site with ERPNext: its Custom Fields, Buying Settings values, records and site defaults, and every write."""
+	"""A site with the ERP: its Custom Fields, Buying Settings values, records and site defaults, and every write."""
 	state = SimpleNamespace(
 		custom={},
 		singles={},

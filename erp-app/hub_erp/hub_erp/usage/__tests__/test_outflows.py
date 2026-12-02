@@ -1,5 +1,5 @@
 # License: MIT
-"""The outflow query, run on an in-memory SQLite database that holds the few ERPNext tables it reads."""
+"""The outflow query, run on an in-memory SQLite database that holds the few the ERP tables it reads."""
 
 import re
 import sqlite3

@@ -12,6 +12,6 @@ class CompanyRow:
 	company: str
 	enabled: bool
 	tax_account: str
-	# The company the Tax Account belongs to (an ERPNext Account belongs to one company).
+	# The company the Tax Account belongs to (an ERP Account belongs to one company).
 	tax_account_company: str
 	credentials: ProviderSettings

@@ -4,8 +4,8 @@
 It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's Contacts
 marked To, with the ones marked CC, and to the PO's own Contact as To unless that Contact is marked CC
 (recipients.py). The subject and body come from the Default Email Template of Purchase
-Order (Customize Form), rendered against the PO by Frappe (email_template.py makes the starting one). The
-sender is Buying Settings' `fixed_email` account; without one, Frappe picks the outgoing account. Then it
+Order (Customize Form), rendered against the PO by the framework (email_template.py makes the starting one). The
+sender is Buying Settings' `fixed_email` account; without one, the framework picks the outgoing account. Then it
 stamps the PO's read-only fields `sent_to_supplier_on` and `sent_to_supplier_by`. A sent PO is still a
 draft, and a second send is allowed: it sends again and stamps again. The Excel has no prices.
 """
@@ -136,6 +136,6 @@ def _read_template() -> bytes:
 
 
 def _sender() -> str | None:
-	"""The email address of Buying Settings' fixed outgoing account. None: Frappe picks the account."""
+	"""The email address of Buying Settings' fixed outgoing account. None: the framework picks the account."""
 	account = frappe.db.get_single_value(BUYING_SETTINGS, SENDER_SETTING)
 	return frappe.db.get_value("Email Account", account, "email_id") if account else None

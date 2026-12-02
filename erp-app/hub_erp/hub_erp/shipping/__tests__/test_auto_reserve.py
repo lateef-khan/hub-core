@@ -13,7 +13,7 @@ class Row(dict):
 
 
 class Refused(Exception):
-	"""Stands in for an error ERPNext raises when it refuses a reservation."""
+	"""Stands in for an error the ERP raises when it refuses a reservation."""
 
 
 @pytest.fixture
@@ -83,7 +83,7 @@ def test_nothing_is_asked_while_auto_reserve_stock_is_off(frappe, run_soon):
 
 
 def reco_entry(actual_qty, balance, is_cancelled=0, bundle=None):
-	"""A Stock Reconciliation entry of BOLT in Bin A, line SRI-1 of SR-1, with what ERPNext 16 writes on it.
+	"""A Stock Reconciliation entry of BOLT in Bin A, line SRI-1 of SR-1, with what the ERP version 16 writes on it.
 
 	With no batch or serial number: on submit `actual_qty` 0 and the new balance. On cancel the old balance, and
 	`actual_qty` +old balance, or -the line's quantity when the old balance was 0.
@@ -123,7 +123,7 @@ def test_a_reconciliation_that_raises_the_balance_asks_for_the_job(frappe, run_s
 	frappe.get_all.return_value = [Row(qty_after_transaction=0)]
 	module.on_stock_added(reco_entry(0, 10))
 	assert run_soon.call_args.kwargs["note"] == receipt("Stock Reconciliation", "SR-1")
-	# The balance before is the latest earlier entry of another document, as ERPNext's get_previous_sle reads it.
+	# The balance before is the latest earlier entry of another document, as the ERP's get_previous_sle reads it.
 	kwargs = frappe.get_all.call_args.kwargs
 	assert ["voucher_no", "!=", "SR-1"] in kwargs["filters"]
 	assert ["is_cancelled", "=", 0] in kwargs["filters"]

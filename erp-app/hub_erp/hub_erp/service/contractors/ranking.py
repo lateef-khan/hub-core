@@ -8,7 +8,7 @@ those who serve the area; then those with every must-have skill of the visit, th
 skills (`skills.py`); then by the estimate (none last); then by name. A step can also leave a contractor out: one outside
 the area, one that lacks a must-have skill, one whose estimate is above a limit.
 
-No Frappe here, so the rules can be tested without a site.
+No framework here, so the rules can be tested without a site.
 """
 
 import re

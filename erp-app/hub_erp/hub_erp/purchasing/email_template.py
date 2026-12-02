@@ -19,7 +19,7 @@ PURCHASE_ORDER = "Purchase Order"
 DEFAULT_TEMPLATE_PROPERTY = "default_email_template"
 TEMPLATE_NAME = "Purchase Order to Supplier"
 TEMPLATE_MADE = "hub_erp_po_email_template_made"
-# Jinja over the Purchase Order's fields (Frappe renders them with the PO as the context).
+# Jinja over the Purchase Order's fields (the framework renders them with the PO as the context).
 SUBJECT = "Purchase Order {{ name }}"
 RESPONSE = (
 	"<p>Dear {{ supplier_name }},</p>"

@@ -1,10 +1,10 @@
 // License: MIT
 // Typed attachments: the form sidebar's "Attach File" first asks what kind of file it is and what language
-// it is in, then opens Frappe's own uploader. Each file the uploader saves gets those two values on its File
+// it is in, then opens the framework's own uploader. Each file the uploader saves gets those two values on its File
 // record (`document_type` and `file_language`, made by typed_attachments/apply.py). Loaded by `app_include_js`
-// (hooks.py). It patches Frappe at run time and changes no Frappe file.
+// (hooks.py). It patches the framework at run time and changes no framework file.
 //
-// Frappe's upload call saves only the fields it knows, so the values are written to the File right after it
+// The framework's upload call saves only the fields it knows, so the values are written to the File right after it
 // is saved. Both are optional: Continue with nothing picked attaches a plain file. A file attached to an
 // Attach field, or dropped onto the form, skips the dialog; set its type on the File record.
 //
@@ -13,7 +13,7 @@
 // form, so a later drop or another document never gets them.
 //
 // This leans on `frappe.ui.form.Attachments.new_attachment` building `frappe.ui.FileUploader` with an
-// `on_success` (Frappe 16, public/js/frappe/form/sidebar/attachments.js). When Frappe is upgraded, attach a
+// `on_success` (the framework version 16, public/js/frappe/form/sidebar/attachments.js). When the framework is upgraded, attach a
 // file from a form's sidebar and check the dialog shows and the File gets its type.
 (() => {
 	const Attachments = frappe.ui.form.Attachments;

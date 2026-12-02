@@ -1,6 +1,6 @@
 // License: MIT
 // The RMA form. Once it is submitted (authorized), a button for each thing a line's outcome needs. Each makes a draft
-// of an ERPNext document, or records that the unit arrived or went back (hub_erp.service.rma.actions); the lines
+// of an ERP document, or records that the unit arrived or went back (hub_erp.service.rma.actions); the lines
 // picked in the grid are the ones it acts on, and with none picked it acts on every line it fits. A line that
 // cannot do what the button says is told so by the server.
 const ACTIONS = "hub_erp.service.rma.actions.";

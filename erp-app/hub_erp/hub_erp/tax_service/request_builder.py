@@ -1,8 +1,8 @@
 # License: MIT
-"""Turns an ERPNext document (Quotation, Sales Order, Sales Invoice) into the `TaxRequest` a provider is asked.
+"""Turns an ERP document (Quotation, Sales Order, Sales Invoice) into the `TaxRequest` a provider is asked.
 
 The ship-to is the document's shipping address, else its billing address. The ship-from is the document's company
-address, else the company's default one. The shipping charge is the tax row ERPNext's Shipping Rule adds, sent as a
+address, else the company's default one. The shipping charge is the tax row the ERP's Shipping Rule adds, sent as a
 line of its own so it gets the shipping Tax Group's code.
 """
 

@@ -1,7 +1,7 @@
 # License: MIT
 """Issue Summary by Issue Type: for each issue type, how many cases it has, and how many of them are in each status.
 
-Hub Core's version of ERPNext's Issue Summary with "Based On: Issue Type", which reads the one `issue_type` field that is
+Hub Core's version of the ERP's Issue Summary with "Based On: Issue Type", which reads the one `issue_type` field that is
 hidden now (`service/case_issue_types.py`). A case counts once under each type it has, so the rows add up to more than the
 number of cases when a case has two types. The cases with no type are in the "Not set" row."""
 
@@ -10,7 +10,7 @@ from frappe import _
 
 from hub_erp.service.case_issue_types import cases_with_types, label_of, types_of_cases
 
-# The statuses of an Issue (ERPNext's `status` Select), with the column each one gets.
+# The statuses of an Issue (the ERP's `status` Select), with the column each one gets.
 STATUSES = {
 	"Open": "open",
 	"Replied": "replied",

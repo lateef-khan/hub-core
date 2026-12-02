@@ -1,8 +1,8 @@
 # License: MIT
 """BOMs: which version of its item each one is, the BOM picker's search, and the lines of one BOM.
 
-ERPNext's BOM has no date field. It names a BOM `BOM-<item>-<NNN>` (the next number for that item; an amended copy
-is `BOM-<item>-<NNN>-<n>`), and Frappe keeps its `creation` time. The picker shows the number as Version, the
+The ERP's BOM has no date field. It names a BOM `BOM-<item>-<NNN>` (the next number for that item; an amended copy
+is `BOM-<item>-<NNN>-<n>`), and the framework keeps its `creation` time. The picker shows the number as Version, the
 `creation` day as Created, and the state. It sorts and searches by Created, because a site can rename a BOM
 and `creation` is always right.
 """

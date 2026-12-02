@@ -19,7 +19,7 @@ TODAY = date(2026, 10, 19)
 		("0000-00-00", False),
 		(date(2099, 12, 31), False),
 		(date(2026, 10, 20), False),
-		# ERPNext refuses an Item from the day of its End of Life (`getdate(end_of_life) <= today`).
+		# The ERP refuses an Item from the day of its End of Life (`getdate(end_of_life) <= today`).
 		(date(2026, 10, 19), True),
 		(date(2026, 10, 18), True),
 		("2026-10-18", True),

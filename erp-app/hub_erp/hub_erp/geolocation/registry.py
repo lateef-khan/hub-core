@@ -37,7 +37,7 @@ def service_class(name: str) -> type[AddressService] | None:
 	"""The class listed under `name`; None for a name no installed app lists."""
 	paths = frappe.get_hooks(HOOK).get(name)
 
-	# An app that lists a name another app also lists comes later, and the last one wins, as Frappe's hooks do.
+	# An app that lists a name another app also lists comes later, and the last one wins, as the framework's hooks do.
 	return frappe.get_attr(paths[-1]) if paths else None
 
 

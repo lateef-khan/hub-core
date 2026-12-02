@@ -1,6 +1,6 @@
 # License: MIT
-"""Stand-ins for ERPNext documents. A document answers `get`, `append`, `run_method` and attribute reads, and
-a row answers attribute reads, as a Frappe document does."""
+"""Stand-ins for the ERP documents. A document answers `get`, `append`, `run_method` and attribute reads, and
+a row answers attribute reads, as a framework document does."""
 
 from types import SimpleNamespace
 
@@ -41,7 +41,7 @@ class Doc:
 		return row
 
 	def run_method(self, name):
-		# What ERPNext does here is ERPNext's: the tests only see what the row held when it ran.
+		# What the ERP does here is the ERP's: the tests only see what the row held when it ran.
 		self.recalculated_with.append((name, [row.tax_amount for row in self.taxes]))
 
 

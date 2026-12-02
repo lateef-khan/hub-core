@@ -1,6 +1,6 @@
 # License: MIT
-"""The three Notifications on a Task that a contractor finished. Their texts are Jinja that Frappe renders and their conditions are
-Python that Frappe evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
+"""The three Notifications on a Task that a contractor finished. Their texts are Jinja that framework renders and their conditions are
+Python that framework evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -87,7 +87,7 @@ def task(status, **values):
 
 
 def sent(name, doc):
-	"""Whether Frappe sends the Notification for `doc`, with the `frappe` a Notification's condition gets."""
+	"""Whether the framework sends the Notification for `doc`, with the `frappe` a Notification's condition gets."""
 	condition = module.NOTIFICATIONS[name]["condition"]
 
 	return bool(eval(condition, {"doc": doc, "frappe": fake_frappe()}))
@@ -160,7 +160,7 @@ def test_the_waiting_and_approved_texts_name_the_job():
 	assert "Fix belt" in render("Result approved", "message", doc)
 
 
-# Frappe's Data field holds 140 characters unless a DocType says more (the Notification `subject` field says nothing more),
+# The framework's Data field holds 140 characters unless a DocType says more (the Notification `subject` field says nothing more),
 # and a migrate refuses a longer value. An install does not check it, so only a test can.
 DATA_FIELD_LENGTH = 140
 

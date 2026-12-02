@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// state_box.js against a fake of Frappe 16: a layout's (a form's or a dialog's) `replace_field` makes the new control with
+// state_box.js against a fake of the framework version 16: a layout's (a form's or a dialog's) `replace_field` makes the new control with
 // `make_control`, which picks the control class by the field type and passes `frm` (a form's box) and `layout`; the control
 // calls `make`, then `make_input` when it renders; ControlAutocomplete keeps the list in `_data` (`set_data`) and shows a value as
 // its label (`set_formatted_input`). The server answers as state_list/api.py does: `[{value, label}]`, the code and the name, from ISO
@@ -95,7 +95,7 @@ function form_of(doctype, doc) {
 	return { doctype, doc };
 }
 
-// A form's or a dialog's layout as Frappe 16 has it: its boxes by name, made as Data, and `replace_field`, which makes the new box
+// A form's or a dialog's layout as the framework version 16 has it: its boxes by name, made as Data, and `replace_field`, which makes the new box
 // with `make_control` from the field it is given. A form's box knows its form (`frm`) and, in a table row's form, its row (`doc`).
 function layout_of(form, names, { frm, doc, values = {} } = {}) {
 	const layout = {

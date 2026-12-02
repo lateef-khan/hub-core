@@ -47,7 +47,7 @@ frappe.ui.form.on("Task", {
 	},
 });
 
-// A contractor's finished job: Pending Review, or Overdue with a Review Date (ERPNext's daily job turns a late review Overdue).
+// A contractor's finished job: Pending Review, or Overdue with a Review Date (the ERP's daily job turns a late review Overdue).
 hub_erp.service.waits_for_review = (doc) =>
 	!!doc.contractor && (doc.status === "Pending Review" || (doc.status === "Overdue" && !!doc.review_date));
 

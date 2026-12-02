@@ -1,7 +1,7 @@
 # License: MIT
 """The `validate` hook of Quotation, Sales Order and Sales Invoice: when the document's tax table has a row on the
-Tax Account, the tax service is asked and the row gets the amount (an Actual row). ERPNext's Tax Rule and tax
-template decide whether the row is there; the totals stay ERPNext's.
+Tax Account, the tax service is asked and the row gets the amount (an Actual row). The ERP's Tax Rule and tax
+template decide whether the row is there; the totals stay the ERP's.
 
 The seam is the hook on a document. The tax service is replaced by a provider that answers a set amount, and the
 site (settings, addresses, items) by what the hook reads from it (`site`, in conftest.py)."""
@@ -129,7 +129,7 @@ def test_a_good_answer_takes_the_mark_off(site):
 
 
 def credit_note():
-	"""A credit note for one of the two treadmills of an invoice taxed 160. ERPNext copies the invoice's Actual row,
+	"""A credit note for one of the two treadmills of an invoice taxed 160. The ERP copies the invoice's Actual row,
 	so the row holds all of the invoice's tax, given back."""
 	doc = order("Sales Invoice", name="ACC-SINV-1-1", is_return=1, return_against="ACC-SINV-1")
 	doc.items = [Row(item_code="TM-100", item_name="Treadmill", qty=-1, net_amount=-1000.0, idx=1)]

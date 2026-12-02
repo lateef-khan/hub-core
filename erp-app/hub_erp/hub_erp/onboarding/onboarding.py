@@ -1,5 +1,5 @@
 # License: MIT
-"""Keeps Frappe's onboarding off.
+"""Keeps the framework's onboarding off.
 
 Onboarding is the step boxes on a module's page ("Keep track of your stock: 0 of 5 steps done") and
 the form tours. The setup wizard turns it on when it finishes, so setup turns it off again, on the

@@ -1,7 +1,7 @@
 # License: MIT
 """The service side of a site's setup, in two parts that run in two places.
 
-`apply_service_fields` makes the custom fields. It needs no record of ERPNext's setup wizard, so `after_install` and
+`apply_service_fields` makes the custom fields. It needs no record of the ERP's setup wizard, so `after_install` and
 `after_migrate` run it (`hooks.py`). The indexes the service's searches read are made by `search/indexes.py`.
 
 `seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the root Issue Type, the dealer
@@ -10,8 +10,8 @@ makes (the root Customer Group, the root Supplier Group, the Item Group "Service
 are made with the site's setup. `after_install` runs before the wizard on a new site. So site setup runs it once, right after the wizard and before the company app's steps (`site_setup/run.py`). `after_migrate` runs it too, so
 a site gets the seeds a newer version of this app adds; it changes nothing when they are all there.
 
-Both do nothing on a site without ERPNext: Item, Sales Invoice, Support Settings, Company, Issue, Warranty Claim,
-Shipment and Purchase Receipt are ERPNext's.
+Both do nothing on a site without the ERP: Item, Sales Invoice, Support Settings, Company, Issue, Warranty Claim,
+Shipment and Purchase Receipt are the ERP's.
 """
 
 import frappe
@@ -74,7 +74,7 @@ def seed_service() -> list[str]:
 		+ apply_offer_notifications()
 		+ apply_review_notifications()
 		+ apply_dispatcher_rule()
-		# Frappe's Map view of visits, at each visit's Service Address (maps/).
+		# The framework's Map view of visits, at each visit's Service Address (maps/).
 		+ seed_row("Task", "service_address", "subject")
 		+ [f"Coverage Override rights of {role}" for role in apply_override_rights()]
 	)

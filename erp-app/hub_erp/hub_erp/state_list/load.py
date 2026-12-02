@@ -1,6 +1,6 @@
 # License: MIT
-"""Loads the list of states and provinces into ERPNext's Code List and Common Code, on every install and migrate of hub_erp
-(`hooks.py`), the way ERPNext loads `uom_data.json` and Frappe loads `country_info.json`.
+"""Loads the list of states and provinces into the ERP's Code List and Common Code, on every install and migrate of hub_erp
+(`hooks.py`), the way the ERP loads `uom_data.json` and the framework loads `country_info.json`.
 
 - The Code List "ISO 3166-2" is made when the site has none.
 - Each subdivision in `data/iso_3166_2.json` that the Code List has no Common Code for is added: `common_code` is the full ISO

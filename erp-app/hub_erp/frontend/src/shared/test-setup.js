@@ -1,4 +1,4 @@
-// What jsdom lacks and the components use: frappe-ui measures the sliding indicator of its segmented control, and the
+// What jsdom lacks and the components use: the framework's UI kit measures the sliding indicator of its segmented control, and the
 // signature pad draws on a canvas. A test that looks at the drawing replaces the pen (SignaturePad.test.js).
 import { vi } from "vitest";
 

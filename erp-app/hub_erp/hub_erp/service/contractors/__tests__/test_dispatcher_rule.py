@@ -70,8 +70,8 @@ def test_the_rule_may_run_on_every_day_of_the_week(site):
 	]
 
 
-# What framework runs
-# the framework never runs this rule on a save: it is kept turned off (`refuse_enabling` stops anyone turning it on), because a rule
+# What the framework runs
+# The framework never runs this rule on a save: it is kept turned off (`refuse_enabling` stops anyone turning it on), because a rule
 # that is on closes or reopens every ToDo of a Task, not only its own. Only the text of the dispatcher's ToDo is the framework's.
 
 
@@ -88,7 +88,7 @@ def test_the_todo_names_the_visit_and_why_it_needs_a_person(site):
 
 
 # What the app does
-# the framework's own save-time run is off, so the app hands a visit to the rule itself, when the visit needs a person, and closes
+# The framework's own save-time run is off, so the app hands a visit to the rule itself, when the visit needs a person, and closes
 # the rule's ToDo when the visit does not any more.
 
 DISPATCHER = "dispatch@example.com"
@@ -301,7 +301,7 @@ class Refused(Exception):
 
 @pytest.fixture
 def save_rule():
-	"""Runs the Assignment Rule `validate` hook on a rule named `name`, turned off or on. Returns what framework shows when it throws."""
+	"""Runs the Assignment Rule `validate` hook on a rule named `name`, turned off or on. Returns what the framework shows when it throws."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),

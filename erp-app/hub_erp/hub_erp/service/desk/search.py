@@ -2,14 +2,14 @@
 """What Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, and a contact by the start of its phone
 number.
 
-ERPNext's Global Search reads the fields that are marked "in global search", of the DocTypes that Global Search
+The ERP's Global Search reads the fields that are marked "in global search", of the DocTypes that Global Search
 Settings lists. A hit shows the document, so a Serial No hit shows its owner, an RMA is found by its customer and by
-its number, and a Warranty Claim by its unit and its number. Two limits are not Frappe's to fix:
+its number, and a Warranty Claim by its unit and its number. Two limits are not the framework's to fix:
 
 - Global Search matches the start of a word, and every phone number is stored in one form (`+1-5125550142`, written by
   `phone/hook.py`), so "5125550142" and "512555" find it, and "0142" does not. A Customer's number (`mobile_no`) is
-  flagged by ERPNext; a Contact's numbers are the rows of its phone table, so the row's `phone` is flagged here, and
-  Frappe puts each row of a flagged child field into its Contact's entry.
+  flagged by the ERP; a Contact's numbers are the rows of its phone table, so the row's `phone` is flagged here, and
+  the framework puts each row of a flagged child field into its Contact's entry.
 - The index is filled as documents are saved, so a field flagged today finds nothing in the documents already
   there. Each run that changes a flag rebuilds that DocType's entries.
 

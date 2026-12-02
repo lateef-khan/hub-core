@@ -1,9 +1,9 @@
 # License: MIT
-"""Checks of "Solved remotely" on a real ERPNext site: the Resolution Types a site starts with, the Issue that closes with the
+"""Checks of "Solved remotely" on a real ERP site: the Resolution Types a site starts with, the Issue that closes with the
 text and the type, and the cases it refuses.
 
-They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
-Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
+the framework mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_solve_remotely
 

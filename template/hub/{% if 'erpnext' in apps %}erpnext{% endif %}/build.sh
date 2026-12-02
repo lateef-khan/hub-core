@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The one definition of the ERPNext image build, used by local dev and by CI. It runs plain
+# The one definition of the ERP image build, used by local dev and by CI. It runs plain
 # `docker build`, so it needs no secrets and no compose file. First frappe_docker's base image
-# (Frappe and the apps in erpnext/apps.json), then the company's image on top (erpnext/image/).
+# (the framework and the apps in erpnext/apps.json), then the company's image on top (erpnext/image/).
 #
 # Docker's build cache does not see a change in apps.json (a build secret). So the base image is
 # tagged with the hash of its inputs (base-inputs-hash.sh): when that tag is missing, the base is
@@ -15,10 +15,10 @@
 #   hub/erpnext/build.sh
 set -euo pipefail
 
-# The Frappe release Hub Core's hub_erp is tested on. Keep the ERPNext tag in the company's
+# The framework release Hub Core's hub_erp is tested on. Keep the ERP tag in the company's
 # apps.json on the same minor release.
 FRAPPE_BRANCH="v16.54.0"
-# Pinned frappe_docker commit. Its Containerfile installs Frappe, then every app in apps.json.
+# Pinned frappe_docker commit. Its Containerfile installs the framework, then every app in apps.json.
 FRAPPE_DOCKER_CONTEXT="https://github.com/frappe/frappe_docker.git#71a9a3d6dd0ffdba47bb08a2e0817fa217cf643c"
 
 : "${STACK_NAME:?run it through the erpnext recipes}" "${HUB_IMAGE_REGISTRY:?run it through the erpnext recipes}"
