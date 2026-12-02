@@ -48,5 +48,5 @@ class Tracking(BaseModel):
 	# The provider that was asked; None when none is set up for the carrier (the answer is the link only).
 	provider: str | None = None
 	failure: Failure | None = None
-	# When the provider was asked, in the site's time zone: a kept answer keeps its first time.
+	# When the provider was asked, in the site's time zone.
 	checked_at: str | None = None

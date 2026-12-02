@@ -69,9 +69,9 @@ describe("the Tracking card on the Delivery Note form", () => {
 		handlers.refresh(form(sections, { lr_no: "1Z999AA10123456784" }));
 		await settle();
 
-		await apps[0].options.call({ tracking_number: "1Z999AA10123456784", fresh: 1 });
+		await apps[0].options.call({ tracking_number: "1Z999AA10123456784" });
 
-		expect(hub_erp.data.read).toHaveBeenCalledWith("Delivery Note", "hub_erp.shipping.tracking.api.track", { tracking_number: "1Z999AA10123456784", fresh: 1 }, { type: "GET", silent: true });
+		expect(hub_erp.data.read).toHaveBeenCalledWith("Delivery Note", "hub_erp.shipping.tracking.api.track", { tracking_number: "1Z999AA10123456784" }, { type: "GET", silent: true });
 		expect(server).toHaveBeenCalledOnce();
 		expect(apps[0].options.formatDate("2026-12-04")).toBe("user:2026-12-04");
 	});

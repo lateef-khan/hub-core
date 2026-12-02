@@ -76,13 +76,13 @@ describe("the Tracking card", () => {
 		]);
 	});
 
-	it("asks again for a fresh status when Refresh is pressed, and shows the new one", async () => {
+	it("asks the server again when Refresh is pressed, and shows the new answer", async () => {
 		const { wrapper, asked } = await open([LIVE, { ...LIVE, status: "delivered" }]);
 
 		await wrapper.find("button").trigger("click");
 		await flushPromises();
 
-		expect(asked[1]).toEqual({ tracking_number: "1Z999AA10123456784", fresh: 1 });
+		expect(asked[1]).toEqual({ tracking_number: "1Z999AA10123456784" });
 		expect(wrapper.text()).toContain("Delivered");
 	});
 

@@ -18,7 +18,7 @@ up for the carrier, the answer is the carrier's own tracking link only. Nothing 
 | Delivery Note's Transport Receipt No (`lr_no`) and Transporter | Used as they are: the number and the carrier. They hold no status |
 | The ERP's Shipment DocType, with its `tracking_status` and `tracking_url` | Filled only by the ERP's own carrier apps when they book a label. It saves the status, and nothing asks again. Here the status is read live each time and saved nowhere |
 | The framework's Integration Request | It logs a call that changes data at another service. A read that runs each time a form opens would fill it with rows |
-| The framework's cache (`frappe.cache`) | Used: an answer is kept a few minutes (below) |
+| The framework's cache (`frappe.cache`) | Not used for the answer: each look asks again (below). EasyPost keeps only its tracker id there ([EasyPost](easypost.md)) |
 | Permission Type (a custom right, framework 16) | Used: `tracking_lookup` on Delivery Note, for the AI agents |
 
 ## Which carrier
@@ -35,11 +35,10 @@ In this order (`carriers.py`):
 
 Hub Core knows FedEx, USPS, UPS and DHL, and the public link of each. A number of no known carrier has no link.
 
-## Asked live, kept minutes
+## Asked live
 
-Each call asks the provider, then keeps the answer in the framework's cache for 5 minutes, under the provider, the
-carrier and the number, for every user. A form opened again, or two people on one note, make one call. A failure is
-kept 1 minute. `fresh` (the card's Refresh) asks again only when the kept answer is at least 1 minute old.
+Each call asks the provider. No answer is kept, so each open of the form and each press of Refresh shows the status
+the provider has now.
 
 ## The Tracking card
 
@@ -47,5 +46,5 @@ kept 1 minute. `fresh` (the card's Refresh) asks again only when the kept answer
 Tracking, when the note has a tracking number. The card is a UI-kit app (`frontend/src/pages/tracking_card/`,
 see [The framework UI kit pages](../frappe-ui-pages.md)). It asks `track` with the number and the note's Transporter
 when the form opens, and shows the carrier and the number, a status badge, the estimated delivery, the last update,
-"All events", "Open on <carrier>" (a new tab) and Refresh. A link-only answer says live status is not set up, and a
+"All events", "Open on <carrier>" (a new tab) and Refresh, which asks `track` again. A link-only answer says live status is not set up, and a
 failure shows its message.

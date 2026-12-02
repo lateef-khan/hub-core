@@ -1,10 +1,9 @@
 # License: MIT
 """`hub_erp.shipping.tracking.api.track`, the one door of the Tracking card and the AI agents, against
-docs/erp-app/tracking/index.md: who may ask, which carrier, which provider, the link-only answer, the kept answer and a
-provider's failure. The provider here is a stand-in; providers/easypost.py has its own tests."""
+docs/erp-app/tracking/index.md: who may ask, which carrier, which provider, the link-only answer, the answer asked each
+time and a provider's failure. The provider here is a stand-in; providers/easypost.py has its own tests."""
 
 from datetime import datetime
-from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -68,7 +67,7 @@ class Company(Stand):
 
 @pytest.fixture
 def site():
-	"""A site where Stand has a key, the person may read Delivery Notes, and nothing is kept yet."""
+	"""A site where Stand has a key, the person may read Delivery Notes, and nothing is asked yet."""
 	Stand.asked = []
 	Stand.answer = None
 	frappe = mock.MagicMock()
@@ -87,12 +86,6 @@ def site():
 	]
 	frappe.suppliers = {}
 	frappe.db.get_value.side_effect = lambda doctype, filters, field: frappe.suppliers.get(filters["name"])
-	frappe.kept = {}
-	frappe.cache.get_value.side_effect = lambda key: frappe.kept.get(key, (None,))[0]
-	frappe.cache.set_value.side_effect = lambda key, value, expires_in_sec: frappe.kept.__setitem__(
-		key, (value, expires_in_sec)
-	)
-	frappe.clock = [1_000_000.0]
 	frappe.transporters = {}
 	with (
 		mock.patch.object(api, "frappe", frappe),
@@ -102,7 +95,6 @@ def site():
 		mock.patch.object(keys, "frappe", frappe),
 		mock.patch.object(carriers, "hook_settings", lambda key: frappe.transporters),
 		mock.patch.object(lookup, "now_datetime", lambda: NOW),
-		mock.patch.object(lookup, "time", SimpleNamespace(time=lambda: frappe.clock[0])),
 	):
 		yield frappe
 
@@ -236,36 +228,23 @@ def test_a_text_that_is_not_a_tracking_number_is_refused_before_any_call(site, n
 	assert Stand.asked == []
 
 
-def test_an_answer_is_kept_five_minutes_so_the_form_opened_again_makes_no_call(site):
-	first = api.track(UPS_NUMBER)
-	site.clock[0] += 240
+def test_each_call_asks_the_provider_again_so_refresh_right_after_an_open_gets_the_new_status(site):
+	api.track(UPS_NUMBER)
+	Stand.answer = Tracking(tracking_number=UPS_NUMBER, carrier="ups", status="delivered")
+
 	again = api.track(UPS_NUMBER)
 
-	assert len(Stand.asked) == 1
-	assert again == first
-	assert [seconds for _value, seconds in site.kept.values()] == [300]
+	assert Stand.asked == [(UPS_NUMBER, "ups"), (UPS_NUMBER, "ups")]
+	assert again["status"] == "delivered"
 
 
-def test_refresh_asks_again_once_the_kept_answer_is_a_minute_old(site):
-	# A GET gives `fresh` as text, as the card sends it.
-	api.track(UPS_NUMBER)
-	site.clock[0] += 30
-	api.track(UPS_NUMBER, fresh="1")
-	assert len(Stand.asked) == 1
-
-	site.clock[0] += 31
-	api.track(UPS_NUMBER, fresh="1")
-	assert len(Stand.asked) == 2
-
-
-def test_a_provider_that_cannot_answer_gives_its_reason_and_the_link_and_is_kept_one_minute(site):
+def test_a_provider_that_cannot_answer_gives_its_reason_and_the_link(site):
 	Stand.answer = TrackingError(FailureCode.NOT_FOUND, "Stand has no parcel with this number yet.")
 
 	answer = api.track(UPS_NUMBER)
 
 	assert answer["failure"] == {"code": "not_found", "message": "Stand has no parcel with this number yet."}
 	assert (answer["status"], answer["link"]) == ("unknown", UPS_LINK)
-	assert [seconds for _value, seconds in site.kept.values()] == [60]
 
 
 def test_a_providers_own_bug_is_logged_for_the_admins_and_the_caller_gets_a_plain_sentence(site):

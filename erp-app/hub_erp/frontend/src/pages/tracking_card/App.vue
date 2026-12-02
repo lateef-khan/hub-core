@@ -9,7 +9,7 @@
 			<Badge v-if="view" :theme="view.badge.theme" :label="view.badge.label" />
 			<div class="ml-auto flex items-center gap-2">
 				<a v-if="view?.link" class="text-ink-gray-8 underline" :href="view.link" target="_blank" rel="noopener noreferrer">{{ view.linkLabel }}</a>
-				<Button :label="__('Refresh')" :loading="busy" @click="load(true)" />
+				<Button :label="__('Refresh')" :loading="busy" @click="load" />
 			</div>
 		</div>
 
@@ -62,12 +62,12 @@ const view = computed(() => answer.value && trackingView(answer.value, __, host.
 // `latest` drops the answer of an earlier press when a later one was made.
 let latest = 0;
 
-async function load(fresh = false) {
+async function load() {
 	const mine = ++latest;
 	busy.value = true;
 	failed.value = false;
 	try {
-		const args = { tracking_number: props.trackingNumber, ...(props.carrier ? { carrier: props.carrier } : {}), ...(fresh ? { fresh: 1 } : {}) };
+		const args = { tracking_number: props.trackingNumber, ...(props.carrier ? { carrier: props.carrier } : {}) };
 		const found = await host.call(args);
 		if (mine === latest) answer.value = found;
 	} catch {

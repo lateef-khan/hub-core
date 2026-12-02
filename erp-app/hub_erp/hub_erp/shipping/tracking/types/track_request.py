@@ -17,8 +17,6 @@ class TrackRequest(BaseModel):
 	tracking_number: str = Field(min_length=1, max_length=TRACKING_LENGTH, pattern=r"^[A-Z0-9-]+$")
 	# A carrier ("FedEx") or a Transporter (a Supplier's name); blank when the caller does not know it.
 	carrier: str | None = Field(default=None, max_length=140)
-	# True asks the provider again, unless the kept answer is very new (lookup.py).
-	fresh: bool = False
 
 	@field_validator("tracking_number", mode="before")
 	@classmethod

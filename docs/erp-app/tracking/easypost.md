@@ -39,8 +39,8 @@ So the cheapest correct path is:
 
 The list call (`GET /v2/trackers?tracking_codes[]=`) is not used: it looks back only one month by default, and list
 calls are limited to five a second
-([Rate limiting](https://docs.easypost.com/guides/rate-limiting-guide)). Above this, Hub Core keeps each answer 5
-minutes ([Asked live, kept minutes](index.md#asked-live-kept-minutes)), so a form opened again makes no call at all.
+([Rate limiting](https://docs.easypost.com/guides/rate-limiting-guide)). Hub Core keeps no answer
+([Asked live](index.md#asked-live)): each open of a form and each Refresh reads the tracker again, which bills nothing.
 
 ## How a tracker reads
 
