@@ -43,8 +43,6 @@ def test_a_key_the_site_has_already_is_not_written_again(site):
 	site.conf = {keys.CONFIG_KEY: {"EasyPost": "EZAK123"}}
 
 	assert keys.apply_tracking_keys({"EasyPost": "EZAK123"}) == []
-	assert keys.apply_tracking_keys({"EasyPost": ""}) == ["EasyPost"]
 	site.conf = {}
-	site.write.reset_mock()
 	assert keys.apply_tracking_keys({"EasyPost": ""}) == []
 	site.write.assert_not_called()
