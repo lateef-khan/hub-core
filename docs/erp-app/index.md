@@ -47,7 +47,9 @@ has its own folder.
 - [Ship queue](ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
 - [Maps](maps.md): Address services, geocoding, tiles and the shared map
-- [Tree picker](tree-picker.md): The tree under every Link field whose list is a tree
+- [Tree picker](tree-picker.md): The tree under every field that links to a tree
+- [Tree picker: loading and rights](tree-picker-loading.md): How its rows load and search, and who sees which
+- [Tree picker: the code](tree-picker-code.md): Its files, and the built-ins checked
 - [AI agent users](ai-agent-users.md): One ERPNext user, role and key per AI agent, its rights set live in ERPNext by the agent's role
 - [AI agent rights](ai-agent-rights/index.md): What an AI agent's key may do (only what its own role allows), what to do when a key leaks, and how an admin changes a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks

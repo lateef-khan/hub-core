@@ -773,7 +773,7 @@ app_include_js = [
 	# of every DocType of `hub_erp_state_fields`, which reach the browser in the boot.
 	"/assets/hub_erp/js/state_box.js",
 	"/assets/hub_erp/js/state_forms.js",
-	# A tree under every Link field of a form whose list is a tree, in place of the flat list (tree_picker/, docs/erp-app/tree-picker.md).
+	# A tree under every Link field of a form whose list is a tree (and every Table MultiSelect that links to one), in place of the flat list (tree_picker/, docs/erp-app/tree-picker.md).
 	"tree_picker.bundle.js",
 	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
 	"/assets/hub_erp/js/address_autocomplete.js",

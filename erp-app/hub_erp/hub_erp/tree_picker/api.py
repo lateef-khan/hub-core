@@ -1,5 +1,5 @@
 # License: MIT
-"""The rows of the tree picker (public/js/tree_picker/, docs/erp-app/tree-picker.md): the list under every Link field of a Desk
+"""The rows of the tree picker (public/js/tree_picker/, docs/erp-app/tree-picker.md): the list under every Link or Table MultiSelect field of a Desk
 form whose list is a tree.
 
 One call, two answers, the same for every tree:

@@ -1,34 +1,48 @@
 // License: MIT
 // The tree picker on every Link field of a Desk form whose list is a tree (Warehouse, Item Group, Territory, Customer
-// Group, Issue Type once it is one...). It changes only the list under the box: the field is still Frappe's Link control,
-// so its value, its check, its link title, `fetch_from`, `set_query`, "Create a new ..." and "Advanced Search" are
-// Frappe's own. No Frappe file changes.
+// Group, Issue Type...), and on every Table MultiSelect field of a form whose child table's Link field points at a tree (a
+// case's Issue Type). It changes only the list under the box: the field is still Frappe's own Link or Table MultiSelect
+// control, so its value, its chips, its check, its link title, `fetch_from`, `set_query`, "Create a new ..." and "Advanced
+// Search" are Frappe's own. No Frappe file changes.
 //
 // This leans on `frappe.ui.form.make_control` choosing the control by the field type, and on a form and the rows of
 // its tables passing `frm` to it (Frappe 16, public/js/frappe/form/controls/control.js), as phone_control.js does. A
 // box outside a form (the list's filter row, a dialog) keeps the flat list. When Frappe is upgraded, open an Issue,
-// click its Warehouse field and check the tree opens under it.
+// click its Warehouse field and its Issue Type field, and check the tree opens under each.
 //
 // `makePanel(control)` makes the list under the box (panel.js); a test passes a fake one.
 
+// The Frappe control each kind of field is, by field type.
+const BASES = { Link: "ControlLink", "Table MultiSelect": "ControlTableMultiSelect" };
+
 export function install(frappe, makePanel) {
 	const make_control = frappe.ui.form.make_control;
-	let TreeLink = null;
+	const controls = {};
 
 	frappe.ui.form.make_control = (opts) => {
 		const { df, frm } = opts;
 		const trees = frappe.boot?.hub_tree_doctypes;
-		const is_tree_link = frm && df.fieldtype === "Link" && Array.isArray(trees) && trees.includes(df.options);
+		const base = BASES[df.fieldtype];
+		const is_tree = frm && base && Array.isArray(trees) && trees.includes(pickedDoctype(frappe, df));
 
-		if (!is_tree_link) return make_control(opts);
+		if (!is_tree) return make_control(opts);
 
-		TreeLink ||= defineControl(frappe, makePanel);
-		return new TreeLink(opts);
+		controls[base] ||= defineControl(frappe, makePanel, frappe.ui.form[base]);
+		return new controls[base](opts);
 	};
 }
 
-function defineControl(frappe, makePanel) {
-	return class ControlTreeLink extends frappe.ui.form.ControlLink {
+// The DocType a field picks from: a Link's options, or a Table MultiSelect's child table's Link field's, read as Frappe's own
+// control reads it (table_multiselect.js `get_link_field`).
+function pickedDoctype(frappe, df) {
+	if (df.fieldtype === "Link") return df.options;
+
+	const fields = frappe.get_meta?.(df.options)?.fields || [];
+	return fields.find((field) => field.fieldtype === "Link")?.options;
+}
+
+function defineControl(frappe, makePanel, Base) {
+	return class ControlTree extends Base {
 		make_input() {
 			super.make_input();
 
@@ -75,9 +89,15 @@ function defineControl(frappe, makePanel) {
 			event.stopImmediatePropagation();
 		}
 
-		// What a pick does, as Frappe's own list does on a pick (link.js "awesomplete-select").
+		// The value whose row has a check in the tree: a Link's value. A Table MultiSelect's value is its rows, so none has one.
+		tree_selected() {
+			return typeof this.value === "string" ? this.value || null : null;
+		}
+
+		// What a pick does, as Frappe's own list does on a pick (link.js "awesomplete-select"). A Table MultiSelect's own
+		// `parse` adds the name as a new row (a chip) and empties the box (table_multiselect.js).
 		pick_tree_value(name) {
-			if (this.df.remember_last_selected_value) frappe.boot.user.last_selected_values[this.df.options] = name;
+			if (this.df.remember_last_selected_value) frappe.boot.user.last_selected_values[this.get_options()] = name;
 
 			this.panel.close();
 			this.$input.val(name);

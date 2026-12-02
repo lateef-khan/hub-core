@@ -1,7 +1,7 @@
 // License: MIT
-// The list under a tree Link field's box: what it shows, and what a click or a key does. `makePanel(control)` is what
-// control.js calls once per field, on the first open. The rows' logic is tree.js; the drawing is TreePanel.vue; the calls
-// are source.js.
+// The list under a tree field's box (a Link or a Table MultiSelect): what it shows, and what a click or a key does.
+// `makePanel(control)` is what control.js calls once per field, on the first open. The rows' logic is tree.js; the drawing is
+// TreePanel.vue; the calls are source.js.
 //
 // Every tree loads the same way: an open shows the top level (one page, with Show more), a group's rows load when it
 // opens, and typed text always goes to the server's search. Each open reads the top level from the page's shared store,
@@ -287,7 +287,7 @@ export function makePanel(control) {
 			if (!state.shown) {
 				place();
 				state.shown = true;
-				state.selected = control.value || null;
+				state.selected = control.tree_selected();
 				state.actions = markRaw(control.tree_actions());
 				const args = control.get_search_args("");
 				control.tree_filter_note(args.filters).then((note) => (state.note = note));
