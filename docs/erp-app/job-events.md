@@ -8,13 +8,12 @@ nightly job converts the monitor log and ships the spans to the site's S3 bucket
 ## The monitor
 
 The framework's monitor writes one JSON line per request and per background job run, when the site's config has
-`monitor: 1`. The later shipping piece turns it on, together with rotation and clean-up of
-`logs/monitor.json.log`: the log needs a retention and size limit, and its request lines carry IP addresses. Until
-then, nothing is recorded. With it on, every job run is one line, so one span, with no change to the job.
-A job line holds:
+`monitor: 1`. This piece leaves the monitor off, so nothing is recorded yet. The later shipping piece turns it on,
+together with rotation and clean-up of `logs/monitor.json.log`, because its request lines hold client IP addresses
+and nothing deletes them yet. With it on, every job run is one line, so one span, with no change to the job. A job
+line holds:
 
-- `job.method`, the job's dotted method (for a scheduled job, its Scheduled Job Type's method), `job.scheduled`
-  and `job.wait`, its time in the queue (microseconds).
+- `job.method`, the job's dotted method, `job.scheduled` and `job.wait`, its time in the queue (microseconds).
 - `timestamp` (UTC) and `duration` (microseconds), `site` and `uuid`.
 - `exception`, the class name of the job's error, when the job raised. The message is never in the line.
 - `hub_core_items`, the items the job recorded with `job_item` (below).
