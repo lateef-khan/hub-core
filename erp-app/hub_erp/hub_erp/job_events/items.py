@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
-from frappe.monitor import _json_default, add_data_to_monitor, get_trace_id, log_file
+from frappe.monitor import add_data_to_monitor, get_trace_id, log_file
 from frappe.utils.synchronization import filelock
 
 from hub_erp.job_events import privacy
@@ -76,7 +76,7 @@ def flush_now(*_args, **_rest) -> None:
 		if monitor is None:
 			return
 
-		line = json.dumps(monitor.data, sort_keys=True, default=_json_default, separators=(",", ":"))
+		line = json.dumps(monitor.data, sort_keys=True, default=str, separators=(",", ":"))
 		with filelock("monitor_flush", is_global=True, timeout=5), open(log_file(), "a") as f:
 			f.write(line + "\n")
 	except Exception:

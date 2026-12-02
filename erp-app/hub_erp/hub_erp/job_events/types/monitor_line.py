@@ -13,9 +13,6 @@ from pydantic import (
 	field_validator,
 )
 
-# The framework's monitor writes its times in this form, always UTC (frappe/monitor.py, MONITOR_TIMESTAMP_FORMAT).
-MONITOR_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S.%f"
-
 
 class MonitorJob(BaseModel):
 	"""The `job` of a monitor line. The framework owns the shape, so unknown fields are ignored."""
@@ -55,6 +52,10 @@ class MonitorLine(BaseModel):
 	@field_validator("timestamp", mode="before")
 	@classmethod
 	def _utc(cls, value: object) -> object:
+		"""The framework's monitor writes a UTC time as `str` of a datetime (v16.54.0:
+		`2026-12-02 22:00:00.250000+00:00`, no fraction when it is 0) or, in newer versions, with no offset. A time with
+		no offset is UTC."""
 		if isinstance(value, str):
-			return datetime.strptime(value, MONITOR_TIMESTAMP_FORMAT).replace(tzinfo=UTC)
+			moment = datetime.fromisoformat(value)
+			return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
 		return value

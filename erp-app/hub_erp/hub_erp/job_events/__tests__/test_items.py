@@ -52,7 +52,6 @@ def monitor(monkeypatch, tmp_path):
 	)
 	monkeypatch.setattr(items, "filelock", filelock)
 	monkeypatch.setattr(items, "log_file", lambda: str(state.log))
-	monkeypatch.setattr(items, "_json_default", str)
 	state.frappe = frappe
 	return state
 

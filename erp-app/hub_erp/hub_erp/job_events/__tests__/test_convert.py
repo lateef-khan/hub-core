@@ -17,7 +17,8 @@ def _line(**changes):
 		"job": {"method": "hub_erp.coverage.restamp_all", "scheduled": True, "wait": 4200},
 		"job_id": "abc",
 		"site": "erp",
-		"timestamp": "2026-12-02 22:00:00.250000",
+		# As Frappe v16.54.0's Monitor.store writes it: `str` of an aware UTC datetime.
+		"timestamp": "2026-12-02 22:00:00.250000+00:00",
 		"transaction_type": "job",
 		"uuid": UUID,
 	}
@@ -107,6 +108,21 @@ def test_each_item_is_a_child_span_of_the_job_run():
 	}
 	assert open_item["endTimeUnixNano"] == run["endTimeUnixNano"]
 	assert open_item["status"] == {}
+
+
+@pytest.mark.parametrize(
+	("timestamp", "start"),
+	[
+		# v16.54.0 leaves out the fraction when it is 0.
+		("2026-12-02 22:00:00+00:00", "1796248800000000000"),
+		# Newer version-16 frappe writes the UTC time with no offset.
+		("2026-12-02 22:00:00.250000", "1796248800250000000"),
+	],
+)
+def test_the_run_starts_at_the_lines_utc_timestamp_in_either_framework_form(timestamp, start):
+	(request,) = convert([_line(timestamp=timestamp)], RESOURCE)
+
+	assert _spans(request)[0]["startTimeUnixNano"] == start
 
 
 def test_converting_a_line_again_gives_the_same_spans():
