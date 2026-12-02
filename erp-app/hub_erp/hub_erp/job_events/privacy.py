@@ -19,7 +19,7 @@ from hub_erp.job_events.names import ATTRIBUTES, EVERY_SPAN, HOOK
 from hub_erp.job_events.types.span_attributes import SPAN_ATTRIBUTES_HOOK
 
 MAX_TEXT = 128
-EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+EMAIL = re.compile(r"[^\s@]@[^\s@]")
 
 logger = logging.getLogger(__name__)
 

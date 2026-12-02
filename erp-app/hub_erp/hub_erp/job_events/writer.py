@@ -95,6 +95,7 @@ class OtlpJsonFileExporter(SpanExporter):
 		return SpanExportResult.FAILURE
 
 	def shutdown(self) -> None:
+		# Nothing to close: each export opens and closes the file itself.
 		pass
 
 	def force_flush(self, timeout_millis: int = 30000) -> bool:

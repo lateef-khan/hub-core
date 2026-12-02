@@ -138,9 +138,7 @@ def test_a_span_that_cannot_be_written_does_not_reach_the_job(written, monkeypat
 
 
 def test_an_app_hook_of_the_wrong_shape_is_ignored(written, monkeypatch):
-	monkeypatch.setattr(
-		privacy.frappe, "get_hooks", lambda key: {"hub_erp.test.draft": "acme.outcome"}
-	)
+	monkeypatch.setattr(privacy.frappe, "get_hooks", lambda key: {"hub_erp.test.draft": "acme.outcome"})
 
 	spans.start_job_run(method="hub_erp.coverage.restamp_all")
 	spans.end_job_run()
