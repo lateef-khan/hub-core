@@ -17,6 +17,7 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | `S3_BUCKET` | `site_setup.run` (S3) | The bucket for attachments and backups. Empty: files stay on the site's volume (prod warns). Read only with the S3 app installed |
 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `site_setup.run` (S3) | The bucket's endpoint, region and key. Needed when `S3_BUCKET` is set |
 | `S3_BACKUP_RETENTION_DAYS`, `S3_BACKUP_CRON` | `site_setup.run` (S3) | Days the bucket keeps a daily backup (1 or more), and when the backup runs (cron, site time). Empty: 30 and `0 2 * * *` |
+| `TRACKING_EASYPOST_API_KEY` | `site_setup.run` (tracking) | The EasyPost key that gives a parcel's live status (see [Tracking: EasyPost](tracking/easypost.md)). Empty: no live status, the carrier's link only |
 
 The brand keys are not secrets: the setup script reads them from the company's `brand/` folder, not
 from `secrets/<env>.env`. A missing key stops setup with its name: `ERPNEXT_<NAME> must be set in

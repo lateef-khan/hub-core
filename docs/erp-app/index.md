@@ -13,8 +13,8 @@ has its own folder.
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
-- [Phone numbers](phone.md): Every phone number saved in one form, the save hook for all DocTypes, the framework's Phone control on each phone field, and the search it allows
-- [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
+- [Phone numbers](phone.md): Every phone number saved in one form, the save hook, the framework's Phone control on each phone field, and its search
+- [State / Province](state-province.md): A drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2, checked on save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of one Open WebUI agent, for a company app's own code
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
 - [Search](search.md): One search rule for each DocType, one engine for every Link box and Hub Core search box, the indexes it reads, and how to add a DocType
@@ -45,7 +45,8 @@ has its own folder.
 - [Exploded View](exploded-view.md): A machine drawing with hotspots, its importer and viewer
 - [Shop](shop/index.md): the framework's Webshop made ready to sell parts
 - [Ship queue](ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
-- [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over for a pickup, each point's own tabs, and sending a Partner point's work to its partner
+- [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse and tabs, Hand over, and the partner send
+- [Tracking](tracking/index.md): A parcel's live status by its tracking number, for any carrier, on the Delivery Note and for AI agents
 - [Maps](maps.md): Address services, geocoding, tiles and the shared map
 - [Tree picker](tree-picker.md): The tree under every field that links to a tree
 - [Tree picker: loading and rights](tree-picker-loading.md): How its rows load and search, and who sees which
@@ -54,7 +55,7 @@ has its own folder.
 - [AI agent rights](ai-agent-rights/index.md): What an AI agent's key may do (only what its own role allows), what to do when a key leaks, and how an admin changes a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
-- [Workflow guards](workflow-guards.md): Two boxes on the framework's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts
+- [Workflow guards](workflow-guards.md): Boxes on the framework's Workflow that hold a plain Submit and an API edit, conditions that read other records, and an example
 - [Shipping %](shipping-percent.md): A percent of the net total as the charge of a Shipping Rule band, for "over 100 is 15%"
 - [Tax service](tax-service.md): A tax provider (Avalara first) fills the tax row of a quote, order or invoice
 
