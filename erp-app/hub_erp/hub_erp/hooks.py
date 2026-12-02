@@ -798,7 +798,10 @@ before_request = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
+# Every background job run is one span in the bench's logs/job-events/ (job_events/, docs/erp-app/job-events.md): started
+# first here, so the span holds the other hooks too, and ended by `after_job`, which the framework calls also when the job fails.
 before_job = [
+	"hub_erp.job_events.spans.start_job_run",
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
@@ -806,6 +809,7 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
+after_job = ["hub_erp.job_events.spans.end_job_run"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.

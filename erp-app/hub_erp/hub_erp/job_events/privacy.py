@@ -1,0 +1,75 @@
+# License: MIT
+"""Keeps personal data out of a job span. The day files go to a bucket and to a browser, so this is a rule in code,
+not a review habit.
+
+- A span name made by `job_span` must be on the allow-list (names.py, or an app's hook). An unknown name records no
+  span.
+- An attribute passes only when its key is on the allow-list for every span or for the span's name.
+- A value is a text, a number or a yes/no. A text is cut to 128 characters, and a text that holds an email address is
+  dropped.
+"""
+
+import logging
+import re
+
+import frappe
+from pydantic import ValidationError
+
+from hub_erp.job_events.names import ATTRIBUTES, EVERY_SPAN, HOOK
+from hub_erp.job_events.types.span_attributes import SPAN_ATTRIBUTES_HOOK
+
+MAX_TEXT = 128
+EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+
+logger = logging.getLogger(__name__)
+
+type Value = str | bool | int | float
+
+
+def allow_list() -> dict[str, frozenset[str]]:
+	"""Hub Core's allow-list with every app's `hub_erp_job_span_attributes` added."""
+	merged = {name: set(keys) for name, keys in ATTRIBUTES.items()}
+
+	for name, keys in _hooked().items():
+		merged.setdefault(name, set()).update(keys)
+
+	return {name: frozenset(keys) for name, keys in merged.items()}
+
+
+def known_name(name: str, allowed: dict[str, frozenset[str]]) -> bool:
+	"""Whether a span made by `job_span` may have this name."""
+	return name != EVERY_SPAN and name in allowed and clean_value(name) == name
+
+
+def clean(name: str, attributes: dict[str, object], allowed: dict[str, frozenset[str]]) -> dict[str, Value]:
+	"""The attributes a span of this name may carry, with their values cleaned. Every other one is dropped."""
+	keys = allowed.get(EVERY_SPAN, frozenset()) | allowed.get(name, frozenset())
+	kept = {}
+
+	for key, value in attributes.items():
+		cleaned = clean_value(value)
+		if key in keys and cleaned is not None:
+			kept[key] = cleaned
+
+	return kept
+
+
+def clean_value(value: object) -> Value | None:
+	"""A text cut to 128 characters, a number or a yes/no as it is; `None` for any other value or an email address."""
+	if isinstance(value, bool | int | float):
+		return value
+
+	if not isinstance(value, str) or EMAIL.search(value):
+		return None
+
+	return value[:MAX_TEXT]
+
+
+def _hooked() -> dict[str, list[str]]:
+	try:
+		return SPAN_ATTRIBUTES_HOOK.validate_python(frappe.get_hooks(HOOK) or {})
+	except ValidationError:
+		logger.warning(
+			"An app's %s is not a dict of span names to lists of attribute keys; it is ignored", HOOK
+		)
+		return {}
