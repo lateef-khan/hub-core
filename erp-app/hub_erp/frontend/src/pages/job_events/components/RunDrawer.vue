@@ -4,7 +4,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 "The allow-list"). A failed run links to the Error Log list near its time. -->
 <template>
 	<aside
-		class="fixed bottom-0 right-0 top-12 z-20 flex w-[28rem] max-w-full flex-col rounded-l-xl border-l border-outline-gray-2 bg-surface-base shadow-xl"
+		class="fixed bottom-0 right-0 top-12 z-20 flex w-[28rem] max-w-full flex-col rounded-l-7 border-l border-outline-gray-2 bg-surface-base shadow-xl"
 		:aria-label="__('Job run')"
 		data-run-drawer
 	>
