@@ -48,10 +48,10 @@ has its own folder.
 - [Shop](shop/index.md): the framework's Webshop made ready to sell parts
 - [Ship queue](ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over, and sending work to a partner
+- [Tracking](tracking/index.md): A parcel's live status, on the Delivery Note and for AI agents
 - [Maps](maps.md): Address services, geocoding, tiles and the shared map
 - [Tree picker](tree-picker.md): The tree under every field that links to a tree
-- [Tree picker: loading and rights](tree-picker-loading.md): How its rows load and search, and who sees which
-- [Tree picker: the code](tree-picker-code.md): Its files, and the built-ins checked
+  - [Loading and rights](tree-picker-loading.md) and [the code](tree-picker-code.md)
 - [AI agent users](ai-agent-users.md): One ERP user, role and key per AI agent, its rights set live in the ERP by the agent's role
 - [AI agent rights](ai-agent-rights/index.md): What an AI agent's key may do (only what its own role allows), what to do when a key leaks, and how an admin changes a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
