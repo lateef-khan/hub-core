@@ -17,7 +17,7 @@ BUCKET = "acme-erp"
 
 
 def _job(uuid, timestamp, site=SITE, method="hub_erp.service.coverage.restamp_all", **changes):
-	"""A job line as Frappe v16.54.0's monitor writes it (frappe/monitor.py: `Monitor.store`)."""
+	"""A job line as the framework's monitor (v16.54.0) writes it (frappe/monitor.py: `Monitor.store`)."""
 	line = {
 		"duration": 1500000,
 		"job": {"method": method, "scheduled": True, "wait": 4200},
