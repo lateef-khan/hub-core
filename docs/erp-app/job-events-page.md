@@ -61,13 +61,12 @@ page is open, from the app, which hands a `PermissionError` from either call to 
 
 - DuckDB-WASM's two engines and their workers, from the pinned `@duckdb/duckdb-wasm` npm package (about 77 MB on disk;
   the browser loads one engine, once, and caches it).
-- The `parquet` and `json` add-ons of the same DuckDB version, downloaded from `extensions.duckdb.org` at build time and
-  checked against their SHA-256. The page points DuckDB at them (`custom_extension_repository`), so the browser calls no
-  third party.
+- The `parquet` and `json` add-ons of the same DuckDB version. They are kept in the repo
+  (`frontend/src/pages/job_events/duckdb-ext/`), so the build needs no outside host, even if `extensions.duckdb.org`
+  goes away. The build checks each SHA-256 and fails on a mismatch. The page points DuckDB at them
+  (`custom_extension_repository`), so the browser calls no third party.
 
-So every `bench build` needs outbound access to `extensions.duckdb.org`. If that host cannot be reached, the build fails.
-
-When the npm package changes version, change the DuckDB version and the checksums in `assets.mjs`.
+When the npm package changes version, follow the steps in the header of `assets.mjs`.
 
 ## The bucket's CORS rule
 

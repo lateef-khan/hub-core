@@ -1,15 +1,21 @@
 // License: MIT
 // The files the Job Events page loads besides its script, put next to it by build.mjs: DuckDB-WASM's engines and workers
 // (from the npm package), and the parquet and json add-ons of the same DuckDB version, which DuckDB would else fetch from
-// extensions.duckdb.org. The page reads them from the ERP itself (`SET custom_extension_repository`, lib/duck.js), so it
-// calls no third party. Each add-on is checked against its SHA-256 here; DuckDB also checks the add-on's own signature.
+// extensions.duckdb.org. The add-ons are kept in this repo (duckdb-ext/ next to this file), so the build needs no third-party
+// host and keeps working if that site goes away. The page reads them from the ERP itself (`SET custom_extension_repository`,
+// lib/duck.js), so it calls no third party. Each add-on is checked against its SHA-256 here; DuckDB also checks the add-on's
+// own signature.
 //
-// When @duckdb/duckdb-wasm changes version in package.json, change `DUCKDB` to the DuckDB version it holds
-// (`SELECT version()`), and the checksums to those of that version's add-ons.
+// When @duckdb/duckdb-wasm changes version in package.json:
+// 1. Find the DuckDB version it holds (`SELECT version()`), and set `DUCKDB` to it.
+// 2. Download that version's 4 add-ons, https://extensions.duckdb.org/<version>/<wasm_eh|wasm_mvp>/<parquet|json>.duckdb_extension.wasm,
+//    into duckdb-ext/<version>/<wasm_eh|wasm_mvp>/, and delete the old version's folder.
+// 3. Set each checksum in `ADD_ONS` to the new file's (`sha256sum`).
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // The DuckDB version inside @duckdb/duckdb-wasm 1.33.1-dev57.0.
 const DUCKDB = "v1.5.4";
@@ -21,6 +27,8 @@ const ADD_ONS = {
 };
 // The engines and workers of the two builds DuckDB picks from (with and without WebAssembly exceptions).
 const ENGINE_FILES = ["duckdb-mvp.wasm", "duckdb-eh.wasm", "duckdb-browser-mvp.worker.js", "duckdb-browser-eh.worker.js"];
+// The add-ons kept in the repo.
+const KEPT = join(dirname(fileURLToPath(import.meta.url)), "duckdb-ext");
 
 export default async function copyAssets(outDir) {
 	const out = join(outDir, "duckdb");
@@ -29,17 +37,13 @@ export default async function copyAssets(outDir) {
 	for (const file of ENGINE_FILES) await copyFile(join(dist, file), join(out, file));
 
 	for (const [path, sha256] of Object.entries(ADD_ONS)) {
-		const url = `https://extensions.duckdb.org/${DUCKDB}/${path}.duckdb_extension.wasm`;
-		// data-call-ok: the build downloads DuckDB's add-ons; it is not a call of the ERP.
-		const response = await fetch(url);
-		if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+		const name = join(DUCKDB, `${path}.duckdb_extension.wasm`);
+		const kept = join(KEPT, name);
+		const got = createHash("sha256").update(await readFile(kept)).digest("hex");
+		if (got !== sha256) throw new Error(`${kept}: SHA-256 ${got}, expected ${sha256}`);
 
-		const bytes = Buffer.from(await response.arrayBuffer());
-		const got = createHash("sha256").update(bytes).digest("hex");
-		if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, expected ${sha256}`);
-
-		const file = join(out, "ext", DUCKDB, `${path}.duckdb_extension.wasm`);
+		const file = join(out, "ext", name);
 		await mkdir(dirname(file), { recursive: true });
-		await writeFile(file, bytes);
+		await copyFile(kept, file);
 	}
 }
