@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "description": "Asked in this order. For each tracking number, the first enabled service that tracks its carrier answers, so a FedEx number and a USPS number may go to different services. With none, the answer is the carrier's own tracking link.",
+   "description": "Asked in this order. For each tracking number, the first service that tracks its carrier answers, so a FedEx number and a USPS number may go to different services. With none, the answer is the carrier's own tracking link.",
    "fieldname": "tracking_services",
    "fieldtype": "Table",
    "label": "Tracking Services",

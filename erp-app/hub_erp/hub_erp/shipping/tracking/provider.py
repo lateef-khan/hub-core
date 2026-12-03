@@ -14,8 +14,6 @@ class TrackingProvider(ABC):
 
 	# The name the answer gives as its `provider`, and the provider's name in Tracking Settings (settings.py).
 	name = ""
-	# True when it cannot answer without an API key: Tracking Settings refuses an enabled row with none (settings_check.py).
-	needs_key = True
 
 	@property
 	def key(self) -> str:
@@ -24,9 +22,8 @@ class TrackingProvider(ABC):
 		return settings.key_of(self.name)
 
 	def is_set_up(self) -> bool:
-		"""True when it may be asked. By default, when it has a key (or needs none): no key, and the answer is the link
-		only."""
-		return bool(self.key) or not self.needs_key
+		"""True when it may be asked. By default, when it has a key: no key, and the answer is the link only."""
+		return bool(self.key)
 
 	def tracks(self, carrier: Carrier | None) -> bool:
 		"""True when it can track a number of `carrier`. `carrier` is None when Hub Core found none: a provider

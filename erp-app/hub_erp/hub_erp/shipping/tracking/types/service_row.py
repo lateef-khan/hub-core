@@ -10,5 +10,4 @@ class ServiceRow:
 	# The row's number in the table, as the person counts it.
 	index: int
 	service: str
-	enabled: bool
 	has_key: bool

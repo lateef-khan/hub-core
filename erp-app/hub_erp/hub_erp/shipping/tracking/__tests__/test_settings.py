@@ -25,27 +25,20 @@ def table():
 		yield rows
 
 
-def test_the_enabled_providers_come_in_the_order_of_the_rows(table):
-	table += [
-		Row(service="Two", enabled=1, api_key="b"),
-		Row(service="Off", enabled=0, api_key="c"),
-		Row(service="", enabled=1, api_key="d"),
-		Row(service="One", enabled=1, api_key="a"),
-	]
+def test_the_providers_come_in_the_order_of_the_rows(table):
+	table += [Row(service="Two", api_key="b"), Row(service="", api_key="d"), Row(service="One", api_key="a")]
 
-	assert settings.enabled_names() == ["Two", "One"]
+	assert settings.service_names() == ["Two", "One"]
 
 
-def test_a_provider_gets_the_key_of_its_own_enabled_row(table):
-	table += [Row(service="One", enabled=1, api_key="a"), Row(service="Two", enabled=1, api_key="b")]
+def test_a_provider_gets_the_key_of_its_own_row(table):
+	table += [Row(service="One", api_key="a"), Row(service="Two", api_key="b")]
 
 	assert settings.key_of("Two") == "b"
 
 
-@pytest.mark.parametrize(
-	"rows", [[], [Row(service="One", enabled=0, api_key="a")], [Row(service="One", enabled=1, api_key=None)]]
-)
-def test_a_provider_with_no_enabled_row_or_no_key_has_a_blank_key(table, rows):
+@pytest.mark.parametrize("rows", [[], [Row(service="Two", api_key="a")], [Row(service="One", api_key=None)]])
+def test_a_provider_with_no_row_or_no_key_has_a_blank_key(table, rows):
 	table += rows
 
 	assert settings.key_of("One") == ""

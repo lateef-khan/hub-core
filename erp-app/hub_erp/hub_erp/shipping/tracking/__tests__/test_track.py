@@ -69,13 +69,6 @@ class Company(Stand):
 		return carrier is not None and carrier.key == "fedex"
 
 
-class Free(Stand):
-	"""A provider that needs no key."""
-
-	name = "Free"
-	needs_key = False
-
-
 class Table(list):
 	"""The Tracking Services table of Tracking Settings; the doc reads it by its field name."""
 
@@ -84,7 +77,7 @@ class Table(list):
 
 
 class Setting(dict):
-	"""A row of that table: `service`, `enabled` and the stored key `api_key`."""
+	"""A row of that table: `service` and the stored key `api_key`."""
 
 	__getattr__ = dict.get
 
@@ -92,8 +85,8 @@ class Setting(dict):
 		return self[fieldname]
 
 
-def row(service, key="", enabled=1):
-	return Setting(service=service, enabled=enabled, api_key=key)
+def row(service, key=""):
+	return Setting(service=service, api_key=key)
 
 
 @pytest.fixture
@@ -109,13 +102,9 @@ def site(monkeypatch):
 	frappe.has_permission.side_effect = lambda doctype, ptype: (doctype, ptype) in frappe.rights
 	frappe.table = Table([row("Stand", "secret-key")])
 	frappe.get_cached_doc.side_effect = lambda doctype: frappe.table if doctype == settings.SETTINGS else None
-	frappe.providers = {"Stand": ["tests.Stand"], "Company": ["tests.Company"], "Free": ["tests.Free"]}
+	frappe.providers = {"Stand": ["tests.Stand"], "Company": ["tests.Company"]}
 	frappe.get_hooks.side_effect = lambda key: frappe.providers if key == registry.HOOK else {}
-	frappe.get_attr.side_effect = lambda path: {
-		"tests.Stand": Stand,
-		"tests.Company": Company,
-		"tests.Free": Free,
-	}[path]
+	frappe.get_attr.side_effect = lambda path: {"tests.Stand": Stand, "tests.Company": Company}[path]
 	frappe.notes = []
 	frappe.get_all.side_effect = lambda doctype, filters, **_kwargs: [
 		Row(note) for note in frappe.notes if note["lr_no"] == filters["lr_no"]
@@ -318,22 +307,10 @@ def test_each_carrier_goes_to_the_first_provider_that_tracks_it(site):
 	assert api.track(UPS_NUMBER)["provider"] == "Stand"
 
 
-def test_a_row_that_is_off_is_passed_over_for_the_next(site):
-	site.table[:] = [row("Company", "b", enabled=0), row("Stand", "a")]
-
-	assert api.track("123456789012")["provider"] == "Stand"
-
-
 def test_a_row_with_no_key_is_passed_over_for_the_next(site):
 	site.table[:] = [row("Company"), row("Stand", "a")]
 
 	assert api.track("123456789012")["provider"] == "Stand"
-
-
-def test_a_provider_that_needs_no_key_answers_once_it_has_a_row(site):
-	site.table[:] = [row("Free")]
-
-	assert api.track(UPS_NUMBER)["provider"] == "Free"
 
 
 def test_a_row_of_a_provider_no_app_lists_any_more_is_passed_over(site):

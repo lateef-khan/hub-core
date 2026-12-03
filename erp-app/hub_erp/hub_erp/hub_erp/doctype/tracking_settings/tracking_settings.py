@@ -17,11 +17,9 @@ class TrackingSettings(Document):
 	def validate(self):
 		# A saved key reads as asterisks here, a new one as typed, a removed one as blank.
 		rows = [
-			ServiceRow(
-				index=row.idx, service=row.service or "", enabled=bool(row.enabled), has_key=bool(row.api_key)
-			)
+			ServiceRow(index=row.idx, service=row.service or "", has_key=bool(row.api_key))
 			for row in self.get(SERVICES_TABLE) or []
 		]
-		found = problems(rows, registry.needs_key_of_listed())
+		found = problems(rows, registry.listed())
 		if found:
 			frappe.throw("<br>".join(found))

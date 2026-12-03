@@ -7,7 +7,7 @@ not find is not sent: its answer has no link and no status. EasyPost's facts bel
 ## Key
 
 An admin adds an `EasyPost` row to the Tracking Services table of Tracking Settings and types the key in its API Key field
-(see [Providers and keys](providers.md#tracking-settings)). With no enabled row and key, EasyPost is off, and every carrier's
+(see [Providers and keys](providers.md#tracking-settings)). With no row, EasyPost is off, and every carrier's
 answer is its link only. The key goes as HTTP Basic, the key as the user and no password
 (<https://docs.easypost.com/docs/authentication>). A test key answers only EasyPost's test numbers, `EZ1000000001`
 (pre_transit) to `EZ7000000007` (unknown); a real number gives `TRACKER.INVALID_TEST_CODE`

@@ -1,17 +1,16 @@
 # License: MIT
-"""What Tracking Settings must hold when it is saved: each row names a provider an installed app lists, once, and an
-enabled row has the key its provider needs. A provider that needs a key and has none could never answer."""
+"""What Tracking Settings must hold when it is saved: each row names a provider an installed app lists, once, and has
+its key. A provider with no key could never answer."""
 
-from collections.abc import Mapping
+from collections.abc import Collection
 
 from frappe import _
 
 from hub_erp.shipping.tracking.types.service_row import ServiceRow
 
 
-def problems(rows: list[ServiceRow], needs_key: Mapping[str, bool]) -> list[str]:
-	"""What is wrong, one message each. `needs_key` has each listed provider's name and whether it needs a key. A row
-	that is off may have no key."""
+def problems(rows: list[ServiceRow], listed: Collection[str]) -> list[str]:
+	"""What is wrong, one message each. `listed` is the names of the providers the installed apps list."""
 	found = []
 
 	seen = set()
@@ -24,15 +23,15 @@ def problems(rows: list[ServiceRow], needs_key: Mapping[str, bool]) -> list[str]
 			)
 		seen.add(row.service)
 
-		if row.service not in needs_key:
+		if row.service not in listed:
 			found.append(
 				_("Row {0}: {1} is not a tracking provider an installed app lists.").format(
 					row.index, row.service
 				)
 			)
-		elif row.enabled and needs_key[row.service] and not row.has_key:
+		elif not row.has_key:
 			found.append(
-				_("Row {0}: {1} needs an API key. Add its key, or turn the row off.").format(
+				_("Row {0}: {1} needs an API key. Add its key, or remove the row.").format(
 					row.index, row.service
 				)
 			)

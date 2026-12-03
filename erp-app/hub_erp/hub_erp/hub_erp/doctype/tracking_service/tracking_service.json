@@ -6,7 +6,6 @@
  "engine": "InnoDB",
  "field_order": [
   "service",
-  "enabled",
   "api_key"
  ],
  "fields": [
@@ -17,14 +16,6 @@
    "in_list_view": 1,
    "label": "Service",
    "reqd": 1
-  },
-  {
-   "default": "1",
-   "description": "Off: this provider is passed over, and its key is kept.",
-   "fieldname": "enabled",
-   "fieldtype": "Check",
-   "in_list_view": 1,
-   "label": "Enabled"
   },
   {
    "description": "The provider's secret key. It is stored encrypted and never sent to a browser.",
