@@ -56,21 +56,21 @@ def ship() -> None:
 def ship_site(site: str, today: date, files: DayFiles | None, failing: bool = False) -> None:
 	"""Ships `site`'s closed days to `files` (None: no bucket), then cleans the monitor log. With `failing`, the site
 	has a bucket that cannot be reached."""
+	has_bucket = files is not None or failing
+	oldest = today - timedelta(days=(KEEP_DAYS_FAILING if has_bucket else KEEP_DAYS_NO_BUCKET) - 1)
 	shipped: set[str] = set()
-	failed: list[date] = []
+	waiting: list[date] = []
 
 	if files is not None:
 		for day, lines in sorted(_closed_days(site, today).items()):
 			if _ship_day(files, day, lines):
 				shipped.update(lines)
-			else:
-				failed.append(day)
+			elif day >= oldest:
+				waiting.append(day)
 
-	if failed:
-		_log_failed(site, failed)
+	if waiting:
+		_log_failed(site, waiting)
 
-	has_bucket = files is not None or failing
-	oldest = today - timedelta(days=(KEEP_DAYS_FAILING if has_bucket else KEEP_DAYS_NO_BUCKET) - 1)
 	too_old: list[str] = []
 
 	monitor_log.rewrite(lambda line: _keep(line, site, shipped, oldest, too_old))

@@ -231,7 +231,7 @@ def test_a_failed_upload_keeps_the_day_seven_days_then_drops_it_with_an_error_lo
 	assert _left(log) == [nov_27, DEC_1]
 	failed, dropped = (call.kwargs for call in frappe.log_error.call_args_list)
 	assert failed["title"] == "Job events: upload failed"
-	assert "2026-11-26, 2026-11-27, 2026-12-01 could not be uploaded" in failed["message"]
+	assert "of erp.acme.test from 2026-11-27, 2026-12-01 could not be uploaded" in failed["message"]
 	assert "the bucket is down" not in failed["message"]
 	assert dropped["title"] == "Job events: unshipped job runs dropped"
 	assert "2 job runs" in dropped["message"]
