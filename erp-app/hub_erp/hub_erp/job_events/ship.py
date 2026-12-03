@@ -96,10 +96,15 @@ def _delete_done(now: datetime, sites_in: dict[str, set[str]], bench_sites: set[
 	unshipped: set[str] = set()
 
 	for closed in monitor_log.closed_files():
+		# A file closed after this run read the closed files (another site's rotation, or the hourly check) has not
+		# been read for its sites yet: it waits for the next run.
+		if closed.path not in sites_in:
+			continue
+
 		age = now - closed.rotated_at
 		recorded = closed.sites()
 		# A site no longer on the bench can never ship its lines.
-		sites = sites_in.get(closed.path, set()) & bench_sites
+		sites = sites_in[closed.path] & bench_sites
 
 		if _done(recorded, sites, age):
 			monitor_log.delete(closed)

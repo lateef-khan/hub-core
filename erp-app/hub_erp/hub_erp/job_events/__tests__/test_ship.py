@@ -334,3 +334,21 @@ def test_a_bucket_that_cannot_be_reached_keeps_the_closed_file_and_writes_one_er
 	assert len(_closed(log)) == 1
 	frappe.log_error.assert_called_once()
 	assert frappe.log_error.call_args.kwargs["title"] == "Job events: bucket could not be reached"
+
+
+def test_a_file_closed_while_the_site_ships_waits_for_the_next_night(log, frappe):
+	"""Another site's nightly job (or the hourly check) rotates the shared log while this site uploads."""
+	_close(log, DEC_1)
+	s3 = FakeS3()
+	upload = s3.put_object
+
+	def put_object(**call):
+		upload(**call)
+		log.write_text(DEC_2_FAILED + "\n")
+		monitor_log.rotate(NIGHT + timedelta(minutes=1))
+
+	s3.put_object = put_object
+
+	ship.ship_site(SITE, NIGHT + timedelta(minutes=2), DayFiles(s3, BUCKET, SITE), {SITE})
+
+	assert _closed(log) == ["monitor.json.log.2026-12-03T000600.000000Z"]
