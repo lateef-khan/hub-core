@@ -11,6 +11,7 @@ from hub_erp.navigation.placements import (
 	QUALITY,
 	SETUP,
 	STOCK,
+	SYSTEM,
 	Placement,
 	Row,
 )
@@ -48,6 +49,18 @@ INTEGRATIONS_SIDEBAR = (
 	("Link", "DocType", "Tax Service Settings", 0),
 	("Link", "DocType", "Google Settings", 0),
 	("Link", "DocType", "Social Login Key", 0),
+)
+
+# The framework's System sidebar of version 16 as it ships, down to its Logs section.
+SYSTEM_SIDEBAR = (
+	("Link", "DocType", "System Settings", 0),
+	("Section Break", None, None, 0),
+	("Link", "DocType", "Scheduled Job Type", 1),
+	("Link", "DocType", "Scheduled Job Log", 1),
+	("Link", "DocType", "Background Task", 1),
+	("Link", "DocType", "RQ Job", 1),
+	("Section Break", None, None, 0),
+	("Link", "DocType", "Error Log", 1),
 )
 
 WARRANTY_AND_RMA = (
@@ -150,9 +163,25 @@ def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_af
 	]
 
 
+def test_job_events_is_in_the_jobs_section_right_below_scheduled_job_log():
+	arrangement = sidebar(*SYSTEM_SIDEBAR)
+
+	added = module.insert_missing(arrangement, PLACEMENTS[SYSTEM])
+
+	assert added == ["Job Events"]
+	assert names(arrangement)[2:6] == [
+		"Scheduled Job Type",
+		"Scheduled Job Log",
+		"job-events",
+		"Background Task",
+	]
+	assert arrangement[4]["link_type"] == "Page"
+	assert arrangement[4]["child"] == 1
+
+
 # The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
-# and a BOM, not from a menu. `job-events` is opened from its address (/app/job-events) and the search bar for now.
-NOT_IN_A_MENU = {"external-app", "exploded-view-viewer", "job-events"}
+# and a BOM, not from a menu.
+NOT_IN_A_MENU = {"external-app", "exploded-view-viewer"}
 
 
 def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
@@ -165,5 +194,5 @@ def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
 			screens.add(record["name"])
 	placed = {row.link_to for placements in PLACEMENTS.values() for p in placements for row in p.rows}
 
-	assert set(PLACEMENTS) == {STOCK, QUALITY, SETUP, ACCOUNTS, INTEGRATIONS}
+	assert set(PLACEMENTS) == {STOCK, QUALITY, SETUP, ACCOUNTS, INTEGRATIONS, SYSTEM}
 	assert screens - NOT_IN_A_MENU <= placed

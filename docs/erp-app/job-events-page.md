@@ -1,6 +1,6 @@
 # The Job Events page
 
-The Desk page **Job Events** (`/app/job-events`) shows the background job runs of the site it runs on. It reads the
+The Desk page **Job Events** (`/app/job-events`, System sidebar, Jobs) shows the background job runs of the site it runs on. It reads the
 day files of the bucket and the runs not shipped yet with the two calls of [Reading job events](job-events-reading.md),
 and queries them in the browser with DuckDB-WASM. It is a UI-kit page ([The UI-kit pages](frappe-ui-pages.md)):
 `frontend/src/pages/job_events/`, mounted by `hub_erp/page/job_events/job_events.js`.
