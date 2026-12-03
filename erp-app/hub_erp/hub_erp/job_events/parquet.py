@@ -13,8 +13,6 @@ import os
 import tempfile
 from collections.abc import Iterable
 
-import duckdb
-
 # The OTLP JSON shape `convert` writes, for DuckDB's `read_json`.
 ANY_VALUE = "STRUCT(stringValue VARCHAR, intValue VARCHAR, doubleValue DOUBLE, boolValue BOOLEAN)"
 KEY_VALUES = f"STRUCT(key VARCHAR, value {ANY_VALUE})[]"
@@ -91,6 +89,9 @@ QUALIFY row_number() OVER (PARTITION BY trace_id, span_id ORDER BY newest DESC) 
 def day_file(requests: Iterable[dict], existing: bytes | None = None) -> bytes:
 	"""The Parquet file of the spans in `requests` (OTLP JSON `ExportTraceServiceRequest`s), merged with `existing`,
 	the day's file as it is now in the bucket, when there is one."""
+	# Imported here, so a site without the duckdb wheel fails only the nightly ship, not every import of this module.
+	import duckdb
+
 	with tempfile.TemporaryDirectory(prefix="hub-job-events-") as folder:
 		spans = os.path.join(folder, "spans.jsonl")
 		with open(spans, "w", encoding="utf-8") as f:

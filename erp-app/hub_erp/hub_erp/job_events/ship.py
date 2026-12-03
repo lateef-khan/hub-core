@@ -62,26 +62,32 @@ def ship_site(site: str, today: date, files: DayFiles | None, failing: bool = Fa
 	oldest = today - timedelta(days=(KEEP_DAYS_FAILING if has_bucket else KEEP_DAYS_NO_BUCKET) - 1)
 	too_old: list[str] = []
 
-	def keep(line: MonitorLine | None) -> bool:
-		if line is None or line.transaction_type != JOB:
-			return False
-		if line.site != site:
-			return True
-		if line.uuid in shipped:
-			return False
-		if _day(line) < oldest:
-			too_old.append(line.uuid)
-			return False
-		return True
-
-	monitor_log.rewrite(keep)
+	monitor_log.rewrite(lambda line: _keep(line, site, shipped, oldest, too_old))
 
 	if has_bucket and too_old:
-		frappe.log_error(
-			title="Job events: unshipped job runs dropped",
-			message=f"{len(set(too_old))} job runs of {site} from before {oldest.isoformat()} could not be uploaded "
-			f"in {KEEP_DAYS_FAILING} days, so they were dropped from the monitor log.",
-		)
+		_log_too_old(site, oldest, too_old)
+
+
+def _keep(line: MonitorLine | None, site: str, shipped: set[str], oldest: date, too_old: list[str]) -> bool:
+	"""Whether the monitor log keeps `line`. A job line of `site` older than `oldest` is added to `too_old`."""
+	if line is None or line.transaction_type != JOB:
+		return False
+	if line.site != site:
+		return True
+	if line.uuid in shipped:
+		return False
+	if _day(line) < oldest:
+		too_old.append(line.uuid)
+		return False
+	return True
+
+
+def _log_too_old(site: str, oldest: date, too_old: list[str]) -> None:
+	frappe.log_error(
+		title="Job events: unshipped job runs dropped",
+		message=f"{len(set(too_old))} job runs of {site} from before {oldest.isoformat()} could not be uploaded "
+		f"in {KEEP_DAYS_FAILING} days, so they were dropped from the monitor log.",
+	)
 
 
 def _closed_days(site: str, today: date) -> dict[date, dict[str, str]]:

@@ -44,9 +44,10 @@ USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
-# hub_erp's Python packages the framework lacks: Avalara's SDK, for the tax service's Avalara provider, and pybreaker, the
-# circuit breaker of the address services. The same versions as hub_erp's pyproject.toml.
-RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1" "pybreaker==1.4.1"
+# hub_erp's Python packages the framework lacks: Avalara's SDK, for the tax service's Avalara provider, pybreaker, the
+# circuit breaker of the address services, and DuckDB, for the nightly job-events ship (hub_erp/job_events/parquet.py).
+# The same versions as hub_erp's pyproject.toml.
+RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1" "pybreaker==1.4.1" "duckdb==2.0.1"
 
 # The company app, which names hub_erp in required_apps.
 COPY --chown=frappe:root acme_custom apps/acme_custom
