@@ -1,17 +1,22 @@
 # License: MIT
-"""The framework's monitor log, `logs/monitor.json.log`: one file for every site of the bench
-(docs/erp-app/job-events.md).
+"""The framework's monitor log, `logs/monitor.json.log`, and its closed files (docs/erp-app/job-events-shipping.md).
 
-The framework only ever appends to it, under its `monitor_flush` file lock, and never deletes from it. Hub Core
-rewrites it under the same lock: the nightly job (ship.py) takes out what it shipped, every request line (they hold
-the visitor's IP address) and what is too old to keep, and `cap` drops the oldest lines when the file grows past
-`MAX_BYTES`. A writer that waits on the lock too long fails and writes later: the framework keeps its lines in Redis
-until its flush is done, and `items.flush_now` leaves them there for it.
+The framework appends to the live file under its `monitor_flush` file lock, and never deletes from it. Hub Core never
+edits it. It rotates it, the way logrotate does: under the same lock it renames the live file into
+`logs/job-events/`, and the framework's next flush starts a new live file. The nightly job (ship.py) rotates, ships
+the closed files, and deletes a closed file once it is done with it. A closed file holds the lines of every site of
+the bench, so each site records in a small side file (`<closed file>.sites.json`) that it is done with it.
+
+`check_size`, an hourly job, rotates the live file early when it grows past `MAX_BYTES`, and deletes the oldest closed
+files when all of them together grow past `CLOSED_MAX_BYTES`.
 """
 
+import json
 import logging
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import frappe
 from frappe.monitor import log_file
@@ -20,14 +25,61 @@ from pydantic import ValidationError
 
 from hub_erp.job_events.types.monitor_line import MonitorLine
 
-# The framework's own lock around a write to the file (frappe/monitor.py, `flush`).
+# The framework's own lock around a write to the live file (frappe/monitor.py, `flush`).
 LOCK = "monitor_flush"
 LOCK_TIMEOUT = 30
-# The file holds at most this much. Past it, `cap` drops the oldest lines down to `CAP_TO`.
+# Hub Core's lock around the side files and the deletes of closed files, for the nightly jobs of a bench's sites.
+CLOSED_LOCK = "hub_core_job_events"
+FOLDER = "job-events"
+CLOSED_PREFIX = "monitor.json.log."
+SITES_SUFFIX = ".sites.json"
+# The rotation time in a closed file's name, in UTC.
+STAMP = "%Y-%m-%dT%H%M%S.%fZ"
+# The live file is rotated early past this size, and the closed files together hold at most `CLOSED_MAX_BYTES`.
 MAX_BYTES = 200 * 1024 * 1024
-CAP_TO = MAX_BYTES * 3 // 4
+CLOSED_MAX_BYTES = 1024 * 1024 * 1024
+
+# What a site records about a closed file.
+SHIPPED = "shipped"
+NO_BUCKET = "no bucket"
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ClosedFile:
+	path: str
+	rotated_at: datetime
+
+	def lines(self) -> Iterator[tuple[str, MonitorLine | None]]:
+		"""Each line of the file, as written and parsed."""
+		with open(self.path, encoding="utf-8", errors="replace") as f:
+			for raw in f:
+				yield raw, parse(raw)
+
+	def sites(self) -> dict[str, str]:
+		"""What each site recorded about the file: `SHIPPED` or `NO_BUCKET`."""
+		try:
+			with open(self.path + SITES_SUFFIX, encoding="utf-8") as f:
+				return json.load(f)
+		except FileNotFoundError, ValueError:
+			return {}
+
+	def record(self, site: str, state: str) -> None:
+		with filelock(CLOSED_LOCK, is_global=True, timeout=LOCK_TIMEOUT):
+			sites = {**self.sites(), site: state}
+			with open(self.path + SITES_SUFFIX, "w", encoding="utf-8") as f:
+				json.dump(sites, f)
+
+	def size(self) -> int:
+		return os.path.getsize(self.path)
+
+	def delete(self) -> None:
+		for path in (self.path, self.path + SITES_SUFFIX):
+			try:
+				os.remove(path)
+			except FileNotFoundError:
+				pass
 
 
 def parse(raw: str) -> MonitorLine | None:
@@ -38,80 +90,86 @@ def parse(raw: str) -> MonitorLine | None:
 		return None
 
 
-def lines() -> Iterator[tuple[str, MonitorLine | None]]:
-	"""Each line of the file, as written and parsed. Read with no lock: a writer only ever appends, and a line it is
-	writing now is not one yet."""
-	try:
-		with open(log_file(), encoding="utf-8", errors="replace") as f:
-			for raw in f:
-				yield raw, parse(raw)
-	except FileNotFoundError:
-		return
-
-
-def rewrite(keep: Callable[[MonitorLine | None], bool]) -> int:
-	"""Keeps only the lines `keep` says yes to, under the framework's lock. Returns the number it dropped."""
+def rotate(now: datetime | None = None) -> ClosedFile | None:
+	"""Moves the live file into the closed files, under the framework's lock. None when it is missing or empty."""
+	now = now or datetime.now(UTC)
 	path = log_file()
-	dropped = 0
 
 	with filelock(LOCK, is_global=True, timeout=LOCK_TIMEOUT):
-		if not os.path.exists(path):
-			return 0
+		try:
+			if os.path.getsize(path) == 0:
+				return None
+		except FileNotFoundError:
+			return None
 
-		with (
-			open(path, encoding="utf-8", errors="replace") as source,
-			open(_temp(path), "w", encoding="utf-8") as kept,
-		):
-			for raw in source:
-				if keep(parse(raw)):
-					kept.write(raw if raw.endswith("\n") else raw + "\n")
-				else:
-					dropped += 1
+		os.makedirs(_folder(), exist_ok=True)
+		closed = ClosedFile(os.path.join(_folder(), f"{CLOSED_PREFIX}{now:{STAMP}}"), now)
+		os.rename(path, closed.path)
 
-		os.replace(_temp(path), path)
-
-	return dropped
+	return closed
 
 
-def cap() -> None:
-	"""Drops the oldest lines when the file is larger than `MAX_BYTES`, down to `CAP_TO`, and logs it once. The
-	framework appends in time order, so the first lines are the oldest. Never raises."""
+def closed_files() -> list[ClosedFile]:
+	"""The closed files, oldest first."""
 	try:
-		path = log_file()
-		if os.path.getsize(path) <= MAX_BYTES:
-			return
-
-		with filelock(LOCK, is_global=True, timeout=LOCK_TIMEOUT):
-			too_much = os.path.getsize(path) - CAP_TO
-			if too_much <= 0:
-				return
-
-			with open(path, "rb") as source, open(_temp(path), "wb") as kept:
-				_skip(source, too_much)
-				kept.writelines(source)
-
-			os.replace(_temp(path), path)
-
-		frappe.log_error(
-			title="Job events: the monitor log was full",
-			message=f"{path} grew past {MAX_BYTES // (1024 * 1024)} MB, so its oldest lines were dropped. "
-			"Their job runs are not in the bucket.",
-			defer_insert=True,
-		)
+		names = os.listdir(_folder())
 	except FileNotFoundError:
-		return
+		return []
+
+	files = []
+	for name in names:
+		if not name.startswith(CLOSED_PREFIX) or name.endswith(SITES_SUFFIX):
+			continue
+		try:
+			rotated_at = datetime.strptime(name.removeprefix(CLOSED_PREFIX), STAMP).replace(tzinfo=UTC)
+		except ValueError:
+			continue
+		files.append(ClosedFile(os.path.join(_folder(), name), rotated_at))
+
+	return sorted(files, key=lambda closed: closed.rotated_at)
+
+
+def delete(closed: ClosedFile) -> None:
+	with filelock(CLOSED_LOCK, is_global=True, timeout=LOCK_TIMEOUT):
+		closed.delete()
+
+
+def check_size() -> None:
+	"""The hourly job (hooks.py): rotates the live file when it is past `MAX_BYTES`, and deletes the oldest closed
+	files while all of them together are past `CLOSED_MAX_BYTES`, with one Error Log. Never raises."""
+	try:
+		if os.path.getsize(log_file()) > MAX_BYTES:
+			rotate()
+	except FileNotFoundError:
+		pass
 	except Exception:
-		logger.exception("The monitor log could not be cut to its size cap")
+		logger.exception("The monitor log could not be rotated")
+
+	try:
+		_cap_closed()
+	except Exception:
+		logger.exception("The closed monitor logs could not be cut to their size cap")
 
 
-def _skip(source, size: int) -> None:
-	"""Reads past `size` bytes of `source` and the rest of the line they end in."""
-	skipped = 0
-	for raw in source:
-		skipped += len(raw)
-		if skipped >= size:
-			return
+def _cap_closed() -> None:
+	files = closed_files()
+	total = sum(closed.size() for closed in files)
+	dropped = []
+
+	while files and total > CLOSED_MAX_BYTES:
+		oldest = files.pop(0)
+		total -= oldest.size()
+		delete(oldest)
+		dropped.append(oldest.rotated_at)
+
+	if dropped:
+		frappe.log_error(
+			title="Job events: closed monitor logs were full",
+			message=f"The closed monitor logs grew past {CLOSED_MAX_BYTES // (1024 * 1024)} MB, so the "
+			f"{len(dropped)} oldest (closed from {dropped[0]:%Y-%m-%d %H:%M} UTC) were deleted. Their job runs that "
+			"were not shipped yet are not in the bucket.",
+		)
 
 
-def _temp(path: str) -> str:
-	return f"{path}.hub-core-rewrite"
+def _folder() -> str:
+	return os.path.join(os.path.dirname(log_file()), FOLDER)

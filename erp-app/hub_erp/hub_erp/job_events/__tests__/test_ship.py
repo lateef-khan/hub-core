@@ -1,7 +1,7 @@
 # License: MIT
 
 import json
-from datetime import date, datetime
+from datetime import UTC, datetime, timedelta
 from typing import ClassVar
 from unittest import mock
 
@@ -11,9 +11,12 @@ import pytest
 from hub_erp.job_events import monitor_log, ship
 from hub_erp.job_events.bucket import DayFiles
 
-TODAY = date(2026, 12, 3)
+# The nightly job runs just after midnight UTC on 2026-12-03.
+NIGHT = datetime(2026, 12, 3, 0, 5, tzinfo=UTC)
 SITE = "erp.acme.test"
 BUCKET = "acme-erp"
+OTHER = "shop.acme.test"
+BENCH = {SITE, OTHER}
 
 
 def _job(uuid, timestamp, site=SITE, method="hub_erp.service.coverage.restamp_all", **changes):
@@ -68,7 +71,7 @@ DEC_2_ITEMS = _job(
 	],
 )
 TODAY_JOB = _job("44444444-4444-4444-8444-444444444444", "2026-12-03 00:01:00+00:00")
-OTHER_SITE = _job("55555555-5555-4555-8555-555555555555", "2026-12-01 10:00:00+00:00", site="shop.acme.test")
+OTHER_SITE = _job("55555555-5555-4555-8555-555555555555", "2026-12-01 10:00:00+00:00", site=OTHER)
 REQUEST = _request("66666666-6666-4666-8666-666666666666", "2026-12-02 10:00:00+00:00")
 TODAY_REQUEST = _request("77777777-7777-4777-8777-777777777777", "2026-12-03 00:02:00+00:00")
 
@@ -104,8 +107,12 @@ class FakeS3:
 
 @pytest.fixture
 def log(tmp_path):
+	"""The live monitor log; the closed ones go to `job-events/` next to it."""
 	path = tmp_path / "monitor.json.log"
-	with mock.patch.object(monitor_log, "log_file", return_value=str(path)):
+	with (
+		mock.patch.object(monitor_log, "log_file", return_value=str(path)),
+		mock.patch.object(monitor_log, "frappe"),
+	):
 		yield path
 
 
@@ -115,12 +122,15 @@ def frappe():
 		yield frappe
 
 
-def _write(path, *lines):
+def _close(path, *lines, at=NIGHT):
+	"""Writes `lines` to the live file, as the framework's flush does, and rotates it at `at`."""
 	path.write_text("".join(line + "\n" for line in lines))
+	return monitor_log.rotate(at)
 
 
-def _left(path):
-	return path.read_text().splitlines()
+def _closed(path):
+	folder = path.parent / "job-events"
+	return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
 
 
 def _rows(
@@ -131,17 +141,25 @@ def _rows(
 	return duckdb.sql(sql.replace("FROM day", f"FROM '{file}'")).fetchall()
 
 
-def test_each_closed_day_goes_to_the_bucket_as_one_parquet_file_and_leaves_the_log(log, frappe, tmp_path):
-	_write(log, DEC_1, DEC_2_FAILED, REQUEST, DEC_2_ITEMS, TODAY_JOB, TODAY_REQUEST)
+def _key(day):
+	return f"job-events/v1/{SITE}/2026/{day}.parquet"
+
+
+def test_the_live_file_is_rotated_shipped_per_day_and_the_closed_file_deleted(log, frappe, tmp_path):
+	log.write_text(
+		"".join(line + "\n" for line in (DEC_1, DEC_2_FAILED, REQUEST, DEC_2_ITEMS, TODAY_JOB, TODAY_REQUEST))
+	)
 	s3 = FakeS3()
 
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	with (
+		mock.patch.object(ship, "site_day_files", return_value=DayFiles(s3, BUCKET, SITE)),
+		mock.patch.object(ship, "get_sites", return_value=[SITE]),
+	):
+		frappe.local.site = SITE
+		ship.ship()
 
-	assert sorted(s3.objects) == [
-		f"job-events/v1/{SITE}/2026/2026-12-01.parquet",
-		f"job-events/v1/{SITE}/2026/2026-12-02.parquet",
-	]
-	assert _rows(s3.objects[f"job-events/v1/{SITE}/2026/2026-12-02.parquet"], tmp_path) == [
+	assert sorted(s3.objects) == [_key("2026-12-01"), _key("2026-12-02"), _key("2026-12-03")]
+	assert _rows(s3.objects[_key("2026-12-02")], tmp_path) == [
 		(
 			"hub_erp.service.coverage.restamp_all",
 			"hub_erp.service.coverage.restamp_all",
@@ -153,20 +171,31 @@ def test_each_closed_day_goes_to_the_bucket_as_one_parquet_file_and_leaves_the_l
 		# The item is a child span: it carries the job and the site of its run.
 		("hub_core.demo.item", "hub_erp.service.coverage.restamp_all", SITE, 1, None),
 	]
-	# Today is not closed, and every request line goes.
-	assert _left(log) == [TODAY_JOB]
+	# The live file was moved away, so the framework's next flush starts a new one; the closed file is gone.
+	assert not log.exists()
+	assert _closed(log) == []
 	frappe.log_error.assert_not_called()
 
 
-def test_a_file_has_the_open_telemetry_columns_and_is_zstd(log, frappe, tmp_path):
-	_write(log, DEC_1)
+def test_request_lines_are_never_shipped(log, frappe, tmp_path):
+	_close(log, REQUEST, DEC_2_FAILED)
 	s3 = FakeS3()
 
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
-	data = s3.objects[f"job-events/v1/{SITE}/2026/2026-12-01.parquet"]
+	(data,) = s3.objects.values()
+	assert _rows(data, tmp_path, "SELECT count(*) FROM day") == [(1,)]
+	assert b"203.0.113.7" not in data
+
+
+def test_a_file_has_the_open_telemetry_columns_and_is_zstd(log, frappe, tmp_path):
+	_close(log, DEC_1)
+	s3 = FakeS3()
+
+	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
+
 	(row,) = _rows(
-		data,
+		s3.objects[_key("2026-12-01")],
 		tmp_path,
 		"SELECT trace_id, parent_span_id, kind, start_time, end_time, attributes['hub_core.job.wait_us'] FROM day",
 	)
@@ -180,104 +209,91 @@ def test_a_file_has_the_open_telemetry_columns_and_is_zstd(log, frappe, tmp_path
 	assert codecs == [("ZSTD",)]
 
 
-def test_shipping_a_day_again_merges_it_with_the_file_in_the_bucket(log, frappe, tmp_path):
+def test_a_day_in_two_closed_files_is_merged_into_one_file_with_each_span_once(log, frappe, tmp_path):
 	s3 = FakeS3()
-	_write(log, DEC_2_FAILED)
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	_close(log, DEC_2_FAILED, at=NIGHT - timedelta(hours=12))
+	ship.ship_site(SITE, NIGHT - timedelta(hours=12), DayFiles(s3, BUCKET, SITE), {SITE})
 
-	# The scheduler writes a line the job already wrote a second time, and a late line of the same day arrives.
-	_write(log, DEC_2_FAILED, DEC_2_ITEMS)
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	# The same line again (a Redis list flushed twice), and a later line of the same day, in the next closed file.
+	_close(log, DEC_2_FAILED, DEC_2_ITEMS)
+	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
-	rows = _rows(
-		s3.objects[f"job-events/v1/{SITE}/2026/2026-12-02.parquet"], tmp_path, "SELECT span_id FROM day"
-	)
+	rows = _rows(s3.objects[_key("2026-12-02")], tmp_path, "SELECT span_id FROM day")
 	assert len(rows) == 3 == len(set(rows))
-	assert _left(log) == []
+	assert _closed(log) == []
 
 
-def test_the_other_sites_lines_stay_for_their_own_job(log, frappe):
-	_write(log, OTHER_SITE, DEC_1)
-	s3 = FakeS3()
+def test_a_closed_file_waits_for_every_site_with_job_lines_in_it(log, frappe):
+	_close(log, OTHER_SITE, DEC_1)
 
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	ship.ship_site(SITE, NIGHT, DayFiles(FakeS3(), BUCKET, SITE), BENCH)
+	assert len(_closed(log)) == 2
 
-	assert list(s3.objects) == [f"job-events/v1/{SITE}/2026/2026-12-01.parquet"]
-	assert _left(log) == [OTHER_SITE]
+	ship.ship_site(OTHER, NIGHT, DayFiles(FakeS3(), BUCKET, OTHER), BENCH)
+	assert _closed(log) == []
 
 
-def test_with_no_bucket_nothing_is_uploaded_and_two_days_of_job_lines_stay(log, frappe):
-	nov_30 = _job("88888888-8888-4888-8888-888888888888", "2026-11-30 12:00:00+00:00")
-	_write(log, nov_30, DEC_1, DEC_2_FAILED, REQUEST, TODAY_JOB, TODAY_REQUEST)
+def test_a_site_no_longer_on_the_bench_does_not_hold_a_file(log, frappe):
+	_close(log, OTHER_SITE, DEC_1)
 
-	ship.ship_site(SITE, TODAY, None)
+	ship.ship_site(SITE, NIGHT, DayFiles(FakeS3(), BUCKET, SITE), {SITE})
 
-	assert _left(log) == [DEC_2_FAILED, TODAY_JOB]
+	assert _closed(log) == []
+
+
+def test_with_no_bucket_nothing_is_uploaded_and_a_closed_file_stays_two_days(log, frappe):
+	_close(log, DEC_1, REQUEST)
+
+	ship.ship_site(SITE, NIGHT, None, {SITE})
+	assert len(_closed(log)) == 2
+
+	ship.ship_site(SITE, NIGHT + timedelta(days=2, minutes=1), None, {SITE})
+	assert _closed(log) == []
 	frappe.log_error.assert_not_called()
 
 
-def test_a_failed_upload_keeps_the_day_seven_days_then_drops_it_with_an_error_log(log, frappe):
-	nov_26 = _job("99999999-9999-4999-8999-999999999999", "2026-11-26 12:00:00+00:00")
-	nov_27 = _job("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-11-27 00:00:00+00:00")
-	nov_26_too = _job("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "2026-11-26 23:00:00+00:00")
-	_write(log, nov_26, nov_27, nov_26_too, DEC_1, REQUEST)
+def test_a_failed_upload_writes_one_error_log_a_night_and_the_file_goes_after_seven_days(log, frappe):
+	_close(log, DEC_1, DEC_2_FAILED, REQUEST)
 	s3 = FakeS3()
 	s3.fail = True
 
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
 	assert s3.objects == {}
-	# Seven days with today: 2026-11-27 to 2026-12-03.
-	assert _left(log) == [nov_27, DEC_1]
-	failed, dropped = (call.kwargs for call in frappe.log_error.call_args_list)
-	assert failed["title"] == "Job events: upload failed"
-	assert "of erp.acme.test from 2026-11-27, 2026-12-01 could not be uploaded" in failed["message"]
-	assert "the bucket is down" not in failed["message"]
-	assert dropped["title"] == "Job events: unshipped job runs dropped"
-	assert "2 job runs" in dropped["message"]
-
-
-def test_a_failed_night_writes_one_error_log_before_anything_is_dropped(log, frappe):
-	_write(log, DEC_1, DEC_2_FAILED)
-	s3 = FakeS3()
-	s3.fail = True
-
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
-
-	assert _left(log) == [DEC_1, DEC_2_FAILED]
+	assert len(_closed(log)) == 1
 	frappe.log_error.assert_called_once()
-	assert "2026-12-01, 2026-12-02 could not be uploaded" in frappe.log_error.call_args.kwargs["message"]
+	assert "2026-12-01, 2026-12-02" in frappe.log_error.call_args.kwargs["message"]
+
+	frappe.log_error.reset_mock()
+	ship.ship_site(SITE, NIGHT + timedelta(days=7, minutes=1), DayFiles(s3, BUCKET, SITE), {SITE})
+
+	assert _closed(log) == []
+	assert [call.kwargs["title"] for call in frappe.log_error.call_args_list] == [
+		"Job events: upload failed",
+		"Job events: unshipped job runs dropped",
+	]
 
 
-def test_a_day_the_bucket_holds_a_different_size_of_is_not_taken_out_of_the_log(log, frappe):
-	_write(log, DEC_1)
+def test_a_day_the_bucket_holds_a_different_size_of_keeps_its_closed_file(log, frappe):
+	_close(log, DEC_1)
 	s3 = FakeS3()
 	s3.head_object = lambda Bucket, Key: {"ContentLength": 1}
 
-	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
-	assert _left(log) == [DEC_1]
+	assert len(_closed(log)) == 1
 
 
-def test_a_bucket_that_cannot_be_reached_keeps_seven_days(log, frappe):
-	_write(log, DEC_1, REQUEST)
+def test_a_bucket_that_cannot_be_reached_keeps_the_closed_file_and_writes_one_error_log(log, frappe):
+	log.write_text(DEC_1 + "\n")
 
 	with (
 		mock.patch.object(ship, "site_day_files", side_effect=ConnectionError("no credentials")),
-		mock.patch.object(ship, "_today", return_value=TODAY),
+		mock.patch.object(ship, "get_sites", return_value=[SITE]),
 	):
 		frappe.local.site = SITE
 		ship.ship()
 
-	assert _left(log) == [DEC_1]
+	assert len(_closed(log)) == 1
 	frappe.log_error.assert_called_once()
 	assert frappe.log_error.call_args.kwargs["title"] == "Job events: bucket could not be reached"
-	assert "no credentials" not in frappe.log_error.call_args.kwargs["message"]
-
-
-def test_a_line_that_is_not_a_monitor_line_goes(log, frappe):
-	_write(log, "not json", '{"transaction_type": "job"}', TODAY_JOB)
-
-	ship.ship_site(SITE, TODAY, None)
-
-	assert _left(log) == [TODAY_JOB]

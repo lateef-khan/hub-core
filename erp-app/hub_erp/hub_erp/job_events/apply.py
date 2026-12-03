@@ -2,8 +2,8 @@
 """Turns the framework's monitor on for the site (docs/erp-app/job-events.md).
 
 With `monitor: 1` in the site's config, the framework writes one line per request and per background job run to
-`logs/monitor.json.log`. The nightly job (ship.py) ships the job lines and drops the request lines, and the file has a
-size cap (monitor_log.py), so the monitor is turned on only together with them.
+`logs/monitor.json.log`. The monitor is turned on only together with the jobs that rotate that file, ship its job
+lines and delete the closed files (monitor_log.py, ship.py), because its request lines hold the visitor's IP address.
 """
 
 import frappe

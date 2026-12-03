@@ -551,7 +551,11 @@ scheduler_events = {
 		# The keys of a merged job whose wait for their next try is over (shared/merged_jobs.py).
 		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
 	},
-	"hourly": ["hub_erp.service.offer_rules.runner.expire_offers"],
+	"hourly": [
+		"hub_erp.service.offer_rules.runner.expire_offers",
+		# The monitor log is rotated early past its size cap, and the closed ones have a cap too (job_events/monitor_log.py).
+		"hub_erp.job_events.monitor_log.check_size",
+	],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
 		"hub_erp.ordering.job.make_due_drafts",
@@ -563,7 +567,7 @@ scheduler_events = {
 	"daily_long": [
 		# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
 		"hub_erp.shop.guest.fold.fold_guest_customers",
-		# The site's job spans of each closed day go to its bucket, and the monitor log is cleaned (job_events/ship.py).
+		# The monitor log is rotated, and the site's job spans in the closed ones go to its bucket (job_events/ship.py).
 		"hub_erp.job_events.ship.ship",
 	],
 }
@@ -815,10 +819,6 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
-# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md); `apply_monitor`
-# above turns it on. This runs after the framework's own `after_job` hooks, so after `frappe.monitor.stop`, writes the line to
-# logs/monitor.json.log at once, and keeps the file under its size cap.
-after_job = ["hub_erp.job_events.items.flush_now"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.

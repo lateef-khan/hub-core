@@ -1,18 +1,24 @@
 # Shipping job events
 
-A nightly job ships each site's job spans ([Job events](job-events.md)) from `logs/monitor.json.log` to the site's S3
-bucket, and cleans the log (`erp-app/hub_erp/hub_erp/job_events/ship.py`). It runs in the framework's `daily_long`
-event, once per site.
+A nightly job ships each site's job spans ([Job events](job-events.md)) to the site's S3 bucket
+(`erp-app/hub_erp/hub_erp/job_events/ship.py`). It runs in the framework's `daily_long` event, once per site. It
+never edits the framework's live log: it rotates it, as logrotate does, ships the closed files, then deletes them.
 
 ## The flow
 
-1. The job reads the log and takes this site's job lines of each closed day: a UTC day before today.
-2. For each day, the converter (`job_events/convert.py`) turns the lines into OTLP JSON spans. DuckDB flattens them into
-   one zstd Parquet file, one row per span (`job_events/parquet.py`).
-3. The file goes to `job-events/v1/<site>/<YYYY>/<YYYY-MM-DD>.parquet` in the bucket of S3 Integration Settings
-   ([S3](s3.md)), through the S3 app's own client. The day's file already in the bucket is merged in, one row per span,
-   so a day shipped again (a late line, or a second run) gives the same file.
-4. The job reads the size the bucket holds. Only when it matches are that day's lines taken out of the log.
+1. **Rotate.** Under the framework's own `monitor_flush` file lock, the job renames `logs/monitor.json.log` to
+   `logs/job-events/monitor.json.log.<UTC time>` (`job_events/monitor_log.py`). The framework's next flush starts a
+   new live file. The lock means no flush is lost: a flush that waits for it writes after it.
+2. **Ship.** For each closed file, the job takes this site's job lines, one UTC day at a time. Request lines are never
+   shipped. The converter (`job_events/convert.py`) turns them into OTLP JSON spans, and DuckDB flattens them into one
+   zstd Parquet file, one row per span (`job_events/parquet.py`).
+3. **Upload.** The file goes to `job-events/v1/<site>/<YYYY>/<YYYY-MM-DD>.parquet` in the bucket of S3 Integration
+   Settings ([S3](s3.md)), through the S3 app's own client. The day's file already in the bucket is merged in, one row
+   per span, so a day in two closed files, or shipped twice, gives one file. A day's file can grow on a later night.
+4. **Check, then delete.** The job reads the size the bucket holds. When every day of a closed file matches, the site
+   records the file as shipped, in a side file next to it (`<closed file>.sites.json`). A closed file holds the
+   lines of every site of the bench, so it is deleted once every site with job lines in it has shipped it. A site
+   that is no longer on the bench does not hold it.
 
 The columns keep OpenTelemetry's own names in snake_case: `trace_id`, `span_id`, `parent_span_id`, `name`, `kind`,
 `start_time`, `end_time`, `status_code`, `service_name`, `service_namespace`, `service_version`,
@@ -20,27 +26,20 @@ The columns keep OpenTelemetry's own names in snake_case: `trace_id`, `span_id`,
 as maps of text. Three are lifted for fast filters: `job` (`code.function.name` of the job run), `site` and
 `error_type`. An item's row carries the `job` and `site` of its run. The `v1` folder changes when the columns do.
 
-## The local log
+## Retention and size caps
 
-The framework appends to `logs/monitor.json.log` and never deletes from it. It is one file for every site of the
-bench. Hub Core rewrites it under the framework's own `monitor_flush` file lock (`job_events/monitor_log.py`), so a
-flush is never lost: a flush that waits too long fails and writes later, because the framework keeps its lines in
-Redis until a flush is done.
-
-Each nightly run keeps only job lines. It drops:
-
-- Every request line: they hold the visitor's IP address.
-- A line that is not a monitor line.
-- This site's lines it shipped.
-- This site's lines older than the days below. The lines of other sites stay for their own site's job.
-
-| The site's bucket | Job lines kept (today included) |
+| The site's bucket | A closed file is kept |
 | --- | --- |
 | None: no S3 app, or no bucket name in S3 Integration Settings | 2 days. Nothing is uploaded. |
-| Set, but the upload fails | 7 days, tried again each night. Each failed night writes one Error Log. Older ones are dropped with one more Error Log. |
+| Set, and the upload works | Until every site in it has shipped it |
+| Set, but the upload fails | 7 days, tried again each night. Each failed night writes one Error Log that names the days still waiting. A file deleted with job runs still unshipped writes one more. |
 
-The file has a size cap of 200 MB. `items.flush_now` checks it after each job, and so after the framework's own
-flush, which is a job too. Past the cap, the oldest lines are dropped down to 150 MB, and one Error Log says so.
+An hourly job (`monitor_log.check_size`) keeps the files from filling the disk:
+
+- The live file is rotated early when it grows past 200 MB. The closed file is shipped the next night.
+- All closed files together hold at most 1 GB. Past that, the oldest are deleted first, and one Error Log says so.
+
+Request lines stay in the closed files until the files are deleted, at most 7 days.
 
 ## Retention in the bucket
 
@@ -59,7 +58,7 @@ bucket's **Lifecycle Settings** in the B2 web console, keep its other rules, and
 
 ## What can be lost
 
-The one accepted loss is the one in [Job events](job-events.md#the-monitor): a process killed hard writes no line.
-Past that, a line is dropped only when something else is broken, and each drop is in the Error Log: a bucket that
-fails for 7 days, or a log that reaches its size cap. A bucket that fails gives a warning first: each failed night
-writes one Error Log that names the days still waiting, so it can be fixed before day 8.
+The accepted losses are the ones in [Job events](job-events.md#the-monitor): a process killed hard, and lines still in
+Redis when Redis restarts. Past that, a line is lost only when something else is broken, and each loss is in the Error
+Log: a bucket that fails for 7 days, or closed files past their size cap. A failing bucket warns first: each failed
+night writes one Error Log, so it can be fixed before day 8.
