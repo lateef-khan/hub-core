@@ -3,9 +3,8 @@
 and the runs not shipped yet, as one set. The filters are a bar on top; then five numbers, a chart of runs a day (a week past 92
 days) and the table of runs. A run opens in a drawer at the side. A wide range shows what is loaded and keeps loading. -->
 <template>
-	<div class="space-y-4 pb-8" :class="selected ? 'pr-[28rem]' : ''">
+	<div class="space-y-4 pb-8 pt-4" :class="selected ? 'pr-[28rem]' : ''">
 		<div class="flex flex-wrap items-center gap-2">
-			<span class="text-sm text-ink-gray-5">{{ host.site }}</span>
 			<span class="flex-1" />
 			<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
 			<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />

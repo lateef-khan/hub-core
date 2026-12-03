@@ -94,7 +94,7 @@ const ROW_HEIGHT = 46;
 const grid = { gridTemplateColumns: "10rem minmax(12rem, 2fr) 5rem minmax(8rem, 1fr) 6rem 6rem 7rem 4rem", columnGap: "0.75rem" };
 
 const columns = [
-	{ id: "started", header: __("Started (your time)") },
+	{ id: "started", header: __("Started") },
 	{ id: "job", header: __("Job") },
 	{ id: "result", header: __("Result"), enableSorting: false },
 	{ id: "error_type", header: __("Error type"), enableSorting: false },
