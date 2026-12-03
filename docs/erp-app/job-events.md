@@ -2,16 +2,15 @@
 
 `hub_erp` records each background job run, and the items a job works on, with the framework's own monitor
 (`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/job_events/`). A span is one
-unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A later
-nightly job converts the monitor log and ships the spans to the site's S3 bucket, where a page reads them.
+unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A nightly
+job ships them to the site's S3 bucket and cleans the log: see [Shipping job events](job-events-shipping.md).
 
 ## The monitor
 
 The framework's monitor writes one JSON line per request and per background job run, when the site's config has
-`monitor: 1`. This piece leaves the monitor off, so nothing is recorded yet. The later shipping piece turns it on,
-together with rotation and clean-up of `logs/monitor.json.log`, because its request lines hold client IP addresses
-and nothing deletes them yet. With it on, every job run is one line, so one span, with no change to the job. A job
-line holds:
+`monitor: 1`. Hub Core writes that key on every install and migrate (`job_events/apply.py`), together with the
+nightly clean-up of `logs/monitor.json.log`, because its request lines hold client IP addresses. Every job run is
+one line, so one span, with no change to the job. A job line holds:
 
 - `job.method`, the job's dotted method, `job.scheduled` and `job.wait`, its time in the queue (microseconds).
 - `timestamp` (UTC) and `duration` (microseconds), `site` and `uuid`.

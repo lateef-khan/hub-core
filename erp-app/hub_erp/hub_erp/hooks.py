@@ -467,6 +467,7 @@ after_install = [
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
+	"hub_erp.job_events.apply.apply_monitor",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -493,6 +494,7 @@ after_migrate = [
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.access.module_access.apply_to_all_users",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
+	"hub_erp.job_events.apply.apply_monitor",
 ]
 
 # The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after the ERP's own, so it checks the lines last.
@@ -558,8 +560,12 @@ scheduler_events = {
 		# An Address no address service answered for is asked again (geolocation/geocoding/address.py).
 		"hub_erp.geolocation.geocoding.address.retry_missing_points",
 	],
-	# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
-	"daily_long": ["hub_erp.shop.guest.fold.fold_guest_customers"],
+	"daily_long": [
+		# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
+		"hub_erp.shop.guest.fold.fold_guest_customers",
+		# The site's job spans of each closed day go to its bucket, and the monitor log is cleaned (job_events/ship.py).
+		"hub_erp.job_events.ship.ship",
+	],
 }
 
 # Guest checkout (shop/guest/): a guest is signed in as a throwaway Website User, so Webshop's cart, order and payment run unchanged.
@@ -809,8 +815,9 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
-# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md). This runs after
-# the framework's own `after_job` hooks, so after `frappe.monitor.stop`, and writes the line to logs/monitor.json.log at once.
+# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md); `apply_monitor`
+# above turns it on. This runs after the framework's own `after_job` hooks, so after `frappe.monitor.stop`, writes the line to
+# logs/monitor.json.log at once, and keeps the file under its size cap.
 after_job = ["hub_erp.job_events.items.flush_now"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing

@@ -6,7 +6,8 @@ start, duration, queue wait and, when it failed, the exception's class. `job_ite
 as it goes, through the monitor's own `add_data_to_monitor`, so the items done before a crash are in the line too.
 `flush_now`, an `after_job` hook that runs after the framework's `monitor.stop`, appends the job's own line to
 `logs/monitor.json.log` at once, so a Redis restart does not lose it. It does not touch the Redis list: the
-scheduler's flush writes the line again later, and `convert` writes a repeated job line once.
+scheduler's flush writes the line again later, and `convert` writes a repeated job line once. It then checks the
+file's size cap (monitor_log.py).
 
 Nothing here raises into the job. With the monitor off, or outside a background job, an item is not recorded.
 """
@@ -21,7 +22,7 @@ import frappe
 from frappe.monitor import add_data_to_monitor, get_trace_id, log_file
 from frappe.utils.synchronization import filelock
 
-from hub_erp.job_events import privacy
+from hub_erp.job_events import monitor_log, privacy
 from hub_erp.job_events.names import ERROR_TYPE, ITEMS_KEY
 
 # The items one job run records at most. The line waits in Redis, so it is kept small. Past the cap the items are
@@ -70,7 +71,8 @@ def job_item(name: str, attributes: dict[str, object] | None = None) -> Iterator
 
 
 def flush_now(*_args, **_rest) -> None:
-	"""`after_job` hook: appends the job's own monitor line to `logs/monitor.json.log` now."""
+	"""`after_job` hook: appends the job's own monitor line to `logs/monitor.json.log` now, then keeps the file under
+	its size cap. The framework's own flush of its Redis list is a job too, so the cap is checked after it."""
 	try:
 		monitor = getattr(frappe.local, "monitor", None)
 		if monitor is None:
@@ -83,6 +85,8 @@ def flush_now(*_args, **_rest) -> None:
 		logger.exception(
 			"The monitor line could not be written after the job; the scheduler's flush writes it later"
 		)
+
+	monitor_log.cap()
 
 
 def _start(name: str, attributes: dict[str, object]) -> tuple[dict | None, dict[str, frozenset[str]]]:

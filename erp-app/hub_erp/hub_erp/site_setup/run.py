@@ -36,6 +36,7 @@ from hub_erp.branding.brand import load_brand
 from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
+from hub_erp.job_events.bucket import RETENTION_DAYS, apply_job_events_retention
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
 from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.onboarding.onboarding import turn_off_onboarding
@@ -162,6 +163,7 @@ def _set_s3(with_s3: bool, s3_settings: S3Settings | None) -> None:
 		_say(
 			f"S3: attachments and daily backups go to bucket {s3_settings.bucket_name}; {'saved' if saved else 'already set'}."
 		)
+		_say(f"S3: job events stay {RETENTION_DAYS} days in the bucket; {apply_job_events_retention()}.")
 
 
 def _set_tracking(keys: dict[str, str]) -> None:
