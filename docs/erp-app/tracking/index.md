@@ -7,7 +7,7 @@ up for the carrier, the answer is the carrier's own tracking link only. Nothing 
 `hub_erp/shipping/tracking/`.
 
 - [The answer](answer.md): The one shape `track` gives for every carrier, and its status list
-- [Providers and keys](providers.md): How an app adds a provider, which one answers, and where its secret key lives
+- [Providers and keys](providers.md): How an app adds a provider, Tracking Settings (each provider's key and the order they are asked), and which one answers
 - [EasyPost](easypost.md): Hub Core's provider, its key, its cost and the calls it makes
 - [Who may ask, and the AI agents](agents.md): The `tracking_lookup` right, and how a company lets an agent track a parcel
 
@@ -19,6 +19,7 @@ up for the carrier, the answer is the carrier's own tracking link only. Nothing 
 | The ERP's Shipment DocType, with its `tracking_status` and `tracking_url` | Filled only by the ERP's own carrier apps when they book a label. It saves the status, and nothing asks again. Here the status is read live each time and saved nowhere |
 | The framework's Integration Request | It logs a call that changes data at another service. A read that runs each time a form opens would fill it with rows |
 | The framework's cache (`frappe.cache`) | Not used for the answer: each look asks again (below). EasyPost keeps only its tracker id there ([EasyPost](easypost.md)) |
+| Geolocation Settings and Tax Service Settings (a provider picked from a list, its key in a Password field) | Their shape is used: Tracking Settings is a table of providers, one row each with its key, ordered like the Address Services. Neither holds a tracking provider, and the Tax table is one row for each company, which tracking has no use for |
 | Permission Type (a custom right, framework 16) | Used: `tracking_lookup` on Delivery Note, for the AI agents |
 
 ## Which carrier

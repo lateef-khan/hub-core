@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "service",
+  "enabled",
+  "api_key"
+ ],
+ "fields": [
+  {
+   "description": "The providers the installed apps list (shipping/tracking/registry.py).",
+   "fieldname": "service",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Service",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "description": "Off: this provider is passed over, and its key is kept.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "The provider's secret key. It is stored encrypted and never sent to a browser.",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "in_list_view": 1,
+   "label": "API Key"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Tracking Service",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

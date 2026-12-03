@@ -106,7 +106,7 @@ def refusal(response, number: str, carrier: Carrier) -> TrackingError:
 	if status in (401, 403):
 		return TrackingError(
 			FailureCode.REFUSED_KEY,
-			_("EasyPost refused the key ({0}). An admin checks ERPNEXT_TRACKING_EASYPOST_API_KEY.").format(
+			_("EasyPost refused the key ({0}). An admin checks the key in Tracking Settings.").format(
 				code or status
 			),
 		)

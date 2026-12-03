@@ -54,13 +54,11 @@ STEPS = (
 	"apply_module_access",
 	"apply_s3_settings",
 	"apply_job_events_retention",
-	"apply_tracking_keys",
 )
 # The settings each step reads, read before the first step.
 READS = (
 	"load_company_settings",
 	"load_agents",
-	"load_tracking_keys",
 	"load_first_rights",
 	"load_external_apps",
 	"s3_app_installed",
@@ -92,7 +90,6 @@ def steps():
 		mocks["load_agents"].return_value = {"guest": None}
 		mocks["ensure_agent_users"].return_value = {}
 		mocks["load_first_rights"].return_value = {}
-		mocks["load_tracking_keys"].return_value = {"EasyPost": ""}
 		company_steps = [mock.Mock(return_value="Parts: 3 made."), mock.Mock(return_value=None)]
 		for number, step in enumerate(company_steps, 1):
 			calls.attach_mock(step, f"company_step_{number}")

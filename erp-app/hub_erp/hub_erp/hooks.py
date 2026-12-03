@@ -832,9 +832,10 @@ permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_que
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 
 # Tracking (shipping/tracking/, docs/erp-app/tracking/index.md): the live status of a parcel for the Tracking card on the Delivery
-# Note and for an AI agent (`hub_erp.shipping.tracking.api.track`). EasyPost answers when the site has its key; without one, the
-# answer is the carrier's link only. Another app adds a provider by listing its class under the same key in its own hooks.py,
-# and it is asked before this one.
+# Note and for an AI agent (`hub_erp.shipping.tracking.api.track`). Tracking Settings offers the listed providers, and its Tracking
+# Services table holds each one's key and the order they are asked in. EasyPost answers when the table has an enabled row with its
+# key; without one, the answer is the carrier's link only. Another app adds a provider by listing its class under the same key in
+# its own hooks.py.
 hub_erp_tracking_providers = {"EasyPost": "hub_erp.shipping.tracking.providers.easypost.EasyPost"}
 
 # Retry on the framework's Integration Request (integration_request/): each service that is tried again names the function that

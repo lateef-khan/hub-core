@@ -50,7 +50,6 @@ from hub_erp.service.desk.apply import apply_service_desk
 from hub_erp.service.review.apply import apply_review
 from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
-from hub_erp.shipping.tracking.keys import apply_tracking_keys, load_tracking_keys
 from hub_erp.shop.apply import apply_shop
 from hub_erp.site_setup.company_settings import load_company_settings
 from hub_erp.site_setup.types.new_pairs import NewPairs
@@ -85,7 +84,6 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	s3_settings = load_s3_settings(environ) if with_s3 else None
 	known_pair = load_known_pair(environ)
 	agents = load_agents(environ)
-	tracking_keys = load_tracking_keys(environ)
 	first_rights = load_first_rights()
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
@@ -117,7 +115,6 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	agent_pairs = _set_agents(agents, first_rights)
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
-	_set_tracking(tracking_keys)
 
 	for step in company_steps:
 		line = step(environ)
@@ -164,14 +161,6 @@ def _set_s3(with_s3: bool, s3_settings: S3Settings | None) -> None:
 			f"S3: attachments and daily backups go to bucket {s3_settings.bucket_name}; {'saved' if saved else 'already set'}."
 		)
 		_say(f"S3: job events stay {RETENTION_DAYS} days in the bucket; {apply_job_events_retention()}.")
-
-
-def _set_tracking(keys: dict[str, str]) -> None:
-	on = [provider for provider, key in keys.items() if key]
-	changed = apply_tracking_keys(keys)
-	_say(
-		f"Tracking: live status from {_names(on)} (no key: the carrier's link only); changed {_names(changed)}."
-	)
 
 
 def _say(line: str) -> None:
