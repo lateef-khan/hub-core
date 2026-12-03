@@ -32,9 +32,10 @@ export async function loadRange({ ask, askLive, download, cache, duck, from, to,
 	// DuckDB's changes go one after the other, in the order they were asked for. A step of a stopped load does nothing.
 	let queue = Promise.resolve();
 	const change = (step) => {
-		queue = (queues.get(duck) ?? Promise.resolve()).then(() => (signal?.aborted ? undefined : step()));
-		queues.set(duck, queue.catch(() => {}));
-		return queue;
+		const done = (queues.get(duck) ?? Promise.resolve()).then(() => (signal?.aborted ? undefined : step()));
+		queue = done.catch(() => {});
+		queues.set(duck, queue);
+		return done;
 	};
 	const showLive = () => change(() => duck.setLive(keptLive(live.requests, fileDays)));
 

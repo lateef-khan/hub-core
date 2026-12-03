@@ -77,4 +77,18 @@ describe("loadRange", () => {
 		expect(done.failedDays).toEqual(["2026-11-02"]);
 		expect(duck.live.map((request) => request.resourceSpans[0].scopeSpans[0].spans[0].spanId)).toEqual(["2026-11-02"]);
 	});
+
+	it("keeps loading when DuckDB refuses the last day file of a chunk", async () => {
+		const duck = fakeDuck();
+		const addDayFile = duck.addDayFile;
+		duck.addDayFile = async function (bytes) {
+			if (new TextDecoder().decode(bytes) === "2026-11-03") throw new Error("not a Parquet file");
+			return addDayFile.call(this, bytes);
+		};
+
+		const done = await load(duck, "2026-11-01", "2026-11-03", new AbortController().signal);
+
+		expect(done.failedDays).toEqual(["2026-11-03"]);
+		expect(duck.days.sort()).toEqual(["2026-11-01", "2026-11-02"]);
+	});
 });
