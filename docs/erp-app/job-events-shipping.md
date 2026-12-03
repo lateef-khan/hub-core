@@ -41,6 +41,9 @@ An hourly job (`monitor_log.check_size`) keeps the files from filling the disk:
 
 Request lines stay in the closed files until the files are deleted, at most 7 days.
 
+A site whose scheduler is paused (`bench disable-scheduler`, or maintenance mode) while its jobs still run never
+records the shared closed files, so they are kept the full 7 days.
+
 ## Retention in the bucket
 
 A day file stays 400 days. Site setup adds a lifecycle rule to the bucket (`job_events/bucket.py`): ID
