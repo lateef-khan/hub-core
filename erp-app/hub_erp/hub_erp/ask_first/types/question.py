@@ -6,9 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Question(BaseModel):
-	"""One question of `hub_erp_ask_first`: a framework dialog field, plus an optional `options_method`. The section "Ask
-	first" in docs/erp-app/company-hooks.md is its spec. Hub Core owns this shape, so an unknown key is refused: a
-	misspelt key or `fieldtype` would otherwise turn the server's check of the answer off without a word."""
+	"""One question of `hub_erp_ask_first`: a framework dialog field, plus an optional `options_method`.
+	docs/erp-app/company-hooks-ask-first.md is its spec. Hub Core owns this shape, so an unknown key is refused:
+	a misspelt key or `fieldtype` would otherwise turn the server's check of the answer off without a word."""
 
 	model_config = ConfigDict(extra="forbid", frozen=True)
 
