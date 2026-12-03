@@ -51,11 +51,15 @@ class ClosedFile:
 	path: str
 	rotated_at: datetime
 
+	def raw_lines(self) -> Iterator[str]:
+		"""Each line of the file, as written."""
+		with open(self.path, encoding="utf-8", errors="replace") as f:
+			yield from f
+
 	def lines(self) -> Iterator[tuple[str, MonitorLine | None]]:
 		"""Each line of the file, as written and parsed."""
-		with open(self.path, encoding="utf-8", errors="replace") as f:
-			for raw in f:
-				yield raw, parse(raw)
+		for raw in self.raw_lines():
+			yield raw, parse(raw)
 
 	def sites(self) -> dict[str, str]:
 		"""What each site recorded about the file: `SHIPPED` or `NO_BUCKET`."""
@@ -90,6 +94,15 @@ def parse(raw: str) -> MonitorLine | None:
 		return MonitorLine.model_validate_json(raw)
 	except ValueError, ValidationError:
 		return None
+
+
+def live_lines() -> Iterator[str]:
+	"""Each line of the live file, as written. None when the file is not there yet."""
+	try:
+		with open(log_file(), encoding="utf-8", errors="replace") as f:
+			yield from f
+	except FileNotFoundError:
+		return
 
 
 def rotate(now: datetime | None = None) -> ClosedFile | None:

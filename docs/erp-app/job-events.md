@@ -4,6 +4,7 @@
 (`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/job_events/`). A span is one
 unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A nightly
 job rotates the log and ships them to the site's S3 bucket: see [Shipping job events](job-events-shipping.md).
+A page reads them back: see [Reading job events](job-events-reading.md).
 
 ## The monitor
 

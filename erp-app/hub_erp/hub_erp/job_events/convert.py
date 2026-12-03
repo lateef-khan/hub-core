@@ -72,7 +72,12 @@ def convert(lines: Iterable[str], resource: dict[str, str] | None = None) -> Ite
 			continue
 
 		seen.add(record.uuid)
-		yield _request(resource, _spans(record))
+		yield job_request(record, resource)
+
+
+def job_request(record: MonitorLine, resource: dict[str, str]) -> dict:
+	"""The OTLP JSON `ExportTraceServiceRequest` of one job line."""
+	return _request(resource, _spans(record))
 
 
 def resource_attributes() -> dict[str, str]:

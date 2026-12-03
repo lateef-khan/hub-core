@@ -150,8 +150,8 @@ def test_a_site_with_tax_service_gets_geolocation_settings_right_after_it():
 
 
 # The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
-# and a BOM, not from a menu.
-NOT_IN_A_MENU = {"external-app", "exploded-view-viewer"}
+# and a BOM, not from a menu. `job-events` is an empty shell until its page is built, and gets its menu row then.
+NOT_IN_A_MENU = {"external-app", "exploded-view-viewer", "job-events"}
 
 
 def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
