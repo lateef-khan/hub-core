@@ -107,7 +107,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	ACCOUNTS: (Placement("DocType", "Tax Rule", True, (Row("DocType", "Tax Group", "Tax Group"),)),),
 	# The tax service goes after the last of the framework's top-level rows, Webhook. Geolocation Settings, the other settings
 	# page of a provider that is picked from a list, goes right after Tax Service, so a site that has Tax Service
-	# already gets it in the same place.
+	# already gets it in the same place. Tracking Settings, the third, goes right after Geolocation.
 	INTEGRATIONS: (
 		Placement(
 			"DocType",
@@ -120,6 +120,12 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"Tax Service Settings",
 			False,
 			(Row("DocType", "Geolocation Settings", "Geolocation", "map-pin"),),
+		),
+		Placement(
+			"DocType",
+			"Geolocation Settings",
+			False,
+			(Row("DocType", "Tracking Settings", "Tracking", "truck"),),
 		),
 	),
 	SETUP: (

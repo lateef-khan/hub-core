@@ -11,15 +11,27 @@ app lists it in its `hooks.py`, with no change to Hub Core:
 hub_erp_tracking_providers = {"Acme Track": "acme_custom.tracking.AcmeTrack"}
 ```
 
-The providers are asked in the reverse of install order, so a company app's own comes before Hub Core's EasyPost. The
-first one that is set up (`is_set_up`: by default, it has a key) and tracks the carrier (`tracks`) answers. With none,
-the answer is the link only. A provider raises `TrackingError(code, message)` when it cannot answer. Any other error is
-a bug: it goes to the Error Log, and the caller gets `bad_answer`.
+It raises `TrackingError(code, message)` when it cannot answer. Any other error is a bug: it goes to the Error Log, and the
+caller gets `bad_answer`.
 
-## Keys
+## Tracking Settings
 
-A provider's key is a company secret. `secrets/<env>.env` holds it, `just erpnext setup` writes it into the site's
-config under `hub_erp_tracking_keys` (one key per provider name, `keys.py`), and the provider reads its own. The
-site's config never reaches a browser. A blank key takes the provider out: its carriers are link-only. Hub Core's
-key is `ERPNEXT_TRACKING_EASYPOST_API_KEY` ([Environment keys](../environment-keys.md)). A company app's provider writes
-its key under its own name in its own setup step, and Hub Core's setup leaves it as it is.
+One record, in the Integrations sidebar ("Tracking"), for System Manager. It follows the shape of Geolocation Settings'
+Address Services ([Maps](../maps.md#address-services-geolocation)): one **Tracking Services** table, one row for each
+provider.
+
+| Field | Is |
+| --- | --- |
+| Service | A name from `hub_erp_tracking_providers`. Hub Core ships `EasyPost`. A provider may be on one row only |
+| API Key | A Password field: stored encrypted, shown as asterisks, never logged, never sent to a browser and never in the `track` answer. The provider reads its own key on the server (`settings.py`) |
+
+Saving refuses a service no installed app lists, a service on two rows, and a row with no key (`settings_check.py`). To
+turn a provider off, an admin removes its row.
+
+## Which provider answers
+
+The rows are asked in the order of the table, top to bottom (drag a row to change it). For a tracking number, the
+first one that is set up (`is_set_up`: by default, it has a key) and tracks the number's carrier (`tracks`) answers. So a
+company with a FedEx provider and a USPS provider may keep both on, and each number goes to the one that tracks its
+carrier. With none, the answer is the carrier's link only. A new site has no rows, so its answers are links only until
+an admin adds one.

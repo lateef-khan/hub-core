@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.shipping.tracking import api, carriers, keys, lookup, registry
+from hub_erp.shipping.tracking import api, carriers, lookup, registry, settings
 from hub_erp.shipping.tracking.provider import TrackingProvider
 from hub_erp.shipping.tracking.types.failure_code import FailureCode
 from hub_erp.shipping.tracking.types.tracking import Tracking, TrackingEvent
@@ -61,9 +61,32 @@ class Stand(TrackingProvider):
 
 
 class Company(Stand):
-	"""A company app's own provider, listed after Hub Core's."""
+	"""A second provider, which tracks FedEx parcels only."""
 
 	name = "Company"
+
+	def tracks(self, carrier):
+		return carrier is not None and carrier.key == "fedex"
+
+
+class Table(list):
+	"""The Tracking Services table of Tracking Settings; the doc reads it by its field name."""
+
+	def get(self, fieldname):
+		return self if fieldname == settings.SERVICES_TABLE else None
+
+
+class Setting(dict):
+	"""A row of that table: `service` and the stored key `api_key`."""
+
+	__getattr__ = dict.get
+
+	def get_password(self, fieldname, raise_exception=True):
+		return self[fieldname]
+
+
+def row(service, key=""):
+	return Setting(service=service, api_key=key)
 
 
 @pytest.fixture
@@ -77,8 +100,9 @@ def site(monkeypatch):
 	frappe.session.user = PERSON
 	frappe.rights = {("Delivery Note", "read")}
 	frappe.has_permission.side_effect = lambda doctype, ptype: (doctype, ptype) in frappe.rights
-	frappe.conf = {keys.CONFIG_KEY: {"Stand": "secret-key"}}
-	frappe.providers = {"Stand": ["tests.Stand"]}
+	frappe.table = Table([row("Stand", "secret-key")])
+	frappe.get_cached_doc.side_effect = lambda doctype: frappe.table if doctype == settings.SETTINGS else None
+	frappe.providers = {"Stand": ["tests.Stand"], "Company": ["tests.Company"]}
 	frappe.get_hooks.side_effect = lambda key: frappe.providers if key == registry.HOOK else {}
 	frappe.get_attr.side_effect = lambda path: {"tests.Stand": Stand, "tests.Company": Company}[path]
 	frappe.notes = []
@@ -93,7 +117,7 @@ def site(monkeypatch):
 		mock.patch.object(lookup, "frappe", frappe),
 		mock.patch.object(carriers, "frappe", frappe),
 		mock.patch.object(registry, "frappe", frappe),
-		mock.patch.object(keys, "frappe", frappe),
+		mock.patch.object(settings, "frappe", frappe),
 		mock.patch.object(carriers, "hook_settings", return_value=frappe.transporters),
 		mock.patch.object(lookup, "now_datetime", return_value=NOW),
 	):
@@ -123,7 +147,7 @@ def test_the_last_update_is_the_newest_event_when_the_provider_gives_none(site):
 
 
 def test_with_no_provider_set_up_the_answer_is_the_carriers_link_only_and_nothing_is_asked(site):
-	site.conf = {}
+	site.table.clear()
 
 	answer = api.track(UPS_NUMBER)
 
@@ -268,15 +292,29 @@ def test_a_providers_own_bug_is_logged_for_the_admins_and_the_caller_gets_a_plai
 	site.log_error.assert_called_once_with(title="Tracking: Stand failed")
 
 
-def test_a_company_apps_provider_is_asked_before_hub_cores(site):
-	site.providers = {"Stand": ["tests.Stand"], "Company": ["tests.Company"]}
-	site.conf = {keys.CONFIG_KEY: {"Stand": "a", "Company": "b"}}
+def test_the_providers_are_asked_in_the_order_of_the_table(site):
+	site.table[:] = [row("Company", "b"), row("Stand", "a")]
+	assert api.track("123456789012")["provider"] == "Company"
 
-	assert api.track(UPS_NUMBER)["provider"] == "Company"
+	site.table[:] = [row("Stand", "a"), row("Company", "b")]
+	assert api.track("123456789012")["provider"] == "Stand"
 
 
-def test_a_provider_with_no_key_is_passed_over_for_the_next(site):
-	site.providers = {"Stand": ["tests.Stand"], "Company": ["tests.Company"]}
+def test_each_carrier_goes_to_the_first_provider_that_tracks_it(site):
+	site.table[:] = [row("Company", "b"), row("Stand", "a")]
+
+	assert api.track("123456789012")["provider"] == "Company"
+	assert api.track(UPS_NUMBER)["provider"] == "Stand"
+
+
+def test_a_row_with_no_key_is_passed_over_for_the_next(site):
+	site.table[:] = [row("Company"), row("Stand", "a")]
+
+	assert api.track("123456789012")["provider"] == "Stand"
+
+
+def test_a_row_of_a_provider_no_app_lists_any_more_is_passed_over(site):
+	site.table[:] = [row("Gone", "x"), row("Stand", "a")]
 
 	assert api.track(UPS_NUMBER)["provider"] == "Stand"
 
