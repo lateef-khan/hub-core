@@ -62,8 +62,10 @@ export async function loadRange({ ask, askLive, download, cache, duck, from, to,
 					const bytes = await dayFile(day, cache, download, progress);
 					if (signal?.aborted) return;
 
-					fileDays.add(day.day);
-					await change(() => duck.addDayFile(bytes));
+					await change(async () => {
+						await duck.addDayFile(bytes);
+						fileDays.add(day.day);
+					});
 				} catch {
 					failedDays.push(day.day);
 				}

@@ -25,7 +25,7 @@ function fakeDuck() {
 	};
 }
 
-function load(duck, from, to, signal) {
+function load(duck, from, to, signal, requests = []) {
 	return loadRange({
 		ask: async (from_date, to_date) => {
 			const days = [];
@@ -35,7 +35,7 @@ function load(duck, from, to, signal) {
 			}
 			return { has_bucket: true, days, next_from: null };
 		},
-		askLive: async () => ({ requests: [], truncated: false }),
+		askLive: async () => ({ requests, truncated: false }),
 		download: async (url) => new TextEncoder().encode(url),
 		cache: null,
 		duck,
@@ -59,5 +59,22 @@ describe("loadRange", () => {
 		await old;
 
 		expect(duck.days.sort()).toEqual(["2026-11-06", "2026-11-07", "2026-11-08"]);
+	});
+
+	it("keeps a day's runs not shipped yet when DuckDB refuses that day's file", async () => {
+		const duck = fakeDuck();
+		const addDayFile = duck.addDayFile;
+		duck.addDayFile = async function (bytes) {
+			if (new TextDecoder().decode(bytes) === "2026-11-02") throw new Error("not a Parquet file");
+			return addDayFile.call(this, bytes);
+		};
+		const run = (day) => ({
+			resourceSpans: [{ scopeSpans: [{ spans: [{ spanId: day, startTimeUnixNano: `${BigInt(Date.parse(`${day}T10:00:00Z`)) * 1_000_000n}` }] }] }],
+		});
+
+		const done = await load(duck, "2026-11-01", "2026-11-03", new AbortController().signal, [run("2026-11-01"), run("2026-11-02")]);
+
+		expect(done.failedDays).toEqual(["2026-11-02"]);
+		expect(duck.live.map((request) => request.resourceSpans[0].scopeSpans[0].spans[0].spanId)).toEqual(["2026-11-02"]);
 	});
 });

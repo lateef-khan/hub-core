@@ -21,9 +21,15 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			:title="__('{0} day files could not be downloaded, so their runs are missing.', [failedDays.length])"
 			:primary-action="{ label: __('Try again'), onClick: load }"
 		/>
+		<Alert
+			v-if="stopped"
+			theme="amber"
+			:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
+			:primary-action="{ label: __('Load again'), onClick: load }"
+		/>
 		<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs not shipped yet came. The newest are missing until tonight\'s ship.')" />
 
-		<div v-if="progress && !progress.done && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
+		<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
 			<div class="flex items-center gap-2 text-sm">
 				<Badge theme="blue" :label="__('Loading')" />
 				<span class="text-ink-gray-8">
@@ -144,6 +150,7 @@ let round = 0;
 
 const grain = computed(() => (dayCount(range.value.from, range.value.to) > CHUNK_DAYS ? "week" : "day"));
 const partial = computed(() => Boolean(progress.value && !progress.value.done));
+const stopped = computed(() => partial.value && !loading.value);
 const query = computed(() => ({ ...filters.value, range: { from: range.value.from, to: range.value.to } }));
 
 const metrics = [
@@ -160,10 +167,10 @@ const seriesConfig = {
 
 const cards = computed(() => {
 	const t = totals.value ?? {};
-	const days = dayCount(range.value.from, range.value.to);
+	const days = partial.value ? progress.value.days : dayCount(range.value.from, range.value.to);
 	const soFar = partial.value ? ` ${__("so far")}` : "";
 	return [
-		{ label: __("Runs") + soFar, value: count(t.runs), note: t.runs ? __("{0} a day", [perDay(t.runs / days)]) : "" },
+		{ label: __("Runs") + soFar, value: count(t.runs), note: t.runs && days ? __("{0} a day", [perDay(t.runs / days)]) : "" },
 		{
 			label: __("Failed runs") + soFar,
 			value: count(t.failed),
@@ -214,6 +221,7 @@ async function load() {
 	failedDays.value = [];
 	truncated.value = false;
 	noBucket.value = false;
+	progress.value = null;
 	close();
 
 	try {
@@ -242,7 +250,7 @@ async function load() {
 	} finally {
 		if (running === stopper && !left) {
 			loading.value = false;
-			if (progress.value) progress.value = { ...progress.value, done: true };
+			if (progress.value && !stopper.signal.aborted) progress.value = { ...progress.value, done: true };
 			cacheBytes.value = cache ? await cache.usage() : null;
 			await refresh({ options: true });
 		}
