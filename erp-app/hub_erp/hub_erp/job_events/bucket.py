@@ -88,7 +88,7 @@ def apply_retention(client, bucket: str) -> str:
 	(Backblaze B2 without versioning, say) is left as it is: the rule is then set by hand (the doc says how)."""
 	try:
 		rules = client.get_bucket_lifecycle_configuration(Bucket=bucket).get("Rules", [])
-	except Exception as error:
+	except Exception as error:  # noqa: BLE001 - any refusal is told in the setup log; setup goes on
 		if _code(error) not in NOT_FOUND:
 			return f"the bucket's lifecycle rules could not be read ({_code(error) or type(error).__name__}); set the rule by hand"
 		rules = []
@@ -102,7 +102,7 @@ def apply_retention(client, bucket: str) -> str:
 		client.put_bucket_lifecycle_configuration(
 			Bucket=bucket, LifecycleConfiguration={"Rules": [*others, ours]}
 		)
-	except Exception as error:
+	except Exception as error:  # noqa: BLE001 - any refusal is told in the setup log; setup goes on
 		return f"the bucket took no lifecycle rule ({_code(error) or type(error).__name__}); set the rule by hand"
 
 	return "set"

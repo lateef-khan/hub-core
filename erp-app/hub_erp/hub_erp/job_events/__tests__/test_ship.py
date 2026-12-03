@@ -2,6 +2,7 @@
 
 import json
 from datetime import date, datetime
+from typing import ClassVar
 from unittest import mock
 
 import duckdb
@@ -75,7 +76,7 @@ TODAY_REQUEST = _request("77777777-7777-4777-8777-777777777777", "2026-12-03 00:
 class NotThere(Exception):
 	"""What botocore raises for a key the bucket does not have."""
 
-	response = {"Error": {"Code": "NoSuchKey"}}
+	response: ClassVar[dict] = {"Error": {"Code": "NoSuchKey"}}
 
 
 class FakeS3:

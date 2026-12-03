@@ -95,8 +95,7 @@ def day_file(requests: Iterable[dict], existing: bytes | None = None) -> bytes:
 	with tempfile.TemporaryDirectory(prefix="hub-job-events-") as folder:
 		spans = os.path.join(folder, "spans.jsonl")
 		with open(spans, "w", encoding="utf-8") as f:
-			for request in requests:
-				f.write(json.dumps(request, separators=(",", ":")) + "\n")
+			f.writelines(json.dumps(request, separators=(",", ":")) + "\n" for request in requests)
 
 		connection = duckdb.connect()
 		try:

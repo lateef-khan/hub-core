@@ -88,8 +88,7 @@ def cap() -> None:
 
 			with open(path, "rb") as source, open(_temp(path), "wb") as kept:
 				_skip(source, too_much)
-				for raw in source:
-					kept.write(raw)
+				kept.writelines(source)
 
 			os.replace(_temp(path), path)
 
