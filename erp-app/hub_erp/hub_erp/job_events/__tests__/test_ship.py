@@ -268,10 +268,47 @@ def test_a_failed_upload_writes_one_error_log_a_night_and_the_file_goes_after_se
 	ship.ship_site(SITE, NIGHT + timedelta(days=7, minutes=1), DayFiles(s3, BUCKET, SITE), {SITE})
 
 	assert _closed(log) == []
-	assert [call.kwargs["title"] for call in frappe.log_error.call_args_list] == [
-		"Job events: upload failed",
-		"Job events: unshipped job runs dropped",
-	]
+	frappe.log_error.assert_called_once()
+	assert frappe.log_error.call_args.kwargs["title"] == "Job events: unshipped job runs dropped"
+
+
+def test_the_dropped_error_log_names_only_the_sites_that_did_not_ship(log, frappe):
+	_close(log, OTHER_SITE, DEC_1)
+	ship.ship_site(SITE, NIGHT, DayFiles(FakeS3(), BUCKET, SITE), BENCH)
+	failing = FakeS3()
+	failing.fail = True
+	ship.ship_site(OTHER, NIGHT, DayFiles(failing, BUCKET, OTHER), BENCH)
+
+	frappe.log_error.reset_mock()
+	ship.ship_site(OTHER, NIGHT + timedelta(days=7, minutes=1), DayFiles(failing, BUCKET, OTHER), BENCH)
+
+	assert _closed(log) == []
+	frappe.log_error.assert_called_once()
+	assert frappe.log_error.call_args.kwargs["message"].startswith(f"Job runs of {OTHER} could not")
+
+
+def test_a_closed_file_another_site_deleted_is_skipped_and_the_next_one_shipped(log, frappe):
+	gone = _close(log, DEC_1, at=NIGHT - timedelta(hours=1))
+	_close(log, DEC_2_FAILED)
+	gone.delete()
+	s3 = FakeS3()
+
+	with mock.patch.object(
+		monitor_log, "closed_files", side_effect=[[gone, *monitor_log.closed_files()], []]
+	):
+		ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
+
+	assert sorted(s3.objects) == [_key("2026-12-02")]
+	frappe.log_error.assert_not_called()
+
+
+def test_recording_a_deleted_closed_file_writes_no_side_file(log):
+	closed = _close(log, DEC_1)
+	closed.delete()
+
+	closed.record(SITE, monitor_log.SHIPPED)
+
+	assert _closed(log) == []
 
 
 def test_a_day_the_bucket_holds_a_different_size_of_keeps_its_closed_file(log, frappe):

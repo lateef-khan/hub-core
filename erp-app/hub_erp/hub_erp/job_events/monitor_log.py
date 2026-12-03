@@ -67,6 +67,8 @@ class ClosedFile:
 
 	def record(self, site: str, state: str) -> None:
 		with filelock(CLOSED_LOCK, is_global=True, timeout=LOCK_TIMEOUT):
+			if not os.path.exists(self.path):
+				return
 			sites = {**self.sites(), site: state}
 			with open(self.path + SITES_SUFFIX, "w", encoding="utf-8") as f:
 				json.dump(sites, f)

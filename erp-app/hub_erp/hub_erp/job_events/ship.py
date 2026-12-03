@@ -66,7 +66,10 @@ def ship_site(
 	sites_in: dict[str, set[str]] = {}
 
 	for closed in monitor_log.closed_files():
-		days = _job_lines(closed)
+		try:
+			days = _job_lines(closed)
+		except FileNotFoundError:
+			continue
 		sites_in[closed.path] = set(days)
 
 		if site in closed.sites():
@@ -74,7 +77,7 @@ def ship_site(
 		if files is None and not failing:
 			closed.record(site, NO_BUCKET)
 			continue
-		if files is None:
+		if files is None or now - closed.rotated_at > timedelta(days=KEEP_DAYS_FAILING):
 			continue
 
 		not_shipped = {day for day, lines in days.get(site, {}).items() if not _ship_day(files, day, lines)}
@@ -101,7 +104,7 @@ def _delete_done(now: datetime, sites_in: dict[str, set[str]], bench_sites: set[
 		if _done(recorded, sites, age):
 			monitor_log.delete(closed)
 		elif age > timedelta(days=KEEP_DAYS_FAILING):
-			unshipped |= {other for other in sites if recorded.get(other) != NO_BUCKET}
+			unshipped |= {other for other in sites if other not in recorded}
 			monitor_log.delete(closed)
 
 	if unshipped:
