@@ -88,7 +88,7 @@ The company itself is never in an attribute name. It is in the resource, `servic
   `QueryDeadlockError`, `QueryTimeoutError`, `RetryBackgroundJobError` on its last try) has no `exception`.
 - Each item is a child span with its own start, end, status and attributes. An unfinished item ends with the run.
 - Request lines are skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped
-  and logged. A job line written twice (by the job and the scheduler) gives one request.
+  and logged. A job line seen twice (the same `uuid`) gives one request.
 - The ids come from the line's `uuid`, so converting a line again gives the same spans.
 
 The spans are plain dicts, so no OpenTelemetry package is needed.
