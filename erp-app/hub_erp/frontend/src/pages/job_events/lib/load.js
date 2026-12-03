@@ -8,6 +8,9 @@ import { keptLive, requestDay } from "./live.js";
 // Day files downloaded at once.
 const PARALLEL = 6;
 
+// Each DuckDB's changes, one after the other for every load of it, so a new load's clear cannot overtake an old load's step.
+const queues = new WeakMap();
+
 // `ask(from, to)` is `get_day_links`, `askLive()` is `get_live_events`, `download(url)` gives a day file's bytes. `cache` may
 // be null (a browser with no private file system). Gives `{ hasBucket, truncated, failedDays, stopped }`.
 export async function loadRange({ ask, askLive, download, cache, duck, from, to, signal, onChange }) {
@@ -26,10 +29,11 @@ export async function loadRange({ ask, askLive, download, cache, duck, from, to,
 	let live = null;
 	let liveDays = new Set();
 
-	// DuckDB's changes go one after the other, in the order they were asked for.
+	// DuckDB's changes go one after the other, in the order they were asked for. A step of a stopped load does nothing.
 	let queue = Promise.resolve();
 	const change = (step) => {
-		queue = queue.then(step);
+		queue = (queues.get(duck) ?? Promise.resolve()).then(() => (signal?.aborted ? undefined : step()));
+		queues.set(duck, queue.catch(() => {}));
 		return queue;
 	};
 	const showLive = () => change(() => duck.setLive(keptLive(live.requests, fileDays)));

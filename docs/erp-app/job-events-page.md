@@ -65,6 +65,8 @@ page is open, from the app, which hands a `PermissionError` from either call to 
   checked against their SHA-256. The page points DuckDB at them (`custom_extension_repository`), so the browser calls no
   third party.
 
+So every `bench build` needs outbound access to `extensions.duckdb.org`. If that host cannot be reached, the build fails.
+
 When the npm package changes version, change the DuckDB version and the checksums in `assets.mjs`.
 
 ## The bucket's CORS rule
