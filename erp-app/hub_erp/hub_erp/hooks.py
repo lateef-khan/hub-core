@@ -806,6 +806,9 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
+# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md). This runs after
+# the framework's own `after_job` hooks, so after `frappe.monitor.stop`, and writes the line to logs/monitor.json.log at once.
+after_job = ["hub_erp.job_events.items.flush_now"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.
