@@ -151,7 +151,7 @@ def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_af
 
 
 # The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
-# and a BOM, not from a menu. `job-events` is an empty shell until its page is built, and gets its menu row then.
+# and a BOM, not from a menu. `job-events` is opened from its address (/app/job-events) and the search bar for now.
 NOT_IN_A_MENU = {"external-app", "exploded-view-viewer", "job-events"}
 
 
