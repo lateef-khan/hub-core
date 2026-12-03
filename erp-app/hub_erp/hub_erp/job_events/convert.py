@@ -1,10 +1,10 @@
 # License: MIT
 """Turns the framework's monitor log into OpenTelemetry spans, as OTLP JSON (docs/erp-app/job-events.md).
 
-Used by the later nightly job that ships the day's spans. Each background job line becomes one
+Used by the nightly job that ships the spans (ship.py). Each background job line becomes one
 `ExportTraceServiceRequest`: a root span for the job run, and a child span for each of its items. Request lines are
 skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped and logged, and a job line
-seen twice (the job's own flush and the scheduler's both write it) is written once.
+seen twice (the same uuid) is written once.
 
 The spans are plain dicts in the OTLP JSON encoding (hex ids, 64-bit integers as strings, enums as integers), so no
 OpenTelemetry package is needed: the SDK makes spans for code that runs now, with new random ids, and these spans

@@ -1,7 +1,6 @@
 # License: MIT
 
 import json
-from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +14,7 @@ class Refused(Exception):
 
 
 @pytest.fixture
-def monitor(monkeypatch, tmp_path):
+def monitor(monkeypatch):
 	"""A stand-in for the framework's monitor of one background job run: `line` is the data its `stop` dumps.
 	The site's apps add the allow-list entries in `hooked`."""
 	state = SimpleNamespace(
@@ -28,8 +27,6 @@ def monitor(monkeypatch, tmp_path):
 			"job": {"method": "acme_custom.mail.run"},
 		},
 		on=True,
-		log=tmp_path / "monitor.json.log",
-		locks=[],
 	)
 	hooked = {"acme_custom.mail.draft_reply": ["acme.outcome", "gen_ai.request.model"]}
 	frappe = SimpleNamespace(
@@ -40,18 +37,12 @@ def monitor(monkeypatch, tmp_path):
 		get_hooks=lambda key: hooked if key == "hub_erp_job_span_attributes" else [],
 	)
 
-	def filelock(name, **options):
-		state.locks.append((name, options))
-		return nullcontext()
-
 	monkeypatch.setattr(items, "frappe", frappe)
 	monkeypatch.setattr(privacy, "frappe", frappe)
 	monkeypatch.setattr(items, "get_trace_id", lambda: state.line["uuid"] if state.on else None)
 	monkeypatch.setattr(
 		items, "add_data_to_monitor", lambda **data: state.line.update(data) if state.on else None
 	)
-	monkeypatch.setattr(items, "filelock", filelock)
-	monkeypatch.setattr(items, "log_file", lambda: str(state.log))
 	state.frappe = frappe
 	return state
 
@@ -153,39 +144,3 @@ def test_past_the_cap_items_are_not_recorded_and_the_cap_is_logged_once(monitor,
 		"hub_core_items",
 	}
 	assert [r.levelname for r in caplog.records if r.name == items.__name__] == ["WARNING"]
-
-
-def test_after_the_job_only_its_own_line_is_appended_to_the_monitor_log_under_the_monitors_lock(monitor):
-	monitor.log.write_text('{"transaction_type":"request"}\n')
-	with job_item("acme_custom.mail.draft_reply"):
-		pass
-
-	items.flush_now(method="acme_custom.mail.run", result=None)
-
-	earlier, written = monitor.log.read_text().splitlines()
-	assert earlier == '{"transaction_type":"request"}'
-	assert json.loads(written) == json.loads(json.dumps(monitor.line))
-	assert monitor.locks == [("monitor_flush", {"is_global": True, "timeout": 5})]
-	(request,) = convert([earlier, written, written], {"service.name": "hub-erp"})
-	(run, item) = request["resourceSpans"][0]["scopeSpans"][0]["spans"]
-	assert run["status"] == {}
-	assert item["status"] == {"code": 1}
-
-
-def test_with_no_monitor_on_the_job_nothing_is_written(monitor):
-	monitor.frappe.local.monitor = None
-
-	items.flush_now()
-
-	assert not monitor.log.exists()
-
-
-def test_a_flush_that_fails_does_not_reach_the_job(monitor, monkeypatch):
-	def fail(*_args, **_kwargs):
-		raise TimeoutError("lock")
-
-	monkeypatch.setattr(items, "filelock", fail)
-
-	items.flush_now()
-
-	assert not monitor.log.exists()

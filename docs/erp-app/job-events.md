@@ -2,16 +2,15 @@
 
 `hub_erp` records each background job run, and the items a job works on, with the framework's own monitor
 (`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/job_events/`). A span is one
-unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A later
-nightly job converts the monitor log and ships the spans to the site's S3 bucket, where a page reads them.
+unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A nightly
+job rotates the log and ships them to the site's S3 bucket: see [Shipping job events](job-events-shipping.md).
 
 ## The monitor
 
 The framework's monitor writes one JSON line per request and per background job run, when the site's config has
-`monitor: 1`. This piece leaves the monitor off, so nothing is recorded yet. The later shipping piece turns it on,
-together with rotation and clean-up of `logs/monitor.json.log`, because its request lines hold client IP addresses
-and nothing deletes them yet. With it on, every job run is one line, so one span, with no change to the job. A job
-line holds:
+`monitor: 1`. Hub Core writes that key on every install and migrate (`job_events/apply.py`), together with the
+jobs that rotate `logs/monitor.json.log` and delete it once shipped, because its request lines hold client IP
+addresses. Every job run is one line, so one span, with no change to the job. A job line holds:
 
 - `job.method`, the job's dotted method, `job.scheduled` and `job.wait`, its time in the queue (microseconds).
 - `timestamp` (UTC) and `duration` (microseconds), `site` and `uuid`.
@@ -19,13 +18,13 @@ line holds:
 - `hub_core_items`, the items the job recorded with `job_item` (below).
 
 The framework's `before_job` and `after_job` hooks start and stop the monitor, also when the job fails. The line
-waits in a Redis list until the scheduler's `all` event appends it to `logs/monitor.json.log`. Hub Core's
-`after_job` hook (`items.flush_now`) runs after the framework's and appends the job's own line at once, under the
-framework's `monitor_flush` file lock, so a Redis restart does not lose it. It does not touch Redis, so the
-scheduler writes the line again later. A failed write is logged.
+waits in a Redis list until the framework's own scheduled flush (`frappe.monitor.flush`, in the scheduler's `all`
+event, every few minutes) appends it to `logs/monitor.json.log`.
 
-The one accepted loss: a process that is killed hard (out of memory, say) writes no line, so its job run and its
-items are not recorded.
+What can be lost, and is accepted:
+
+- A process that is killed hard (out of memory, say) writes no line, so its job run and its items are not recorded.
+- A line still in Redis when Redis restarts, before the framework's next flush: at most a few minutes of runs.
 
 ## What a job adds for its items
 
@@ -89,7 +88,7 @@ The company itself is never in an attribute name. It is in the resource, `servic
   `QueryDeadlockError`, `QueryTimeoutError`, `RetryBackgroundJobError` on its last try) has no `exception`.
 - Each item is a child span with its own start, end, status and attributes. An unfinished item ends with the run.
 - Request lines are skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped
-  and logged. A job line written twice (by the job and the scheduler) gives one request.
+  and logged. A job line seen twice (the same `uuid`) gives one request.
 - The ids come from the line's `uuid`, so converting a line again gives the same spans.
 
 The spans are plain dicts, so no OpenTelemetry package is needed.

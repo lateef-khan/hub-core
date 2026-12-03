@@ -27,7 +27,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 9a | `ai_agents/shared_users.py` | The two old shared users, `hub-agent@erp.invalid` and `hub-ai@erp.invalid`, turned off when they are on; keys and roles left as they are (see [AI agent users](ai-agent-users.md#the-old-shared-users)) |
 | 9b | `ai_agents/` | With `AI_AGENTS` from the setup script: each AI agent's role, user and key, made when missing; the first rights of `hub_erp_agent_rights`, once; the user of an agent no longer listed turned off. A role or user that is there keeps its rights, roles and Enabled box. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
 | 10 | `access/module_access.py` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
-| 11 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
+| 11 | `s3/` | With the S3 app and `S3_BUCKET`: the bucket and its [job events rule](job-events-shipping.md#retention-in-the-bucket). Without the app: skipped, with a note |
 | 12 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
 
 Each step changes only what differs, so a second run changes nothing. The wizard runs once per site,

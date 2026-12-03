@@ -467,6 +467,7 @@ after_install = [
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
+	"hub_erp.job_events.apply.apply_monitor",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -493,6 +494,7 @@ after_migrate = [
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.access.module_access.apply_to_all_users",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
+	"hub_erp.job_events.apply.apply_monitor",
 ]
 
 # The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after the ERP's own, so it checks the lines last.
@@ -549,7 +551,11 @@ scheduler_events = {
 		# The keys of a merged job whose wait for their next try is over (shared/merged_jobs.py).
 		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
 	},
-	"hourly": ["hub_erp.service.offer_rules.runner.expire_offers"],
+	"hourly": [
+		"hub_erp.service.offer_rules.runner.expire_offers",
+		# The monitor log is rotated early past its size cap, and the closed ones have a cap too (job_events/monitor_log.py).
+		"hub_erp.job_events.monitor_log.check_size",
+	],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
 		"hub_erp.ordering.job.make_due_drafts",
@@ -558,8 +564,12 @@ scheduler_events = {
 		# An Address no address service answered for is asked again (geolocation/geocoding/address.py).
 		"hub_erp.geolocation.geocoding.address.retry_missing_points",
 	],
-	# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
-	"daily_long": ["hub_erp.shop.guest.fold.fold_guest_customers"],
+	"daily_long": [
+		# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
+		"hub_erp.shop.guest.fold.fold_guest_customers",
+		# The monitor log is rotated, and the site's job spans in the closed ones go to its bucket (job_events/ship.py).
+		"hub_erp.job_events.ship.ship",
+	],
 }
 
 # Guest checkout (shop/guest/): a guest is signed in as a throwaway Website User, so Webshop's cart, order and payment run unchanged.
@@ -809,9 +819,6 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 	"hub_erp.ai_agents.own_rights.install",
 ]
-# The framework's monitor writes one line per background job run (job_events/, docs/erp-app/job-events.md). This runs after
-# the framework's own `after_job` hooks, so after `frappe.monitor.stop`, and writes the line to logs/monitor.json.log at once.
-after_job = ["hub_erp.job_events.items.flush_now"]
 
 # An AI agent user may do only what its own roles allow: the framework's automatic roles `All` and `Desk User` give it nothing
 # (ai_agents/own_rights.py, docs/erp-app/ai-agent-rights/own-roles.md). Every other user is not touched.
