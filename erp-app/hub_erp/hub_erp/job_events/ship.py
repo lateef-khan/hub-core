@@ -9,8 +9,8 @@ Shipping a day again gives the same file.
 The same pass drops every request line (they hold the visitor's IP address) and what is too old to keep:
 
 - With no bucket, nothing is uploaded, and the site's job lines are kept for today and yesterday.
-- When an upload fails, the day waits in the file for the next night, at most `KEEP_DAYS_FAILING` days. Older ones are
-  dropped, with one Error Log.
+- When an upload fails, the day waits in the file for the next night, at most `KEEP_DAYS_FAILING` days. Each failed
+  night writes one Error Log. Older days are dropped, with one more Error Log.
 
 The lines of the bench's other sites stay: each site's own job ships them.
 """
@@ -42,6 +42,11 @@ def ship() -> None:
 		files = site_day_files()
 	except Exception:
 		logger.exception("The site's bucket could not be reached; the job lines wait in the monitor log")
+		frappe.log_error(
+			title="Job events: bucket could not be reached",
+			message=f"The bucket of {frappe.local.site} could not be reached, so no job runs were shipped tonight. "
+			f"They wait in the monitor log, at most {KEEP_DAYS_FAILING} days. See the worker log for the cause.",
+		)
 		ship_site(frappe.local.site, _today(), None, failing=True)
 		return
 
@@ -52,11 +57,17 @@ def ship_site(site: str, today: date, files: DayFiles | None, failing: bool = Fa
 	"""Ships `site`'s closed days to `files` (None: no bucket), then cleans the monitor log. With `failing`, the site
 	has a bucket that cannot be reached."""
 	shipped: set[str] = set()
+	failed: list[date] = []
 
 	if files is not None:
 		for day, lines in sorted(_closed_days(site, today).items()):
 			if _ship_day(files, day, lines):
 				shipped.update(lines)
+			else:
+				failed.append(day)
+
+	if failed:
+		_log_failed(site, failed)
 
 	has_bucket = files is not None or failing
 	oldest = today - timedelta(days=(KEEP_DAYS_FAILING if has_bucket else KEEP_DAYS_NO_BUCKET) - 1)
@@ -80,6 +91,14 @@ def _keep(line: MonitorLine | None, site: str, shipped: set[str], oldest: date, 
 		too_old.append(line.uuid)
 		return False
 	return True
+
+
+def _log_failed(site: str, failed: list[date]) -> None:
+	frappe.log_error(
+		title="Job events: upload failed",
+		message=f"The job runs of {site} from {', '.join(day.isoformat() for day in failed)} could not be uploaded "
+		f"tonight. They wait in the monitor log, at most {KEEP_DAYS_FAILING} days. See the worker log for the cause.",
+	)
 
 
 def _log_too_old(site: str, oldest: date, too_old: list[str]) -> None:

@@ -37,7 +37,7 @@ Each nightly run keeps only job lines. It drops:
 | The site's bucket | Job lines kept (today included) |
 | --- | --- |
 | None: no S3 app, or no bucket name in S3 Integration Settings | 2 days. Nothing is uploaded. |
-| Set, but the upload fails | 7 days, tried again each night. Older ones are dropped with one Error Log. |
+| Set, but the upload fails | 7 days, tried again each night. Each failed night writes one Error Log. Older ones are dropped with one more Error Log. |
 
 The file has a size cap of 200 MB. `items.flush_now` checks it after each job, and so after the framework's own
 flush, which is a job too. Past the cap, the oldest lines are dropped down to 150 MB, and one Error Log says so.
@@ -61,4 +61,5 @@ bucket's **Lifecycle Settings** in the B2 web console, keep its other rules, and
 
 The one accepted loss is the one in [Job events](job-events.md#the-monitor): a process killed hard writes no line.
 Past that, a line is dropped only when something else is broken, and each drop is in the Error Log: a bucket that
-fails for 7 days, or a log that reaches its size cap.
+fails for 7 days, or a log that reaches its size cap. A bucket that fails gives a warning first: each failed night
+writes one Error Log that names the days still waiting, so it can be fixed before day 8.

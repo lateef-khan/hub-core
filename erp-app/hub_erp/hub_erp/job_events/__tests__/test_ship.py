@@ -216,7 +216,7 @@ def test_with_no_bucket_nothing_is_uploaded_and_two_days_of_job_lines_stay(log, 
 	frappe.log_error.assert_not_called()
 
 
-def test_a_failed_upload_keeps_the_day_seven_days_then_drops_it_with_one_error_log(log, frappe):
+def test_a_failed_upload_keeps_the_day_seven_days_then_drops_it_with_an_error_log(log, frappe):
 	nov_26 = _job("99999999-9999-4999-8999-999999999999", "2026-11-26 12:00:00+00:00")
 	nov_27 = _job("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-11-27 00:00:00+00:00")
 	nov_26_too = _job("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "2026-11-26 23:00:00+00:00")
@@ -229,8 +229,24 @@ def test_a_failed_upload_keeps_the_day_seven_days_then_drops_it_with_one_error_l
 	assert s3.objects == {}
 	# Seven days with today: 2026-11-27 to 2026-12-03.
 	assert _left(log) == [nov_27, DEC_1]
+	failed, dropped = (call.kwargs for call in frappe.log_error.call_args_list)
+	assert failed["title"] == "Job events: upload failed"
+	assert "2026-11-26, 2026-11-27, 2026-12-01 could not be uploaded" in failed["message"]
+	assert "the bucket is down" not in failed["message"]
+	assert dropped["title"] == "Job events: unshipped job runs dropped"
+	assert "2 job runs" in dropped["message"]
+
+
+def test_a_failed_night_writes_one_error_log_before_anything_is_dropped(log, frappe):
+	_write(log, DEC_1, DEC_2_FAILED)
+	s3 = FakeS3()
+	s3.fail = True
+
+	ship.ship_site(SITE, TODAY, DayFiles(s3, BUCKET, SITE))
+
+	assert _left(log) == [DEC_1, DEC_2_FAILED]
 	frappe.log_error.assert_called_once()
-	assert "2 job runs" in frappe.log_error.call_args.kwargs["message"]
+	assert "2026-12-01, 2026-12-02 could not be uploaded" in frappe.log_error.call_args.kwargs["message"]
 
 
 def test_a_day_the_bucket_holds_a_different_size_of_is_not_taken_out_of_the_log(log, frappe):
@@ -254,6 +270,9 @@ def test_a_bucket_that_cannot_be_reached_keeps_seven_days(log, frappe):
 		ship.ship()
 
 	assert _left(log) == [DEC_1]
+	frappe.log_error.assert_called_once()
+	assert frappe.log_error.call_args.kwargs["title"] == "Job events: bucket could not be reached"
+	assert "no credentials" not in frappe.log_error.call_args.kwargs["message"]
 
 
 def test_a_line_that_is_not_a_monitor_line_goes(log, frappe):
