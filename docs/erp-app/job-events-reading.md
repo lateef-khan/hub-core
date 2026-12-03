@@ -20,21 +20,29 @@ The role then opens the page and calls both methods. Removing the role from the 
 
 ## `get_day_links(from_date, to_date)`
 
-Both dates are `YYYY-MM-DD` texts, and both days are included. The range is at most 92 days: a longer one, one that
-ends before it starts, or a date that is not a `YYYY-MM-DD` text is refused with a message.
+Both dates are `YYYY-MM-DD` texts, and both days are included. A range of any length is allowed, and a range that
+ends before it starts, or a date that is not a `YYYY-MM-DD` text, is refused with a message. A call answers for at
+most 92 days from `from_date`, one chunk. A wider range comes in chunks, and the page asks for the next one:
 
 ```json
-{"has_bucket": true, "days": [{"day": "2026-12-01", "url": "https://..."}]}
+{"has_bucket": true, "next_from": "2026-04-03",
+ "days": [{"day": "2026-01-01", "url": "https://...", "etag": "9b2cf5...", "size": 18231}]}
 ```
 
-- `days` holds the days of this site that have a file in the bucket, oldest first. A day with no file is left out.
-- `url` is a link for a plain GET of the day's Parquet file. It works for 300 seconds. The page reads it with
-  `fetch()` (a HEAD request on it fails, because the link is signed for GET).
+- `days` holds the days of this chunk that have a file in the bucket, oldest first. A day with no file is left out.
+- `next_from` is the day the next chunk starts on. The page calls again with it as `from_date` and the same
+  `to_date`, until `next_from` is `null`. A reply with `next_from` set can have no days: that stretch has no file.
+- `etag` and `size` are the file's version tag, as the bucket lists them. A day's file can grow on a later night
+  ([Shipping job events](job-events-shipping.md#the-flow)), and then its tag changes. The page keeps the files it
+  has downloaded in the browser's storage under their day and tag, and downloads a day again only when the tag
+  differs. Only the day, the tag and the link leave the ERP: never the bucket key or a credential.
+- `url` is a link for a plain GET of the day's Parquet file. It works for 300 seconds, so the page uses it at once.
+  It reads it with `fetch()` (a HEAD request on it fails, because the link is signed for GET).
 - With no bucket (no S3 app, or no bucket name in S3 Integration Settings, [S3](s3.md)) the reply is
-  `{"has_bucket": false, "days": []}`. A bucket that cannot be read is refused with a message, and the log keeps the
-  S3 error code only.
+  `{"has_bucket": false, "days": [], "next_from": null}`. A bucket that cannot be read is refused with a message,
+  and the log keeps the S3 error code only.
 
-A reply holds no bucket key or secret by itself. A link names the bucket's file, as a link must, so it is not logged.
+A link names the bucket's file, as a link must, so it is not logged.
 
 ## `get_live_events()`
 

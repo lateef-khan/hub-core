@@ -37,7 +37,7 @@ class FakeS3:
 		page = match[start : start + self.page_size]
 		more = start + self.page_size < len(match)
 		return {
-			"Contents": [{"Key": key} for key in page],
+			"Contents": [{"Key": key, "ETag": f'"etag-of-{key[-18:-8]}"', "Size": len(key)} for key in page],
 			**({"IsTruncated": True, "NextContinuationToken": str(start + self.page_size)} if more else {}),
 		}
 
@@ -86,7 +86,7 @@ def bucket(frappe):
 		yield s3
 
 
-def test_a_day_link_is_a_300_second_get_link_for_each_day_the_bucket_has_in_the_range(bucket):
+def test_a_day_link_is_a_300_second_get_link_with_the_files_version_tag_for_each_day_in_the_range(bucket):
 	bucket.keys = sorted(
 		[
 			_key("2026-11-30"),
@@ -101,9 +101,12 @@ def test_a_day_link_is_a_300_second_get_link_for_each_day_the_bucket_has_in_the_
 
 	assert [row["day"] for row in reply["days"]] == ["2026-12-01", "2026-12-03"]
 	assert reply["has_bucket"] is True
-	link = reply["days"][0]["url"]
-	assert urlparse(link).path == f"/{BUCKET}/{_key('2026-12-01')}"
-	assert parse_qs(urlparse(link).query)["X-Amz-Expires"] == ["300"]
+	assert reply["next_from"] is None
+	first = reply["days"][0]
+	assert (first["etag"], first["size"]) == ("etag-of-2026-12-01", len(_key("2026-12-01")))
+	assert urlparse(first["url"]).path == f"/{BUCKET}/{_key('2026-12-01')}"
+	assert parse_qs(urlparse(first["url"]).query)["X-Amz-Expires"] == ["300"]
+	assert set(first) == {"day", "url", "etag", "size"}
 
 
 def test_a_range_across_a_year_end_lists_both_years_and_follows_the_listing_pages(bucket):
@@ -117,25 +120,47 @@ def test_a_range_across_a_year_end_lists_both_years_and_follows_the_listing_page
 
 def test_a_site_with_no_bucket_gets_an_empty_list_and_a_flag_that_says_so(frappe):
 	with mock.patch.object(api, "site_day_files", return_value=None):
-		assert api.get_day_links("2026-12-01", "2026-12-03") == {"has_bucket": False, "days": []}
+		assert api.get_day_links("2026-12-01", "2026-12-03") == {
+			"has_bucket": False,
+			"days": [],
+			"next_from": None,
+		}
 
 
 @pytest.mark.parametrize(
 	("first", "last"),
 	[
-		("2026-01-01", "2026-04-03"),  # 93 days
 		("2026-12-03", "2026-12-01"),  # ends before it starts
 		("last week", "2026-12-01"),
 		("2026-12-01", None),
 	],
 )
-def test_a_range_over_92_days_backwards_or_not_dates_is_refused(first, last, bucket):
+def test_a_range_backwards_or_not_dates_is_refused(first, last, bucket):
 	with pytest.raises(Refused):
 		api.get_day_links(first, last)
 
 
-def test_a_range_of_exactly_92_days_is_allowed(bucket):
-	assert api.get_day_links("2026-01-01", "2026-04-02")["days"] == []
+def test_a_range_of_92_days_is_one_chunk(bucket):
+	assert api.get_day_links("2026-01-01", "2026-04-02")["next_from"] is None
+
+
+def test_a_longer_range_comes_in_chunks_of_92_days_that_follow_on_and_cover_every_file(bucket):
+	bucket.keys = sorted(_key(day) for day in ("2026-01-01", "2026-04-02", "2026-04-03", "2026-12-31"))
+	asked, found, start = [], [], "2026-01-01"
+
+	while start:
+		reply = api.get_day_links(start, "2026-12-31")
+		asked.append(start)
+		found += [row["day"] for row in reply["days"]]
+		start = reply["next_from"]
+
+	assert asked[:3] == ["2026-01-01", "2026-04-03", "2026-07-04"]
+	assert found == ["2026-01-01", "2026-04-02", "2026-04-03", "2026-12-31"]
+
+
+def test_a_range_to_the_end_of_time_is_still_a_chunk_that_ends(bucket):
+	assert api.get_day_links("9999-12-01", "9999-12-31")["next_from"] is None
+	assert api.get_day_links("0001-01-01", "9999-12-31")["next_from"] == "0001-04-03"
 
 
 def test_a_bucket_that_fails_is_refused_with_no_secret_in_the_message_or_the_log(bucket, frappe, caplog):
