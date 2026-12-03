@@ -55,6 +55,9 @@ A link names the bucket's file, as a link must, so it is not logged.
   the nightly job. The page flattens them the way the nightly job flattens a day.
 - They come from the live monitor log, and from the closed files this site has not recorded as shipped. A file
   recorded with no bucket counts as not shipped. A job line in two files is sent once.
+- A run can also be in a day file from `get_day_links`: a closed file whose ship failed part way stays not shipped,
+  though some of its days are in the bucket. Span ids come from the line's uuid, so the page drops a span whose
+  `traceId` and `spanId` it already has from a day file.
 - Request lines are never sent: they carry the visitor's IP address.
 - The reply is cut at 20 MB of JSON, and `truncated` is then `true`. The runs sent are the oldest ones.
 

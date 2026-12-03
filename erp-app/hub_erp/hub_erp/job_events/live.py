@@ -11,11 +11,12 @@ minutes may be missing.
 """
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from hub_erp.job_events import monitor_log
-from hub_erp.job_events.convert import JOB, convert, resource_attributes
+from hub_erp.job_events.convert import JOB, job_request, resource_attributes
 from hub_erp.job_events.monitor_log import SHIPPED
+from hub_erp.job_events.types.monitor_line import MonitorLine
 
 # The most a reply holds, as compact JSON.
 MAX_BYTES = 20 * 1024 * 1024
@@ -29,37 +30,43 @@ def unshipped_requests(site: str) -> tuple[list[dict], bool]:
 	seen: set[str] = set()
 	size = 0
 
-	for raw in _unshipped_lines(site):
-		line = monitor_log.parse(raw)
-		if line is None or line.site != site or line.transaction_type != JOB or line.job is None:
-			continue
+	for line in _unshipped_jobs(site):
 		if line.uuid in seen:
 			continue
 		seen.add(line.uuid)
 
-		for request in convert([raw], resource):
-			size += len(json.dumps(request, separators=(",", ":")))
-			if size > MAX_BYTES:
-				return requests, True
-			requests.append(request)
+		request = job_request(line, resource)
+		size += len(json.dumps(request, separators=(",", ":")))
+		if size > MAX_BYTES:
+			return requests, True
+		requests.append(request)
 
 	return requests, False
 
 
-def _unshipped_lines(site: str) -> Iterator[str]:
-	"""The lines that name `site`, oldest first: the closed files this site has not shipped, then the live file.
+def _unshipped_jobs(site: str) -> Iterator[MonitorLine]:
+	"""The job lines of `site`, oldest first: the closed files this site has not shipped, then the live file.
 
 	The live file is read first. A rotation in between then shows the same lines in a closed file too, and the
 	caller skips a line it has seen, where the other order would lose them."""
-	live = [raw for raw in monitor_log.live_lines() if site in raw]
+	live = list(_site_jobs(monitor_log.live_lines(), site))
 
 	for closed in monitor_log.closed_files():
 		if closed.sites().get(site) == SHIPPED:
 			continue
 		try:
-			yield from (raw for raw in closed.raw_lines() if site in raw)
+			yield from _site_jobs(closed.raw_lines(), site)
 		except FileNotFoundError:
 			# Shipped and deleted since the listing: its spans are in the bucket.
 			continue
 
 	yield from live
+
+
+def _site_jobs(raws: Iterable[str], site: str) -> Iterator[MonitorLine]:
+	for raw in raws:
+		if site not in raw:
+			continue
+		line = monitor_log.parse(raw)
+		if line is not None and line.site == site and line.transaction_type == JOB and line.job is not None:
+			yield line

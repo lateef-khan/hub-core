@@ -133,6 +133,8 @@ def test_a_site_with_no_bucket_gets_an_empty_list_and_a_flag_that_says_so(frappe
 		("2026-12-03", "2026-12-01"),  # ends before it starts
 		("last week", "2026-12-01"),
 		("2026-12-01", None),
+		("20261201", "2026-12-03"),  # ISO, but not YYYY-MM-DD
+		("2026-W49-1", "2026-12-03"),
 	],
 )
 def test_a_range_backwards_or_not_dates_is_refused(first, last, bucket):
