@@ -38,8 +38,8 @@ The page merges the day files and the runs not shipped yet into one set, with no
 A range has no cap. The page walks `get_day_links`' cursor a chunk of 92 days at a time (`lib/day_links.js`), and
 downloads a chunk's files before it asks for the next, since a link works for 300 seconds. After each chunk it asks
 DuckDB again, so the numbers, the chart and the table show what is loaded so far ("so far"), with a strip of the
-chunks and a Stop button. A day file that cannot be downloaded is left out, and the page says how many are missing,
-with Try again.
+chunks and a Stop button. After Stop, the page stays "so far" and says how many days are loaded, with Load again.
+A day file that cannot be downloaded is left out, and the page says how many are missing, with Try again.
 
 ## The browser's cache
 
