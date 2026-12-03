@@ -2,7 +2,7 @@
 
 The app has one framework Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
 of its own. Its hook `code_only_modules` tells the framework so and names the modules that carry its navigation:
-Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
+Stock, Quality Management, Setup and System. A Hub ERP screen opens inside the sidebar that lists it.
 
 `navigation/placements.py` says where each screen goes, in the places the ERP version 16 keeps that kind of work:
 
@@ -16,6 +16,7 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 | Integrations | after Webhook | Tax Service, Geolocation (the row for Geolocation Settings), Tracking (Tracking Settings) |
+| System | Jobs, after Scheduled Job Log | Job Events |
 
 Support is retired in v16: the ERP hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.

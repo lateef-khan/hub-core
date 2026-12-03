@@ -8,6 +8,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "@tanstack/vue-table": "9.3.1",
     "@tanstack/vue-virtual": "3.13.47",
     "frappe-ui": "1.0.2",
     "vue": "3.5.44",

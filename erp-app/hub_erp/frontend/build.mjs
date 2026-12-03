@@ -4,13 +4,16 @@
 // for a part of the form (coverage_list). git ignores the output.
 // The framework's `bench build` runs it through ../package.json "build". `node build.mjs field_service` builds only the pages named.
 //
+// A page that loads more files than its script (Job Events: DuckDB's engine and add-ons) has a src/pages/<page>/assets.mjs, whose
+// default export is run with the page's output folder after the page is built.
+//
 // To add a page: make src/pages/<page>/main.js (see field_service/main.js), and a Desk page that loads
 // /assets/hub_erp/frontend/<page>/<page>.js. Nothing in this file or in tailwind.config.js changes.
 import vue from "@vitejs/plugin-vue";
 import frappeui from "frappe-ui/vite";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +28,7 @@ if (unknown.length) throw new Error(`No page ${unknown.join(", ")} in src/pages/
 
 // One build for each page: a classic script has one entry.
 for (const page of wanted.length ? wanted : all) {
+	const outDir = join(root, "..", "hub_erp", "public", "frontend", page);
 	await build({
 		root,
 		configFile: false,
@@ -37,9 +41,12 @@ for (const page of wanted.length ? wanted : all) {
 		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
 		define: { "process.env.NODE_ENV": '"production"' },
 		build: {
-			outDir: join(root, "..", "hub_erp", "public", "frontend", page),
+			outDir,
 			emptyOutDir: true,
 			lib: { entry: join(pagesDir, page, "main.js"), formats: ["iife"], name: `hubErp_${page}`, fileName: () => `${page}.js`, cssFileName: page },
 		},
 	});
+
+	const assets = join(pagesDir, page, "assets.mjs");
+	if (existsSync(assets)) await (await import(pathToFileURL(assets).href)).default(outDir);
 }

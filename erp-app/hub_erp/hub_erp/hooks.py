@@ -755,7 +755,7 @@ extend_doctype_class = {
 }
 
 # One module, "Hub ERP", holds every DocType, page and report. The framework's `code_only_modules` puts its screens inside the ERP's own sidebars (navigation/).
-code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
+code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup", "System"]}
 
 # The pack flow opens a pick sheet by its scanned number: a scanner anywhere in the Desk (public/js/scan_to_open.js) or
 # the camera button in a phone's page header (public/js/scan_camera_button.js, in `app_include_js` below).

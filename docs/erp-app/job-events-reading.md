@@ -2,8 +2,7 @@
 
 Two whitelisted ERP methods give a page the job spans of the site it runs on (`erp-app/hub_erp/hub_erp/job_events/api.py`).
 The page loads the day files from the bucket ([Shipping job events](job-events-shipping.md)), adds the spans not
-shipped yet, and merges them in the browser. The page is not built yet: today the Desk page `job-events` is an empty
-shell (`hub_erp/page/job_events/`).
+shipped yet, and merges them in the browser: see [The Job Events page](job-events-page.md).
 
 ## Who may ask
 

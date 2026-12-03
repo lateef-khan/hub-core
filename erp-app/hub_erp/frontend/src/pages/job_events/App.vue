@@ -1,0 +1,374 @@
+<!-- License: MIT -->
+<!-- The Job Events page (docs/erp-app/job-events-reading.md, "The page"): the job runs of a date range, from the site's day files
+and the runs not shipped yet, as one set. The filters are a bar on top; then five numbers, a chart of runs a day (a week past 92
+days) and the table of runs. A run opens in a drawer at the side. A wide range shows what is loaded and keeps loading. -->
+<template>
+	<div class="space-y-4 pb-8" :class="selected ? 'pr-[28rem]' : ''">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="text-sm text-ink-gray-5">{{ host.site }}</span>
+			<span class="flex-1" />
+			<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
+			<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />
+		</div>
+
+		<FilterBar :range="range" :filters="filters" :options="options" :today="today" @range="setRange" @update:filters="setFilters" />
+
+		<Alert v-if="failure" theme="red" :title="failure" />
+		<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs of the last 2 days, not shipped yet, are here.')" />
+		<Alert
+			v-if="failedDays.length"
+			theme="red"
+			:title="__('{0} day files could not be downloaded, so their runs are missing.', [failedDays.length])"
+			:primary-action="{ label: __('Try again'), onClick: load }"
+		/>
+		<Alert
+			v-if="stopped"
+			theme="amber"
+			:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
+			:primary-action="{ label: __('Load again'), onClick: load }"
+		/>
+		<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs not shipped yet came. The newest are missing until tonight\'s ship.')" />
+
+		<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
+			<div class="flex items-center gap-2 text-sm">
+				<Badge theme="blue" :label="__('Loading')" />
+				<span class="text-ink-gray-8">
+					{{ __("Part {0} of {1} · {2} of {3} days", [Math.min(progress.chunk + 1, progress.chunks), progress.chunks, progress.days, progress.totalDays]) }}
+				</span>
+				<span class="text-ink-gray-5">{{ __("{0} from this browser", [progress.fromCache]) }}</span>
+				<span class="flex-1" />
+				<Button variant="ghost" :label="__('Stop')" @click="stop" />
+			</div>
+			<div class="mt-2 flex gap-1">
+				<span
+					v-for="part in progress.chunks"
+					:key="part"
+					class="h-1.5 flex-1 rounded"
+					:class="part <= progress.chunk ? 'bg-surface-gray-7' : 'bg-surface-gray-2'"
+				/>
+			</div>
+		</div>
+
+		<div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-totals>
+			<div v-for="card in cards" :key="card.label" class="rounded-lg border border-outline-gray-2 p-3">
+				<p class="text-sm text-ink-gray-5">{{ card.label }}</p>
+				<p class="mt-1 text-2xl font-semibold" :class="card.red ? 'text-ink-red-4' : 'text-ink-gray-9'">{{ card.value }}</p>
+				<p class="mt-0.5 text-sm text-ink-gray-5">{{ card.note }}</p>
+			</div>
+		</div>
+
+		<div class="h-80 rounded-lg border border-outline-gray-2 p-3">
+			<BarChart
+				:title="grain === 'week' ? __('Runs per week') : __('Runs per day')"
+				:subtitle="partial ? __('So far: the range is still loading') : undefined"
+				:data="periods"
+				x="period"
+				:y="chartSeries"
+				:stacked="metric === 'runs'"
+				:series-config="seriesConfig"
+				:loading="!periods.length && loading"
+			>
+				<template #actions>
+					<TabButtons v-model="metric" :options="metrics" />
+				</template>
+			</BarChart>
+		</div>
+
+		<RunTable
+			v-model:sort="sort"
+			:rows="rows"
+			:total="totals?.runs ?? 0"
+			:has-more="rows.length < (totals?.runs ?? 0)"
+			:busy="rowsBusy"
+			:selected="selected?.trace_id ?? null"
+			@more="moreRows"
+			@select="open"
+		/>
+		<p class="text-sm text-ink-gray-5">{{ __("Days are UTC days. The runs of the last few minutes can be missing.") }}</p>
+
+		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="errorLog" />
+	</div>
+</template>
+
+<script setup>
+import { BarChart } from "frappe-ui/charts";
+import { Alert, Badge, Button, TabButtons } from "frappe-ui";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+
+import { useHost } from "../../shared/host.js";
+import { __ } from "../../shared/i18n.js";
+import FilterBar from "./components/FilterBar.vue";
+import RunDrawer from "./components/RunDrawer.vue";
+import RunTable from "./components/RunTable.vue";
+import { CACHE_CAP, openDayCache, opfsStore } from "./lib/day_cache.js";
+import { CHUNK_DAYS, dayCount } from "./lib/day_links.js";
+import { download } from "./lib/download.js";
+import { startDuck } from "./lib/duck.js";
+import { count, duration, megabytes } from "./lib/format.js";
+import { loadRange } from "./lib/load.js";
+import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
+
+defineProps({ route: { type: Array, default: () => [] } });
+
+const host = useHost();
+const PAGE = 100;
+// The Error Log is searched this long before a run starts and after it ends.
+const ERROR_LOG_MARGIN_MS = 2 * 60 * 1000;
+const NO_FILTERS = { jobs: [], result: "all", errorTypes: [], startedBy: "all", services: [] };
+
+const today = utcDay(host.now());
+const range = ref(firstRange(host.storage, host.now()));
+const filters = ref({ ...NO_FILTERS });
+const options = ref({ jobs: [], errorTypes: [], services: [] });
+const sort = ref({ id: "started", desc: true });
+const metric = ref("runs");
+
+const loading = ref(false);
+const failure = ref("");
+const noBucket = ref(false);
+const truncated = ref(false);
+const failedDays = ref([]);
+const progress = ref(null);
+const cacheBytes = ref(null);
+
+const totals = ref(null);
+const periods = ref([]);
+const rows = ref([]);
+const rowsBusy = ref(false);
+const selected = ref(null);
+const selectedSpans = ref([]);
+
+const duck = shallowRef(null);
+let cache = null;
+let running = null;
+// Set once the page is taken down: an engine that finishes starting after that is stopped at once.
+let left = false;
+// The "not permitted" screen is shown once, though both calls are refused.
+let refused = false;
+// Each query round has a number; an answer of an older round is dropped.
+let round = 0;
+
+const grain = computed(() => (dayCount(range.value.from, range.value.to) > CHUNK_DAYS ? "week" : "day"));
+const partial = computed(() => Boolean(progress.value && !progress.value.done));
+const stopped = computed(() => partial.value && !loading.value);
+const query = computed(() => ({ ...filters.value, range: { from: range.value.from, to: range.value.to } }));
+
+const metrics = [
+	{ value: "runs", label: __("Runs") },
+	{ value: "failures", label: __("Failures") },
+	{ value: "p95", label: __("Duration p95") },
+];
+const chartSeries = computed(() => ({ runs: ["ok", "failed"], failures: ["failed"], p95: ["duration_p95"] })[metric.value]);
+const seriesConfig = {
+	ok: { label: __("OK"), color: "#c7c7c7" },
+	failed: { label: __("Failed"), color: "#e03636" },
+	duration_p95: { label: __("Duration p95 (s)") },
+};
+
+const cards = computed(() => {
+	const t = totals.value ?? {};
+	const days = partial.value ? progress.value.days : dayCount(range.value.from, range.value.to);
+	const soFar = partial.value ? ` ${__("so far")}` : "";
+	return [
+		{ label: __("Runs") + soFar, value: count(t.runs), note: t.runs && days ? __("{0} a day", [perDay(t.runs / days)]) : "" },
+		{
+			label: __("Failed runs") + soFar,
+			value: count(t.failed),
+			red: t.failed > 0,
+			note: t.runs ? __("{0}% of runs", [((100 * t.failed) / t.runs).toFixed(2)]) : "",
+		},
+		{ label: __("Jobs"), value: count(t.jobs), note: t.failing_jobs ? __("{0} had a failure", [t.failing_jobs]) : "" },
+		{ label: __("Duration p95"), value: duration(t.duration_p95), note: t.runs ? __("slowest {0}", [duration(t.duration_max)]) : "" },
+		{ label: __("Wait in queue p95"), value: duration(t.wait_p95), note: t.runs ? __("longest {0}", [duration(t.wait_max)]) : "" },
+	];
+});
+
+onMounted(async () => {
+	window.addEventListener("keydown", step);
+	try {
+		cache = await openCache();
+		const started = await (host.startDuck ?? startDuck)(host.assets);
+		if (left) {
+			started.close();
+			return;
+		}
+		duck.value = started;
+	} catch (error) {
+		failure.value = __("The page could not start its query engine in this browser: {0}", [error?.message || error]);
+		return;
+	}
+	await load();
+});
+
+onBeforeUnmount(() => {
+	left = true;
+	window.removeEventListener("keydown", step);
+	running?.abort();
+	duck.value?.close();
+});
+
+watch([filters, sort], () => refresh({ options: false }), { deep: true });
+
+// Loads the range again, from the start: the day files (most from the browser's cache) and the runs not shipped yet.
+async function load() {
+	if (!duck.value) return;
+
+	running?.abort();
+	const stopper = new AbortController();
+	running = stopper;
+	loading.value = true;
+	failure.value = "";
+	failedDays.value = [];
+	truncated.value = false;
+	noBucket.value = false;
+	progress.value = null;
+	close();
+
+	try {
+		const done = await loadRange({
+			ask: (from_date, to_date) => ask("get_day_links", { from_date, to_date }),
+			askLive: () => ask("get_live_events", {}),
+			download: host.download ?? download,
+			cache,
+			duck: duck.value,
+			from: range.value.from,
+			to: range.value.to,
+			signal: stopper.signal,
+			onChange: (now) => {
+				progress.value = now;
+				return refresh({ options: true });
+			},
+		});
+		if (stopper.signal.aborted) return;
+
+		noBucket.value = !done.hasBucket;
+		truncated.value = done.truncated;
+		failedDays.value = done.failedDays;
+	} catch (error) {
+		if (stopper.signal.aborted || error?.handled) return;
+		failure.value = error?.message || __("The job events could not be loaded.");
+	} finally {
+		if (running === stopper && !left) {
+			loading.value = false;
+			if (progress.value && !stopper.signal.aborted) progress.value = { ...progress.value, done: true };
+			cacheBytes.value = cache ? await cache.usage() : null;
+			await refresh({ options: true });
+		}
+	}
+}
+
+function stop() {
+	running?.abort();
+}
+
+// A call of the page's API. A refusal for the user's roles hands the page to the framework's own "not permitted" screen.
+async function ask(method, args) {
+	try {
+		return await host.call(method, args);
+	} catch (error) {
+		if (error?.exc_type === "PermissionError") {
+			running?.abort();
+			if (!refused) host.notPermitted();
+			refused = true;
+			error.handled = true;
+		}
+		throw error;
+	}
+}
+
+// Asks DuckDB again for what is on screen.
+async function refresh({ options: withOptions }) {
+	if (!duck.value || left) return;
+
+	const mine = (round += 1);
+	const db = duck.value;
+	try {
+		const [newTotals, newPeriods, firstRows, newOptions] = await Promise.all([
+			db.totals(query.value),
+			db.perPeriod(query.value, grain.value),
+			db.runs(query.value, { sort: sort.value, limit: PAGE }),
+			withOptions ? db.options(query.value.range) : null,
+		]);
+		if (mine !== round) return;
+
+		totals.value = newTotals;
+		periods.value = newPeriods;
+		rows.value = firstRows;
+		if (newOptions) options.value = newOptions;
+	} catch (error) {
+		if (mine === round) failure.value = error?.message || String(error);
+	}
+}
+
+async function moreRows() {
+	if (rowsBusy.value || !duck.value) return;
+
+	rowsBusy.value = true;
+	const mine = round;
+	try {
+		const next = await duck.value.runs(query.value, { sort: sort.value, offset: rows.value.length, limit: PAGE });
+		if (mine === round) rows.value = [...rows.value, ...next];
+	} finally {
+		rowsBusy.value = false;
+	}
+}
+
+function setRange(choice) {
+	range.value = typeof choice === "string" ? presetRange(choice, host.now()) : { preset: null, from: choice.from, to: choice.to };
+	rememberRange(host.storage, range.value);
+	load();
+}
+
+function setFilters(next) {
+	filters.value = next;
+}
+
+async function open(run) {
+	selected.value = run;
+	selectedSpans.value = [];
+	const spans = await duck.value.run(run.trace_id);
+	if (selected.value?.trace_id === run.trace_id) selectedSpans.value = spans;
+}
+
+function close() {
+	selected.value = null;
+	selectedSpans.value = [];
+}
+
+// The up and down arrow keys step through the runs while the drawer is open; Escape closes it.
+function step(event) {
+	if (!selected.value || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+
+	if (event.key === "Escape") {
+		close();
+		return;
+	}
+
+	const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+	if (!by) return;
+
+	event.preventDefault();
+	const at = rows.value.findIndex((row) => row.trace_id === selected.value.trace_id);
+	const next = rows.value[at + by];
+	if (next) open(next);
+}
+
+function errorLog() {
+	const run = selected.value;
+	host.openErrorLog(run.job, run.started - ERROR_LOG_MARGIN_MS, run.ended + ERROR_LOG_MARGIN_MS);
+}
+
+function perDay(value) {
+	return value < 10 ? value.toFixed(1) : count(Math.round(value));
+}
+
+async function openCache() {
+	try {
+		const root = await host.opfs?.();
+		return root ? await openDayCache(await opfsStore(root, host.site)) : null;
+	} catch {
+		// No private file system (a private window, say): every day is downloaded.
+		return null;
+	}
+}
+</script>
