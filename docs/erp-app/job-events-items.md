@@ -24,7 +24,8 @@ picker lists them on the next load.
   writes 2 or more kinds of item, Item name. Then the found keys, grouped by item name. A key read on one item name counts
   only that kind of item.
 - **The chart.** Items a day by the field's value, on the item's own UTC day. The 8 values with the most items get a
-  color, then Other (the rest of the values) and (no value) in grey (`COLORED` in `lib/breakdown.js`). Count shows the
+  color, then Other (the rest of the values) in the palette's red, and (no value) in grey (`COLORED` in
+  `lib/breakdown.js`). Result has no Other, so its Failed takes that red. Count shows the
   number of items; Share % turns each bar to 100%. The chart's own legend hides a value.
 - **The legend table.** Each value with its label (the raw value under it), its items and its share, then all items and
   a day average. A click on a value keeps, in the run table and the numbers above it, the runs that have such an item
