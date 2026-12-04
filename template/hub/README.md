@@ -137,9 +137,8 @@ colour converter.
 
 The ERP's theme was one `BRAND_COLOR`; now it is two [Radix Colors](https://www.radix-ui.com/colors) scale names,
 `BRAND_ACCENT` and `BRAND_GRAY` (see `brand/README.md`). An upgrade does not change `brand/brand.env`, so add the two
-lines by hand, for example `BRAND_ACCENT=indigo` and `BRAND_GRAY=slate`, then run `just erpnext setup`. The migrate
-takes the old Brand Color field off Website Settings and carries no colour over: with no `BRAND_ACCENT`, the ERP has its
-own look. Keep `BRAND_COLOR` for Chatwoot's chat widget, which takes one hex.
+lines by hand, for example `BRAND_ACCENT=indigo` and `BRAND_GRAY=slate`, then run `just erpnext setup`. No colour is
+carried over: with no `BRAND_ACCENT`, the ERP has its own look. Keep `BRAND_COLOR` for Chatwoot's chat widget, which takes one hex.
 
 ### Upgrading Open WebUI
 
