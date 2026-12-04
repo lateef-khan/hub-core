@@ -6,7 +6,8 @@
 // The form fills the list when it loads, because the names come from the installed apps. In v0.40.1 the list was
 // empty: the form filled it before the table was drawn, so nothing took the names.
 //
-// It changes Tracking Settings (one EasyPost row with a made-up key) and puts the rows it found back at the end.
+// It is for a test site. It refuses to run when Tracking Settings already has rows, so it never touches a saved key. It
+// adds one EasyPost row with a made-up key, and at the end it removes the rows it added (it saves an empty table).
 //
 //   erp-app/test-site/test-site.sh start <name> erp-app/hub_erp
 //   SITE_URL=http://127.0.0.1:<port> npm run check:tracking
@@ -92,10 +93,12 @@ try {
 	assert.ok(login.ok(), `signing in as ${user} failed: ${login.status()}`);
 
 	await openSettings();
-	const before = await rowsOnServer();
-	await saveRows([]);
+	if ((await rowsOnServer()).length) {
+		console.error("Tracking Settings already has rows. Run this check on a test site with no tracking rows.");
+		await browser.close();
+		process.exit(2);
+	}
 
-	await openSettings();
 	await page.click('.frappe-control[data-fieldname="tracking_services"] .grid-add-row');
 	await check("a new row in the table offers EasyPost", async () => {
 		assert.ok((await tableOptions(1)).includes(PROVIDER));
@@ -114,8 +117,7 @@ try {
 		assert.ok((await rowFormOptions(1)).includes(PROVIDER));
 	});
 
-	// The saved keys read back as asterisks, which the server takes as "unchanged".
-	await saveRows(before.map(({ service, api_key }) => ({ service, api_key })));
+	await saveRows([]);
 } finally {
 	await browser.close();
 }
