@@ -50,12 +50,12 @@ beforeAll(async () => {
 });
 
 describe("the items of a job", () => {
-	it("lists the jobs that have items", async () => {
-		expect((await duck.options(RANGE)).itemJobs).toEqual([JOB, OTHER_JOB]);
+	it("lists the operations that have items", async () => {
+		expect((await duck.options(RANGE)).itemOperations).toEqual([JOB, OTHER_JOB]);
 	});
 
 	it("lists the job's item names and the fields of each, with how many items have it, its values and the most common", async () => {
-		const found = await duck.itemFields({ range: RANGE, jobs: [JOB] });
+		const found = await duck.itemFields({ range: RANGE }, JOB);
 
 		expect(found.kinds).toEqual([
 			{ item: REPLY, items: 6 },
@@ -70,7 +70,7 @@ describe("the items of a job", () => {
 	});
 
 	it("counts one item name's items a day by a field's value, with (no value) and a day with none", async () => {
-		const shown = await duck.itemsPerPeriod({ range: RANGE, jobs: [JOB] }, "day", { item: REPLY, field: "acme.mail.outcome" });
+		const shown = await duck.itemsPerPeriod({ range: RANGE }, "day", { operation: JOB, item: REPLY, field: "acme.mail.outcome" });
 
 		expect(shown.rows).toEqual([
 			{ period: "2026-12-02", bucket: "drafted", n: 2 },
@@ -84,7 +84,7 @@ describe("the items of a job", () => {
 	});
 
 	it("counts by the item's result across every item name", async () => {
-		const shown = await duck.itemsPerPeriod({ range: RANGE, jobs: [JOB] }, "day", { item: null, field: RESULT });
+		const shown = await duck.itemsPerPeriod({ range: RANGE }, "day", { operation: JOB, item: null, field: RESULT });
 
 		expect(shown.rows.filter((row) => row.bucket)).toEqual([
 			{ period: "2026-12-02", bucket: "ok", n: 4 },
@@ -95,7 +95,7 @@ describe("the items of a job", () => {
 
 	it("keeps the runs that have an item in a bucket", async () => {
 		const runsWith = async (bucket, top = []) =>
-			(await duck.runs({ range: RANGE, itemMatch: { item: REPLY, field: "acme.mail.outcome", bucket, top } })).map((row) => row.trace_id).sort();
+			(await duck.runs({ range: RANGE, itemMatch: { operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket, top } })).map((row) => row.trace_id).sort();
 
 		expect(await runsWith("skipped")).toEqual(["t1"]);
 		expect(await runsWith(NO_VALUE)).toEqual(["t2"]);

@@ -10,7 +10,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 				{{ __("View: {0}", [openView.name]) }}
 				<button type="button" class="ml-1" :aria-label="__('Leave the view')" @click="leaveView">✕</button>
 			</Badge>
-			<ViewsMenu :views="viewList" :can-save="Boolean(itemJob && picked)" @open="openSaved" @rename="renameView" @remove="removeView" @new="startSave(true)" />
+			<ViewsMenu :views="viewList" :can-save="Boolean(itemOperation && picked)" @open="openSaved" @rename="renameView" @remove="removeView" @new="startSave(true)" />
 			<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
 			<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />
 		</div>
@@ -79,11 +79,11 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 		</div>
 
 		<ItemsCard
-			v-if="options.itemJobs.length"
+			v-if="options.itemOperations.length"
 			ref="itemsCard"
 			:grain="grain"
-			:job="itemJob"
-			:item-jobs="options.itemJobs"
+			:operation="itemOperation"
+			:operations="options.itemOperations"
 			:fields="itemFields"
 			:picked="picked"
 			:counted="itemCounts"
@@ -91,7 +91,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			:item-match="filters.itemMatch"
 			:days="partial ? progress.days : dayCount(range.from, range.to)"
 			:busy="itemsBusy"
-			@pick-job="(job) => setFilters({ ...filters, jobs: [job] })"
+			@pick-operation="(operation) => setFilters({ ...filters, jobs: [operation] })"
 			@pick-field="pickField"
 			@filter="keepRunsWith"
 			@save="startSave(false)"
@@ -120,7 +120,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 
 		<SaveView
 			v-if="saving"
-			:job="itemJob"
+			:operation="itemOperation"
 			:item="picked.item"
 			:field="picked.field"
 			:series="saving.series"
@@ -167,7 +167,7 @@ const NO_FILTERS = { jobs: [], result: "all", errorTypes: [], startedBy: "all", 
 const today = utcDay(host.now());
 const range = ref(firstRange(host.storage, host.now()));
 const filters = ref({ ...NO_FILTERS });
-const options = ref({ jobs: [], errorTypes: [], services: [], itemJobs: [] });
+const options = ref({ jobs: [], errorTypes: [], services: [], itemOperations: [] });
 const sort = ref({ id: "started", desc: true });
 const metric = ref("runs");
 
@@ -217,13 +217,13 @@ const query = computed(() => ({ ...filters.value, range: { from: range.value.fro
 // The labels and colors of the view open, while the card shows its own job and field.
 const viewValues = computed(() => {
 	const view = openView.value;
-	const same = view && picked.value && view.job === itemJob.value && view.field === picked.value.field && view.item === picked.value.item;
+	const same = view && picked.value && view.operation === itemOperation.value && view.field === picked.value.field && view.item === picked.value.item;
 	return same ? view.values : [];
 });
-// The one job of the Job filter, when it has items in the range: the job the Items card shows.
-const itemJob = computed(() => {
+// The one job of the Job filter, when it has items in the range: the operation the Items card shows.
+const itemOperation = computed(() => {
 	const [job, ...more] = filters.value.jobs;
-	return job && !more.length && options.value.itemJobs.includes(job) ? job : null;
+	return job && !more.length && options.value.itemOperations.includes(job) ? job : null;
 });
 
 const metrics = [
@@ -385,8 +385,8 @@ async function refreshItems() {
 	if (!duck.value || left) return;
 
 	const mine = (itemsRound += 1);
-	const job = itemJob.value;
-	if (!job) {
+	const operation = itemOperation.value;
+	if (!operation) {
 		itemFields.value = null;
 		itemCounts.value = null;
 		return;
@@ -396,11 +396,11 @@ async function refreshItems() {
 	const filtersOfCard = { ...query.value, itemMatch: null };
 	itemsBusy.value = true;
 	try {
-		const fields = await db.itemFields(filtersOfCard);
+		const fields = await db.itemFields(filtersOfCard, operation);
 		if (mine !== itemsRound) return;
 
 		const field = picked.value ?? { item: null, field: RESULT };
-		const counted = await db.itemsPerPeriod(filtersOfCard, grain.value, field);
+		const counted = await db.itemsPerPeriod(filtersOfCard, grain.value, { operation, ...field });
 		if (mine !== itemsRound) return;
 
 		itemFields.value = fields;
@@ -421,6 +421,7 @@ function pickField(field) {
 // A click on a value of the Items card's legend: the run table keeps the runs with such an item. `entry` null shows every run.
 function keepRunsWith(entry) {
 	const itemMatch = entry && {
+		operation: itemOperation.value,
 		item: picked.value.item,
 		field: picked.value.field,
 		bucket: entry.value,
@@ -430,12 +431,12 @@ function keepRunsWith(entry) {
 	filters.value = { ...filters.value, itemMatch };
 }
 
-// Opens a saved view: the Job filter holds its job, and the card its field and labels. The range and other filters stay.
+// Opens a saved view: the Job filter holds its operation, and the card its field and labels. The range and other filters stay.
 function openSaved(view) {
 	openView.value = view;
 	picked.value = { item: view.item, field: view.field };
 	views.rememberOpen(view.id);
-	filters.value = { ...filters.value, jobs: [view.job], itemMatch: null };
+	filters.value = { ...filters.value, jobs: [view.operation], itemMatch: null };
 }
 
 function leaveView() {
@@ -444,7 +445,7 @@ function leaveView() {
 }
 
 function startSave(asNew) {
-	if (!itemJob.value || !picked.value) return;
+	if (!itemOperation.value || !picked.value) return;
 
 	saveError.value = "";
 	saving.value = { series: itemsCard.value?.series ?? [], asNew };
@@ -452,7 +453,7 @@ function startSave(asNew) {
 
 async function saveView({ id, name, values }) {
 	try {
-		const saved = await views.save({ id, name, job: itemJob.value, item: picked.value.item, field: picked.value.field, values });
+		const saved = await views.save({ id, name, operation: itemOperation.value, item: picked.value.item, field: picked.value.field, values });
 		viewList.value = await views.list();
 		openView.value = saved;
 		await views.rememberOpen(saved.id);
@@ -504,9 +505,9 @@ function setFilters(next) {
 	filters.value = jobChanged ? { ...next, itemMatch: null } : next;
 	if (!jobChanged) return;
 
-	// Another job: the card starts again on the item's result, and a view of another job is left.
+	// Another job: the card starts again on the item's result, and a view of another operation is left.
 	picked.value = null;
-	if (openView.value && next.jobs.join() !== openView.value.job) leaveView();
+	if (openView.value && next.jobs.join() !== openView.value.operation) leaveView();
 }
 
 async function open(run) {

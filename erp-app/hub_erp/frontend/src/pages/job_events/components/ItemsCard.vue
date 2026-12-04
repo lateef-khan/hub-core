@@ -1,14 +1,14 @@
 <!-- License: MIT -->
-<!-- The Items card, under the runs chart (docs/erp-app/job-events-items.md): one job's items a day (or a
+<!-- The Items card, under the runs chart (docs/erp-app/job-events-items.md): one operation's items a day (or a
 week), stacked by the values of one field the user picks. The fields are the ones the loaded items have (duck.js
-`itemFields`): Hub Core knows no job's keys. The 8 values most items have get a color, then Other and (no value). A click on
+`itemFields`): Hub Core knows no operation's keys. The 8 values most items have get a color, then Other and (no value). A click on
 a value in the legend keeps, in the run table, the runs with such an item; the chart's own legend hides a value. -->
 <template>
 	<section ref="card" class="rounded-lg border border-outline-gray-2 p-3" data-items-card>
 		<div class="flex flex-wrap items-center gap-2">
 			<h2 class="text-base font-medium text-ink-gray-9">{{ grain === "week" ? __("Items per week by") : __("Items per day by") }}</h2>
 			<Combobox
-				v-if="job"
+				v-if="operation"
 				class="w-72"
 				:model-value="pickedKey"
 				:options="fieldOptions"
@@ -19,24 +19,24 @@ a value in the legend keeps, in the run table, the runs with such an item; the c
 			/>
 			<span v-if="picked?.item" class="min-w-0 truncate text-sm text-ink-gray-5">{{ __("of {0} items", [splitName(picked.item).short]) }}</span>
 			<span class="flex-1" />
-			<template v-if="job && shown?.total">
+			<template v-if="operation && shown?.total">
 				<TabButtons v-model="scale" :options="scales" />
 				<Button :label="__('Save view')" icon-left="lucide-bookmark" data-save-view @click="emit('save', shown.series)" />
 			</template>
 		</div>
 
-		<div v-if="!job" class="mt-3 text-sm text-ink-gray-6" data-pick-job>
-			<p>{{ __("Pick one job to see its items by a field. These jobs have items in the range:") }}</p>
+		<div v-if="!operation" class="mt-3 text-sm text-ink-gray-6" data-pick-operation>
+			<p>{{ __("Pick one operation to see its items by a field. These have items in the range:") }}</p>
 			<div class="mt-2 flex flex-wrap gap-1.5">
-				<Button v-for="name in itemJobs" :key="name" size="sm" :label="splitName(name).short" :title="name" @click="emit('pick-job', name)" />
+				<Button v-for="name in operations" :key="name" size="sm" :label="splitName(name).short" :title="name" @click="emit('pick-operation', name)" />
 			</div>
 		</div>
 
 		<p v-else-if="fields && !fields.kinds.length" class="mt-3 text-sm text-ink-gray-6" data-no-items>
-			{{ __("This job has no items in the range. A job records its items with job_item (docs/erp-app/job-events.md).") }}
+			{{ __("This operation has no items in the range. How to record items: docs/erp-app/job-events.md, \"What a job adds for its items\".") }}
 		</p>
 
-		<Alert v-else-if="missingField" class="mt-3" theme="amber" :title="__('The field {0} is not on this job\'s items in the range.', [picked.field])" data-missing-field>
+		<Alert v-else-if="missingField" class="mt-3" theme="amber" :title="__('The field {0} is not on these items in the range.', [picked.field])" data-missing-field>
 			{{ __("The fields that are there: {0}. Pick another field, or widen the range.", [fieldNames || __("none")]) }}
 		</Alert>
 
@@ -96,11 +96,11 @@ import { COLORED, NAME, OTHER, RESULT, breakdown, fieldLabel } from "../lib/brea
 import { count, splitName } from "../lib/format.js";
 
 const props = defineProps({
-	// The one job in the Job filter that has items, or null.
-	job: { type: String, default: null },
-	// The jobs with items in the range, to pick from.
-	itemJobs: { type: Array, default: () => [] },
-	// duck.js `itemFields`, for `job`.
+	// The one operation (a job's method) in the Job filter that has items, or null.
+	operation: { type: String, default: null },
+	// The operations with items in the range, to pick from.
+	operations: { type: Array, default: () => [] },
+	// duck.js `itemFields`, for `operation`.
 	fields: { type: Object, default: null },
 	// `{ item, field }`: the field picked.
 	picked: { type: Object, default: null },
@@ -117,7 +117,7 @@ const props = defineProps({
 	busy: { type: Boolean, default: false },
 });
 // `filter` gets a legend entry (or null to show every run again); `save` gets the values on screen.
-const emit = defineEmits(["pick-job", "pick-field", "filter", "save"]);
+const emit = defineEmits(["pick-operation", "pick-field", "filter", "save"]);
 
 // (no value) is the grey of the runs chart's OK runs: it is not a value of its own.
 const NO_VALUE_GREY = "#c7c7c7";
@@ -141,7 +141,7 @@ const shown = computed(() =>
 );
 const seriesConfig = computed(() => Object.fromEntries((shown.value?.series ?? []).map((entry) => [entry.key, { label: entry.label, color: entry.color }])));
 
-// A field of the attributes that the job's items in the range do not have: a view of a key renamed since, say.
+// A field of the attributes that the operation's items in the range do not have: a view of a key renamed since, say.
 const missingField = computed(() => {
 	const picked = props.picked;
 	if (!picked || !props.fields || picked.field === RESULT || picked.field === NAME) return false;
@@ -183,7 +183,7 @@ const fieldOptions = computed(() => {
 // The legend's entries on screen, with their label and color, for the save dialog.
 defineExpose({ series: computed(() => shown.value?.series ?? []) });
 
-// A new field or job shows every value again.
+// A new field or operation shows every value again.
 watch(pickedKey, () => {
 	hidden.value = [];
 });

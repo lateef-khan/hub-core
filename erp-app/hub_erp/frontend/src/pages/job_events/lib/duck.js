@@ -152,21 +152,22 @@ class Duck {
 		const where = whereOf({ range });
 		const values = async (column) =>
 			(await this.rows(`SELECT DISTINCT ${column} AS v FROM runs ${where} AND ${column} IS NOT NULL ORDER BY 1`)).map((row) => row.v);
-		const itemJobs = await this.rows(`
+		const itemOperations = await this.rows(`
 			SELECT DISTINCT job AS v FROM spans
 			WHERE parent_span_id IS NOT NULL AND job IS NOT NULL AND trace_id IN (SELECT trace_id FROM runs ${where}) ORDER BY 1`);
 		return {
 			jobs: await values("job"),
 			errorTypes: await values("error_type"),
 			services: await values("service_name"),
-			itemJobs: itemJobs.map((row) => row.v),
+			itemOperations: itemOperations.map((row) => row.v),
 		};
 	}
 
-	// What the items of the filtered runs (`filters.jobs` holds the one job) carry: each item name with its count, and each
+	// What the items of one operation (a root span's `code.function.name`, the `job` column) carry, in the filtered runs: each
+	// item name with its count, and each
 	// key of their attributes, per item name, with how many items have it, how many values it has and its 3 most common.
-	async itemFields(filters) {
-		const items = itemsOf(filters);
+	async itemFields(filters, operation) {
+		const items = itemsOf(filters, { operation });
 		const kinds = await this.rows(`SELECT name AS item, count(*)::DOUBLE AS items FROM (${items}) GROUP BY 1 ORDER BY 2 DESC, 1`);
 		const fields = await this.rows(`
 			WITH pairs AS (
@@ -180,11 +181,11 @@ class Duck {
 		return { kinds, fields: fields.map((row) => ({ ...row, samples: [...(row.samples ?? [])] })) };
 	}
 
-	// The filtered runs' items (of the item name `item`, or all) a day (or a week) by the value of `field`, on the item's own
+	// The filtered runs' items of one operation (of the item name `item`, or all) a day (or a week) by the value of `field`, on the item's own
 	// day: the 8 values most items have (`COLORED`), then Other for the rest and (no value) for the items without it. A period with no
 	// item has a row with no bucket. Also gives how many values the field has, and the values with a bucket of their own.
-	async itemsPerPeriod(filters, grain, { item, field }) {
-		const items = `SELECT date_trunc(${text(grain)}, start_time)::DATE AS period, ${valueOf(field)} AS v FROM (${itemsOf(filters, item)})`;
+	async itemsPerPeriod(filters, grain, { operation, item, field }) {
+		const items = `SELECT date_trunc(${text(grain)}, start_time)::DATE AS period, ${valueOf(field)} AS v FROM (${itemsOf(filters, { operation, item })})`;
 		const [{ values }] = await this.rows(`SELECT count(DISTINCT v)::DOUBLE AS "values" FROM (${items})`);
 		const top = (
 			await this.rows(`SELECT v FROM (${items}) WHERE v IS NOT NULL GROUP BY v ORDER BY count(*) DESC, v LIMIT ${COLORED}`)
@@ -251,8 +252,8 @@ class Duck {
 }
 
 // The WHERE of the runs the filters keep. `range` is `{ from, to }` (UTC days, both in); every other filter is optional.
-// `itemMatch` (`{ item, field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item in that
-// bucket: a value, Other (a value not in `top`) or (no value).
+// `itemMatch` (`{ operation, item, field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item
+// of that operation in that bucket: a value, Other (a value not in `top`) or (no value).
 export function whereOf({ range, jobs, result, errorTypes, startedBy, services, itemMatch } = {}) {
 	const terms = [];
 	if (range) {
@@ -266,21 +267,31 @@ export function whereOf({ range, jobs, result, errorTypes, startedBy, services, 
 	if (startedBy === "scheduler") terms.push("scheduled");
 	if (startedBy === "enqueued") terms.push("NOT coalesce(scheduled, false)");
 	if (itemMatch) {
-		const named = itemMatch.item ? ` AND name = ${text(itemMatch.item)}` : "";
-		terms.push(`trace_id IN (SELECT trace_id FROM spans WHERE parent_span_id IS NOT NULL${named} AND ${inBucket(itemMatch)})`);
+		terms.push(`trace_id IN (SELECT trace_id FROM spans WHERE ${itemTerms(itemMatch)} AND ${inBucket(itemMatch)})`);
 	}
 
 	return `WHERE ${terms.length ? terms.join(" AND ") : "true"}`;
 }
 
-// The items of the runs the filters keep (`itemMatch` aside), of the item name `item` or all, that start in the range.
-function itemsOf({ itemMatch, ...filters }, item = null) {
+// The items of one operation in the runs the filters keep (`itemMatch` aside), of the item name `item` or all, that start
+// in the range.
+function itemsOf({ itemMatch, ...filters }, { operation, item = null }) {
 	const { from, to } = filters.range;
 	return `
 		SELECT * FROM spans
-		WHERE parent_span_id IS NOT NULL${item ? ` AND name = ${text(item)}` : ""}
+		WHERE ${itemTerms({ operation, item })}
 			AND start_time >= TIMESTAMP ${text(from)} AND start_time < TIMESTAMP ${text(to)} + INTERVAL 1 DAY
 			AND trace_id IN (SELECT trace_id FROM runs ${whereOf(filters)})`;
+}
+
+// An item is any span with a parent: of the operation (a root span's `code.function.name`, which every span of the run
+// has as `job`), and of the item name `item` when given.
+function itemTerms({ operation, item }) {
+	return [
+		"parent_span_id IS NOT NULL",
+		...(operation ? [`job = ${text(operation)}`] : []),
+		...(item ? [`name = ${text(item)}`] : []),
+	].join(" AND ");
 }
 
 // The value of an item's field (lib/breakdown.js): its result, its item name, or a key of its attributes.

@@ -13,7 +13,7 @@ function memoryStorage() {
 
 const DRAFTS = {
 	name: "AI Drafts",
-	job: "acme_custom.mail.jobs.draft_replies",
+	operation: "acme_custom.mail.jobs.draft_replies",
 	item: "acme_custom.mail.draft_reply",
 	field: "acme.mail.outcome",
 	values: [
@@ -23,7 +23,7 @@ const DRAFTS = {
 };
 
 describe("the views kept in this browser", () => {
-	it("gives back a saved view with its job, item, field and labels, and lists it", async () => {
+	it("gives back a saved view with its operation, item, field and labels, and lists it", async () => {
 		const views = browserViews(memoryStorage(), "erp.example.com", "jane@example.com");
 
 		const saved = await views.save(DRAFTS);
@@ -55,7 +55,7 @@ describe("the views kept in this browser", () => {
 	it("drops a kept entry that is not a view, and reads nothing from storage that is not JSON", async () => {
 		const storage = memoryStorage();
 		const key = "hub_erp.job_events.views.erp.example.com.jane@example.com";
-		storage.setItem(key, JSON.stringify({ version: 1, views: [{ id: "a", name: "No field", job: "x" }, { ...DRAFTS, id: "b" }] }));
+		storage.setItem(key, JSON.stringify({ version: 1, views: [{ id: "a", name: "No field", operation: "x" }, { ...DRAFTS, id: "b" }] }));
 
 		expect((await browserViews(storage, "erp.example.com", "jane@example.com").list()).map((view) => view.id)).toEqual(["b"]);
 

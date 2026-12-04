@@ -4,8 +4,8 @@
 // `save`, `remove`, `lastOpen` and `rememberOpen`, all async, so a store on the server can take this one's place with no
 // other change.
 //
-// A view: `{ id, name, job, item, field, values: [{ value, label, color }], updated }`. `item` is the item name the field is
-// read on (null: every item of the job). `values` keeps the labels and colors the user gave, in the order the chart shows them.
+// A view: `{ id, name, operation, item, field, values: [{ value, label, color }], updated }`. `operation` is the root span's
+// `code.function.name` (a job's method). `item` is the item name the field is read on (null: every item of the operation). `values` keeps the labels and colors the user gave, in the order the chart shows them.
 import { __ } from "../../../shared/i18n.js";
 
 const VERSION = 1;
@@ -42,7 +42,7 @@ export function browserViews(storage, site, user) {
 		// Adds the view, or replaces the one with its id. Gives back the view as kept.
 		async save(view) {
 			const kept = checked({ ...view, id: view.id || newId(), updated: Date.now() });
-			if (!kept) throw new Error(__("A view needs a name, a job and a field."));
+			if (!kept) throw new Error(__("A view needs a name, an operation and a field."));
 
 			write(key, JSON.stringify({ version: VERSION, views: [...read().filter((other) => other.id !== kept.id), kept] }));
 			return kept;
@@ -62,7 +62,7 @@ export function browserViews(storage, site, user) {
 
 function checked(view) {
 	const isText = (value) => typeof value === "string" && value.length > 0;
-	if (!view || !isText(view.id) || !isText(view.name) || !isText(view.job) || !isText(view.field)) return null;
+	if (!view || !isText(view.id) || !isText(view.name) || !isText(view.operation) || !isText(view.field)) return null;
 
 	const values = (Array.isArray(view.values) ? view.values : [])
 		.filter((entry) => isText(entry?.value))
@@ -74,7 +74,7 @@ function checked(view) {
 	return {
 		id: view.id,
 		name: view.name.trim(),
-		job: view.job,
+		operation: view.operation,
 		item: isText(view.item) ? view.item : null,
 		field: view.field,
 		values,

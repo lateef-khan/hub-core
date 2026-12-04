@@ -13,7 +13,7 @@ function fakeDuck() {
 		clear: async () => {},
 		setLive: async () => {},
 		addDayFile: async () => {},
-		options: async () => ({ jobs: [], errorTypes: [], services: [], itemJobs: [] }),
+		options: async () => ({ jobs: [], errorTypes: [], services: [], itemOperations: [] }),
 		totals: async () => none,
 		perPeriod: async () => [],
 		runs: async () => [],
@@ -31,7 +31,7 @@ const REPLY = "acme_custom.mail.draft_reply";
 function mailDuck() {
 	return {
 		...fakeDuck(),
-		options: async () => ({ jobs: [JOB], errorTypes: [], services: [], itemJobs: [JOB] }),
+		options: async () => ({ jobs: [JOB], errorTypes: [], services: [], itemOperations: [JOB] }),
 		itemFields: async () => ({
 			kinds: [{ item: REPLY, items: 5 }],
 			fields: [{ item: REPLY, field: "acme.mail.outcome", items: 5, values: 2, samples: ["drafted", "skipped"] }],
@@ -100,7 +100,7 @@ describe("the Job Events page's app", () => {
 		app.destroy();
 	});
 
-	it("opens the view left open on its job and labels, and a click on a value keeps the runs with such an item", async () => {
+	it("opens the view left open on its operation and labels, and a click on a value keeps the runs with such an item", async () => {
 		host = document.createElement("div");
 		document.body.append(host);
 		const storage = memoryStorage();
@@ -108,7 +108,7 @@ describe("the Job Events page's app", () => {
 			"hub_erp.job_events.views.erp.example.com.jane@example.com",
 			JSON.stringify({
 				version: 1,
-				views: [{ id: "v1", name: "AI Drafts", job: JOB, item: REPLY, field: "acme.mail.outcome", values: [{ value: "drafted", label: "AI Draft", color: null }] }],
+				views: [{ id: "v1", name: "AI Drafts", operation: JOB, item: REPLY, field: "acme.mail.outcome", values: [{ value: "drafted", label: "AI Draft", color: null }] }],
 			})
 		);
 		storage.setItem("hub_erp.job_events.view.erp.example.com.jane@example.com", "v1");
@@ -133,7 +133,7 @@ describe("the Job Events page's app", () => {
 		await flushPromises();
 
 		expect(duck.runs).toHaveBeenLastCalledWith(
-			expect.objectContaining({ jobs: [JOB], itemMatch: expect.objectContaining({ item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
+			expect.objectContaining({ jobs: [JOB], itemMatch: expect.objectContaining({ operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
 			expect.anything()
 		);
 		app.destroy();

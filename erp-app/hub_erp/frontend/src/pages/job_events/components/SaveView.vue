@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- Saves what the Items card shows as a view (lib/views.js): a name, the job and the field (read-only: they are what is on
+<!-- Saves what the Items card shows as a view (lib/views.js): a name, the operation and the field (read-only: they are what is on
 screen), and a label and color for any value. A value with no label shows as it is. With a view open, it saves changes to it,
 or saves a new one. -->
 <template>
@@ -7,8 +7,8 @@ or saves a new one. -->
 		<div class="space-y-4" data-save-dialog>
 			<FormControl v-model="name" :label="__('Name')" data-view-name />
 			<dl class="grid grid-cols-[5rem_minmax(0,1fr)] gap-y-1.5 text-base">
-				<dt class="text-ink-gray-5">{{ __("Job") }}</dt>
-				<dd class="break-all text-ink-gray-9">{{ job }}</dd>
+				<dt class="text-ink-gray-5">{{ __("Operation") }}</dt>
+				<dd class="break-all text-ink-gray-9">{{ operation }}</dd>
 				<dt class="text-ink-gray-5">{{ __("Field") }}</dt>
 				<dd class="break-all text-ink-gray-9">{{ fieldLabel(field) }}<span v-if="item" class="text-ink-gray-5"> · {{ __("of {0} items", [item]) }}</span></dd>
 			</dl>
@@ -55,7 +55,7 @@ import { __ } from "../../../shared/i18n.js";
 import { NO_VALUE, OTHER, fieldLabel } from "../lib/breakdown.js";
 
 const props = defineProps({
-	job: { type: String, required: true },
+	operation: { type: String, required: true },
 	item: { type: String, default: null },
 	field: { type: String, required: true },
 	// The legend's entries on screen (lib/breakdown.js), with their label and color.
