@@ -21,6 +21,7 @@ from hub_erp.geolocation.types.failure_kind import FailureKind
 from hub_erp.geolocation.types.place import Place
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
+from hub_erp.shared.http import HttpSession
 
 TIMEOUT_SECONDS = 15
 SUGGESTIONS = 5
@@ -75,16 +76,13 @@ class AddressService(ABC):
 		found no match. A failed call, and an answer that is not JSON or not in `shape`, is a `ServiceError`, so the
 		caller asks the next service."""
 		name = type(self).__name__
-		try:
-			response = requests.get(url, params=params, headers=headers or {}, timeout=timeout)
-		except requests.Timeout as error:
-			raise ServiceError(
-				f"{name} did not answer: {type(error).__name__}", FailureKind.TIMEOUT
-			) from None
-		except requests.RequestException as error:
-			raise ServiceError(
-				f"{name} did not answer: {type(error).__name__}", FailureKind.NO_NETWORK
-			) from None
+
+		def unanswered(error: requests.RequestException) -> ServiceError:
+			kind = FailureKind.TIMEOUT if isinstance(error, requests.Timeout) else FailureKind.NO_NETWORK
+			return ServiceError(f"{name} did not answer: {type(error).__name__}", kind)
+
+		with HttpSession(unanswered) as http:
+			response = http.get(url, params=params, headers=headers or {}, timeout=timeout)
 
 		if self.no_match(response):
 			return None

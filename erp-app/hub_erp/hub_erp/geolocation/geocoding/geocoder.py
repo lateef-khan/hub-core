@@ -2,7 +2,9 @@
 """The point of a text, from the first address service that answers (registry.py), for an Address and for a typed Near.
 
 A call that fails in a way that often passes in a moment (a timeout, no network, a server error) is made once more after
-RETRY_SECONDS, to the same service, before it counts as one failure of that service (outages.py)."""
+RETRY_SECONDS, to the same service, before it counts as one failure of that service (outages.py). The shared session
+(shared/http.py) already asks again on 429, 502, 503 and 504; this retry covers what it does not: a timeout, no network
+and a 500."""
 
 from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_fixed
 

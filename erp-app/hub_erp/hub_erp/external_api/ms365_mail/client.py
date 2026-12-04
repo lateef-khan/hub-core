@@ -18,6 +18,7 @@ from pydantic import BaseModel, ValidationError
 from hub_erp import __version__
 from hub_erp.external_api.ms365_mail.types.mcp_reply import McpReply
 from hub_erp.external_api.ms365_mail.types.ms365_mail_error import Ms365MailError
+from hub_erp.shared.http import HttpSession
 
 PROTOCOL_VERSION = "2025-03-26"
 
@@ -26,8 +27,8 @@ class Ms365MailClient:
 	def __init__(self, url: str, key: str, mailbox: str, *, seconds: float = 30):
 		self.url = url
 		self.mailbox = mailbox
-		self.seconds = seconds
-		self.http = requests.Session()
+		# Each JSON-RPC POST runs once: a tool call can send or move mail. Only the closing DELETE is asked again.
+		self.http = HttpSession(_unreached, timeout=seconds)
 		self.http.headers.update(
 			{
 				"X-Api-Key": key,
@@ -64,8 +65,8 @@ class Ms365MailClient:
 
 	def __exit__(self, *_exc) -> None:
 		try:
-			self.http.delete(self.url, timeout=self.seconds)
-		except requests.RequestException:
+			self.http.delete(self.url)
+		except Ms365MailError:
 			pass
 
 		self.http.close()
@@ -98,14 +99,14 @@ class Ms365MailClient:
 			self.next_id += 1
 			message["id"] = self.next_id
 
-		try:
-			response = self.http.post(self.url, json=message, timeout=self.seconds)
-		except requests.RequestException as error:
-			raise Ms365MailError(f"the mail server could not be reached ({type(error).__name__})") from error
-
+		response = self.http.post(self.url, json=message)
 		if response.status_code >= 400:
 			raise Ms365MailError(f"the mail server answered HTTP {response.status_code}")
 		return response
+
+
+def _unreached(error: requests.RequestException) -> Ms365MailError:
+	return Ms365MailError(f"the mail server could not be reached ({type(error).__name__})")
 
 
 def _json_of(text: str) -> str:

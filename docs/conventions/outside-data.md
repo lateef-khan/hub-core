@@ -5,6 +5,9 @@
   `isinstance`/`.get` checks: `extra="forbid"` when Hub Core owns the shape, unknown fields ignored when the
   other side owns it. A bad shape becomes the feature's own error. A saved document is checked by its DocType;
   do not copy those checks into a model.
+- A call from the ERP app to an outside service goes through `HttpSession` (`hub_erp/shared/http.py`): its default
+  timeout, its retry of 429/502/503/504 and its one wrapper that turns no answer into the feature's own error.
+  Caching stays per feature in `frappe.cache`. An outside service's own SDK (Avalara, boto3) keeps its own client.
 - Where it applies: Python in the ERP app (`erp-app/`). Rust reads outside data with serde models
   ([rust.md](rust.md), [docs/rust/sdk-crates.md](../rust/sdk-crates.md)).
 - Who owns a shape: Hub Core owns `Shipment`, `hub_erp_company`, `hub_erp_external_apps` and
