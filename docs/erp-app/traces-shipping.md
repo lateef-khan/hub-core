@@ -17,8 +17,9 @@ never edits the framework's live log: it rotates it, as logrotate does, ships th
    per span, so a day in two closed files, or shipped twice, gives one file. A day's file can grow on a later night.
 4. **Check, then delete.** The job reads the size the bucket holds. When every day of a closed file matches, the site
    records the file as shipped, in a side file next to it (`<closed file>.sites.json`). A closed file holds the
-   lines of every site of the bench, so it is deleted once every site with kept lines in it has shipped it. A site
-   that is no longer on the bench does not hold it.
+   lines of every site of the bench, so it is deleted once every site with a job line or an API method call (not a
+   404) in it has shipped it. This does not use any one site's `hub_erp_recorded_methods`, since another site's list
+   can keep a call this one does not. A site that is no longer on the bench does not hold it.
 
 The columns keep OpenTelemetry's own names in snake_case: `trace_id`, `span_id`, `parent_span_id`, `name`, `kind`,
 `start_time`, `end_time`, `status_code`, `service_name`, `service_namespace`, `service_version`,
@@ -33,7 +34,7 @@ columns do: `v2` renamed `job` to `operation`.
 | --- | --- |
 | None: no S3 app, or no bucket name in S3 Integration Settings | 2 days. Nothing is uploaded. |
 | Set, and the upload works | Until every site in it has shipped it |
-| Set, but the upload fails | 7 days, tried again each night. Each failed night writes one Error Log that names the days still waiting. A file deleted with job runs still unshipped writes one more. |
+| Set, but the upload fails | 7 days, tried again each night. Each failed night writes one Error Log that names the days still waiting. A file deleted with job runs or API calls still unshipped writes one more. |
 
 An hourly job (`monitor_log.check_size`) keeps the files from filling the disk:
 
