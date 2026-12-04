@@ -30,6 +30,8 @@ frappe.pages[JOB_EVENTS_PAGE].on_page_load = function (wrapper) {
 			openErrorLog: (job, from, to) =>
 				frappe.set_route("List", "Error Log", { method: job, creation: ["Between", [system_time(from), system_time(to)]] }),
 			site: frappe.boot.sitename,
+			// The Items card's views are kept in the browser per site and user (frontend/src/pages/job_events/lib/views.js).
+			user: frappe.session.user,
 			assets: `${JOB_EVENTS_BUNDLE}duckdb/`,
 			opfs: () => navigator.storage.getDirectory(),
 		});

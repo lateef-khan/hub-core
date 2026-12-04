@@ -13,9 +13,10 @@ and queries them in the browser with DuckDB-WASM. It is a UI-kit page ([The UI-k
   user's last choice after that (kept in the browser).
 - **Five numbers:** runs, failed runs, jobs, the 95th percentile of the duration and of the wait in the queue.
 - **A chart** of runs a day (a week, past 92 days), OK and failed, with a switch to failures only or to the duration's
-  95th percentile. It is UI-kit's `BarChart` (`frappe-ui/charts`, ECharts inside).
+  95th percentile. It is UI-kit's `BarChart`.
+- **[The Items card](job-events-items.md):** items by a field, and saved views.
 - **The table of runs** (TanStack Table), newest first, sortable on started, job, duration, wait and items. A row is one
-  job run: the root span of a trace. Its columns are the day files' columns only. There is no queue column: the
+  job run: the root span of a trace. There is no queue column: the
   framework's monitor line does not hold the queue.
 - **The run, in a drawer** at the side. The table stays in view, and the up and down arrow keys step to the run above
   or below; Escape closes it. It shows the run's error type (the message is never recorded,

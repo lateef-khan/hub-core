@@ -6,6 +6,11 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 	<div class="space-y-4 pb-8 pt-4" :class="selected ? 'pr-[28rem]' : ''">
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="flex-1" />
+			<Badge v-if="openView" theme="blue" size="lg" data-open-view>
+				{{ __("View: {0}", [openView.name]) }}
+				<button type="button" class="ml-1" :aria-label="__('Leave the view')" @click="leaveView">✕</button>
+			</Badge>
+			<ViewsMenu :views="viewList" :can-save="Boolean(itemOperation && picked)" @open="openSaved" @rename="renameView" @remove="removeView" @new="startSave(true)" />
 			<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
 			<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />
 		</div>
@@ -51,8 +56,8 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 		<div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-totals>
 			<div v-for="card in cards" :key="card.label" class="rounded-lg border border-outline-gray-2 p-3">
 				<p class="text-sm text-ink-gray-5">{{ card.label }}</p>
-				<p class="mt-1 text-2xl font-semibold" :class="card.red ? 'text-ink-red-4' : 'text-ink-gray-9'">{{ card.value }}</p>
-				<p class="mt-0.5 text-sm text-ink-gray-5">{{ card.note }}</p>
+				<p class="mt-1 text-2xl font-semibold tabular-nums" :class="card.red ? 'text-ink-red-4' : 'text-ink-gray-9'">{{ card.value }}</p>
+				<p class="mt-0.5 text-sm tabular-nums text-ink-gray-5">{{ card.note }}</p>
 			</div>
 		</div>
 
@@ -73,6 +78,32 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			</BarChart>
 		</div>
 
+		<ItemsCard
+			v-if="options.itemOperations.length"
+			ref="itemsCard"
+			:grain="grain"
+			:operation="itemOperation"
+			:operations="options.itemOperations"
+			:fields="itemFields"
+			:picked="picked"
+			:counted="itemCounts"
+			:values="viewValues"
+			:item-match="filters.itemMatch"
+			:days="partial ? progress.days : dayCount(range.from, range.to)"
+			:busy="itemsBusy"
+			@pick-operation="(operation) => setFilters({ ...filters, jobs: [operation] })"
+			@pick-field="pickField"
+			@filter="keepRunsWith"
+			@save="startSave(false)"
+		/>
+
+		<div v-if="filters.itemMatch" class="flex items-center gap-2 text-sm" data-item-match>
+			<Badge theme="blue" size="lg">
+				{{ __("Only runs with an item: {0}", [filters.itemMatch.label]) }}
+				<button type="button" class="ml-1" :aria-label="__('Show every run')" @click="keepRunsWith(null)">✕</button>
+			</Badge>
+		</div>
+
 		<RunTable
 			v-model:sort="sort"
 			:rows="rows"
@@ -85,6 +116,19 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 		/>
 
 		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="errorLog" />
+
+		<SaveView
+			v-if="saving"
+			:operation="itemOperation"
+			:item="picked.item"
+			:field="picked.field"
+			:series="saving.series"
+			:current="saving.asNew ? null : openView"
+			:views="viewList"
+			:error="saveError"
+			@save="saveView"
+			@close="saving = null"
+		/>
 	</div>
 </template>
 
@@ -96,8 +140,11 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 import { useHost } from "../../shared/host.js";
 import { __ } from "../../shared/i18n.js";
 import FilterBar from "./components/FilterBar.vue";
+import ItemsCard from "./components/ItemsCard.vue";
 import RunDrawer from "./components/RunDrawer.vue";
 import RunTable from "./components/RunTable.vue";
+import SaveView from "./components/SaveView.vue";
+import ViewsMenu from "./components/ViewsMenu.vue";
 import { CACHE_CAP, openDayCache, opfsStore } from "./lib/day_cache.js";
 import { CHUNK_DAYS, dayCount } from "./lib/day_links.js";
 import { download } from "./lib/download.js";
@@ -105,6 +152,8 @@ import { startDuck } from "./lib/duck.js";
 import { count, duration, megabytes } from "./lib/format.js";
 import { loadRange } from "./lib/load.js";
 import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
+import { OTHER, RESULT } from "./lib/breakdown.js";
+import { browserViews } from "./lib/views.js";
 
 defineProps({ route: { type: Array, default: () => [] } });
 
@@ -112,12 +161,12 @@ const host = useHost();
 const PAGE = 100;
 // The Error Log is searched this long before a run starts and after it ends.
 const ERROR_LOG_MARGIN_MS = 2 * 60 * 1000;
-const NO_FILTERS = { jobs: [], result: "all", errorTypes: [], startedBy: "all", services: [] };
+const NO_FILTERS = { jobs: [], result: "all", errorTypes: [], startedBy: "all", services: [], itemMatch: null };
 
 const today = utcDay(host.now());
 const range = ref(firstRange(host.storage, host.now()));
 const filters = ref({ ...NO_FILTERS });
-const options = ref({ jobs: [], errorTypes: [], services: [] });
+const options = ref({ jobs: [], errorTypes: [], services: [], itemOperations: [] });
 const sort = ref({ id: "started", desc: true });
 const metric = ref("runs");
 
@@ -136,6 +185,19 @@ const rowsBusy = ref(false);
 const selected = ref(null);
 const selectedSpans = ref([]);
 
+// The Items card: the field picked (`{ item, field }`), what the job's items carry, and the counts by the field's values.
+const views = browserViews(host.storage, host.site, host.user);
+const viewList = ref([]);
+const openView = ref(null);
+const picked = ref(null);
+const itemFields = ref(null);
+const itemCounts = ref(null);
+const itemsBusy = ref(false);
+// The save dialog, while it is open: `{ series, asNew }`.
+const saving = ref(null);
+const saveError = ref("");
+const itemsCard = ref(null);
+
 const duck = shallowRef(null);
 let cache = null;
 let running = null;
@@ -145,11 +207,23 @@ let left = false;
 let refused = false;
 // Each query round has a number; an answer of an older round is dropped.
 let round = 0;
+let itemsRound = 0;
 
 const grain = computed(() => (dayCount(range.value.from, range.value.to) > CHUNK_DAYS ? "week" : "day"));
 const partial = computed(() => Boolean(progress.value && !progress.value.done));
 const stopped = computed(() => partial.value && !loading.value);
 const query = computed(() => ({ ...filters.value, range: { from: range.value.from, to: range.value.to } }));
+// The labels and colors of the view open, while the card shows its own job and field.
+const viewValues = computed(() => {
+	const view = openView.value;
+	const same = view && picked.value && view.operation === itemOperation.value && view.field === picked.value.field && view.item === picked.value.item;
+	return same ? view.values : [];
+});
+// The one job of the Job filter, when it has items in the range: the operation the Items card shows.
+const itemOperation = computed(() => {
+	const [job, ...more] = filters.value.jobs;
+	return job && !more.length && options.value.itemOperations.includes(job) ? job : null;
+});
 
 const metrics = [
 	{ value: "runs", label: __("Runs") },
@@ -191,6 +265,10 @@ onMounted(async () => {
 			return;
 		}
 		duck.value = started;
+		viewList.value = await views.list();
+		const last = await views.lastOpen();
+		const view = last && viewList.value.find((saved) => saved.id === last);
+		if (view) openSaved(view);
 	} catch (error) {
 		failure.value = __("The page could not start its query engine in this browser: {0}", [error?.message || error]);
 		return;
@@ -206,6 +284,7 @@ onBeforeUnmount(() => {
 });
 
 watch([filters, sort], () => refresh({ options: false }), { deep: true });
+watch(picked, () => refreshItems());
 
 // Loads the range again, from the start: the day files (most from the browser's cache) and the runs not shipped yet.
 async function load() {
@@ -296,6 +375,116 @@ async function refresh({ options: withOptions }) {
 	} catch (error) {
 		if (mine === round) failure.value = error?.message || String(error);
 	}
+	await refreshItems();
+}
+
+// Asks DuckDB again for the Items card: the fields of the job's items, and the counts by the picked field. The card counts the
+// items of the runs the filters keep, but not the legend's own filter, so every value stays on it to click.
+async function refreshItems() {
+	if (!duck.value || left) return;
+
+	const mine = (itemsRound += 1);
+	const operation = itemOperation.value;
+	if (!operation) {
+		itemFields.value = null;
+		itemCounts.value = null;
+		return;
+	}
+
+	const db = duck.value;
+	const filtersOfCard = { ...query.value, itemMatch: null };
+	itemsBusy.value = true;
+	try {
+		const fields = await db.itemFields(filtersOfCard, operation);
+		if (mine !== itemsRound) return;
+
+		const field = picked.value ?? { item: null, field: RESULT };
+		const counted = await db.itemsPerPeriod(filtersOfCard, grain.value, { operation, ...field });
+		if (mine !== itemsRound) return;
+
+		itemFields.value = fields;
+		itemCounts.value = counted;
+		if (!picked.value) picked.value = field;
+
+		const match = filters.value.itemMatch;
+		const sameOther =
+			match?.bucket === OTHER && match.operation === operation && match.item === field.item && match.field === field.field;
+		if (sameOther && JSON.stringify(match.top) !== JSON.stringify(counted.top)) {
+			filters.value = { ...filters.value, itemMatch: { ...match, top: counted.top } };
+		}
+	} catch (error) {
+		if (mine === itemsRound) failure.value = error?.message || String(error);
+	} finally {
+		if (mine === itemsRound) itemsBusy.value = false;
+	}
+}
+
+function pickField(field) {
+	picked.value = field;
+	if (filters.value.itemMatch) filters.value = { ...filters.value, itemMatch: null };
+}
+
+// A click on a value of the Items card's legend: the run table keeps the runs with such an item. `entry` null shows every run.
+function keepRunsWith(entry) {
+	const itemMatch = entry && {
+		operation: itemOperation.value,
+		item: picked.value.item,
+		field: picked.value.field,
+		bucket: entry.value,
+		top: itemCounts.value?.top ?? [],
+		label: entry.label,
+	};
+	filters.value = { ...filters.value, itemMatch };
+}
+
+// Opens a saved view: the Job filter holds its operation, and the card its field and labels. The range and other filters stay.
+function openSaved(view) {
+	openView.value = view;
+	picked.value = { item: view.item, field: view.field };
+	views.rememberOpen(view.id);
+	filters.value = { ...filters.value, jobs: [view.operation], itemMatch: null };
+}
+
+function leaveView() {
+	openView.value = null;
+	views.rememberOpen(null);
+}
+
+function startSave(asNew) {
+	if (!itemOperation.value || !picked.value) return;
+
+	saveError.value = "";
+	saving.value = { series: itemsCard.value?.series ?? [], asNew };
+}
+
+async function saveView({ id, name, values }) {
+	try {
+		const saved = await views.save({ id, name, operation: itemOperation.value, item: picked.value.item, field: picked.value.field, values });
+		viewList.value = await views.list();
+		openView.value = saved;
+		await views.rememberOpen(saved.id);
+		saving.value = null;
+	} catch (error) {
+		saveError.value = error?.message || String(error);
+	}
+}
+
+async function renameView(view, name) {
+	if (!name) return;
+
+	try {
+		const saved = await views.save({ ...view, name });
+		viewList.value = await views.list();
+		if (openView.value?.id === saved.id) openView.value = saved;
+	} catch (error) {
+		failure.value = error?.message || String(error);
+	}
+}
+
+async function removeView(view) {
+	await views.remove(view.id);
+	viewList.value = await views.list();
+	if (openView.value?.id === view.id) leaveView();
 }
 
 async function moreRows() {
@@ -318,7 +507,13 @@ function setRange(choice) {
 }
 
 function setFilters(next) {
-	filters.value = next;
+	const jobChanged = next.jobs.join() !== filters.value.jobs.join();
+	filters.value = jobChanged ? { ...next, itemMatch: null } : next;
+	if (!jobChanged) return;
+
+	// Another job: the card starts again on the item's result, and a view of another operation is left.
+	picked.value = null;
+	if (openView.value && next.jobs.join() !== openView.value.operation) leaveView();
 }
 
 async function open(run) {

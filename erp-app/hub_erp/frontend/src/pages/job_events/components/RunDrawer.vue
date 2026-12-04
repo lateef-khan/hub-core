@@ -11,7 +11,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 		<div class="flex items-start gap-2 border-b border-outline-gray-2 p-4">
 			<div class="min-w-0 flex-1">
 				<h2 class="break-all text-lg font-semibold text-ink-gray-9">{{ run.job }}</h2>
-				<p class="mt-1 text-sm text-ink-gray-5">{{ longMoment(run.started) }}</p>
+				<p class="mt-1 text-sm tabular-nums text-ink-gray-5">{{ longMoment(run.started) }}</p>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					<Badge :theme="run.failed ? 'red' : 'green'" :label="run.failed ? __('Failed') : __('OK')" />
 					<Badge :theme="run.scheduled ? 'gray' : 'blue'" :label="run.scheduled ? __('Scheduler') : __('Enqueued')" />
@@ -22,7 +22,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 
 		<div class="flex-1 space-y-5 overflow-y-auto p-4">
 			<section v-if="run.failed" class="rounded-lg bg-surface-red-1 p-3 text-base text-ink-red-4" data-run-error>
-				<p class="font-mono font-semibold">{{ run.error_type || __("Unknown error") }}</p>
+				<p class="font-semibold">{{ run.error_type || __("Unknown error") }}</p>
 				<p class="mt-1 text-ink-gray-8">
 					{{ failedItem ? __("Item {0} of the run failed with {1}.", [failedItem.number, failedItem.error_type || __("an error")]) : "" }}
 					{{ __("The message is not recorded. For the full traceback, open the Error Log near this time.") }}
@@ -32,9 +32,9 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 
 			<dl class="grid grid-cols-[8rem_1fr] gap-y-1.5 text-base">
 				<dt class="text-ink-gray-5">{{ __("Duration") }}</dt>
-				<dd class="text-ink-gray-9">{{ duration(run.duration_us) }}</dd>
+				<dd class="tabular-nums text-ink-gray-9">{{ duration(run.duration_us) }}</dd>
 				<dt class="text-ink-gray-5">{{ __("Wait in queue") }}</dt>
-				<dd class="text-ink-gray-9">{{ duration(run.wait_us) }}</dd>
+				<dd class="tabular-nums text-ink-gray-9">{{ duration(run.wait_us) }}</dd>
 				<dt class="text-ink-gray-5">{{ __("Service") }}</dt>
 				<dd class="text-ink-gray-9">{{ service }}</dd>
 				<dt class="text-ink-gray-5">{{ __("Trace id") }}</dt>
@@ -50,7 +50,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 					<li v-for="item in items" :key="item.span_id" class="grid grid-cols-[minmax(0,10rem)_1fr_3.5rem] items-center gap-2">
 						<span class="truncate text-ink-gray-8" :title="item.name">
 							{{ item.number }}. {{ splitName(item.name).short }}
-							<span v-if="item.status_code === 2" class="font-mono text-ink-red-4">{{ item.error_type }}</span>
+							<span v-if="item.status_code === 2" class="text-ink-red-4">{{ item.error_type }}</span>
 						</span>
 						<span class="relative h-2 rounded bg-surface-gray-2">
 							<span
@@ -59,7 +59,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 								:style="item.bar"
 							/>
 						</span>
-						<span class="text-right text-ink-gray-5">{{ duration((item.ended - item.started) * 1000) }}</span>
+						<span class="text-right tabular-nums text-ink-gray-5">{{ duration((item.ended - item.started) * 1000) }}</span>
 					</li>
 				</ol>
 			</section>
@@ -68,7 +68,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 				<h3 class="mb-2 text-base font-medium text-ink-gray-9">{{ __("All attributes of the run") }}</h3>
 				<dl class="divide-y divide-outline-gray-1 text-sm">
 					<div v-for="[key, value] in attributes" :key="key" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 py-1.5">
-						<dt class="break-all font-mono text-ink-gray-6">{{ key }}</dt>
+						<dt class="break-all text-ink-gray-6">{{ key }}</dt>
 						<dd class="break-all text-ink-gray-9">{{ value }}</dd>
 					</div>
 				</dl>

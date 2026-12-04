@@ -45,6 +45,7 @@ async function load() {
 			require: vi.fn(() => Promise.resolve()),
 			get_route: () => ["job-events"],
 			boot: { sitename: "erp.example.com", time_zone: { system: "America/New_York", user: "Asia/Kolkata" } },
+			session: { user: "jane@example.com" },
 			show_not_permitted: vi.fn(),
 			set_route: vi.fn(),
 		},
