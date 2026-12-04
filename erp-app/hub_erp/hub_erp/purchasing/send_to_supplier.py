@@ -14,7 +14,6 @@ import frappe
 from frappe.core.doctype.communication.email import make
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.utils import getdate, now_datetime
-from frappe.utils.file_manager import save_file
 
 from hub_erp.purchasing.po_excel import BLANK_TEMPLATE, build_po_excel
 from hub_erp.purchasing.recipients import supplier_recipients
@@ -60,7 +59,19 @@ def _send(po) -> dict[str, str]:
 	sender = _sender()
 	email = get_email_template(email_template, po.as_dict(), sender)
 	excel = build_po_excel(_read_template(), build_sheet(po, _part_names(po)))
-	attachment = save_file(f"{po.name}.xlsx", excel, PURCHASE_ORDER, po.name, is_private=1)
+	# A File insert, not `frappe.utils.file_manager.save_file`: that one calls a `write_file` hook the old way, and the
+	# S3 app's hook takes only the File, so it fails for every new workbook.
+	attachment = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{po.name}.xlsx",
+			"attached_to_doctype": PURCHASE_ORDER,
+			"attached_to_name": po.name,
+			"content": excel,
+			"is_private": 1,
+		}
+	)
+	attachment.insert(ignore_permissions=True)
 	make(
 		doctype=PURCHASE_ORDER,
 		name=po.name,

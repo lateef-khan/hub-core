@@ -57,7 +57,6 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "make") as make,
-		mock.patch.object(module, "save_file") as save_file,
 		mock.patch.object(module, "build_po_excel", return_value=b"xlsx") as build,
 		mock.patch.object(module, "supplier_recipients") as supplier_recipients,
 		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
@@ -88,20 +87,31 @@ def site():
 		supplier_recipients.return_value = Recipients(
 			to=("a@dyaco.example", "b@dyaco.example"), cc=("c@dyaco.example",)
 		)
-		save_file.return_value = SimpleNamespace(name="FILE-1")
-		yield SimpleNamespace(
+		# `frappe.get_doc` gives the PO by its name, and makes a new File from a dict.
+		files = []
+
+		def get_doc(*args):
+			if isinstance(args[0], dict):
+				files.append(SimpleNamespace(fields=args[0], name="FILE-1", insert=mock.MagicMock()))
+				return files[-1]
+			return site.po
+
+		site = SimpleNamespace(
 			frappe=frappe,
 			make=make,
-			save_file=save_file,
+			files=files,
 			build=build,
 			supplier_recipients=supplier_recipients,
 			settings=settings,
 			templates=templates,
+			po=None,
 		)
+		frappe.get_doc.side_effect = get_doc
+		yield site
 
 
 def _send(site, po):
-	site.frappe.get_doc.return_value = po
+	site.po = po
 	return module.send_to_supplier(po.name)
 
 
@@ -145,9 +155,16 @@ def test_the_excel_goes_to_the_to_list_with_the_cc_list_from_the_fixed_account(s
 	assert kwargs["sender"] == "purchasing@example.com"
 	assert kwargs["attachments"] == ["FILE-1"]
 	assert kwargs["send_email"] is True
-	site.save_file.assert_called_once_with(
-		"PUR-ORD-2026-00007.xlsx", b"xlsx", "Purchase Order", "PUR-ORD-2026-00007", is_private=1
-	)
+	(attachment,) = site.files
+	assert attachment.fields == {
+		"doctype": "File",
+		"file_name": "PUR-ORD-2026-00007.xlsx",
+		"attached_to_doctype": "Purchase Order",
+		"attached_to_name": "PUR-ORD-2026-00007",
+		"content": b"xlsx",
+		"is_private": 1,
+	}
+	attachment.insert.assert_called_once_with(ignore_permissions=True)
 
 
 def test_with_no_fixed_account_frappe_picks_the_sender(site):

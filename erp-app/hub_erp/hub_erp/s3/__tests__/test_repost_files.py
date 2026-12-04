@@ -7,25 +7,34 @@ from unittest import mock
 
 
 def fake_s3_app():
-	"""The S3 app's `file_hooks`, with the `before_insert` it has: upload the File and point `file_url` at its key."""
+	"""The S3 app's `file_hooks`, with the `write_file` hook it has: upload the File's bytes and point `file_url` at
+	its key, in place of the framework's write to the disk."""
 	file_hooks = types.ModuleType("erpnext_s3_integration.file_hooks")
 
-	def before_insert(file_doc, method):
-		file_doc.file_url = "/s3/" + file_doc.file_url.lstrip("/")
+	def write_file(file_doc):
+		file_doc.file_url = f"/s3/private/{file_doc.file_name}"
+		return {"file_name": file_doc.file_name, "file_url": file_doc.file_url}
 
-	file_hooks.before_insert = before_insert
+	file_hooks.write_file = write_file
 	package = types.ModuleType("erpnext_s3_integration")
 	package.file_hooks = file_hooks
 	return {"erpnext_s3_integration": package, "erpnext_s3_integration.file_hooks": file_hooks}
 
 
 class Document:
-	"""The framework's `Document.run_method` for a new File: the controller's `before_insert` writes the bytes to the
-	disk and gives the File a local `file_url`, then the doc_events hook runs, looked up by its dotted name."""
+	"""The framework's File for a new private File: `run_method("before_insert")` runs File's `before_insert`, which
+	saves the bytes with the `write_file` hook, looked up by its dotted name, or on the disk when no app has one."""
 
 	def run_method(self, method, *args, **kwargs):
+		getattr(self, method)()
+
+	def before_insert(self):
+		write_file = importlib.import_module("erpnext_s3_integration.file_hooks").write_file
+		write_file(self)
+
+	def save_file_on_filesystem(self):
 		self.file_url = f"/private/files/{self.file_name}"
-		getattr(importlib.import_module("erpnext_s3_integration.file_hooks"), method)(self, method)
+		return {"file_name": self.file_name, "file_url": self.file_url}
 
 
 def file_class():
@@ -48,6 +57,7 @@ def insert(file_name, attached_to_doctype, attached_to_field, modules):
 	cls = file_class()
 	new_file = cls.__new__(cls)
 	new_file.file_name = file_name
+	new_file.file_url = None
 	new_file.attached_to_doctype = attached_to_doctype
 	new_file.attached_to_field = attached_to_field
 	with mock.patch.dict(sys.modules, modules):
@@ -70,7 +80,7 @@ def test_the_data_file_of_a_repost_stays_on_the_disk():
 def test_another_file_goes_to_s3():
 	file_url = insert("9f8e-invoice.pdf", "Sales Invoice", None, fake_s3_app())
 
-	assert file_url == "/s3/private/files/9f8e-invoice.pdf"
+	assert file_url == "/s3/private/9f8e-invoice.pdf"
 
 
 def test_install_does_nothing_when_the_s3_app_is_not_on_the_bench():

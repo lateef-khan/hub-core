@@ -611,7 +611,7 @@ standard_portal_menu_items = [
 ]
 
 # The app drawer (the apps screen and the app switcher) shows the ERP as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
-# hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/erp-app/app-drawer.md and docs/erp-app/s3.md).
+# hub_erp owns `get_apps`. An app that loads later and overrides it replaces hub_erp's (docs/erp-app/app-drawer.md).
 # The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
 # The third lists the DocTypes that are trees, for the tree picker (tree_picker/boot.py). The fourth is the list of State /
 # Province boxes, for the Desk's drop-down (state_list/fields.py).
@@ -634,7 +634,6 @@ override_whitelisted_methods = {
 	"frappe.desk.search.search_link": "hub_erp.search.router.search_link",
 	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
-	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
 	"webshop.webshop.shopping_cart.cart.place_order": "hub_erp.shop.guest.checkout.place_order",
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
@@ -737,14 +736,12 @@ override_doctype_dashboards = {
 # sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
 
 # The framework's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
-# drawing PDFs do. The first mixin checks the bytes from the header on (exploded_view/pdf_file.py). The second keeps
-# an S3 object another File still uses when a File is deleted, in every process (s3/shared_objects.py). The third
-# deletes the copy the framework wrote on the disk of a File the S3 app moved to S3 (s3/local_copies.py). The fourth keeps a
+# drawing PDFs do. The first mixin checks the bytes from the header on (exploded_view/pdf_file.py). The second
+# deletes a private file left on the disk by a File the S3 app moved to S3 (s3/local_copies.py). The third keeps a
 # Repost Item Valuation's data file on the disk, where the ERP writes it (s3/repost_files.py).
 extend_doctype_class = {
 	"File": [
 		"hub_erp.exploded_view.pdf_file.PdfWithTextInFront",
-		"hub_erp.s3.shared_objects.KeepsSharedObject",
 		"hub_erp.s3.local_copies.DropsLocalCopy",
 		"hub_erp.s3.repost_files.KeepsRepostDataLocal",
 	],
@@ -808,7 +805,7 @@ app_include_js = [
 	"/assets/hub_erp/js/ask_ai.js",
 ]
 
-# Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
+# The S3 app sends no object ACL, with an upload or on its own (s3/object_acl.py), and it does nothing without the S3 app.
 # The framework serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
 # The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py
 # and ai_agents/own_rights.py (no shared record counts for an AI agent user).

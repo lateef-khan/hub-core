@@ -68,7 +68,7 @@ The framework's hooks follow its rules:
   replaces the framework's. A company app that ships the same path replaces this app's. After a framework
   upgrade, compare the two.
 - **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns every method
-  in `override_whitelisted_methods` in its `hooks.py` (the search, the app drawer, the S3 file, the shop and the
+  in `override_whitelisted_methods` in its `hooks.py` (the search, the app drawer, the shop and the
   email sign-in among them). The company app must not
   override any of them. One that does replaces this app's function, so its own must call this app's
   function. To add a tile to the drawer, use `hub_erp_external_apps` instead.

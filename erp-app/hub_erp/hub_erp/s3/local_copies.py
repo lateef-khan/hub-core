@@ -1,12 +1,12 @@
 # License: MIT
 """Deletes the copy on the site's disk of a File that the S3 app moved to S3.
 
-The framework writes a new File's bytes to the site's `private/files` (or `public/files`) in File's own `before_insert`. The
-S3 app (`erpnext_s3_integration`) uploads them in its File `before_insert` hook, which runs after that, and points
-`file_url` at `/s3/<key>`. It never deletes what the framework wrote, and no File row has that path any more, so nothing ever
-does. Each file is then kept twice, and the site's daily backup tars every disk copy. The framework's older
-`frappe.utils.file_manager.save_file`, which the Exploded View import uses, writes one more copy before it makes the
-File. On 2026-10-24 prod had 3,013 such copies, 4.1 GB, every one also in S3.
+The S3 app (`erpnext_s3_integration`) saves a new File's bytes with the framework's `write_file` hook, so they go to S3
+and the framework writes no copy to the site's `private/files` (or `public/files`). One case is left: a File made with
+the local path of a file already on the disk and new content goes to S3, and the S3 app leaves the file at that path.
+No File row has that path any more, so nothing ever deletes it, and the site's daily backup tars it. Older versions of
+the S3 app uploaded in a File `before_insert` hook, after the framework had written its own copy, and left that copy
+too: on 2026-10-24 prod had 3,013 such copies, 4.1 GB, every one also in S3.
 
 `DropsLocalCopy`, mixed into File by hooks.py, notes the local paths of an insert. When the File is on S3 after its
 insert, it deletes each of them after the commit, unless a File row has that path. A private path with no row is

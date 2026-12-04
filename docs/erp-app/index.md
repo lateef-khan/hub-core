@@ -31,7 +31,7 @@ has its own folder.
 - [The framework's own links](frappe-links.md): the framework's documents, forum and support links taken out of the Desk
 - [Module access](module-access.md): Each user's blocked modules, worked out from their roles
 - [Usernames](usernames.md): A new user's username is their first name
-- [S3](s3.md): The bucket for attachments and backups, and five fixes to the S3 app
+- [S3](s3.md): The bucket for attachments and backups, and three fixes to the S3 app
 - [App drawer](app-drawer.md): Names and icons of the apps screen and the app switcher
 - [External apps](external-apps.md): Apps the drawer opens in a frame inside the ERP
 - [Where the screens are](screens.md): Each Hub ERP screen as a row in the ERP sidebar
