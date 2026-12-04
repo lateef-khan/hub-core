@@ -8,7 +8,7 @@
 // The framework version 16 has no hook for the top bar: each page draws its own `.standard-items-section` (as for the
 // camera button, scan_camera_button.js), so the button is added to a page when Desk shows it.
 (() => {
-	// Free in the framework, ERPNext, CRM and Webshop (Ctrl+J is the framework's Jump to field) and in the common browsers. Desk
+	// Free in the framework, the ERP, CRM and Webshop (Ctrl+J is the framework's Jump to field) and in the common browsers. Desk
 	// writes a key with Shift as `shift+ctrl+<key>`, and Ctrl is Cmd on a Mac.
 	const SHORTCUT = "shift+ctrl+space";
 	const OPEN_KEY = "hub_erp.ask_ai.open";

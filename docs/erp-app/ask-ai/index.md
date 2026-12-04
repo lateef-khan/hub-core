@@ -7,7 +7,7 @@ connected yet: the chat runs in the browser, sends nothing anywhere, and answers
 
 - **The button.** A sparkles icon in each page's top bar, before the framework's own buttons, with the tooltip "Ask AI" and its
   shortcut, Ctrl+Shift+Space (Cmd+Shift+Space on a Mac), registered with `frappe.ui.keys` so it is in the framework's
-  Keyboard Shortcuts list. The framework, ERPNext, CRM, Webshop and the common browsers do not use it (Ctrl+J is the
+  Keyboard Shortcuts list. The framework, the ERP, CRM, Webshop and the common browsers do not use it (Ctrl+J is the
   framework's Jump to field). In the framework version 16 the search and the bell are in the left sidebar, not the top bar.
 - **The panel.** It opens on the right, and the page gets narrower by its width (400 pixels, at most 40% of the window), so it
   covers nothing: the framework's body is a flex row with `padding: 0 !important`, so `ask_ai.css` gives `.main-section` a right
