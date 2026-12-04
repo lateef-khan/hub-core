@@ -27,7 +27,6 @@ touches them again.
 | `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
 | `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
-| `skills/`: the language skills that `conventions/python.md` and `conventions/javascript.md` name | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
 ## The settings

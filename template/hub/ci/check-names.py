@@ -49,10 +49,9 @@ CODE = {
 }
 
 # Files that must name the products: the rule's own page, this check and its test, and the upstream
-# skills (installed in .claude/skills/, or shipped in the kit at hub/skills/), which we never edit.
+# skills, which we never edit.
 SKIPPED = (
 	".claude/skills/*",
-	"*hub/skills/*",
 	"*/node_modules/*",
 	"*conventions/naming.md",
 	"*ci/check-names.py",

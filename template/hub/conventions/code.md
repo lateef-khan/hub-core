@@ -33,9 +33,9 @@ A company's own shared channels are in its `docs/conventions/index.md`.
   `just hub-core-bump <version>`.
 - If you copy code or a file anyway, that copy is a Spotted line (below). Name the path it came from and
   the Hub Core version.
-- Skills from outside: the language skills ship in the kit, at `hub/skills/` (Hub Core:
-  `template/hub/skills/`). The `frappe-*` skills and `tdd` are installed in each repo with the `skills`
-  CLI, pinned in `skills-lock.json`. Never edit a skill's files. A rule of ours goes in these pages instead.
+- Skills from outside (the `frappe-*` skills, `tdd`, the language skills): each repo installs them from
+  their upstream with the `skills` CLI, pinned in `skills-lock.json`, at the same upstream commit in both
+  repos. Never edit a skill's files. A rule of ours goes in these pages instead.
 
 ## Where new code goes
 

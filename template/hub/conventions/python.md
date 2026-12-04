@@ -1,8 +1,7 @@
 # Python
 
-MUST READ BEFORE PYTHON IMPLEMENTATION:
-[../skills/python-anti-patterns/SKILL.md](../skills/python-anti-patterns/SKILL.md) and
-[../skills/python-design-patterns/SKILL.md](../skills/python-design-patterns/SKILL.md). For the framework's API, use the `frappe-*` skills
+MUST READ BEFORE PYTHON IMPLEMENTATION: `.claude/skills/python-anti-patterns/SKILL.md` and
+`.claude/skills/python-design-patterns/SKILL.md`. For the framework's API, use the `frappe-*` skills
 ([erpnext.md](erpnext.md)). When a skill and this page disagree, this page wins: for example, our
 `pyproject.toml` sets the line length and the checks, not the skill.
 
