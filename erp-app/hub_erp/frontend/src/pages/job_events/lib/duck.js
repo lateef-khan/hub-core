@@ -7,6 +7,8 @@
 // The engine and its parquet and json add-ons are served by the ERP itself (`base`, built by assets.mjs): no third-party call.
 import * as duckdb from "@duckdb/duckdb-wasm";
 
+import { COLORED, NAME, NO_VALUE, OTHER, RESULT } from "./breakdown.js";
+
 // The columns of a day file, in its order (job_events/parquet.py `FLATTEN`).
 const COLUMNS = `
 	trace_id VARCHAR, span_id VARCHAR, parent_span_id VARCHAR, name VARCHAR, kind UTINYINT,
@@ -91,8 +93,12 @@ export async function startDuck(base) {
 	const conn = await db.connect();
 	const addOns = globalThis.location.origin + base + "ext";
 	await conn.query(`SET custom_extension_repository = ${text(addOns)}`);
-	for (const statement of SETUP) await conn.query(statement);
+	return openDuck(db, conn);
+}
 
+// Makes the page's tables in a started DuckDB, and gives the page's questions over them. A test opens one on DuckDB's Node build.
+export async function openDuck(db, conn) {
+	for (const statement of SETUP) await conn.query(statement);
 	return new Duck(db, conn);
 }
 
@@ -146,7 +152,51 @@ class Duck {
 		const where = whereOf({ range });
 		const values = async (column) =>
 			(await this.rows(`SELECT DISTINCT ${column} AS v FROM runs ${where} AND ${column} IS NOT NULL ORDER BY 1`)).map((row) => row.v);
-		return { jobs: await values("job"), errorTypes: await values("error_type"), services: await values("service_name") };
+		const itemJobs = await this.rows(`
+			SELECT DISTINCT job AS v FROM spans
+			WHERE parent_span_id IS NOT NULL AND job IS NOT NULL AND trace_id IN (SELECT trace_id FROM runs ${where}) ORDER BY 1`);
+		return {
+			jobs: await values("job"),
+			errorTypes: await values("error_type"),
+			services: await values("service_name"),
+			itemJobs: itemJobs.map((row) => row.v),
+		};
+	}
+
+	// What the items of the filtered runs (`filters.jobs` holds the one job) carry: each item name with its count, and each
+	// key of their attributes, per item name, with how many items have it, how many values it has and its 3 most common.
+	async itemFields(filters) {
+		const items = itemsOf(filters);
+		const kinds = await this.rows(`SELECT name AS item, count(*)::DOUBLE AS items FROM (${items}) GROUP BY 1 ORDER BY 2 DESC, 1`);
+		const fields = await this.rows(`
+			WITH pairs AS (
+				SELECT name, unnest(map_keys(attributes)) AS k, unnest(map_values(attributes)) AS v FROM (${items})
+			), counted AS (
+				SELECT name, k, v, count(*) AS n FROM pairs GROUP BY ALL
+			)
+			SELECT name AS item, k AS field, sum(n)::DOUBLE AS items, count(*)::DOUBLE AS "values",
+				list(v ORDER BY n DESC, v)[1:3] AS samples
+			FROM counted GROUP BY ALL ORDER BY item, items DESC, field`);
+		return { kinds, fields: fields.map((row) => ({ ...row, samples: [...(row.samples ?? [])] })) };
+	}
+
+	// The filtered runs' items (of the item name `item`, or all) a day (or a week) by the value of `field`, on the item's own
+	// day: the 8 values most items have (`COLORED`), then Other for the rest and (no value) for the items without it. A period with no
+	// item has a row with no bucket. Also gives how many values the field has, and the values with a bucket of their own.
+	async itemsPerPeriod(filters, grain, { item, field }) {
+		const items = `SELECT date_trunc(${text(grain)}, start_time)::DATE AS period, ${valueOf(field)} AS v FROM (${itemsOf(filters, item)})`;
+		const [{ values }] = await this.rows(`SELECT count(DISTINCT v)::DOUBLE AS "values" FROM (${items})`);
+		const top = (
+			await this.rows(`SELECT v FROM (${items}) WHERE v IS NOT NULL GROUP BY v ORDER BY count(*) DESC, v LIMIT ${COLORED}`)
+		).map((row) => row.v);
+		const bucket = `CASE WHEN v IS NULL THEN ${text(NO_VALUE)} WHEN v IN (${top.map(text).join(", ") || "NULL"}) THEN v ELSE ${text(OTHER)} END`;
+		const rows = await this.rows(`
+			WITH periods AS (${periodsOf(filters.range, grain)}), counted AS (
+				SELECT period, ${bucket} AS bucket, count(*)::DOUBLE AS n FROM (${items}) GROUP BY ALL
+			)
+			SELECT strftime(p.period, '%Y-%m-%d') AS period, c.bucket, c.n
+			FROM periods p LEFT JOIN counted c USING (period) ORDER BY p.period, c.bucket`);
+		return { rows, values, top };
 	}
 
 	// The five numbers over the filtered runs.
@@ -162,12 +212,8 @@ class Duck {
 
 	// One row a day (or a week, `grain`) of the range, with the days that have no run: OK and failed runs, and the p95 duration.
 	async perPeriod(filters, grain) {
-		const { from, to } = filters.range;
-		const step = grain === "week" ? "7 DAY" : "1 DAY";
 		return this.rows(`
-			WITH periods AS (
-				SELECT unnest(generate_series(date_trunc(${text(grain)}, DATE ${text(from)}), DATE ${text(to)}, INTERVAL ${step}))::DATE AS period
-			), counted AS (
+			WITH periods AS (${periodsOf(filters.range, grain)}), counted AS (
 				SELECT date_trunc(${text(grain)}, start_time)::DATE AS period,
 					count(*) FILTER (WHERE NOT failed)::DOUBLE AS ok, count(*) FILTER (WHERE failed)::DOUBLE AS failed,
 					(quantile_cont(duration_us, 0.95) / 1e6)::DOUBLE AS duration_p95
@@ -205,7 +251,9 @@ class Duck {
 }
 
 // The WHERE of the runs the filters keep. `range` is `{ from, to }` (UTC days, both in); every other filter is optional.
-export function whereOf({ range, jobs, result, errorTypes, startedBy, services } = {}) {
+// `itemMatch` (`{ item, field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item in that
+// bucket: a value, Other (a value not in `top`) or (no value).
+export function whereOf({ range, jobs, result, errorTypes, startedBy, services, itemMatch } = {}) {
 	const terms = [];
 	if (range) {
 		terms.push(`start_time >= TIMESTAMP ${text(range.from)}`, `start_time < TIMESTAMP ${text(range.to)} + INTERVAL 1 DAY`);
@@ -217,8 +265,42 @@ export function whereOf({ range, jobs, result, errorTypes, startedBy, services }
 	if (result === "failed") terms.push("failed");
 	if (startedBy === "scheduler") terms.push("scheduled");
 	if (startedBy === "enqueued") terms.push("NOT coalesce(scheduled, false)");
+	if (itemMatch) {
+		const named = itemMatch.item ? ` AND name = ${text(itemMatch.item)}` : "";
+		terms.push(`trace_id IN (SELECT trace_id FROM spans WHERE parent_span_id IS NOT NULL${named} AND ${inBucket(itemMatch)})`);
+	}
 
 	return `WHERE ${terms.length ? terms.join(" AND ") : "true"}`;
+}
+
+// The items of the runs the filters keep (`itemMatch` aside), of the item name `item` or all, that start in the range.
+function itemsOf({ itemMatch, ...filters }, item = null) {
+	const { from, to } = filters.range;
+	return `
+		SELECT * FROM spans
+		WHERE parent_span_id IS NOT NULL${item ? ` AND name = ${text(item)}` : ""}
+			AND start_time >= TIMESTAMP ${text(from)} AND start_time < TIMESTAMP ${text(to)} + INTERVAL 1 DAY
+			AND trace_id IN (SELECT trace_id FROM runs ${whereOf(filters)})`;
+}
+
+// The value of an item's field (lib/breakdown.js): its result, its item name, or a key of its attributes.
+function valueOf(field) {
+	if (field === RESULT) return "CASE WHEN status_code = 2 THEN 'failed' ELSE 'ok' END";
+	if (field === NAME) return "name";
+	return `attributes[${text(field)}]`;
+}
+
+function inBucket({ field, bucket, top = [] }) {
+	const value = valueOf(field);
+	if (bucket === NO_VALUE) return `${value} IS NULL`;
+	if (bucket === OTHER) return top.length ? `${value} NOT IN (${top.map(text).join(", ")})` : `${value} IS NOT NULL`;
+	return `${value} = ${text(bucket)}`;
+}
+
+// Every day (or week) of the range, as `period`, so a period with no run still has its row.
+function periodsOf({ from, to }, grain) {
+	const step = grain === "week" ? "7 DAY" : "1 DAY";
+	return `SELECT unnest(generate_series(date_trunc(${text(grain)}, DATE ${text(from)}), DATE ${text(to)}, INTERVAL ${step}))::DATE AS period`;
 }
 
 // A text as an SQL literal.

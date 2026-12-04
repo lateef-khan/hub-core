@@ -13,12 +13,38 @@ function fakeDuck() {
 		clear: async () => {},
 		setLive: async () => {},
 		addDayFile: async () => {},
-		options: async () => ({ jobs: [], errorTypes: [], services: [] }),
+		options: async () => ({ jobs: [], errorTypes: [], services: [], itemJobs: [] }),
 		totals: async () => none,
 		perPeriod: async () => [],
 		runs: async () => [],
 		run: async () => [],
+		itemFields: async () => ({ kinds: [], fields: [] }),
+		itemsPerPeriod: async () => ({ rows: [], values: 0, top: [] }),
 		close: () => {},
+	};
+}
+
+const JOB = "acme_custom.mail.jobs.draft_replies";
+const REPLY = "acme_custom.mail.draft_reply";
+
+// A mail job whose reply items say what became of each email.
+function mailDuck() {
+	return {
+		...fakeDuck(),
+		options: async () => ({ jobs: [JOB], errorTypes: [], services: [], itemJobs: [JOB] }),
+		itemFields: async () => ({
+			kinds: [{ item: REPLY, items: 5 }],
+			fields: [{ item: REPLY, field: "acme.mail.outcome", items: 5, values: 2, samples: ["drafted", "skipped"] }],
+		}),
+		itemsPerPeriod: async () => ({
+			rows: [
+				{ period: "2026-12-03", bucket: "drafted", n: 4 },
+				{ period: "2026-12-03", bucket: "skipped", n: 1 },
+			],
+			values: 2,
+			top: ["drafted", "skipped"],
+		}),
+		runs: vi.fn(async () => []),
 	};
 }
 
@@ -71,6 +97,45 @@ describe("the Job Events page's app", () => {
 		await flushPromises();
 
 		expect(host.textContent).toContain("The bucket could not be read. Try again, or ask an administrator.");
+		app.destroy();
+	});
+
+	it("opens the view left open on its job and labels, and a click on a value keeps the runs with such an item", async () => {
+		host = document.createElement("div");
+		document.body.append(host);
+		const storage = memoryStorage();
+		storage.setItem(
+			"hub_erp.job_events.views.erp.example.com.jane@example.com",
+			JSON.stringify({
+				version: 1,
+				views: [{ id: "v1", name: "AI Drafts", job: JOB, item: REPLY, field: "acme.mail.outcome", values: [{ value: "drafted", label: "AI Draft", color: null }] }],
+			})
+		);
+		storage.setItem("hub_erp.job_events.view.erp.example.com.jane@example.com", "v1");
+		const duck = mailDuck();
+
+		const app = mount(host, {
+			call: async (method) => (method === "get_live_events" ? { requests: [], truncated: false } : { links: [], has_bucket: false, next_cursor: null }),
+			notPermitted: vi.fn(),
+			startDuck: async () => duck,
+			site: "erp.example.com",
+			user: "jane@example.com",
+			storage,
+			now: () => Date.parse("2026-12-03T14:30:00Z"),
+		});
+		app.show([]);
+		await flushPromises();
+
+		expect(host.querySelector("[data-open-view]").textContent).toContain("AI Drafts");
+		expect(host.querySelector('[data-legend] [data-value="drafted"]').textContent).toContain("AI Draft");
+
+		host.querySelector('[data-legend] [data-value="drafted"]').click();
+		await flushPromises();
+
+		expect(duck.runs).toHaveBeenLastCalledWith(
+			expect.objectContaining({ jobs: [JOB], itemMatch: expect.objectContaining({ item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
+			expect.anything()
+		);
 		app.destroy();
 	});
 });

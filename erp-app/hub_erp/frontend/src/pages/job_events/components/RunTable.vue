@@ -5,7 +5,7 @@
 	<div class="rounded-lg border border-outline-gray-2">
 		<div class="flex items-center gap-2 border-b border-outline-gray-2 px-3 py-2">
 			<span class="text-base font-medium text-ink-gray-9">{{ __("Runs") }}</span>
-			<span class="text-sm text-ink-gray-5" data-run-count>{{ __("{0} runs", [count(total)]) }}</span>
+			<span class="text-sm tabular-nums text-ink-gray-5" data-run-count>{{ __("{0} runs", [count(total)]) }}</span>
 		</div>
 		<div class="grid border-b border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-5" :style="grid">
 			<template v-for="header in table.getHeaderGroups()[0].headers" :key="header.id">
@@ -46,22 +46,22 @@
 						@click="row.item && emit('select', row.item)"
 					>
 						<template v-if="row.item">
-							<span class="font-mono text-sm text-ink-gray-7">{{ moment(row.item.started) }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-7">{{ moment(row.item.started) }}</span>
 							<span class="min-w-0">
 								<span class="block truncate text-ink-gray-9">{{ splitName(row.item.job).short }}</span>
 								<span class="block truncate text-xs text-ink-gray-5">{{ splitName(row.item.job).module }}</span>
 							</span>
 							<span><Badge :theme="row.item.failed ? 'red' : 'green'" :label="row.item.failed ? __('Failed') : __('OK')" /></span>
-							<span class="truncate font-mono text-sm text-ink-red-4">{{ row.item.error_type || "—" }}</span>
-							<span class="text-right">{{ duration(row.item.duration_us) }}</span>
-							<span class="text-right">{{ duration(row.item.wait_us) }}</span>
+							<span class="truncate text-sm text-ink-red-4">{{ row.item.error_type || "—" }}</span>
+							<span class="text-right tabular-nums">{{ duration(row.item.duration_us) }}</span>
+							<span class="text-right tabular-nums">{{ duration(row.item.wait_us) }}</span>
 							<span>
 								<Badge
 									:theme="row.item.scheduled ? 'gray' : 'blue'"
 									:label="row.item.scheduled ? __('Scheduler') : __('Enqueued')"
 								/>
 							</span>
-							<span class="text-right">{{ row.item.items ? count(row.item.items) : "—" }}</span>
+							<span class="text-right tabular-nums">{{ row.item.items ? count(row.item.items) : "—" }}</span>
 						</template>
 						<span v-else class="col-span-full text-sm text-ink-gray-5">{{ __("Loading…") }}</span>
 					</div>
