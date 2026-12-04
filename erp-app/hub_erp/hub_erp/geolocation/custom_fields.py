@@ -12,13 +12,12 @@ The framework's `create_custom_fields` makes a field that is missing and brings 
 Property Setter is made only when its value differs, so a second run changes nothing.
 """
 
-import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 from hub_erp.geolocation import registry
 from hub_erp.geolocation.geocoding.address import FOUND, NOT_FOUND, SET_BY_HAND
 from hub_erp.geolocation.settings import SERVICES_TABLE, SETTINGS
+from hub_erp.shared.provider_list import set_property
 
 SERVICE_ROW = "Address Service"
 # The framework's own fields that the Address services table replaces.
@@ -54,16 +53,6 @@ def property_setters() -> list[tuple[str, str, str, str, str]]:
 		),
 		(SERVICE_ROW, "service", "options", "\n".join(registry.service_names()), "Text"),
 	]
-
-
-def set_property(doctype: str, fieldname: str, prop: str, value: str, kind: str) -> None:
-	now = frappe.db.get_value(
-		"Property Setter", {"doc_type": doctype, "field_name": fieldname, "property": prop}, "value"
-	)
-	if now == value:
-		return
-
-	make_property_setter(doctype, fieldname, prop, value, kind)
 
 
 def geolocation_settings_fields() -> list[dict]:

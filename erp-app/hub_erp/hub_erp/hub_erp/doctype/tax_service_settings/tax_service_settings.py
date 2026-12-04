@@ -10,10 +10,6 @@ from hub_erp.tax_service.types.company_row import CompanyRow
 
 
 class TaxServiceSettings(Document):
-	def onload(self):
-		# The Provider list is the providers the installed apps list, so the form cannot hold it as fixed options.
-		self.set_onload("provider_names", provider_names())
-
 	def validate(self):
 		found = problems(self.provider or "", provider_names(), [company_row(row) for row in self.companies])
 		if found:

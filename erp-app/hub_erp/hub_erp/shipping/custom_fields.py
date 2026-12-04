@@ -33,6 +33,8 @@
   field for. They are kept on the list until its finish makes the Delivery Note and puts them on it (`finish.py`).
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
+- Tracking Service `service`: its list is the tracking providers the installed apps list (`tracking/registry.py`),
+  written as a Property Setter only when it differs.
 
 The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
@@ -41,6 +43,7 @@ declaration, so a second run changes nothing. No ERP field is changed, hidden or
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
+from hub_erp.shared.provider_list import set_provider_list
 from hub_erp.shipping.fulfillment_points import FULFILLMENT_POINT, ORDER_POINT_FIELD, POINT_FIELD
 from hub_erp.shipping.orders import (
 	HAND_OVER_FIELD,
@@ -78,6 +81,7 @@ from hub_erp.shipping.settings import (
 )
 from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
+from hub_erp.shipping.tracking.registry import provider_names as tracking_provider_names
 
 # A Pick List is in the pack flow while it is a draft for a delivery with the ERP's Scan Mode on.
 IN_FLOW = "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode"
@@ -95,6 +99,8 @@ def apply_custom_fields() -> None:
 			STOCK_SETTINGS: after(stock_settings_fields(), "auto_reserve_stock"),
 		}
 	)
+
+	set_provider_list("Tracking Service", "service", tracking_provider_names())
 
 
 SHIPPING_RULE = "Shipping Rule"

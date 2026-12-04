@@ -6,12 +6,18 @@
   and its payment link is refused (payment_gate.py).
 - Item and Item Group `tax_group`: a Tax Group. An Item with none follows its Item Group, which follows the
   group above it (tax_codes.py). Both sit under the Taxes table of their form.
+- Tax Service Settings `provider`: its list is the providers the installed apps list (registry.py), written as a
+  Property Setter, with an empty choice first.
 
 The framework's `create_custom_fields` makes a field that is missing and brings one that is there back to this
-declaration, so a second run changes nothing. No ERP field is changed, hidden or made read-only.
+declaration, and the list is written only when it differs, so a second run changes nothing. No ERP field is changed,
+hidden or made read-only.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+from hub_erp.shared.provider_list import set_provider_list
+from hub_erp.tax_service.registry import provider_names
 
 SALES_DOCUMENTS = ("Quotation", "Sales Order", "Sales Invoice")
 TAX_GROUP_DOCTYPES = ("Item", "Item Group")
@@ -22,6 +28,8 @@ def apply_custom_fields() -> None:
 	fields.update({doctype: [tax_group_field(doctype)] for doctype in TAX_GROUP_DOCTYPES})
 
 	create_custom_fields(fields)
+
+	set_provider_list("Tax Service Settings", "provider", provider_names(), blank_first=True)
 
 
 def tax_not_checked_field() -> dict:

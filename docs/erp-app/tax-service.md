@@ -126,6 +126,10 @@ An app lists it in its `hooks.py`, and Tax Service Settings offers it, with no c
 hub_erp_tax_providers = {"Acme Tax": "acme_custom.tax.AcmeTax"}
 ```
 
+On every install and migrate, Hub Core writes the listed names, with an empty choice first, as the options of the
+Provider field (a Property Setter, `shared/provider_list.py`), as it does for the Tracking Settings and Geolocation
+Settings lists. So run `bench migrate` after an app adds a provider. A saved Provider that is not in the list is refused.
+
 A provider raises `hub_erp.tax_service.types.tax_service_error.TaxServiceError` when it cannot answer. Its message is shown
 to the person who saves the document, so it never holds a key or a request body. It gets the credentials of Tax Service
 Settings as a `ProviderSettings`.
