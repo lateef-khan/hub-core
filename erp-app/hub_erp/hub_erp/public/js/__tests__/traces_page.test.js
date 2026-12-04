@@ -9,27 +9,6 @@ import { describe, expect, it, vi } from "vitest";
 
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/traces/traces.js");
 
-// Desk's `moment` with moment-timezone, in the part the script uses: a moment written in a time zone.
-function fakeMoment(ms) {
-	let zone = "UTC";
-	const moment = {
-		tz: (name) => {
-			zone = name;
-			return moment;
-		},
-		format: () => {
-			const parts = Object.fromEntries(
-				new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
-					.formatToParts(ms)
-					.map((part) => [part.type, part.value])
-			);
-			return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
-		},
-	};
-	return moment;
-}
-fakeMoment.tz = true;
-
 async function load() {
 	const app = { show: vi.fn(), destroy: vi.fn() };
 	const mount = vi.fn(() => app);
@@ -37,14 +16,13 @@ async function load() {
 		__: (text) => text,
 		document,
 		navigator: {},
-		moment: fakeMoment,
 		hub_erp: { traces: { mount }, data: { call: vi.fn() } },
 		frappe: {
 			pages: { "traces": {} },
 			ui: { make_app_page: () => ({ main: [document.createElement("div")] }) },
 			require: vi.fn(() => Promise.resolve()),
 			get_route: () => ["traces"],
-			boot: { sitename: "erp.example.com", time_zone: { system: "America/New_York", user: "Asia/Kolkata" } },
+			boot: { sitename: "erp.example.com" },
 			session: { user: "jane@example.com" },
 			show_not_permitted: vi.fn(),
 			set_route: vi.fn(),
@@ -66,15 +44,11 @@ describe("the Traces Desk page", () => {
 		expect(frappe.show_not_permitted).toHaveBeenCalledWith("traces");
 	});
 
-	it("opens the Error Log list filtered on the job's method and the time span, in the site's own time zone", async () => {
+	it("opens the Error Log list filtered on the run's request id, the framework's trace id", async () => {
 		const { options, frappe } = await load();
 
-		// 3 Dec 2026, 11:58:04 and 12:02:48 UTC: 06:58:04 and 07:02:48 in New York.
-		options.openErrorLog("acme_custom.mail.jobs.draft_replies", Date.parse("2026-12-03T11:58:04Z"), Date.parse("2026-12-03T12:02:48Z"));
+		options.openErrorLog("0f9e8d7c-6b5a-4938-8271-605f4e3d2c1b");
 
-		expect(frappe.set_route).toHaveBeenCalledWith("List", "Error Log", {
-			method: "acme_custom.mail.jobs.draft_replies",
-			creation: ["Between", ["2026-12-03 06:58:04", "2026-12-03 07:02:48"]],
-		});
+		expect(frappe.set_route).toHaveBeenCalledWith("List", "Error Log", { trace_id: "0f9e8d7c-6b5a-4938-8271-605f4e3d2c1b" });
 	});
 });

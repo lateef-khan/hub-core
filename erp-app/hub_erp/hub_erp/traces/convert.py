@@ -1,15 +1,17 @@
 # License: MIT
 """Turns the framework's monitor log into OpenTelemetry spans, as OTLP JSON (docs/erp-app/traces.md).
 
-Used by the nightly job that ships the spans (ship.py). Each background job line becomes one
-`ExportTraceServiceRequest`: a root span for the job run, and a child span for each of its items. Request lines are
-skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped and logged, and a job line
-seen twice (the same uuid) is written once.
+Used by the nightly job that ships the spans (ship.py) and by the page's live spans (live.py). Each background job line,
+and each request line `calls.kept` keeps (an API call), becomes one `ExportTraceServiceRequest`: a root span for the job
+run or the call, and a child span for each of its items. A job run is a CONSUMER span, a call a SERVER span with
+OpenTelemetry's HTTP attributes. A line that is not a monitor line is skipped and logged, and a line seen twice is
+written once.
 
 The spans are plain dicts in the OTLP JSON encoding (hex ids, 64-bit integers as strings, enums as integers), so no
 OpenTelemetry package is needed: the SDK makes spans for code that runs now, with new random ids, and these spans
-are of jobs that already ran. The ids come from the monitor line's uuid, so converting a line again gives the same
-spans.
+are of runs and calls that already ended. The ids come from the line, so converting a line again gives the same spans.
+A job run's trace id is its uuid. A caller may choose a request's uuid (the framework takes its `X-Frappe-Request-Id`
+header), so a call's ids are a hash of its kind, uuid and time: a call can never take a job run's ids.
 """
 
 import hashlib
@@ -25,12 +27,18 @@ from urllib.parse import unquote
 from pydantic import ValidationError
 
 import hub_erp
-from hub_erp.traces import privacy
+from hub_erp.traces import calls, privacy
 from hub_erp.traces.names import (
 	CODE_FUNCTION_NAME,
 	ERROR_TYPE,
+	HTTP_REQUEST_METHOD,
+	HTTP_RESPONSE_BODY_SIZE,
+	HTTP_RESPONSE_STATUS_CODE,
+	HTTP_ROUTE,
 	JOB_SCHEDULED,
 	JOB_WAIT,
+	REQUEST_AUTH,
+	REQUEST_ID,
 	SITE,
 )
 from hub_erp.traces.types.monitor_line import MonitorItem, MonitorLine
@@ -42,8 +50,19 @@ JOB = "job"
 METHOD = re.compile(r"[A-Za-z_][\w.]*")
 UNNAMED_JOB = "unnamed job"
 
+# The request ids the framework takes from a caller (frappe/monitor.py, `TRACE_ID_PATTERN`).
+REQUEST_ID_FORM = re.compile(r"[0-9a-fA-F-]{8,64}")
+# The HTTP methods OpenTelemetry names; any other is `_OTHER`.
+HTTP_METHODS = frozenset(
+	{"CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY", "TRACE"}
+)
+OTHER_METHOD = "_OTHER"
+SERVER_ERROR = 500
+
 # OTLP enums, as integers.
 SPAN_KIND_INTERNAL = 1
+SPAN_KIND_SERVER = 2
+SPAN_KIND_CONSUMER = 5
 STATUS_UNSET = 0
 STATUS_OK = 1
 STATUS_ERROR = 2
@@ -53,9 +72,13 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 logger = logging.getLogger(__name__)
 
 
-def convert(lines: Iterable[str], resource: dict[str, str] | None = None) -> Iterator[dict]:
-	"""One OTLP JSON `ExportTraceServiceRequest` per background job line of the monitor log."""
+def convert(
+	lines: Iterable[str], resource: dict[str, str] | None = None, listed: Iterable[str] | None = None
+) -> Iterator[dict]:
+	"""One OTLP JSON `ExportTraceServiceRequest` per background job line and kept request line of the monitor log.
+	`listed` is the apps' recorded methods (`calls.recorded_methods`, read when not given)."""
 	resource = resource if resource is not None else resource_attributes()
+	listed = tuple(listed) if listed is not None else calls.recorded_methods()
 	seen: set[str] = set()
 
 	for number, line in enumerate(lines, start=1):
@@ -68,16 +91,31 @@ def convert(lines: Iterable[str], resource: dict[str, str] | None = None) -> Ite
 			logger.warning("Monitor log line %d is not a monitor line; it is skipped", number)
 			continue
 
-		if record.transaction_type != JOB or record.job is None or record.uuid in seen:
+		if not kept(record, listed) or trace_id(record) in seen:
 			continue
 
-		seen.add(record.uuid)
-		yield job_request(record, resource)
+		seen.add(trace_id(record))
+		yield line_request(record, resource)
 
 
-def job_request(record: MonitorLine, resource: dict[str, str]) -> dict:
-	"""The OTLP JSON `ExportTraceServiceRequest` of one job line."""
-	return _request(resource, _spans(record))
+def kept(record: MonitorLine, listed: Iterable[str]) -> bool:
+	"""Whether a line becomes spans: a background job line, or a request line `calls.kept` keeps."""
+	if record.transaction_type == JOB:
+		return record.job is not None
+	return calls.kept(record, listed)
+
+
+def line_request(record: MonitorLine, resource: dict[str, str]) -> dict:
+	"""The OTLP JSON `ExportTraceServiceRequest` of one kept line."""
+	spans = _call_spans(record) if record.transaction_type == calls.REQUEST else _job_spans(record)
+	return _request(resource, spans)
+
+
+def trace_id(record: MonitorLine) -> str:
+	"""The trace id of a kept line: one line, one trace. A job line written twice has the same one."""
+	if record.transaction_type == calls.REQUEST:
+		return hashlib.sha256(_seed(record).encode()).hexdigest()[:32]
+	return _trace_id(record.uuid)
 
 
 def resource_attributes() -> dict[str, str]:
@@ -95,11 +133,7 @@ def resource_attributes() -> dict[str, str]:
 	return attributes
 
 
-def _spans(record: MonitorLine) -> list[dict]:
-	trace_id = _trace_id(record.uuid)
-	run_id = _span_id(record.uuid, "run")
-	start = _unix_nano(record.timestamp)
-	end = start + record.duration * 1000
+def _job_spans(record: MonitorLine) -> list[dict]:
 	name = record.job.method if METHOD.fullmatch(record.job.method) else UNNAMED_JOB
 	name = name if len(name) <= privacy.MAX_TEXT else UNNAMED_JOB
 
@@ -110,27 +144,66 @@ def _spans(record: MonitorLine) -> list[dict]:
 		JOB_SCHEDULED: record.job.scheduled,
 		ERROR_TYPE: privacy.clean_value(record.exception) if record.exception else None,
 	}
-	run = _span(
-		trace_id,
-		run_id,
-		None,
-		name,
-		start,
-		end,
-		attributes,
-		STATUS_ERROR if record.exception else STATUS_UNSET,
+	status = STATUS_ERROR if record.exception else STATUS_UNSET
+	return _root_and_items(record, name, SPAN_KIND_CONSUMER, attributes, status)
+
+
+def _call_spans(record: MonitorLine) -> list[dict]:
+	"""An API call as OpenTelemetry's HTTP server span: named `{method} {route}`, an error only on a 5xx answer."""
+	request = record.request
+	method = request.method if request.method in HTTP_METHODS else OTHER_METHOD
+	status_code = request.status_code or 0
+	failed = status_code >= SERVER_ERROR or bool(record.exception)
+	error_type = record.exception or (str(status_code) if failed else None)
+
+	attributes = {
+		CODE_FUNCTION_NAME: calls.method_name(request.path),
+		HTTP_REQUEST_METHOD: method,
+		HTTP_ROUTE: request.path,
+		HTTP_RESPONSE_STATUS_CODE: request.status_code,
+		HTTP_RESPONSE_BODY_SIZE: request.response_length,
+		SITE: privacy.clean_value(record.site),
+		REQUEST_AUTH: record.hub_core_auth if record.hub_core_auth in calls.AUTH_KINDS else None,
+		REQUEST_ID: record.uuid if REQUEST_ID_FORM.fullmatch(record.uuid) else None,
+		ERROR_TYPE: privacy.clean_value(error_type) if error_type else None,
+	}
+	name = f"{'HTTP' if method == OTHER_METHOD else method} {request.path}"
+	return _root_and_items(
+		record, name, SPAN_KIND_SERVER, attributes, STATUS_ERROR if failed else STATUS_UNSET
 	)
+
+
+def _root_and_items(
+	record: MonitorLine, name: str, kind: int, attributes: dict[str, object], status: int
+) -> list[dict]:
+	trace = trace_id(record)
+	seed = _seed(record)
+	root_id = _span_id(seed, "run")
+	start = _unix_nano(record.timestamp)
+	end = start + record.duration * 1000
+
+	root = _span(trace, root_id, None, name, kind, start, end, attributes, status)
 	items = [
-		_item(trace_id, run_id, _span_id(record.uuid, str(number)), item, end)
+		_item(trace, root_id, _span_id(seed, str(number)), item, end)
 		for number, item in enumerate(record.hub_core_items)
 	]
-	return [run, *items]
+	return [root, *items]
 
 
 def _item(trace_id: str, parent_id: str, span_id: str, item: MonitorItem, run_end: int) -> dict:
 	status = {"OK": STATUS_OK, "ERROR": STATUS_ERROR}.get(item.status, STATUS_UNSET)
 	name = privacy.clean_value(item.name) or "unnamed item"
-	return _span(trace_id, span_id, parent_id, name, item.start, item.end or run_end, item.attributes, status)
+	return _span(
+		trace_id,
+		span_id,
+		parent_id,
+		name,
+		SPAN_KIND_INTERNAL,
+		item.start,
+		item.end or run_end,
+		item.attributes,
+		status,
+	)
 
 
 def _span(
@@ -138,6 +211,7 @@ def _span(
 	span_id: str,
 	parent_id: str | None,
 	name: str,
+	kind: int,
 	start: int,
 	end: int,
 	attributes: dict[str, object],
@@ -150,7 +224,7 @@ def _span(
 	span.update(
 		{
 			"name": name,
-			"kind": SPAN_KIND_INTERNAL,
+			"kind": kind,
 			"startTimeUnixNano": str(start),
 			"endTimeUnixNano": str(end),
 			"attributes": _attributes(attributes),
@@ -201,9 +275,16 @@ def _trace_id(monitor_uuid: str) -> str:
 		return hashlib.sha256(monitor_uuid.encode()).hexdigest()[:32]
 
 
-def _span_id(monitor_uuid: str, part: str) -> str:
+def _seed(record: MonitorLine) -> str:
+	"""What a line's span ids come from: a job line's uuid, or a request line's kind, uuid and time."""
+	if record.transaction_type == calls.REQUEST:
+		return f"{calls.REQUEST}:{record.uuid}:{record.timestamp.isoformat()}"
+	return record.uuid
+
+
+def _span_id(seed: str, part: str) -> str:
 	"""An 8-byte span id in hex, the same each time for the same line and part."""
-	return hashlib.sha256(f"{monitor_uuid}:{part}".encode()).hexdigest()[:16]
+	return hashlib.sha256(f"{seed}:{part}".encode()).hexdigest()[:16]
 
 
 def _unix_nano(moment: datetime) -> int:

@@ -125,12 +125,44 @@ def test_an_item_name_not_on_the_allow_list_is_not_recorded(monitor):
 	assert _recorded(monitor) == []
 
 
-@pytest.mark.parametrize("where", ["monitor off", "not a background job"])
-def test_with_the_monitor_off_or_outside_a_job_the_block_runs_and_nothing_is_recorded(monitor, where):
+def _a_call(monitor, path):
+	"""The monitor of a request to `path` from a caller with an API key, in place of the job run."""
+	monitor.frappe.local.job = None
+	monitor.frappe.local.request = SimpleNamespace(path=path)
+	monitor.line.pop("job")
+	monitor.line.update(
+		{
+			"transaction_type": "request",
+			"request": {"ip": "203.0.113.9", "method": "POST", "path": path, "status_code": 200},
+			"hub_core_auth": "token",
+		}
+	)
+
+
+def test_an_item_inside_an_api_call_is_in_the_calls_line_and_becomes_a_child_span_of_the_call(monitor):
+	_a_call(monitor, "/api/method/acme_custom.api.orders")
+	monitor.hooks["hub_erp_span_attributes"]["acme_custom.orders.order"] = ["acme.orders.outcome"]
+
+	with record_item("acme_custom.orders.order", {"acme.orders.outcome": "refused"}):
+		pass
+
+	(request,) = convert([json.dumps(monitor.line)], {"service.name": "hub-erp"}, listed=())
+	call, order = request["resourceSpans"][0]["scopeSpans"][0]["spans"]
+	assert call["name"] == "POST /api/method/acme_custom.api.orders"
+	assert order["parentSpanId"] == call["spanId"]
+	assert order["attributes"] == [{"key": "acme.orders.outcome", "value": {"stringValue": "refused"}}]
+
+
+@pytest.mark.parametrize("where", ["monitor off", "not a background job", "a request off an API method"])
+def test_with_the_monitor_off_or_outside_a_job_or_an_api_call_the_block_runs_and_nothing_is_recorded(
+	monitor, where
+):
 	if where == "monitor off":
 		monitor.on = False
-	else:
+	elif where == "not a background job":
 		monitor.frappe.local.job = None
+	else:
+		_a_call(monitor, "/api/resource/Sales Order")
 	ran = []
 
 	with record_item("acme_custom.mail.draft_reply") as item:

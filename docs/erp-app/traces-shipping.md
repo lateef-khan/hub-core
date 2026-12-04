@@ -1,6 +1,6 @@
 # Shipping traces
 
-A nightly job ships each site's job spans ([Traces](traces.md)) to the site's S3 bucket
+A nightly job ships each site's spans of job runs and API calls ([Traces](traces.md)) to the site's S3 bucket
 (`erp-app/hub_erp/hub_erp/traces/ship.py`). It runs in the framework's `daily_long` event, once per site. It
 never edits the framework's live log: it rotates it, as logrotate does, ships the closed files, then deletes them.
 
@@ -9,21 +9,21 @@ never edits the framework's live log: it rotates it, as logrotate does, ships th
 1. **Rotate.** Under the framework's own `monitor_flush` file lock, the job renames `logs/monitor.json.log` to
    `logs/traces/monitor.json.log.<UTC time>` (`traces/monitor_log.py`). The framework's next flush starts a
    new live file. The lock means no flush is lost: a flush that waits for it writes after it.
-2. **Ship.** For each closed file, the job takes this site's job lines, one UTC day at a time. Request lines are never
-   shipped. The converter (`traces/convert.py`) turns them into OTLP JSON spans, and DuckDB flattens them into one
+2. **Ship.** For each closed file, the job takes this site's job lines and kept API calls
+   ([API calls](traces-calls.md)), one UTC day at a time. Any other request line is never shipped. The converter (`traces/convert.py`) turns them into OTLP JSON spans, and DuckDB flattens them into one
    zstd Parquet file, one row per span (`traces/parquet.py`).
 3. **Upload.** The file goes to `traces/v2/<site>/<YYYY>/<YYYY-MM-DD>.parquet` in the bucket of S3 Integration
    Settings ([S3](s3.md)), through the S3 app's own client. The day's file already in the bucket is merged in, one row
    per span, so a day in two closed files, or shipped twice, gives one file. A day's file can grow on a later night.
 4. **Check, then delete.** The job reads the size the bucket holds. When every day of a closed file matches, the site
    records the file as shipped, in a side file next to it (`<closed file>.sites.json`). A closed file holds the
-   lines of every site of the bench, so it is deleted once every site with job lines in it has shipped it. A site
+   lines of every site of the bench, so it is deleted once every site with kept lines in it has shipped it. A site
    that is no longer on the bench does not hold it.
 
 The columns keep OpenTelemetry's own names in snake_case: `trace_id`, `span_id`, `parent_span_id`, `name`, `kind`,
 `start_time`, `end_time`, `status_code`, `service_name`, `service_namespace`, `service_version`,
 `deployment_environment_name`, `scope_name`, `scope_version`, and the full `resource_attributes` and `attributes`
-as maps of text. Three are lifted for fast filters: `operation` (`code.function.name` of the root span, the job's method), `site`
+as maps of text. Three are lifted for fast filters: `operation` (`code.function.name` of the root span, the job's or the API call's method), `site`
 and `error_type`. An item's row carries the `operation` and `site` of its run. The layout folder changes when the
 columns do: `v2` renamed `job` to `operation`.
 

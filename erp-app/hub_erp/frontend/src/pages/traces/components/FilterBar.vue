@@ -1,6 +1,7 @@
 <!-- License: MIT -->
-<!-- The bar on top of the Traces page: the date range (a preset, or two days picked), then the filters. Each list comes from
-the loaded runs (duck.js `options`), so a new job shows up with no change to the page. -->
+<!-- The bar on top of the Traces page: the date range (a preset, or two days picked), the kind (job runs, API calls or
+both), then the filters. Each list comes from the loaded runs and calls (duck.js `options`), so a new job or API method
+shows up with no change to the page. -->
 <template>
 	<div class="flex flex-wrap items-center gap-2" data-filter-bar>
 		<DateRangePicker
@@ -11,12 +12,13 @@ the loaded runs (duck.js `options`), so a new job shows up with no change to the
 			@update:model-value="pickDays"
 		/>
 		<TabButtons :model-value="range.preset || ''" :options="presets" @update:model-value="(preset) => emit('range', preset)" />
+		<TabButtons :model-value="filters.kind" :options="kinds" data-kind @update:model-value="(kind) => set({ kind })" />
 		<MultiSelect
-			class="w-44"
-			:model-value="filters.jobs"
-			:options="asOptions(options.jobs)"
-			:placeholder="__('Job: all ({0})', [options.jobs.length])"
-			@update:model-value="(jobs) => set({ jobs })"
+			class="w-52"
+			:model-value="filters.operations"
+			:options="asOptions(options.operations)"
+			:placeholder="__('Operation: all ({0})', [options.operations.length])"
+			@update:model-value="(operations) => set({ operations })"
 		/>
 		<label for="hub-traces-result" class="sr-only">{{ __("Result") }}</label>
 		<Select id="hub-traces-result" class="w-36" :model-value="filters.result" :options="results" @update:model-value="(result) => set({ result })" />
@@ -43,13 +45,15 @@ the loaded runs (duck.js `options`), so a new job shows up with no change to the
 import { DateRangePicker, MultiSelect, Select, TabButtons } from "frappe-ui";
 
 import { __ } from "../../../shared/i18n.js";
+import { CALL, JOB } from "../lib/duck.js";
+import { startedByChoices } from "../lib/runs.js";
 
 const props = defineProps({
 	// `{ preset, from, to }` (lib/range.js).
 	range: { type: Object, required: true },
-	// `{ jobs, result, errorTypes, startedBy, services }`.
+	// `{ kind, operations, result, errorTypes, startedBy, services }`.
 	filters: { type: Object, required: true },
-	// `{ jobs, errorTypes, services }`: the values the loaded runs have.
+	// `{ operations, errorTypes, services }`: the values the loaded runs and calls have.
 	options: { type: Object, required: true },
 	today: { type: String, required: true },
 });
@@ -63,16 +67,17 @@ const presets = [
 	{ value: "90d", label: __("90 d") },
 	{ value: "1y", label: __("1 y") },
 ];
+const kinds = [
+	{ value: "all", label: __("All") },
+	{ value: JOB, label: __("Jobs") },
+	{ value: CALL, label: __("API calls") },
+];
 const results = [
 	{ value: "all", label: __("Result: all") },
 	{ value: "ok", label: __("Result: OK") },
 	{ value: "failed", label: __("Result: failed") },
 ];
-const startedBy = [
-	{ value: "all", label: __("Started by: any") },
-	{ value: "scheduler", label: __("Started by: scheduler") },
-	{ value: "enqueued", label: __("Started by: enqueued") },
-];
+const startedBy = startedByChoices();
 
 function asOptions(values) {
 	return values.map((value) => ({ value, label: value }));

@@ -26,6 +26,31 @@ def _line(**changes):
 	return json.dumps(line, sort_keys=True, separators=(",", ":"))
 
 
+def _call(request=None, **changes):
+	"""A request line as the framework's monitor writes it (frappe/monitor.py v16.54.0, `Monitor.dump`), with the IP
+	address of the caller and the rate limiter's counter, and the sign-in kind Hub Core's `before_request` hook adds."""
+	line = {
+		"app": "frappe",
+		"duration": 420000,
+		"hub_core_auth": "token",
+		"request": {
+			"counter": 3,
+			"ip": "203.0.113.9",
+			"method": "POST",
+			"path": "/api/method/acme_custom.api.orders",
+			"response_length": 312,
+			"status_code": 200,
+			**(request or {}),
+		},
+		"site": "erp",
+		"timestamp": "2026-12-02 22:00:00.250000+00:00",
+		"transaction_type": "request",
+		"uuid": "0f9e8d7c-6b5a-4938-8271-605f4e3d2c1b",
+	}
+	line.update(changes)
+	return json.dumps(line, sort_keys=True, separators=(",", ":"))
+
+
 def _spans(request):
 	(resource_spans,) = request["resourceSpans"]
 	(scope_spans,) = resource_spans["scopeSpans"]
@@ -50,7 +75,8 @@ def test_a_job_line_is_one_otlp_request_with_the_job_run_as_its_root_span():
 	assert len(run["spanId"]) == 16 and int(run["spanId"], 16) >= 0
 	assert "parentSpanId" not in run
 	assert run["name"] == "hub_erp.coverage.restamp_all"
-	assert run["kind"] == 1
+	# A job takes its work from a queue: OpenTelemetry's CONSUMER kind.
+	assert run["kind"] == 5
 	# 2026-12-02 22:00:00 UTC is 1796248800 (date -u), plus 0.25 s; the run took 1.5 s.
 	assert run["startTimeUnixNano"] == "1796248800250000000"
 	assert run["endTimeUnixNano"] == "1796248801750000000"
@@ -134,19 +160,153 @@ def test_converting_a_line_again_gives_the_same_spans():
 	assert first == again
 
 
-def test_request_lines_other_lines_and_a_job_line_written_twice_give_one_request():
-	request_line = json.dumps(
-		{
-			"transaction_type": "request",
-			"uuid": "r1",
-			"site": "erp",
-			"timestamp": "2026-12-02 22:00:00.000000",
-			"request": {"ip": "203.0.113.9", "method": "GET", "path": "/app"},
-		}
-	)
-	lines = [request_line, "not json", "", '{"transaction_type": "job"}', _line(), _line()]
+def test_a_call_with_an_api_key_is_a_server_span_with_the_http_attributes_and_never_the_callers_ip():
+	(request,) = convert([_call()], RESOURCE, listed=())
+	(call,) = _spans(request)
 
-	requests = list(convert(lines, RESOURCE))
+	assert call["name"] == "POST /api/method/acme_custom.api.orders"
+	# A call is OpenTelemetry's SERVER kind; a 200 leaves its status unset.
+	assert call["kind"] == 2
+	assert call["status"] == {}
+	assert "parentSpanId" not in call
+	# 2026-12-02 22:00:00.25 UTC is 1796248800.25 (date -u); the call took 0.42 s.
+	assert (call["startTimeUnixNano"], call["endTimeUnixNano"]) == (
+		"1796248800250000000",
+		"1796248800670000000",
+	)
+	assert _attributes(call) == {
+		"code.function.name": {"stringValue": "acme_custom.api.orders"},
+		"http.request.method": {"stringValue": "POST"},
+		"http.route": {"stringValue": "/api/method/acme_custom.api.orders"},
+		"http.response.status_code": {"intValue": "200"},
+		"http.response.body.size": {"intValue": "312"},
+		"hub_core.site": {"stringValue": "erp"},
+		"hub_core.request.auth": {"stringValue": "token"},
+		"hub_core.request_id": {"stringValue": "0f9e8d7c-6b5a-4938-8271-605f4e3d2c1b"},
+	}
+	assert "203.0.113.9" not in json.dumps(request)
+
+
+def test_a_call_that_answers_5xx_failed_with_its_error_and_a_4xx_did_not():
+	(crashed, unavailable, refused) = (
+		_spans(request)[0]
+		for request in convert(
+			[
+				_call(request={"status_code": 500}, exception="frappe.exceptions.ValidationError"),
+				_call(request={"status_code": 503}, uuid="1f9e8d7c-6b5a-4938-8271-605f4e3d2c1b"),
+				_call(request={"status_code": 403}, uuid="2f9e8d7c-6b5a-4938-8271-605f4e3d2c1b"),
+			],
+			RESOURCE,
+			listed=(),
+		)
+	)
+
+	assert crashed["status"] == {"code": 2}
+	assert _attributes(crashed)["error.type"] == {"stringValue": "frappe.exceptions.ValidationError"}
+	# With no error class, OpenTelemetry's `error.type` is the status code.
+	assert unavailable["status"] == {"code": 2}
+	assert _attributes(unavailable)["error.type"] == {"stringValue": "503"}
+	assert refused["status"] == {}
+	assert "error.type" not in _attributes(refused)
+
+
+@pytest.mark.parametrize(
+	("request_part", "changes", "listed"),
+	[
+		# Paths that can hold a document's name (a User's name is an email) are never kept.
+		({"path": "/api/resource/User/someone@example.com"}, {}, ()),
+		({"path": "/api/v2/document/User/someone"}, {}, ()),
+		({"path": "/app/user"}, {}, ()),
+		({"path": "/api/method/acme_custom.api.orders/someone"}, {}, ()),
+		({"path": "/api/method/" + "a" * 129}, {}, ()),
+		# A probe of a method that does not exist.
+		({"status_code": 404}, {}, ()),
+		# A Desk click, or a line written before the sign-in kind was added.
+		({}, {"hub_core_auth": "session"}, ()),
+		({}, {"hub_core_auth": None}, ()),
+		# A Desk click on a method no app lists.
+		({}, {"hub_core_auth": "session"}, ("acme_custom.reports.",)),
+	],
+)
+def test_a_request_line_is_not_kept_off_an_api_method_path_on_a_404_or_from_a_desk_session(
+	request_part, changes, listed
+):
+	assert list(convert([_call(request=request_part, **changes)], RESOURCE, listed=listed)) == []
+
+
+@pytest.mark.parametrize(
+	("request_part", "changes", "listed"),
+	[
+		({"path": "/api/v2/method/acme_custom.api.orders"}, {"hub_core_auth": "bearer"}, ()),
+		({"method": "GET"}, {"hub_core_auth": "basic"}, ()),
+		({"status_code": 403}, {"hub_core_auth": "guest"}, ()),
+		# A Desk click on a method an app lists, by its full name or a prefix.
+		({}, {"hub_core_auth": "session"}, ("acme_custom.api.orders",)),
+		({}, {"hub_core_auth": "session"}, ("acme_custom.api.",)),
+		# A Desk click on a method that recorded an item.
+		(
+			{},
+			{
+				"hub_core_auth": "session",
+				"hub_core_items": [
+					{"name": "acme_custom.orders.order", "start": 1, "end": 2, "status": "OK"}
+				],
+			},
+			(),
+		),
+	],
+)
+def test_a_call_from_outside_the_desk_one_with_items_or_of_a_listed_method_is_kept(
+	request_part, changes, listed
+):
+	assert len(list(convert([_call(request=request_part, **changes)], RESOURCE, listed=listed))) == 1
+
+
+def test_a_call_that_sends_a_job_runs_uuid_as_its_request_id_takes_neither_its_ids_nor_its_place():
+	# The framework takes the caller's `X-Frappe-Request-Id` as the line's uuid.
+	spoofed = _call(uuid=UUID)
+
+	requests = list(
+		convert([_line(), spoofed, spoofed.replace("22:00:00.25", "22:00:01.25")], RESOURCE, listed=())
+	)
+	run, call, later_call = (_spans(request)[0] for request in requests)
+
+	assert run["traceId"] == "5b1c3e0a9f2d4c6b8a1e2f3d4c5b6a7e"
+	assert len({run["traceId"], call["traceId"], later_call["traceId"]}) == 3
+	assert len({run["spanId"], call["spanId"], later_call["spanId"]}) == 3
+	assert UUID.replace("-", "") not in {call["traceId"], later_call["traceId"]}
+	assert _attributes(call)["hub_core.request_id"] == {"stringValue": UUID}
+
+
+def test_a_request_id_not_of_the_frameworks_form_is_not_kept():
+	(request,) = convert([_call(uuid="not a request id")], RESOURCE, listed=())
+
+	assert "hub_core.request_id" not in _attributes(_spans(request)[0])
+
+
+def test_each_item_of_a_call_is_a_child_span_of_the_call():
+	items = [
+		{
+			"name": "acme_custom.orders.order",
+			"start": 1796248800300000000,
+			"end": 1796248800600000000,
+			"status": "OK",
+			"attributes": {"acme.orders.outcome": "created"},
+		}
+	]
+	(request,) = convert([_call(hub_core_items=items)], RESOURCE, listed=())
+	call, item = _spans(request)
+
+	assert item["parentSpanId"] == call["spanId"] and item["traceId"] == call["traceId"]
+	assert item["kind"] == 1
+	assert _attributes(item) == {"acme.orders.outcome": {"stringValue": "created"}}
+
+
+def test_desk_calls_other_lines_and_a_job_line_written_twice_give_one_request():
+	desk_call = _call(request={"method": "GET", "path": "/app"}, hub_core_auth="session")
+	lines = [desk_call, "not json", "", '{"transaction_type": "job"}', _line(), _line()]
+
+	requests = list(convert(lines, RESOURCE, listed=()))
 
 	assert len(requests) == 1
 	assert "203.0.113.9" not in json.dumps(requests)

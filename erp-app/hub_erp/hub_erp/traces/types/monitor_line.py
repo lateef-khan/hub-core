@@ -23,6 +23,18 @@ class MonitorJob(BaseModel):
 	wait: int = 0
 
 
+class MonitorRequest(BaseModel):
+	"""The `request` of a monitor line. The framework owns the shape, so unknown fields are ignored: the caller's IP
+	address (`ip`) and the rate limiter's counters are dropped here and never reach a span."""
+
+	method: str = ""
+	# The path only: the framework never keeps the query string.
+	path: str = ""
+	status_code: int | None = None
+	# The answer's Content-Length, in bytes.
+	response_length: int | None = None
+
+
 class MonitorItem(BaseModel):
 	"""One item `record_item` added to the line (items.py). An item the line was written during has no end yet."""
 
@@ -45,8 +57,11 @@ class MonitorLine(BaseModel):
 	# Microseconds the run took.
 	duration: int = 0
 	job: MonitorJob | None = None
-	# The class name of the job's error, set by the framework when the job raised.
+	request: MonitorRequest | None = None
+	# The class name of the error, set by the framework when a job raised, or when a request failed with a 5xx.
 	exception: str | None = None
+	# How the caller of a request signed in (calls.py, `note_auth`).
+	hub_core_auth: str | None = None
 	hub_core_items: list[MonitorItem] = Field(default_factory=list)
 
 	@field_validator("timestamp", mode="before")

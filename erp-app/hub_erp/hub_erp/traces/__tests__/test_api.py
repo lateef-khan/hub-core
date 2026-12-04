@@ -211,9 +211,11 @@ def _job(uuid, timestamp, site=SITE, **changes):
 	return json.dumps(line, sort_keys=True, separators=(",", ":"))
 
 
-def _request(uuid, timestamp, site=SITE):
-	"""A request line as the same monitor writes it: it holds the visitor's IP address."""
+def _request(uuid, timestamp, site=SITE, auth="session"):
+	"""A request line as the same monitor writes it: it holds the visitor's IP address. `auth` is how the caller signed
+	in, as Hub Core's `before_request` hook adds it; a Desk click has `session`."""
 	line = {
+		"hub_core_auth": auth,
 		"duration": 8000,
 		"request": {"ip": "203.0.113.7", "method": "GET", "path": "/api/method/ping", "status_code": 200},
 		"site": site,
@@ -232,6 +234,7 @@ NOT_SHIPPED_DAY = _job("33333333-3333-4333-8333-333333333333", "2026-12-02 09:00
 OTHER_SITE_JOB = _job("44444444-4444-4444-8444-444444444444", "2026-12-02 10:00:00+00:00", site=OTHER)
 TODAY_JOB = _job("55555555-5555-4555-8555-555555555555", "2026-12-03 00:01:00+00:00")
 TODAY_REQUEST = _request("66666666-6666-4666-8666-666666666666", "2026-12-03 00:02:00+00:00")
+TODAY_API_CALL = _request("77777777-7777-4777-8777-777777777777", "2026-12-03 00:03:00+00:00", auth="bearer")
 
 
 @pytest.fixture
@@ -267,14 +270,19 @@ def _hex(job_line):
 	return json.loads(job_line)["uuid"].replace("-", "")
 
 
-def test_live_events_are_this_sites_job_spans_not_yet_shipped_oldest_first_and_never_a_request(log):
+def test_live_events_are_this_sites_runs_and_api_calls_not_yet_shipped_oldest_first_and_never_a_desk_click(
+	log,
+):
 	_close(log, SHIPPED_JOB).record(SITE, SHIPPED)
 	_close(log, WAITING_JOB, OTHER_SITE_JOB, TODAY_REQUEST, minute=6)
-	log.write_text("".join(line + "\n" for line in (TODAY_JOB, TODAY_REQUEST)))
+	log.write_text("".join(line + "\n" for line in (TODAY_JOB, TODAY_REQUEST, TODAY_API_CALL)))
 
 	reply = api.get_live_events()
 
-	assert _runs(reply) == [_hex(WAITING_JOB), _hex(TODAY_JOB)]
+	assert _runs(reply)[:2] == [_hex(WAITING_JOB), _hex(TODAY_JOB)]
+	# The API call's trace id is a hash of the line, not its uuid (convert.py).
+	(call,) = _runs(reply)[2:]
+	assert call not in {_hex(TODAY_API_CALL), _hex(TODAY_REQUEST)}
 	assert reply["truncated"] is False
 	assert "203.0.113.7" not in json.dumps(reply)
 

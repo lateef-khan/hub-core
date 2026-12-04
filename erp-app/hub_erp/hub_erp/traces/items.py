@@ -1,13 +1,15 @@
 # License: MIT
-"""A job's work items, recorded in the job's line of the framework's monitor (docs/erp-app/traces.md).
+"""The work items of a job run or an API call, recorded in its line of the framework's monitor (docs/erp-app/traces.md).
 
 The framework's monitor (`frappe.monitor`, on with `monitor: 1`) writes one line per background job run: its method,
-start, duration, queue wait and, when it failed, the exception's class. `record_item` adds the job's items to that line
-as it goes, through the monitor's own `add_data_to_monitor`, so the items done before a crash are in the line too.
-The framework's `after_job` hook (`monitor.stop`) puts the line in a Redis list, and the framework's own scheduled
-flush (`frappe.monitor.flush`) appends that list to `logs/monitor.json.log` every few minutes.
+start, duration, queue wait and, when it failed, the exception's class; and one line per request. `record_item` adds
+the items to that line as it goes, through the monitor's own `add_data_to_monitor`, so the items done before a crash
+are in the line too. The framework's `after_job` and `after_request` hooks (`monitor.stop`) put the line in a Redis
+list, and the framework's own scheduled flush (`frappe.monitor.flush`) appends that list to `logs/monitor.json.log`
+every few minutes.
 
-Nothing here raises into the job. With the monitor off, or outside a background job, an item is not recorded.
+Nothing here raises into the job or the call. With the monitor off, or outside a background job and an API method call
+(`/api/method/<name>`, calls.py), an item is not recorded.
 """
 
 import logging
@@ -18,13 +20,13 @@ from contextlib import contextmanager
 import frappe
 from frappe.monitor import add_data_to_monitor, get_trace_id
 
-from hub_erp.traces import privacy
+from hub_erp.traces import calls, privacy
 from hub_erp.traces.names import ERROR_TYPE, ITEMS_KEY
 
-# The items one job run records at most. The line waits in Redis, so it is kept small. Past the cap the items are
+# The items one job run or call records at most. The line waits in Redis, so it is kept small. Past the cap the items are
 # not recorded; the first one is logged.
 MAX_ITEMS = 1000
-# Where the current job's items wait, on `frappe.local`: the monitor's trace id, the list in its line and whether the
+# Where the current run's or call's items wait, on `frappe.local`: the monitor's trace id, the list in its line and whether the
 # cap was hit.
 RUNNING = "hub_erp_job_items"
 
@@ -43,7 +45,7 @@ class JobItem:
 		try:
 			self._attributes.update(privacy.clean(self._name, attributes, self._allowed))
 		except Exception:
-			logger.exception("A job item attribute could not be set")
+			logger.exception("An item attribute could not be set")
 
 	def set_attribute(self, key: str, value: object) -> None:
 		self.set_attributes({key: value})
@@ -51,7 +53,8 @@ class JobItem:
 
 @contextmanager
 def record_item(name: str, attributes: dict[str, object] | None = None) -> Iterator[JobItem]:
-	"""Records the block as one item named `name`, a name on the allow-list, in the current job's monitor line.
+	"""Records the block as one item named `name`, a name on the allow-list, in the monitor line of the current job run
+	or API call.
 
 	The item ends OK, or ERROR with `error.type` when the block raises. The block's own errors pass through."""
 	item, allowed = _start(name, attributes or {})
@@ -79,14 +82,16 @@ def _start(name: str, attributes: dict[str, object]) -> tuple[dict | None, dict[
 		allowed = privacy.allow_list()
 		if not privacy.known_name(name, allowed):
 			logger.warning(
-				"Job item name %r is not on the allow-list; it is not recorded", name[: privacy.MAX_TEXT]
+				"Item name %r is not on the allow-list; it is not recorded", name[: privacy.MAX_TEXT]
 			)
 			return None, allowed
 
 		if len(running["items"]) >= MAX_ITEMS:
 			if not running["capped"]:
 				running["capped"] = True
-				logger.warning("The job run has %d items; the items past them are not recorded", MAX_ITEMS)
+				logger.warning(
+					"The run or call has %d items; the items past them are not recorded", MAX_ITEMS
+				)
 			return None, allowed
 
 		item = {
@@ -97,7 +102,7 @@ def _start(name: str, attributes: dict[str, object]) -> tuple[dict | None, dict[
 		running["items"].append(item)
 		return item, allowed
 	except Exception:
-		logger.exception("A job item could not start")
+		logger.exception("An item could not start")
 		return None, {}
 
 
@@ -111,14 +116,14 @@ def _end(item: dict | None, error: BaseException | None) -> None:
 		if error is not None:
 			item["attributes"][ERROR_TYPE] = error_type(error)
 	except Exception:
-		logger.exception("A job item could not end")
+		logger.exception("An item could not end")
 
 
 def _running() -> dict | None:
-	"""The current job's items (in its monitor line) and whether the cap was hit; `None` with the monitor off or
-	outside a background job."""
+	"""The current run's or call's items (in its monitor line) and whether the cap was hit; `None` with the monitor off
+	or outside a background job and an API method call."""
 	trace_id = get_trace_id()
-	if not trace_id or not getattr(frappe.local, "job", None):
+	if not trace_id or not (getattr(frappe.local, "job", None) or _in_an_api_call()):
 		return None
 
 	running = getattr(frappe.local, RUNNING, None)
@@ -129,6 +134,11 @@ def _running() -> dict | None:
 	add_data_to_monitor(**{ITEMS_KEY: running["items"]})
 	setattr(frappe.local, RUNNING, running)
 	return running
+
+
+def _in_an_api_call() -> bool:
+	request = getattr(frappe.local, "request", None)
+	return request is not None and calls.method_name(request.path) is not None
 
 
 def error_type(error: BaseException) -> str:
