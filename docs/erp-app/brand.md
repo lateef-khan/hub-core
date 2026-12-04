@@ -74,8 +74,8 @@ it imports its theme file and sets its inputs (`branding/radix.py`): `--hub-gray
 `-12`, `--hub-accent-contrast`, the status steps and the chart colors, once for light and once for
 `[data-theme="dark"]`. The theme files map the steps onto the framework's tokens and name no color of their own.
 
-The scales are `branding/data/radix_colors.json`, made from the npm package `@radix-ui/colors` by
-`branding/refresh_radix.py`, with Radix's notice in `branding/data/RADIX-COLORS-LICENSE`.
+The scales are `branding/data/radix_colors.json`: Radix's published values from the npm package `@radix-ui/colors`
+3.0.0, with Radix's notice in `branding/data/RADIX-COLORS-LICENSE`.
 
 A company page's own CSS can use the inputs, and the older names `--hub-brand` (accent 9), `--hub-brand-on`,
 `--hub-brand-text` (11), `--hub-brand-tint` (2), `--hub-brand-soft` (4), `--hub-brand-hover` and `--hub-brand-press` (10).

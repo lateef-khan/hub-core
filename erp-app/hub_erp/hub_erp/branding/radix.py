@@ -5,7 +5,8 @@ values the theme stylesheet reads, light and dark (docs/erp-app/brand.md, "Theme
 Radix gives each scale 12 steps with fixed jobs: 1-2 backgrounds, 3-5 components, 6-8 borders, 9-10 solids, 11-12 text.
 Each scale has a light and a dark version, so one map of steps serves both modes. `public/css/hub_desk_theme.css` is
 that map. The theme uses Radix's steps as shipped: Radix sets their contrast to its APCA targets, so Hub Core moves
-no step. The scales are `data/radix_colors.json` (`refresh_radix.py`).
+no step. The scales are `data/radix_colors.json`: Radix's published values from `@radix-ui/colors` 3.0.0, with
+its notice in `data/RADIX-COLORS-LICENSE`.
 """
 
 import json
