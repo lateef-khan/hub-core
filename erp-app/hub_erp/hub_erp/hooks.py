@@ -467,7 +467,7 @@ after_install = [
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
-	"hub_erp.job_events.apply.apply_monitor",
+	"hub_erp.traces.apply.apply_monitor",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -494,7 +494,7 @@ after_migrate = [
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.access.module_access.apply_to_all_users",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
-	"hub_erp.job_events.apply.apply_monitor",
+	"hub_erp.traces.apply.apply_monitor",
 ]
 
 # The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after the ERP's own, so it checks the lines last.
@@ -553,8 +553,8 @@ scheduler_events = {
 	},
 	"hourly": [
 		"hub_erp.service.offer_rules.runner.expire_offers",
-		# The monitor log is rotated early past its size cap, and the closed ones have a cap too (job_events/monitor_log.py).
-		"hub_erp.job_events.monitor_log.check_size",
+		# The monitor log is rotated early past its size cap, and the closed ones have a cap too (traces/monitor_log.py).
+		"hub_erp.traces.monitor_log.check_size",
 	],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
@@ -567,8 +567,8 @@ scheduler_events = {
 	"daily_long": [
 		# Each newer guest Customer of an email is merged into the oldest, a day after its last order (shop/guest/fold.py).
 		"hub_erp.shop.guest.fold.fold_guest_customers",
-		# The monitor log is rotated, and the site's job spans in the closed ones go to its bucket (job_events/ship.py).
-		"hub_erp.job_events.ship.ship",
+		# The monitor log is rotated, and the site's job spans in the closed ones go to its bucket (traces/ship.py).
+		"hub_erp.traces.ship.ship",
 	],
 }
 

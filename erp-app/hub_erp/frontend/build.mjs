@@ -4,7 +4,7 @@
 // for a part of the form (coverage_list). git ignores the output.
 // The framework's `bench build` runs it through ../package.json "build". `node build.mjs field_service` builds only the pages named.
 //
-// A page that loads more files than its script (Job Events: DuckDB's engine and add-ons) has a src/pages/<page>/assets.mjs, whose
+// A page that loads more files than its script (Traces: DuckDB's engine and add-ons) has a src/pages/<page>/assets.mjs, whose
 // default export is run with the page's output folder after the page is built. A page that replaces a module in its own build
 // (Ask AI: mermaid) has a src/pages/<page>/aliases.mjs, whose default export is added to Vite's `resolve.alias`.
 //

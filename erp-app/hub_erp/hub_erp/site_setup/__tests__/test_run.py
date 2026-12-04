@@ -53,7 +53,7 @@ STEPS = (
 	"grant_first_rights",
 	"apply_module_access",
 	"apply_s3_settings",
-	"apply_job_events_retention",
+	"apply_traces_retention",
 )
 # The settings each step reads, read before the first step.
 READS = (
@@ -139,7 +139,7 @@ def test_with_no_external_apps_the_record_is_still_made_to_hold_none(steps, caps
 def test_without_a_bucket_the_s3_step_is_skipped(steps):
 	run.setup_site(DEV)
 	assert "apply_s3_settings" not in _step_names(steps)
-	assert "apply_job_events_retention" not in _step_names(steps)
+	assert "apply_traces_retention" not in _step_names(steps)
 
 
 def test_without_the_s3_app_the_s3_step_is_skipped_and_its_keys_are_not_read(steps, capsys):
