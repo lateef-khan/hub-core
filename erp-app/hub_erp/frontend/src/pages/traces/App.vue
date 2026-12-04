@@ -233,10 +233,10 @@ const metrics = [
 const chartSeries = computed(() => ({ runs: ["jobs", "calls", "failed"], failures: ["failed"], p95: ["duration_p95"] })[metric.value]);
 const runsChart = ref();
 const { tokens } = useChartTokens(runsChart);
+// The chart's own tokens are read again when the Desk flips light and dark: read the theme's colors with them.
+const themeColors = computed(() => ({ tokens: tokens.value, colors: chartColors(runsChart.value) }));
 const seriesConfig = computed(() => {
-	// The chart's own tokens are read again when the Desk flips light and dark: read the theme's colors with them.
-	void tokens.value;
-	const colors = chartColors(runsChart.value);
+	const { colors } = themeColors.value;
 
 	return {
 		jobs: { label: __("Job runs"), color: colors.ok },
