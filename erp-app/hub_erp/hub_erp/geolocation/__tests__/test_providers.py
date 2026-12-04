@@ -8,6 +8,8 @@
   /reference/lookup-1, and its error codes are https://docs.locationiq.com/docs/errors;
 - HERE's is the example of https://docs.here.com/geocoding-and-search/docs/code-geocode-address."""
 
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import pytest
@@ -325,6 +327,37 @@ def test_a_failed_answer_is_an_error_that_says_what_kind_of_failure_it_is(get, p
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
 
 	assert raised.value.kind == kind
+
+
+def test_a_429_is_a_rate_limit_at_once_with_one_call_made():
+	# The registry asks the next service at once (outages.py), so the service itself must not wait and ask again.
+	calls = []
+
+	class TooMany(BaseHTTPRequestHandler):
+		def do_GET(self):
+			calls.append(self.path)
+			self.send_response(429)
+			self.send_header("Retry-After", "60")
+			self.send_header("Content-Length", "2")
+			self.end_headers()
+			self.wfile.write(b"{}")
+
+		def log_message(self, *_args):
+			pass
+
+	server = ThreadingHTTPServer(("127.0.0.1", 0), TooMany)
+	threading.Thread(target=server.serve_forever, daemon=True).start()
+	try:
+		settings = ServiceSettings(
+			api_key="", base_url=f"http://127.0.0.1:{server.server_port}", lang="en", user_agent="hub_erp"
+		)
+		with pytest.raises(ServiceError) as raised:
+			nominatim.Nominatim(settings).geocode("411 Woody Hayes Dr")
+	finally:
+		server.shutdown()
+		server.server_close()
+
+	assert (raised.value.kind, len(calls)) == (FailureKind.RATE_LIMIT, 1)
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
