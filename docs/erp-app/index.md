@@ -16,10 +16,11 @@ has its own folder.
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
 - [Job events](job-events.md): Each job run and item in the framework's monitor log, turned into OpenTelemetry spans, [shipped](job-events-shipping.md) nightly, and [read](job-events-reading.md) by [the Job Events page](job-events-page.md) and its [Items card](job-events-items.md)
 - [Phone numbers](phone.md): Every phone number saved in one form, the Phone control on each phone field, and its search
-- [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
+- [State / Province](state-province.md): A drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2, checked on every save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
 - [Search](search.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
+- [Ask AI side panel](ask-ai.md): A top-bar button and side panel with CopilotKit's chat
 
 ## Site setup
 

@@ -767,7 +767,12 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup", "System
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/erp-app/item-explorer.md).
 # The second stylesheet is the Desk theme, empty with no Brand Color, so the framework's own look stays (branding/theme.py,
 # docs/erp-app/brand.md). It is a page made for each request, not a file: it carries the site's color.
-app_include_css = ["/assets/hub_erp/css/hub_page.css", "/hub_desk_theme.css"]
+# The third is the Ask AI side panel's layout (public/js/ask_ai.js below, docs/erp-app/ask-ai.md).
+app_include_css = [
+	"/assets/hub_erp/css/hub_page.css",
+	"/hub_desk_theme.css",
+	"/assets/hub_erp/css/ask_ai.css",
+]
 app_include_js = [
 	# The one door to the server and the one store of kept answers (docs/erp-app/frappe-ui-pages.md, "Getting data"), before every
 	# script that asks the server.
@@ -799,6 +804,8 @@ app_include_js = [
 	"item_explorer_bom_box.bundle.js",
 	# Submenus in a list's layout menu, for the DocTypes listed in `layout_menu_groups` above (layout_menu/).
 	"/assets/hub_erp/js/layout_menu_groups.js",
+	# The Ask AI button in each page's top bar and its side panel, with CopilotKit's chat and no backend (docs/erp-app/ask-ai.md).
+	"/assets/hub_erp/js/ask_ai.js",
 ]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.

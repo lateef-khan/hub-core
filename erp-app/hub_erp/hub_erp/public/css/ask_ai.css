@@ -1,0 +1,78 @@
+/* License: MIT */
+/* The Ask AI side panel of the Desk (public/js/ask_ai.js, docs/erp-app/ask-ai.md). Desk loads this file on every page
+   (`app_include_css`). The panel is on the right; while it is open the page is narrower by its width, so it covers nothing. On a
+   phone it is the full width of the screen and covers the page. Colors are the Desk's own tokens; the chat inside maps them to
+   CopilotKit's in frontend/src/pages/ask_ai/theme.css. */
+:root {
+	--hub-ask-ai-width: min(400px, 40vw);
+}
+
+body.hub-ask-ai-open {
+	padding-right: var(--hub-ask-ai-width);
+}
+
+.hub-ask-ai-panel {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	box-sizing: border-box;
+	width: var(--hub-ask-ai-width);
+	/* The framework's own side panel's layer: under its dialogs and the freeze, so a dialog opened from the page shows on top. */
+	z-index: 1010;
+	display: flex;
+	flex-direction: column;
+	background-color: var(--fg-color);
+	border-left: 1px solid var(--border-color);
+}
+
+.hub-ask-ai-panel[hidden] {
+	display: none;
+}
+
+.hub-ask-ai-head {
+	display: flex;
+	align-items: center;
+	gap: var(--margin-xs);
+	padding: var(--padding-sm) var(--padding-md);
+	border-bottom: 1px solid var(--border-color);
+}
+
+.hub-ask-ai-titles {
+	flex: 1;
+	min-width: 0;
+}
+
+.hub-ask-ai-title {
+	font-weight: 600;
+	color: var(--heading-color);
+}
+
+.hub-ask-ai-about {
+	font-size: var(--text-sm);
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hub-ask-ai-chat-host {
+	flex: 1;
+	min-height: 0;
+}
+
+/* The button sits before the framework's own search button, with the gap the camera button has (scan_camera_button.js). */
+.hub-ask-ai-button {
+	margin-right: 10px;
+}
+
+@media (max-width: 767px) {
+	:root {
+		--hub-ask-ai-width: 100vw;
+	}
+
+	body.hub-ask-ai-open {
+		padding-right: 0;
+		overflow: hidden;
+	}
+}
