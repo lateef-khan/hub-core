@@ -1,5 +1,5 @@
 // License: MIT
-// The chat of the Desk's Ask AI side panel (docs/erp-app/ask-ai.md). It is not a page: public/js/ask_ai.js draws the panel, loads
+// The chat of the Desk's Ask AI side panel (docs/erp-app/ask-ai/index.md). It is not a page: public/js/ask_ai.js draws the panel, loads
 // this build when the panel first opens, and calls `hub_erp.ask_ai.mount(host)`, which returns `destroy`.
 //
 // The chat lives in the host's shadow root, with CopilotKit's stylesheet and the theme mapping (theme.css) inside it. CopilotKit's

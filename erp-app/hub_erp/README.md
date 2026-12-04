@@ -60,7 +60,7 @@ erp-app/
   hub_erp/                    the app (pyproject.toml, this README); its docs are in Hub Core's docs/erp-app/
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
     frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see docs/erp-app/frappe-ui-pages.md)
-    browser-check/            the shop finished good filter in headless Chrome, against Webshop's script (`npm run check:shop`), and the Ask AI chat's theme and layout (`npm run check:ask-ai`, docs/erp-app/ask-ai.md)
+    browser-check/            the shop finished good filter in headless Chrome, against Webshop's script (`npm run check:shop`), and the Ask AI chat's theme and layout (`npm run check:ask-ai`, docs/erp-app/ask-ai/index.md)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/

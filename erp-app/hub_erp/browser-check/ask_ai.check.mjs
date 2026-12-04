@@ -1,14 +1,20 @@
 // License: MIT
 // A headless-browser check of the Desk's Ask AI side panel (public/js/ask_ai.js, public/css/ask_ai.css) with the built chat
-// (frontend/src/pages/ask_ai/, built to public/frontend/ask_ai/ask_ai.js). See docs/erp-app/ask-ai.md.
+// (frontend/src/pages/ask_ai/, built to public/frontend/ask_ai/ask_ai.js). See docs/erp-app/ask-ai/index.md.
 //
-// The page is a stand-in for one Desk page: a page head with the framework's top bar, the framework's design tokens with
-// stand-in values (light and dark), and, for the Brand Color, Hub Core's real Desk theme (public/css/hub_desk_theme.css) with
-// `--hub-brand` set as branding/theme.py does. The checks open the panel, read the chat's colors inside its shadow root and compare
-// them with the tokens, send a message, and count every request the page makes.
+// The page is a stand-in for one Desk page: the framework's own Desk stylesheet (desk.bundle.css, from DESK_CSS) and the Desk's
+// layout around a page (the sidebar and `.main-section`, as www/desk.html and the sidebar draw them), a page head with the
+// framework's top bar, the framework's read-only `Array.prototype.move` and `Object.prototype.setDefault` (frappe/utils/utils.js),
+// the framework's design tokens with stand-in values (light and dark), and, for the Brand Color, Hub Core's real Desk theme
+// (public/css/hub_desk_theme.css) with `--hub-brand` set as branding/theme.py does. The checks open the panel, measure the page
+// beside it, read the chat's colors inside its shadow root and compare them with the tokens, send a message, and count every
+// request the page makes.
 //
+// DESK_CSS is the framework's built Desk stylesheet, of the version the ERP image pins. From the ERP's starter image:
+//
+//   docker run --rm --entrypoint sh <erp-image> -c 'cat apps/frappe/frappe/public/dist/css/desk.bundle.*.css' > /tmp/desk.bundle.css
 //   npm --prefix frontend run build -- ask_ai
-//   npm run check:ask-ai
+//   DESK_CSS=/tmp/desk.bundle.css npm run check:ask-ai
 //
 // Chrome is the browser: Google Chrome on the PATH's usual places, or CHROME_PATH.
 
@@ -28,6 +34,13 @@ if (!existsSync(join(app, CHAT))) {
 	console.error("Build the chat first: npm --prefix frontend run build -- ask_ai");
 	process.exit(1);
 }
+
+const DESK_CSS = process.env.DESK_CSS;
+if (!DESK_CSS || !existsSync(DESK_CSS)) {
+	console.error("Set DESK_CSS to the framework's built desk.bundle.css (see the head of this file).");
+	process.exit(1);
+}
+const deskCss = readFileSync(DESK_CSS, "utf8");
 
 const jquery = readFileSync(createRequire(import.meta.url).resolve("jquery/dist/jquery.min.js"), "utf8");
 const ORIGIN = "http://desk.test";
@@ -61,6 +74,8 @@ body { margin: 0; font-family: var(--font-stack); color: var(--text-color); back
 
 // The framework's side of what ask_ai.js uses, with `frappe.require` loading a script as Desk's does.
 const FRAPPE = String.raw`
+Object.defineProperty(Array.prototype, "move", { value: function (from, to) { this.splice(to, 0, this.splice(from, 1)[0]); } });
+Object.defineProperty(Object.prototype, "setDefault", { value: function (key, value) { if (!(key in this)) this[key] = value; return this[key]; } });
 window.__ = (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text);
 window.hub_erp = {};
 window.frappe = {
@@ -80,12 +95,15 @@ window.frappe = {
 function pageHtml({ dark, brand }) {
 	const theme = brand ? `<style>${read("hub_erp/public/css/hub_desk_theme.css")}</style><style>:root { --hub-brand: ${BRAND}; }</style>` : "";
 	return `<!doctype html><html data-theme="${dark ? "dark" : "light"}"><head>
-<style>${TOKENS}</style>${theme}<style>${read("hub_erp/public/css/ask_ai.css")}</style>
+<style>${deskCss}</style><style>${TOKENS}</style>${theme}<style>${read("hub_erp/public/css/ask_ai.css")}</style>
 <script>${jquery}</script><script>${FRAPPE}</script><script>${read("hub_erp/public/js/ask_ai.js")}</script>
 </head><body>
+<div class="body-sidebar-container expanded"><div class="body-sidebar"></div></div>
+<div class="main-section"><header></header><div id="body">
 <div class="page-container"><div class="page-head"><div class="standard-items-section">
 	<button id="small-search-button">Search</button><div class="page-actions"></div></div></div>
 	<div class="page-content">Sales Order SO-0123</div></div>
+</div><footer></footer></div>
 <script>$(document).trigger("page-change", document.querySelector(".page-container"));</script>
 </body></html>`;
 }
@@ -171,20 +189,31 @@ async function check(name, run) {
 	}
 }
 
-await check("the button opens the panel, and the page gets narrower so nothing is covered", async () => {
-	const page = await open();
-	const before = await page.locator(".page-content").boundingBox();
+await check("the button opens the panel, and on the Desk's own layout the page ends where the panel starts", async () => {
+	const page = await open({ width: 1440, height: 900 });
+	const before = await page.locator(".main-section").boundingBox();
 
 	await openPanel(page);
 
-	const after = await page.locator(".page-content").boundingBox();
+	const after = await page.locator(".main-section").boundingBox();
 	const panel = await page.locator(".hub-ask-ai-panel").boundingBox();
+	const button = await page.locator(".hub-ask-ai-button").boundingBox();
 	assert.equal(panel.width, 400);
-	assert.equal(panel.x + panel.width, 1280);
+	assert.equal(panel.x + panel.width, 1440);
 	assert.equal(after.x + after.width, panel.x);
 	assert.equal(before.width - after.width, 400);
+	assert.ok(button.x + button.width <= panel.x, "the Ask AI button is under the panel");
 	assert.equal(await page.locator(".hub-ask-ai-about").innerText(), "About: Sales Order SO-0123");
 	assert.match((await chatLook(page)).bodyText, /Not connected yet/);
+	await page.context().close();
+});
+
+await check("the chat loads with no error where the Desk has made Array.prototype.move read-only", async () => {
+	const page = await open();
+	await openPanel(page);
+	await page.waitForTimeout(500);
+
+	assert.equal(await page.evaluate(() => Object.getOwnPropertyDescriptor(Array.prototype, "move").writable), false);
 	await page.context().close();
 });
 
@@ -251,6 +280,6 @@ await check("on a phone the panel is the full width of the screen", async () => 
 
 await browser.close();
 if (failed) {
-	console.error(`${failed} check(s) failed. If CopilotKit changed, read docs/erp-app/ask-ai.md against frontend/src/pages/ask_ai/.`);
+	console.error(`${failed} check(s) failed. If CopilotKit changed, read docs/erp-app/ask-ai/index.md against frontend/src/pages/ask_ai/.`);
 	process.exit(1);
 }

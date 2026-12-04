@@ -20,7 +20,7 @@ has its own folder.
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
 - [Search](search.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
-- [Ask AI chat](ask-ai.md)
+- [Ask AI chat](ask-ai/index.md)
 
 ## Site setup
 

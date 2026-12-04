@@ -1,4 +1,4 @@
-/* The one mapping of the Desk's theme to CopilotKit's color slots (docs/erp-app/ask-ai.md, "Theme"). Each slot reads a Desk
+/* The one mapping of the Desk's theme to CopilotKit's color slots (docs/erp-app/ask-ai/theme.md). Each slot reads a Desk
  * token, so the chat follows light and dark (the framework flips its tokens on <html data-theme>) and the Brand Color (the Hub Core
  * theme sets --btn-primary and --hub-brand-on, branding/theme.py). No color is written here.
  *

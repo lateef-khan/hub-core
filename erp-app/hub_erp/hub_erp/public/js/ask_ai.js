@@ -1,5 +1,5 @@
 // License: MIT
-// The Ask AI side panel of the Desk (docs/erp-app/ask-ai.md): a button in each page's top bar (and Ctrl+Shift+Space) opens a panel on the
+// The Ask AI side panel of the Desk (docs/erp-app/ask-ai/index.md): a button in each page's top bar (and Ctrl+Shift+Space) opens a panel on the
 // right, and the page gets narrower so the panel covers nothing (public/css/ask_ai.css). The panel's header is drawn here, with
 // Desk's own buttons and icons: the title, the page it is about ("About: Sales Order SO-0123"), a history button that does
 // nothing yet, and close. The chat under it is CopilotKit's, built in frontend/src/pages/ask_ai/ and loaded the first time the panel
