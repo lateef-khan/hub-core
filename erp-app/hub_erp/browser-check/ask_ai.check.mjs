@@ -78,6 +78,8 @@ Object.defineProperty(Array.prototype, "move", { value: function (from, to) { th
 Object.defineProperty(Object.prototype, "setDefault", { value: function (key, value) { if (!(key in this)) this[key] = value; return this[key]; } });
 window.__ = (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text);
 window.hub_erp = {};
+// The form model's documents, by DocType and name (the framework's provide.js makes this global).
+window.locals = {};
 window.frappe = {
 	get_route: () => ["Form", "Sales Order", "SO-0123"],
 	router: { on: () => {} },
