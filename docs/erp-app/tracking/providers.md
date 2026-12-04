@@ -28,6 +28,12 @@ provider.
 Saving refuses a service no installed app lists, a service on two rows, and a row with no key (`settings_check.py`). To
 turn a provider off, an admin removes its row.
 
+The Service list has no fixed options: the server sends the names when the form loads, and the form sets them on the
+table on `refresh`, after the table is drawn (`tracking_settings.js`). Set on `onload`, they reached no row and the list
+was empty (v0.40.1). `browser-check/tracking_service_select.check.mjs` checks the list on a test site, in the table and
+in the row's own form, for a new and a saved row: `SITE_URL=http://127.0.0.1:<port> npm run check:tracking`. It
+refuses a site whose Tracking Settings has rows, and removes the row it adds.
+
 ## Which provider answers
 
 The rows are asked in the order of the table, top to bottom (drag a row to change it). For a tracking number, the
