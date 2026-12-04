@@ -100,7 +100,7 @@ store (`QueryClient`), shared by every tool on it, so two tools that read the sa
   because the framework's list of the same DocType may still need it. The framework sends nothing for `frappe.db.set_value`, raw SQL, an
   import, a patch or a migrate, and nothing while the socket is down; a website page has no socket. For these, the short keep time is
   the backstop. A change that Hub Core makes outside `act` (a Desk form's save) can call `clear(doctype)`.
-- **The lint rule.** `npm run lint` in `erp-app/hub_erp` (`lint/data_calls.mjs`; CI and `scripts/pipeline-lint.sh` run it) fails on
+- **The lint rule.** `npm run lint` in `erp-app/hub_erp` (`template/hub/ci/data_calls.mjs`; CI and `scripts/pipeline-lint.sh` run it) fails on
   `new QueryClient` and on a direct call (`frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, `fetch(`) in Hub Core's
   front-end code (`hub_erp/` and `frontend/src/`). It does not read the module itself, tests (they may fake the module), the
   libraries in `public/js/lib/` or the built pages. A call with a real reason to stay direct has a comment with

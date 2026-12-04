@@ -25,7 +25,7 @@ touches them again.
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
 | `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
-| `ci/check-drift.sh`, `ci/check-version.sh` | |
+| `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
 ## The settings
@@ -98,6 +98,32 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
+
+## The data call guard
+
+Hub Core's front-end code asks the server only through Hub Core's shared data module, `hub_erp.data`
+(`call`, `read`, `act`). `hub/ci/data_calls.mjs` checks that a company's own app does the same. It fails on a
+direct `frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, `fetch(` or `new QueryClient`. It is the same
+file Hub Core's own CI runs, so it moves with each upgrade; never copy it. It needs node and no packages.
+
+Give it the app's front-end folders, from the folder it runs in, and a `--skip` for each folder it must not
+read, such as the built pages. Tests (`*.test.js`, `__tests__/`) and `node_modules/` are never read. A job in
+`.github/workflows/deploy.yml`:
+
+```yaml
+  data-calls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node hub/ci/data_calls.mjs --skip erpnext/image/my_app/my_app/public/built erpnext/image/my_app
+```
+
+A call with a real reason to stay direct carries `data-call-ok: <reason>` in a comment on its line, or on a
+comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages.md`,
+"Getting data".
 
 ### Moving from `BRAND_PRIMARY_COLOR`
 
