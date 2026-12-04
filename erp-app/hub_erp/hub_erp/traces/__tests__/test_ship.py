@@ -34,7 +34,7 @@ def _job(uuid, timestamp, site=SITE, method="hub_erp.service.coverage.restamp_al
 	return json.dumps(line, sort_keys=True, separators=(",", ":"))
 
 
-def _request(uuid, timestamp, site=SITE, auth=None):
+def _request(uuid, timestamp, site=SITE, auth=None, path="/api/method/ping"):
 	"""A request line as the same monitor writes it: it holds the visitor's IP address. `auth` is how the caller signed
 	in, as Hub Core's `before_request` hook adds it; a Desk click has `session`."""
 	line = {
@@ -43,7 +43,7 @@ def _request(uuid, timestamp, site=SITE, auth=None):
 			"counter": 1,
 			"ip": "203.0.113.7",
 			"method": "GET",
-			"path": "/api/method/ping",
+			"path": path,
 			"response_length": 18,
 			"status_code": 200,
 		},
@@ -243,6 +243,29 @@ def test_a_closed_file_waits_for_every_site_with_job_lines_in_it(log, frappe):
 	assert len(_closed(log)) == 2
 
 	ship.ship_site(OTHER, NIGHT, DayFiles(FakeS3(), BUCKET, OTHER), BENCH)
+	assert _closed(log) == []
+
+
+def test_a_closed_file_waits_for_a_site_whose_own_list_keeps_a_desk_call_in_it(log, frappe, tmp_path):
+	listed_on_other = _request(
+		"99999999-9999-4999-8999-999999999999",
+		"2026-12-02 12:00:00+00:00",
+		site=OTHER,
+		auth="session",
+		path="/api/method/acme.api.orders",
+	)
+	_close(log, DEC_1, listed_on_other)
+
+	with mock.patch.object(ship.calls, "recorded_methods", return_value=()):
+		ship.ship_site(SITE, NIGHT, DayFiles(FakeS3(), BUCKET, SITE), BENCH)
+	assert len(_closed(log)) == 2
+
+	other = FakeS3()
+	with mock.patch.object(ship.calls, "recorded_methods", return_value=("acme.api.",)):
+		ship.ship_site(OTHER, NIGHT, DayFiles(other, BUCKET, OTHER), BENCH)
+
+	(data,) = other.objects.values()
+	assert _rows(data, tmp_path, "SELECT name, site FROM day") == [("GET /api/method/acme.api.orders", OTHER)]
 	assert _closed(log) == []
 
 

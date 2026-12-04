@@ -9,7 +9,7 @@ site. Any other request line is never shipped. Shipping a day again gives the sa
 
 Then it deletes the closed files that are done:
 
-- A file every site with kept lines in it has shipped goes at once.
+- A file every site with job lines or API method calls in it has shipped goes at once.
 - With no bucket nothing is uploaded, and a file goes after `KEEP_DAYS_NO_BUCKET` days.
 - When an upload fails, the file waits for the next night, at most `KEEP_DAYS_FAILING` days. Each failed night writes
   one Error Log, and a file deleted with runs and calls still unshipped writes one more.
@@ -27,6 +27,10 @@ from hub_erp.traces.bucket import DayFiles, site_day_files
 from hub_erp.traces.convert import convert, kept, trace_id
 from hub_erp.traces.monitor_log import NO_BUCKET, SHIPPED, ClosedFile
 from hub_erp.traces.parquet import day_file
+
+# Every method name starts with the empty prefix: with it, `kept` keeps every job line and every API method call that
+# is not a 404, whatever the site's `hub_erp_recorded_methods` lists.
+EVERY_METHOD = ("",)
 
 # How long a closed file is kept with no bucket, and while the uploads fail.
 KEEP_DAYS_NO_BUCKET = 2
@@ -68,10 +72,9 @@ def ship_site(
 
 	for closed in monitor_log.closed_files():
 		try:
-			days = _kept_lines(closed, listed)
+			days, sites_in[closed.path] = _kept_lines(closed, listed)
 		except FileNotFoundError:
 			continue
-		sites_in[closed.path] = set(days)
 
 		if site in closed.sites():
 			continue
@@ -124,22 +127,29 @@ def _delete_done(now: datetime, sites_in: dict[str, set[str]], bench_sites: set[
 
 
 def _done(recorded: dict[str, str], sites: set[str], age: timedelta) -> bool:
-	"""Every site with kept lines in the file shipped it, or it is past `KEEP_DAYS_NO_BUCKET` days and every one of them
+	"""Every site the file waits for shipped it, or it is past `KEEP_DAYS_NO_BUCKET` days and every one of them
 	recorded it (shipped, or no bucket)."""
 	if all(recorded.get(site) == SHIPPED for site in sites):
 		return True
 	return age > timedelta(days=KEEP_DAYS_NO_BUCKET) and all(site in recorded for site in sites)
 
 
-def _kept_lines(closed: ClosedFile, listed: tuple[str, ...]) -> dict[str, dict[date, dict[str, str]]]:
-	"""The kept lines of each site and UTC day in the file, by trace id (a line written twice is one)."""
+def _kept_lines(
+	closed: ClosedFile, listed: tuple[str, ...]
+) -> tuple[dict[str, dict[date, dict[str, str]]], set[str]]:
+	"""The kept lines of each site and UTC day in the file, by trace id (a line written twice is one), and the sites
+	the file waits for: each site with a job line or an API method call that is not a 404. Those do not depend on this
+	site's `hub_erp_recorded_methods`, since another site's list can keep a call this one does not."""
 	sites: dict[str, dict[date, dict[str, str]]] = defaultdict(lambda: defaultdict(dict))
+	waits_for: set[str] = set()
 
 	for raw, line in closed.lines():
-		if line and kept(line, listed):
-			sites[line.site][line.timestamp.astimezone(UTC).date()][trace_id(line)] = raw
+		if line and kept(line, EVERY_METHOD):
+			waits_for.add(line.site)
+			if kept(line, listed):
+				sites[line.site][line.timestamp.astimezone(UTC).date()][trace_id(line)] = raw
 
-	return sites
+	return sites, waits_for
 
 
 def _ship_day(files: DayFiles, day: date, lines: dict[str, str], listed: tuple[str, ...]) -> bool:
