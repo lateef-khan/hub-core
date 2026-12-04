@@ -84,11 +84,12 @@ class TestRepostWithS3Live(IntegrationTestCase):
 		attachment.delete()
 
 		receipt(5, 10, days_ago=0)
-		backdated = receipt(2, 20, days_ago=3)
+		receipt(2, 20, days_ago=3)
 
-		# On a test site the ERP reposts while the entry is submitted, and raises what the repost raises.
+		# On a test site the ERP reposts while the entry is submitted, and raises what the repost raises. With the ERP's
+		# default item-based reposting (Stock Reposting Settings), the repost names the item and warehouse, not the entry.
 		repost = frappe.get_all(
-			"Repost Item Valuation", filters={"voucher_no": backdated.name}, pluck="status"
+			"Repost Item Valuation", filters={"item_code": ITEM, "warehouse": SHELF}, pluck="status"
 		)
 		self.assertEqual(repost, ["Completed"])
 
