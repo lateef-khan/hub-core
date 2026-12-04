@@ -68,8 +68,8 @@ class HttpSession(requests.Session):
 			raise_on_status=False,
 		)
 		adapter = HTTPAdapter(max_retries=retry)
-		self.mount("https://", adapter)
-		self.mount("http://", adapter)
+		for prefix in self.adapters.copy():
+			self.mount(prefix, adapter)
 
 	def request(self, method, url, **kwargs) -> requests.Response:
 		if kwargs.get("timeout") is None:
