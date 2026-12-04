@@ -36,13 +36,15 @@ jobs:
           hub/ci/check-drift.sh
 
   # The names rule (hub/conventions/naming.md) on the lines a pull request adds, its commit messages, and
-  # its title and body.
+  # its title and body. It reads the title and body from the API, not from the event: a rerun keeps the
+  # event of the first run, so it would check the old text after an edit.
   names:
     name: Names
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,10 +56,14 @@ jobs:
         run: python3 hub/ci/check-names.py --base "$BASE_SHA"
 
       - name: Title and body
+        shell: bash
         env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 hub/ci/check-names.py --text -
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.api_url }}/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$PR_URL" \
+            | python3 -c 'import json, sys; pr = json.load(sys.stdin); print(pr["title"] + "\n\n" + (pr["body"] or ""))' \
+            | python3 hub/ci/check-names.py --text -
 
   # CI builds every image the server runs, and the server only pulls them (hub/README.md, "The
   # images"). Pushing a tag such as v2026.11.1 builds the images of release 2026.11.1 with

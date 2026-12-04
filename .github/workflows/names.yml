@@ -1,6 +1,7 @@
 # The names rule (template/hub/conventions/naming.md): the lines a pull request adds, its commit messages,
 # and its title and body. It runs again when the title or body is edited, so it has its own workflow:
-# an edit does not rerun ci.yml.
+# an edit does not rerun ci.yml. It reads the title and body from the API, not from the event: a rerun
+# keeps the event of the first run, so it would check the old text after an edit.
 name: names
 
 on:
@@ -17,6 +18,9 @@ concurrency:
 jobs:
   names:
     runs-on: [self-hosted, hubcore-lab]
+    permissions:
+      contents: read
+      pull-requests: read
 
     steps:
       # Shared runner: tool state stays in the job temp folder (see ci.yml's first job).
@@ -36,7 +40,11 @@ jobs:
         run: python3 template/hub/ci/check-names.py --base "$BASE_SHA"
 
       - name: Title and body
+        shell: bash
         env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 template/hub/ci/check-names.py --text -
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.api_url }}/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$PR_URL" \
+            | python3 -c 'import json, sys; pr = json.load(sys.stdin); print(pr["title"] + "\n\n" + (pr["body"] or ""))' \
+            | python3 template/hub/ci/check-names.py --text -

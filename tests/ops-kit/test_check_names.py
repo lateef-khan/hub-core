@@ -156,6 +156,18 @@ class CheckNames(unittest.TestCase):
 		self.assertIn("ERPNext; write", result.stdout)
 		self.assertIn("commit ", result.stdout)
 
+	def test_a_name_with_a_hyphen_after_it_fails(self):
+		result = self.check("--text", "-", text="# Frappe-style hooks run here.\n")
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("text:1: Frappe", result.stdout)
+
+	def test_a_number_that_is_not_a_version_fails(self):
+		result = self.check("--text", "-", text="We have ERPNext 3 times.\n")
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("text:1: ERPNext", result.stdout)
+
 	def test_pr_text_is_read_as_markdown(self):
 		bad = self.check("--text", "-", text="Free in the framework, ERPNext, CRM and Webshop\n")
 		good = self.check("--text", "-", text='Free in the framework, the ERP, CRM and Webshop ("ERPNext")\n')

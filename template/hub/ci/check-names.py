@@ -30,10 +30,10 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-NAME = re.compile(r"(?<![\w/.-])(ERPNext|Frappe)(?![\w/-]|\.\w)")
+NAME = re.compile(r"(?<![\w/.-])(ERPNext|Frappe)(?![\w/]|\.\w)")
 SAY = {"ERPNext": "the ERP", "Frappe": "the framework"}
 
-VERSION = re.compile(r"\s+v?\d")
+VERSION = re.compile(r"\s+(?:v\d|\d+\.\d)")
 URL = re.compile(r"\w+://\S+")
 CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1")
 QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”')
