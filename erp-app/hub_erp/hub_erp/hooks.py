@@ -739,12 +739,14 @@ override_doctype_dashboards = {
 # The framework's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
 # drawing PDFs do. The first mixin checks the bytes from the header on (exploded_view/pdf_file.py). The second keeps
 # an S3 object another File still uses when a File is deleted, in every process (s3/shared_objects.py). The third
-# deletes the copy the framework wrote on the disk of a File the S3 app moved to S3 (s3/local_copies.py).
+# deletes the copy the framework wrote on the disk of a File the S3 app moved to S3 (s3/local_copies.py). The fourth keeps a
+# Repost Item Valuation's data file on the disk, where the ERP writes it (s3/repost_files.py).
 extend_doctype_class = {
 	"File": [
 		"hub_erp.exploded_view.pdf_file.PdfWithTextInFront",
 		"hub_erp.s3.shared_objects.KeepsSharedObject",
 		"hub_erp.s3.local_copies.DropsLocalCopy",
+		"hub_erp.s3.repost_files.KeepsRepostDataLocal",
 	],
 	# The rule type "Offer in Turn": the framework skips such a rule on a save, and Hub Core runs it (service/offer_rules/offer_rule.py).
 	"Assignment Rule": ["hub_erp.service.offer_rules.offer_rule.OfferInTurn"],
