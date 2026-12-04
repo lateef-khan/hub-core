@@ -83,7 +83,6 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			@more="moreRows"
 			@select="open"
 		/>
-		<p class="text-sm text-ink-gray-5">{{ __("Days are UTC days. The runs of the last few minutes can be missing.") }}</p>
 
 		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="errorLog" />
 	</div>

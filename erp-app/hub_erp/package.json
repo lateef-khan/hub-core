@@ -6,7 +6,8 @@
     "test": "vitest run",
     "lint": "node lint/data_calls.mjs",
     "build": "npm --prefix frontend ci --include=dev --no-audit --no-fund && npm --prefix frontend run build",
-    "check:shop": "node browser-check/shop_finished_good_filter.check.mjs"
+    "check:shop": "node browser-check/shop_finished_good_filter.check.mjs",
+    "check:tracking": "node browser-check/tracking_service_select.check.mjs"
   },
   "dependencies": {
     "@tanstack/query-core": "5.104.5",
