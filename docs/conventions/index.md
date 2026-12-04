@@ -1,12 +1,9 @@
-# Conventions
+# Hub Core's own conventions
 
-How code is written in this repo. The root `CLAUDE.md` imports this page, so it loads in every session. Before you
-do one of these, read its page.
+The shared conventions are in [template/hub/conventions/index.md](../../template/hub/conventions/index.md).
+The root `CLAUDE.md` loads them too, and copier ships them to every company repo's `hub/conventions/`. This
+page holds only what is Hub Core's own.
 
-- When you write or change any code or doc, read [docs/conventions/code.md](code.md).
-- When you write or change any test, read [docs/conventions/tests.md](tests.md).
-- When you change the ERP (`erp-app/`), read [docs/conventions/erpnext.md](erpnext.md).
+- Hub Core owns the shapes of `Shipment`, `hub_erp_company`, `hub_erp_external_apps` and
+  `hub_erp_ask_first`, so their pydantic models forbid extra fields.
 - When you change Rust (`rust/`), read [docs/conventions/rust.md](rust.md).
-- When you do UI work (pages, components, CSS, motion), read [docs/conventions/ui.md](ui.md).
-- When you write code that reads outside data (an API body or JSON argument, an outside service's answer, a
-  company hook's dict), read [docs/conventions/outside-data.md](outside-data.md).

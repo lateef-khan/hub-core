@@ -55,6 +55,9 @@ The release workflow builds the files image at each version tag and checks that 
 
 ## Layout
 
+The rules for this layout (one folder per feature, `types/`, `__tests__/`) are in
+[template/hub/conventions/python.md](../../template/hub/conventions/python.md), "Names and layout".
+
 ```
 erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)

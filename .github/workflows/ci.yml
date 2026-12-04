@@ -346,6 +346,10 @@ jobs:
       - name: Self-test
         run: tests/ops-kit/self-test.sh
 
+      # hub/ci/check-names.py, the check of the names rule (template/hub/conventions/naming.md).
+      - name: Names check tests
+        run: python3 -m unittest discover -s tests/ops-kit -p 'test_*.py'
+
       # The monitoring app's error filter, in the Alloy image, on real log lines.
       - name: Alloy's error filter
         run: tests/ops-kit/alloy-errors-test.sh
