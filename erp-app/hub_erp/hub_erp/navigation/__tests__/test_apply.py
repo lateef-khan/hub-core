@@ -163,16 +163,16 @@ def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_af
 	]
 
 
-def test_job_events_is_in_the_jobs_section_right_below_scheduled_job_log():
+def test_traces_is_in_the_jobs_section_right_below_scheduled_job_log():
 	arrangement = sidebar(*SYSTEM_SIDEBAR)
 
 	added = module.insert_missing(arrangement, PLACEMENTS[SYSTEM])
 
-	assert added == ["Job Events"]
+	assert added == ["Traces"]
 	assert names(arrangement)[2:6] == [
 		"Scheduled Job Type",
 		"Scheduled Job Log",
-		"job-events",
+		"traces",
 		"Background Task",
 	]
 	assert arrangement[4]["link_type"] == "Page"

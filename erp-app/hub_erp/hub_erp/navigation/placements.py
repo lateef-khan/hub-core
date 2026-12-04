@@ -10,7 +10,7 @@ Support is retired in v16 (its tile is hidden in the ERP's dock), and its sideba
 Quality's Maintenance section is where v16 keeps Maintenance Schedule and Maintenance Visit, so the warranty and
 service work goes there too.
 
-Job Events sits in the framework's System sidebar, in its Jobs section, right below Scheduled Job Log: the page shows
+Traces sits in the framework's System sidebar, in its Jobs section, right below Scheduled Job Log: the page shows
 the runs of the jobs that section lists.
 """
 
@@ -132,7 +132,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			(Row("DocType", "Tracking Settings", "Tracking", "truck"),),
 		),
 	),
-	SYSTEM: (Placement("DocType", "Scheduled Job Log", True, (Row("Page", "job-events", "Job Events"),)),),
+	SYSTEM: (Placement("DocType", "Scheduled Job Log", True, (Row("Page", "traces", "Traces"),)),),
 	SETUP: (
 		Placement(
 			"DocType",

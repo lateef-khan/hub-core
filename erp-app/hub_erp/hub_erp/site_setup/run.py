@@ -38,7 +38,7 @@ from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
 from hub_erp.hub_api.types.api_pair import ApiPair
-from hub_erp.job_events.bucket import RETENTION_DAYS, apply_job_events_retention
+from hub_erp.traces.bucket import RETENTION_DAYS, apply_traces_retention
 from hub_erp.onboarding.onboarding import turn_off_onboarding
 from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
@@ -160,7 +160,7 @@ def _set_s3(with_s3: bool, s3_settings: S3Settings | None) -> None:
 		_say(
 			f"S3: attachments and daily backups go to bucket {s3_settings.bucket_name}; {'saved' if saved else 'already set'}."
 		)
-		_say(f"S3: job events stay {RETENTION_DAYS} days in the bucket; {apply_job_events_retention()}.")
+		_say(f"S3: traces stay {RETENTION_DAYS} days in the bucket; {apply_traces_retention()}.")
 
 
 def _say(line: str) -> None:

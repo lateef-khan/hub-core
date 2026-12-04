@@ -12,7 +12,7 @@ dependencies = [
     "Avalara==26.10.1",
     # The circuit breaker of the address services, with its state in the framework's cache Redis (hub_erp/geolocation/outages.py).
     "pybreaker==1.4.1",
-    # Turns a day of job spans into one Parquet file for the bucket (hub_erp/job_events/parquet.py).
+    # Turns a day of job spans into one Parquet file for the bucket (hub_erp/traces/parquet.py).
     "duckdb==2.0.1",
 ]
 
