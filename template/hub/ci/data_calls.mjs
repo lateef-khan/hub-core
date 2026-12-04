@@ -8,12 +8,13 @@
 // Comments and strings are read as blanks, so a comment that names `frappe.call` is not a call.
 // It is part of Hub Core's ops kit: a company gets this same file at hub/ci/data_calls.mjs. It needs node and no packages.
 //
-//   node data_calls.mjs [--skip <folder>]... [<folder>]...
+//   node data_calls.mjs [--skip <folder>]... <folder>...
 //
-// Folders are from the current folder. With no folder, it checks Hub Core's own front-end code from erp-app/hub_erp:
-// `hub_erp/` and `frontend/src/`. Hub Core's shared module, its libraries in public/js/lib/ and its built pages are always
-// skipped (a company's folders do not have these paths).
-import { readFileSync, readdirSync } from "node:fs";
+// Give it at least one folder. Folders are from the current folder, and `./x`, `x/` and `x` are the same folder. Hub Core's
+// shared module, its libraries in public/js/lib/ and its built pages are always skipped (a company's folders do not have
+// these paths).
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RULES = [
@@ -27,9 +28,7 @@ const RULES = [
 const EXCEPTION = "data-call-ok:";
 const SOURCE = /\.(js|mjs|vue|html)$/;
 
-// Hub Core's front-end code, from erp-app/hub_erp: the folders it checks when it is given none, and the folders it always skips
-// (the shared module, the third-party libraries and the built pages).
-export const ROOTS = ["hub_erp", "frontend/src"];
+// The folders it always skips, from Hub Core's erp-app/hub_erp: the shared module, the third-party libraries and the built pages.
 export const SKIPS = ["hub_erp/public/js/data", "hub_erp/public/js/lib", "hub_erp/public/frontend"];
 
 // Whether a file (its path from the current folder, with `/`) is front-end code this guard reads: a source file that is not a
@@ -40,7 +39,7 @@ export function isChecked(path, skips = SKIPS) {
 	return !skips.some((skip) => path.startsWith(`${skip}/`));
 }
 
-// The folders to check and the folders to skip, from the command's arguments. A folder may end with `/`.
+// The folders to check and the folders to skip, from the command's arguments, each as `folderPath` gives it.
 export function parseArgs(args) {
 	const roots = [];
 	const skips = [];
@@ -48,20 +47,26 @@ export function parseArgs(args) {
 	for (let i = 0; i < args.length; i += 1) {
 		if (args[i] === "--skip") {
 			if (i + 1 >= args.length) throw new Error("--skip needs a folder");
-			skips.push(trimFolder(args[i + 1]));
+			skips.push(folderPath(args[i + 1]));
 			i += 1;
 		} else if (args[i].startsWith("-")) {
 			throw new Error(`unknown option ${args[i]}`);
 		} else {
-			roots.push(trimFolder(args[i]));
+			roots.push(folderPath(args[i]));
 		}
 	}
 
-	return { roots: roots.length ? roots : ROOTS, skips: [...SKIPS, ...skips] };
+	if (!roots.length) throw new Error("give at least one folder");
+	return { roots, skips: [...SKIPS, ...skips] };
 }
 
-function trimFolder(folder) {
-	return folder.replace(/^\.\//, "").replace(/\/+$/, "");
+// A folder's path from the current folder, with `/`: `""` for the current folder itself.
+function folderPath(folder) {
+	return relative(process.cwd(), resolve(folder)).split(sep).join("/");
+}
+
+function isFolder(folder) {
+	return statSync(folder || ".", { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
 // The findings of one file: `{ line, message }`, one for each direct call or store not marked with `data-call-ok:`.
@@ -140,8 +145,8 @@ function stringEnd(text, i) {
 }
 
 function* sourceFiles(folder, skips) {
-	for (const entry of readdirSync(folder, { withFileTypes: true })) {
-		const path = `${folder}/${entry.name}`;
+	for (const entry of readdirSync(folder || ".", { withFileTypes: true })) {
+		const path = folder ? `${folder}/${entry.name}` : entry.name;
 		if (entry.isDirectory()) {
 			if (entry.name !== "node_modules") yield* sourceFiles(path, skips);
 		} else if (isChecked(path, skips)) {
@@ -156,7 +161,13 @@ function main() {
 	try {
 		({ roots, skips } = parseArgs(process.argv.slice(2)));
 	} catch (error) {
-		console.error(`data-calls: ${error.message}. Usage: node data_calls.mjs [--skip <folder>]... [<folder>]...`);
+		console.error(`data-calls: ${error.message}. Usage: node data_calls.mjs [--skip <folder>]... <folder>...`);
+		process.exit(2);
+	}
+
+	const missing = roots.find((root) => !isFolder(root));
+	if (missing !== undefined) {
+		console.error(`data-calls: ${missing || "."} is not a folder`);
 		process.exit(2);
 	}
 

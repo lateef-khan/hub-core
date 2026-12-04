@@ -96,6 +96,38 @@ describe("the data call guard", () => {
 		expect(result.stderr).not.toContain("other/");
 	});
 
+	it("matches a --skip to a folder however the two are written", () => {
+		const files = {
+			"my_app/public/js/page.js": "frappe.call({ method: 'my_app.x' });\n",
+			"my_app/public/built/page.js": "frappe.call({ method: 'my_app.x' });\n",
+		};
+
+		for (const args of [
+			["--skip", "my_app/public/built", "."],
+			["--skip", "my_app/public/built", "./"],
+			["--skip", "./my_app/public/built/", "my_app"],
+			["--skip", "my_app/public/built", "./my_app/"],
+		]) {
+			const result = runGuard(files, args);
+
+			expect(result.status).toBe(1);
+			expect(result.stderr).toContain("my_app/public/js/page.js:1: calls the server directly");
+			expect(result.stderr).not.toContain("built");
+		}
+	});
+
+	it("stops with a usage error when it is given no folder, or a folder that is not there", () => {
+		const files = { "my_app/page.js": "const a = 1;\n" };
+
+		const none = runGuard(files, ["--skip", "my_app/built"]);
+		expect(none.status).toBe(2);
+		expect(none.stderr).toContain("give at least one folder");
+
+		const missing = runGuard(files, ["my_app", "my_ap"]);
+		expect(missing.status).toBe(2);
+		expect(missing.stderr).toContain("data-calls: my_ap is not a folder");
+	});
+
 	it("passes when the folders it is given have no unmarked call", () => {
 		const files = { "my_app/page.js": "// data-call-ok: a file goes up as a form\nfetch(url, { body });\n" };
 
