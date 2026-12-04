@@ -56,7 +56,7 @@ a value in the legend keeps, in the run table, the runs with such an item; the c
 				/>
 			</div>
 			<p class="mt-2 text-sm text-ink-gray-5">{{ __("Click a value to show only the runs with such items in the table below.") }}</p>
-			<ul class="mt-1 divide-y divide-outline-gray-1 text-base" data-legend>
+			<ul class="mt-1 max-w-2xl divide-y divide-outline-gray-1 text-base" data-legend>
 				<li v-for="entry in shown.series" :key="entry.key">
 					<button
 						type="button"
@@ -69,7 +69,7 @@ a value in the legend keeps, in the run table, the runs with such an item; the c
 						<span class="size-2.5 rounded-full" :style="{ backgroundColor: entry.color }" />
 						<span class="min-w-0">
 							<span class="block truncate text-ink-gray-9">{{ entry.label }}</span>
-							<span v-if="entry.label !== entry.value && !entry.value.startsWith(':')" class="block truncate text-sm text-ink-gray-5">{{ entry.value }}</span>
+							<span v-if="entry.label !== entry.value && !entry.value.startsWith(':') && picked.field !== RESULT" class="block truncate text-sm text-ink-gray-5">{{ entry.value }}</span>
 						</span>
 						<span class="text-right tabular-nums text-ink-gray-8">{{ count(entry.items) }}</span>
 						<span class="text-right tabular-nums text-ink-gray-5">{{ percent(entry.share) }}</span>

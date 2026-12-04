@@ -65,12 +65,15 @@ describe("an item breakdown", () => {
 		expect(shown.series.at(-1).label).toBe("Other");
 	});
 
-	it("names the item's result OK or Failed", () => {
+	it("names the item's result OK or Failed, Failed in the palette's red", () => {
 		const rows = [
 			{ period: "2026-12-03", bucket: "ok", n: 9 },
 			{ period: "2026-12-03", bucket: "failed", n: 1 },
 		];
 
-		expect(breakdown(rows, { field: RESULT, colors: COLORS, grey: "grey" }).series.map((series) => series.label)).toEqual(["OK", "Failed"]);
+		expect(breakdown(rows, { field: RESULT, colors: COLORS, grey: "grey" }).series.map(({ label, color }) => [label, color])).toEqual([
+			["OK", "c0"],
+			["Failed", "c8"],
+		]);
 	});
 });

@@ -87,7 +87,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			:fields="itemFields"
 			:picked="picked"
 			:counted="itemCounts"
-			:values="openView && openView.job === itemJob ? openView.values : []"
+			:values="viewValues"
 			:item-match="filters.itemMatch"
 			:days="partial ? progress.days : dayCount(range.from, range.to)"
 			:busy="itemsBusy"
@@ -214,6 +214,12 @@ const grain = computed(() => (dayCount(range.value.from, range.value.to) > CHUNK
 const partial = computed(() => Boolean(progress.value && !progress.value.done));
 const stopped = computed(() => partial.value && !loading.value);
 const query = computed(() => ({ ...filters.value, range: { from: range.value.from, to: range.value.to } }));
+// The labels and colors of the view open, while the card shows its own job and field.
+const viewValues = computed(() => {
+	const view = openView.value;
+	const same = view && picked.value && view.job === itemJob.value && view.field === picked.value.field && view.item === picked.value.item;
+	return same ? view.values : [];
+});
 // The one job of the Job filter, when it has items in the range: the job the Items card shows.
 const itemJob = computed(() => {
 	const [job, ...more] = filters.value.jobs;

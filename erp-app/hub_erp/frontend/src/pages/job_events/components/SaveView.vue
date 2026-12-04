@@ -77,7 +77,8 @@ const added = ref("");
 const rows = ref(
 	(() => {
 		const seen = props.series.filter((entry) => entry.value !== OTHER && entry.value !== NO_VALUE);
-		const kept = props.current?.values ?? [];
+		const sameField = props.current?.field === props.field && props.current?.item === props.item;
+		const kept = sameField ? props.current.values : [];
 		const color = (value) => seen.find((entry) => entry.value === value)?.color;
 		return [
 			...kept.map((entry) => ({ value: entry.value, label: entry.label, color: entry.color || color(entry.value) || "#c7c7c7", given: entry.color })),

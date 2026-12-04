@@ -41,7 +41,7 @@ export function breakdown(rows, { field, values = [], colors, grey }) {
 		key: `s${index}`,
 		value,
 		label: kept.get(value)?.label || defaultLabel(field, value),
-		color: kept.get(value)?.color || (value === NO_VALUE ? grey : colors[value === OTHER ? COLORED : index]),
+		color: kept.get(value)?.color || defaultColor(field, value, index, { colors, grey }),
 		items: counts.get(value),
 		share: total ? counts.get(value) / total : 0,
 	}));
@@ -54,6 +54,13 @@ export function breakdown(rows, { field, values = [], colors, grey }) {
 	}
 
 	return { series, data: [...periods.values()], total };
+}
+
+// Other takes the palette's ninth color, which is red: so does a failed item, as Result has no Other.
+function defaultColor(field, value, index, { colors, grey }) {
+	if (value === NO_VALUE) return grey;
+	if (value === OTHER || (field === RESULT && value === "failed")) return colors[COLORED];
+	return colors[index];
 }
 
 function defaultLabel(field, value) {
