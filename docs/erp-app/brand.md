@@ -49,10 +49,10 @@ The gray paints almost everything; the accent shows only on small areas.
 
 - **Desk** (`public/css/hub_desk_theme.css`), on the design tokens of the framework version 16, in light and dark. Light:
   the page is gray 2 and panels (cards, forms, lists, dialogs) are white. Dark: the page is gray 1 and panels gray 2,
-  Radix Themes' own pairing. Lines are gray 6 to 8, second text gray 11, text gray 12. The accent: the primary button
-  (step 9, hover 10), the selected sidebar item and list row (step 4), links (11), the focus ring (8, as Radix Themes
-  draws it), checkboxes and the progress bar (9), the active form tab's line and the shortcut chips. 6px corners on
-  inputs and buttons, and tabular digits.
+  Radix Themes' own pairing, with menus and popovers on gray 3. Lines are gray 6 to 8, second text gray 11, text gray
+  12. The accent: the primary button (step 9, hover 10), the selected sidebar item and list row (step 4), links (11),
+  the focus ring (8, as Radix Themes draws it), checkboxes and the progress bar (9), the active form tab's line, and a
+  workspace shortcut's count chip (step 3 fill, step 11 text). 6px corners on inputs and buttons, and tabular digits.
 - **Status colors**: soft badges, step 3 fill and step 11 text, in Radix green (paid, completed), amber (waiting) and
   red (a problem). When the accent's step 9 is close to red's (OKLab distance x100 under 10, such as ruby or crimson),
   a problem shows in Radix tomato instead. An accent close to both red and tomato (tomato, red, ruby, orange) is saved

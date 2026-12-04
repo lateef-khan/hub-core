@@ -25,13 +25,15 @@
 	/* Light: the page is gray 2 and panels (cards, forms, lists, dialogs) are white. */
 	--hub-page: var(--hub-gray-2);
 	--hub-panel: #ffffff;
+	--hub-raised: #ffffff;
 	--hub-on-dark-solid: #ffffff;
 }
 
 [data-theme="dark"] {
-	/* Dark: Radix Themes' own pairing, the page gray 1 and panels gray 2. */
+	/* Dark: Radix Themes' own pairing, the page gray 1 and panels gray 2. Raised layers (menus, popovers) are gray 3. */
 	--hub-page: var(--hub-gray-1);
 	--hub-panel: var(--hub-gray-2);
+	--hub-raised: var(--hub-gray-3);
 	--hub-on-dark-solid: var(--hub-gray-1);
 }
 
@@ -46,6 +48,11 @@
 	--card-bg: var(--hub-panel);
 	--modal-bg: var(--hub-panel);
 	--popover-bg: var(--hub-panel);
+
+	/* Espresso elevations: cards are panels; menus and popovers are raised layers. */
+	--surface-elevation-1: var(--hub-panel);
+	--surface-elevation-2: var(--hub-raised);
+	--surface-elevation-3: var(--hub-raised);
 
 	/* Espresso surfaces: 2 subtle, 3 component, 4 hover, 5 selected, then borders and solids. */
 	--surface-base: var(--hub-panel);
@@ -226,8 +233,9 @@ body {
 /* The active form tab: the framework's own 1px line, in the accent. */
 .form-tabs-list .form-tabs .nav-item .nav-link.active { border-bottom-color: var(--hub-accent-9); }
 
-/* Shortcut icons: the accent on a soft accent chip (a small area). */
-.shortcut .chip { background: var(--hub-accent-3); color: var(--hub-accent-11); }
+/* A workspace shortcut's count: a soft accent chip (a small area). The framework draws the count as a gray Espresso
+ * badge (no data-theme) in the shortcut's head; a count in a status color keeps that color. */
+.shortcut-widget-box .widget-control .es-badge:not([data-theme]) { --c-fill: var(--hub-accent-3); --c-fg: var(--hub-accent-11); }
 
 /* Fields: a 1px line, and the focus ring kept on top of it. */
 .form-control,
