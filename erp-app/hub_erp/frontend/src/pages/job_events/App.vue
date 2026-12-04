@@ -153,7 +153,7 @@ import { startDuck } from "./lib/duck.js";
 import { count, duration, megabytes } from "./lib/format.js";
 import { loadRange } from "./lib/load.js";
 import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
-import { RESULT } from "./lib/breakdown.js";
+import { OTHER, RESULT } from "./lib/breakdown.js";
 import { browserViews } from "./lib/views.js";
 
 defineProps({ route: { type: Array, default: () => [] } });
@@ -406,6 +406,13 @@ async function refreshItems() {
 		itemFields.value = fields;
 		itemCounts.value = counted;
 		if (!picked.value) picked.value = field;
+
+		const match = filters.value.itemMatch;
+		const sameOther =
+			match?.bucket === OTHER && match.operation === operation && match.item === field.item && match.field === field.field;
+		if (sameOther && JSON.stringify(match.top) !== JSON.stringify(counted.top)) {
+			filters.value = { ...filters.value, itemMatch: { ...match, top: counted.top } };
+		}
 	} catch (error) {
 		if (mine === itemsRound) failure.value = error?.message || String(error);
 	} finally {
