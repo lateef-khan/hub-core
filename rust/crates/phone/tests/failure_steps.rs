@@ -239,3 +239,33 @@ async fn the_question_stays_open_while_the_steps_run() {
     assert_eq!(call.call.open_asks(), 0);
     assert!(!call.call.is_ending());
 }
+
+// The ask runs in a task nobody waits on, so a panic in it was lost: the caller heard nothing.
+#[tokio::test(start_paused = true)]
+async fn a_panic_in_the_ask_puts_the_caller_through_to_a_person() {
+    let assistant = FakeAssistant::default()
+        .with_fallbacks(&["phone-fallback-a"])
+        .script(vec![Reply::panicking()]);
+    let mut call = asks(assistant, "My console is blank.").await;
+
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    assert_eq!(call.assistant.asked_agents(), [None]);
+    assert_eq!(voice_lines(&mut call), [PUTTING_THROUGH]);
+    assert!(call.call.is_ending());
+    assert_eq!(call.call.open_asks(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_panic_in_the_ask_with_no_transfer_line_tells_the_caller_sorry() {
+    let mut call = Harness::start(FakeAssistant::default().script(vec![Reply::panicking()]));
+    call.caller_says("My console is blank.");
+    call.delegates("item_1");
+    call.settle().await;
+
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    assert_eq!(voice_lines(&mut call), [COULD_NOT_ANSWER]);
+    assert_eq!(call.call.open_asks(), 0);
+    assert!(!call.call.is_ending());
+}

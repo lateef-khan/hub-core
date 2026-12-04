@@ -36,6 +36,8 @@ pub struct Reply {
     /// Tools the model starts before it answers.
     pub tools: Vec<&'static str>,
     pub result: Result<String, Error>,
+    /// The ask panics in place of an answer.
+    pub panics: bool,
 }
 
 impl Reply {
@@ -44,6 +46,7 @@ impl Reply {
             delay: Duration::ZERO,
             tools: Vec::new(),
             result: Ok(text.to_owned()),
+            panics: false,
         }
     }
 
@@ -64,6 +67,14 @@ impl Reply {
             delay: Duration::ZERO,
             tools: Vec::new(),
             result: Err(error),
+            panics: false,
+        }
+    }
+
+    pub fn panicking() -> Self {
+        Self {
+            panics: true,
+            ..Self::text("")
         }
     }
 }
@@ -182,6 +193,7 @@ impl FakeAssistant {
                     let _ = progress.send(ToolStarted { name: tool.into() });
                 }
                 tokio::time::sleep(reply.delay).await;
+                assert!(!reply.panics, "the fake model panicked");
                 reply.result
             }
             None => Ok(format!("answer to: {question}")),
