@@ -5,7 +5,8 @@
 // The framework's `bench build` runs it through ../package.json "build". `node build.mjs field_service` builds only the pages named.
 //
 // A page that loads more files than its script (Job Events: DuckDB's engine and add-ons) has a src/pages/<page>/assets.mjs, whose
-// default export is run with the page's output folder after the page is built.
+// default export is run with the page's output folder after the page is built. A page that replaces a module in its own build
+// (Ask AI: mermaid) has a src/pages/<page>/aliases.mjs, whose default export is added to Vite's `resolve.alias`.
 //
 // To add a page: make src/pages/<page>/main.js (see field_service/main.js), and a Desk page that loads
 // /assets/hub_erp/frontend/<page>/<page>.js. Nothing in this file or in tailwind.config.js changes.
@@ -29,6 +30,8 @@ if (unknown.length) throw new Error(`No page ${unknown.join(", ")} in src/pages/
 // One build for each page: a classic script has one entry.
 for (const page of wanted.length ? wanted : all) {
 	const outDir = join(root, "..", "hub_erp", "public", "frontend", page);
+	const aliases = join(pagesDir, page, "aliases.mjs");
+	const alias = existsSync(aliases) ? (await import(pathToFileURL(aliases).href)).default : {};
 	await build({
 		root,
 		configFile: false,
@@ -38,7 +41,7 @@ for (const page of wanted.length ? wanted : all) {
 			vue(),
 		],
 		// The shared list (hub_erp/public/js/virtual_list/) is outside this package: its Vue and TanStack Virtual are this package's.
-		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
+		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"], alias },
 		define: { "process.env.NODE_ENV": '"production"' },
 		build: {
 			outDir,

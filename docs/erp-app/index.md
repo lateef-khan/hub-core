@@ -14,12 +14,13 @@ has its own folder.
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
   - [Setup keys](company-hooks-setup.md), [feature keys](company-hooks-features.md), [shipping keys](company-hooks-shipping.md) and [Ask first](company-hooks-ask-first.md)
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
-- [Job events](job-events.md): Each job run and item in the framework's monitor log, turned into OpenTelemetry spans, [shipped](job-events-shipping.md) nightly, and [read](job-events-reading.md) by [the Job Events page](job-events-page.md) and its [Items card](job-events-items.md)
+- [Job events](job-events.md): The framework's monitor-log job runs and items as OpenTelemetry spans, [shipped](job-events-shipping.md) nightly, [read](job-events-reading.md) by [the Job Events page](job-events-page.md) and its [Items card](job-events-items.md)
 - [Phone numbers](phone.md): Every phone number saved in one form, the Phone control on each phone field, and its search
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
 - [Search](search.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
+- [Ask AI chat](ask-ai/index.md)
 
 ## Site setup
 

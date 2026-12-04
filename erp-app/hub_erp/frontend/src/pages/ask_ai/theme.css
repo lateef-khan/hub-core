@@ -1,0 +1,70 @@
+/* The one mapping of the Desk's theme to CopilotKit's color slots (docs/erp-app/ask-ai/theme.md). Each slot reads a Desk
+ * token, so the chat follows light and dark (the framework flips its tokens on <html data-theme>) and the Brand Color (the Hub Core
+ * theme sets --btn-primary and --hub-brand-on, branding/theme.py). No color is written here.
+ *
+ * It sits in the chat's shadow root (main.js). Custom properties inherit into it, so `var(--text-color)` is the Desk's own. */
+
+:host {
+	/* CopilotKit names one of its slots --primary, as the framework does, so the Desk's values are read here, outside CopilotKit's
+	 * element, under names of their own. */
+	--hub-ask-ai-primary: var(--btn-primary);
+	--hub-ask-ai-on-primary: var(--hub-brand-on, var(--neutral));
+
+	display: block;
+	height: 100%;
+}
+
+.hub-ask-ai-chat {
+	height: 100%;
+}
+
+/* Two classes: more specific than CopilotKit's own `[data-copilotkit]` defaults, wherever they sit in the file. */
+.hub-ask-ai-chat [data-copilotkit] {
+	--background: var(--fg-color);
+	--foreground: var(--text-color);
+	--card: var(--card-bg);
+	--card-foreground: var(--text-color);
+	--popover: var(--popover-bg);
+	--popover-foreground: var(--text-color);
+	--primary: var(--hub-ask-ai-primary);
+	--primary-foreground: var(--hub-ask-ai-on-primary);
+	--secondary: var(--control-bg);
+	--secondary-foreground: var(--text-color);
+	--muted: var(--subtle-fg);
+	--muted-foreground: var(--text-muted);
+	--accent: var(--fg-hover-color);
+	--accent-foreground: var(--text-color);
+	--destructive: var(--red-500);
+	--destructive-foreground: var(--red-500);
+	--border: var(--border-color);
+	--input: var(--border-color);
+	--ring: var(--outline-gray-3);
+	--radius: var(--border-radius-md);
+
+	/* The Desk's own font, not CopilotKit's system stack. */
+	--cpk-default-font-family: var(--font-stack);
+	--cpk-font-sans: var(--font-stack);
+}
+
+/* The parts CopilotKit paints with its own fixed grays instead of its slots (version 1.91.0): the message box and the send button.
+ * They get the slots above. CopilotKit's colors are in a cascade layer and these rules are not, so these win. Found by
+ * `data-testid`, the names CopilotKit keeps for its own tests. */
+.hub-ask-ai-chat [data-testid="copilot-chat-input-shell"] {
+	background-color: var(--secondary);
+}
+
+.hub-ask-ai-chat [data-testid="copilot-chat-input-send"] {
+	background-color: var(--primary);
+	color: var(--primary-foreground);
+}
+
+.hub-ask-ai-chat [data-testid="copilot-chat-input-send"]:disabled {
+	background-color: var(--muted);
+	color: var(--muted-foreground);
+	opacity: 1;
+}
+
+/* Files are not taken yet, so the add-a-file button, which would only be disabled, is not shown. */
+.hub-ask-ai-chat [data-testid="copilot-chat-input-add"] {
+	display: none;
+}
