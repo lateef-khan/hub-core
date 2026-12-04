@@ -122,25 +122,28 @@ def checked(path):
 	return not any(fnmatch(path, pattern) for pattern in SKIPPED)
 
 
-def added_lines(merge_base):
-	"""The line numbers each file has that the merge base does not, keyed by the file's path now."""
-	wanted = {}
-	current = None
-	header = False
-	for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "-M", merge_base).splitlines():
-		if line.startswith("diff --git "):
-			current, header = None, True
-		elif header and line.startswith("+++ b/"):
-			current = line[len("+++ b/"):]
-
+def added_lines(merge_base, paths):
+	"""The line numbers a file has that the merge base does not. For a moved file, paths is (old, new)."""
+	wanted = set()
+	for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "-M", merge_base, "--", *paths).splitlines():
 		hunk = re.match(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
 		if hunk:
-			header = False
-		if hunk and current is not None:
 			first, count = int(hunk.group(1)), int(hunk.group(2) or 1)
-			wanted.setdefault(current, set()).update(range(first, first + count))
+			wanted.update(range(first, first + count))
 
 	return wanted
+
+
+def changed_files(merge_base):
+	"""Each file the branch adds, edits or moves since the merge base: its path now, and the paths to diff."""
+	fields = git("diff", "--name-status", "-z", "--diff-filter=AMR", "-M", merge_base).split("\0")
+	files = {}
+	while len(fields) > 1:
+		status = fields.pop(0)
+		paths = (fields.pop(0), fields.pop(0)) if status.startswith("R") else (fields.pop(0),)
+		files[paths[-1]] = paths
+
+	return files
 
 
 def read(path):
@@ -157,12 +160,12 @@ def branch_problems(base):
 		return []
 
 	problems = []
-	added = added_lines(merge_base)
-	changed = git("diff", "--name-only", "-z", "--diff-filter=AMR", "-M", merge_base).split("\0")
+	changed = changed_files(merge_base)
 	new = git("ls-files", "-z", "--others", "--exclude-standard").split("\0")
-	for path in sorted({p for p in changed if p} - {p for p in new if p}):
+	for path in sorted(set(changed) - {p for p in new if p}):
 		if checked(path) and Path(path).is_file():
-			problems += problems_in(path, read(path), added.get(path, set()), Path(path).suffix in PROSE)
+			added = added_lines(merge_base, changed[path])
+			problems += problems_in(path, read(path), added, Path(path).suffix in PROSE)
 
 	for path in sorted(p for p in new if p):
 		if checked(path) and Path(path).is_file():

@@ -112,6 +112,25 @@ class CheckNames(unittest.TestCase):
 		self.assertIn("docs/new.md:4: Frappe", result.stdout)
 		self.assertNotIn("docs/new.md:1", result.stdout)
 
+	def test_an_edited_line_fails_when_git_diff_uses_other_path_prefixes(self):
+		self.git("config", "diff.mnemonicPrefix", "true")
+		self.write("app/rule.py", "# Frappe does not run this rule.\nRULE = 1\n# ERPNext checks it later.\n")
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("app/rule.py:3: ERPNext", result.stdout)
+
+	def test_an_edited_line_fails_in_a_file_whose_name_has_a_space(self):
+		self.write("docs/my page.md", "A role holds rights.\n")
+		self.commit("add a page")
+		self.write("docs/my page.md", "A role holds rights.\nERPNext checks them.\n")
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("docs/my page.md:2: ERPNext", result.stdout)
+
 	def test_a_commit_message_with_the_name_fails(self):
 		self.write("app/other.py", "OTHER = 1\n")
 		self.commit("fix: ERPNext refuses the bill")
