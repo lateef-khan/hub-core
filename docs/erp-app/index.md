@@ -26,7 +26,7 @@ has its own folder.
 
 - [Site setup](site-setup.md): `site_setup.run`: the setup wizard and each step, in order
 - [Site defaults](site-defaults.md): System Settings, Print Settings and CRM defaults set on install and migrate
-- [Brand](brand.md): The company's name and logo in the framework's settings, and the theme of one main color
+- [Brand](brand.md): The company's name and logo in the framework's settings, and the theme of two Radix Colors scales
 - [The company's sign-in page](sign-in-page.md): A company app's own page at `/login`, on the framework's own sign-in
 - [The framework's own links](frappe-links.md): the framework's documents, forum and support links taken out of the Desk
 - [Module access](module-access.md): Each user's blocked modules, worked out from their roles

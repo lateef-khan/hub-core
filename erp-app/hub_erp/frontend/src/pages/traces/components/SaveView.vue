@@ -53,6 +53,7 @@ import { computed, ref } from "vue";
 
 import { __ } from "../../../shared/i18n.js";
 import { NO_VALUE, OTHER, fieldLabel } from "../lib/breakdown.js";
+import { chartColors } from "../lib/theme_colors.js";
 
 const props = defineProps({
 	operation: { type: String, required: true },
@@ -70,6 +71,8 @@ const props = defineProps({
 // `save` gets `{ id, name, values }`: `id` null for a new view.
 const emit = defineEmits(["save", "close"]);
 
+// The picker's start for a value with no color on screen: the theme's "other" grey.
+const blank = chartColors().other;
 const name = ref(props.current?.name ?? "");
 const added = ref("");
 
@@ -81,7 +84,7 @@ const rows = ref(
 		const kept = sameField ? props.current.values : [];
 		const color = (value) => seen.find((entry) => entry.value === value)?.color;
 		return [
-			...kept.map((entry) => ({ value: entry.value, label: entry.label, color: entry.color || color(entry.value) || "#c7c7c7", given: entry.color })),
+			...kept.map((entry) => ({ value: entry.value, label: entry.label, color: entry.color || color(entry.value) || blank, given: entry.color })),
 			...seen.filter((entry) => !kept.some((other) => other.value === entry.value)).map((entry) => ({ value: entry.value, label: "", color: entry.color, given: null })),
 		].map((row) => ({ ...row, start: row.color }));
 	})()
@@ -92,7 +95,7 @@ const taken = computed(() => props.views.find((view) => view.name === name.value
 
 function addValue() {
 	const value = added.value.trim();
-	if (value && !rows.value.some((row) => row.value === value)) rows.value.push({ value, label: "", color: "#c7c7c7", start: "#c7c7c7", given: null });
+	if (value && !rows.value.some((row) => row.value === value)) rows.value.push({ value, label: "", color: blank, start: blank, given: null });
 	added.value = "";
 }
 

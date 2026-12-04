@@ -19,10 +19,11 @@ WWW = APP / "www"
 CSS = APP / "public" / "css"
 
 
-def render(page, color):
-	"""The stylesheet a site whose Website Settings' Brand Color is `color` serves."""
+def render(page, accent, gray):
+	"""The stylesheet a site whose Website Settings' Accent and Gray are `accent` and `gray` serves."""
+	saved = {"hub_accent": accent, "hub_gray": gray}
 	with mock.patch("hub_erp.branding.theme.frappe") as frappe:
-		frappe.get_website_settings.side_effect = lambda field: color if field == "hub_brand_color" else None
+		frappe.get_website_settings.side_effect = saved.get
 		context = SimpleNamespace(build_version="1700000000")
 		page.get_context(context)
 
@@ -33,30 +34,41 @@ def render(page, color):
 	return template.render(vars(context))
 
 
-@pytest.mark.parametrize("page", [hub_desk_theme, hub_web_theme])
-def test_with_no_brand_color_the_stylesheet_is_empty_and_frappes_look_stays(page):
-	assert render(page, None).strip() == ""
+def _declarations(css: str, selector: str) -> dict[str, str]:
+	"""The custom properties the block with exactly this selector list sets."""
+	block = _blocks(css, selector)
+	return dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", block))
 
 
 @pytest.mark.parametrize("page", [hub_desk_theme, hub_web_theme])
-def test_a_color_that_is_not_hex_turns_nothing_on(page):
-	assert render(page, "red;}body{display:none").strip() == ""
+def test_with_no_theme_the_stylesheet_is_empty_and_the_framework_s_look_stays(page):
+	assert render(page, None, None).strip() == ""
 
 
-def test_the_desk_gets_the_theme_and_the_company_color():
-	assert render(hub_desk_theme, "#015BB5").split() == [
-		"@import",
-		'url("/assets/hub_erp/css/hub_desk_theme.css?v=1700000000");',
-		":root",
-		"{",
-		"--hub-brand:",
-		"#015BB5;",
-		"}",
-	]
+@pytest.mark.parametrize("page", [hub_desk_theme, hub_web_theme])
+@pytest.mark.parametrize(
+	("accent", "gray"), [("red;}body{display:none", "slate"), ("iris", None), ("slate", "iris")]
+)
+def test_a_saved_value_that_is_not_a_radix_pair_turns_nothing_on(page, accent, gray):
+	assert render(page, accent, gray).strip() == ""
 
 
-def test_a_website_page_gets_the_frappe_ui_layer_of_the_same_color():
-	assert 'url("/assets/hub_erp/css/hub_web_theme.css?v=1700000000")' in render(hub_web_theme, "#015BB5")
+def test_the_desk_gets_the_theme_and_radix_s_light_and_dark_scales():
+	css = render(hub_desk_theme, "iris", "slate")
+
+	assert css.lstrip().startswith('@import url("/assets/hub_erp/css/hub_desk_theme.css?v=1700000000");')
+	assert _declarations(css, ':root, [data-theme="light"]')["--hub-accent-9"] == "#5b5bd6"
+	assert _declarations(css, ':root, [data-theme="light"]')["--hub-gray-2"] == "#f9f9fb"
+	assert _declarations(css, '[data-theme="dark"]')["--hub-gray-1"] == "#111113"
+
+
+def test_a_website_page_gets_the_ui_kit_layer_in_light_only():
+	"""The framework's website pages have no dark mode."""
+	css = render(hub_web_theme, "iris", "slate")
+
+	assert 'url("/assets/hub_erp/css/hub_web_theme.css?v=1700000000")' in css
+	assert _declarations(css, ':root, [data-theme="light"]')["--hub-accent-9"] == "#5b5bd6"
+	assert "dark" not in css
 
 
 def _custom_properties(block: str) -> set[str]:
@@ -70,8 +82,8 @@ def _blocks(css: str, selector: str) -> str:
 
 
 def test_every_token_the_desk_theme_sets_for_light_is_set_for_dark_too():
-	"""The theme report's rule: the light block matches `:root`, which also matches in dark, so a token missing from the
-	dark block keeps its light value in dark mode."""
+	"""The light block matches `:root`, which also matches in dark, so a token missing from the dark block keeps its light
+	value in dark mode."""
 	css = re.sub(r"/\*.*?\*/", "", (CSS / "hub_desk_theme.css").read_text(), flags=re.DOTALL)
 	light = _custom_properties(_blocks(css, ':root, [data-theme="light"]'))
 	dark = _custom_properties(_blocks(css, '[data-theme="dark"]'))

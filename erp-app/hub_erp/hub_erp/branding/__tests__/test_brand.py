@@ -32,14 +32,26 @@ def test_a_missing_value_stops_setup_before_anything_is_named_wrongly(name, sour
 		load_brand(environ)
 
 
-def test_the_main_color_is_what_brand_env_gives():
-	assert load_brand({**ENVIRON, "BRAND_COLOR": "#015BB5"}).color == "#015BB5"
+def test_the_theme_is_the_two_radix_scales_brand_env_gives():
+	brand = load_brand({**ENVIRON, "BRAND_ACCENT": "indigo", "BRAND_GRAY": "slate"})
+	assert (brand.accent, brand.gray) == ("indigo", "slate")
 
 
-def test_with_no_main_color_the_brand_has_none_and_frappes_look_stays():
-	assert load_brand(ENVIRON).color == ""
+def test_with_no_theme_the_brand_has_none_and_the_site_s_is_left_alone():
+	assert (load_brand(ENVIRON).accent, load_brand(ENVIRON).gray) == ("", "")
 
 
-def test_a_main_color_white_text_cannot_be_read_on_stops_setup():
-	with pytest.raises(SetupError, match=r"^BRAND_COLOR: White text on #F5C400 has a contrast of 1\.64:1"):
-		load_brand({**ENVIRON, "BRAND_COLOR": "#F5C400"})
+@pytest.mark.parametrize("given", [{"BRAND_ACCENT": "indigo"}, {"BRAND_GRAY": "slate"}])
+def test_one_scale_without_the_other_stops_setup(given):
+	with pytest.raises(SetupError, match=r"^BRAND_ACCENT and BRAND_GRAY: give both, or neither"):
+		load_brand({**ENVIRON, **given})
+
+
+def test_a_name_that_is_not_a_radix_accent_stops_setup():
+	with pytest.raises(SetupError, match=r"^BRAND_ACCENT: '#015BB5' is not a Radix accent scale"):
+		load_brand({**ENVIRON, "BRAND_ACCENT": "#015BB5", "BRAND_GRAY": "slate"})
+
+
+def test_a_gray_that_is_not_a_radix_gray_stops_setup():
+	with pytest.raises(SetupError, match=r"^BRAND_GRAY: 'indigo' is not a Radix gray scale"):
+		load_brand({**ENVIRON, "BRAND_ACCENT": "iris", "BRAND_GRAY": "indigo"})

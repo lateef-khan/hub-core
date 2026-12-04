@@ -9,6 +9,6 @@ sitemap = 0
 
 
 def get_context(context):
-	stylesheet_context(context, WEB_THEME)
+	stylesheet_context(context, WEB_THEME, with_dark=False)
 
 	return context

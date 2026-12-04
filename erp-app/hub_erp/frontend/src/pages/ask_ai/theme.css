@@ -1,14 +1,14 @@
 /* The one mapping of the Desk's theme to CopilotKit's color slots (docs/erp-app/ask-ai/theme.md). Each slot reads a Desk
- * token, so the chat follows light and dark (the framework flips its tokens on <html data-theme>) and the Brand Color (the Hub Core
- * theme sets --btn-primary and --hub-brand-on, branding/theme.py). No color is written here.
+ * token, so the chat follows light and dark (the framework flips its tokens on <html data-theme>) and the Hub Core theme's
+ * Accent (its step 9 and the text on it, --hub-accent-9 and --hub-accent-contrast, branding/theme.py). No color is written here.
  *
  * It sits in the chat's shadow root (main.js). Custom properties inherit into it, so `var(--text-color)` is the Desk's own. */
 
 :host {
 	/* CopilotKit names one of its slots --primary, as the framework does, so the Desk's values are read here, outside CopilotKit's
 	 * element, under names of their own. */
-	--hub-ask-ai-primary: var(--btn-primary);
-	--hub-ask-ai-on-primary: var(--hub-brand-on, var(--neutral));
+	--hub-ask-ai-primary: var(--hub-accent-9, var(--btn-primary));
+	--hub-ask-ai-on-primary: var(--hub-accent-contrast, var(--neutral));
 
 	display: block;
 	height: 100%;

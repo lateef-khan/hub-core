@@ -1,163 +1,186 @@
-/* The Hub Core Desk theme (level 2, one color), as approved. branding/theme.py imports it, through `/hub_desk_theme.css`
- * (`app_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it there; with no color
- * this file is not loaded and the framework's own look stays. Nothing here names a company color.
+/* The Hub Core Desk theme, on Radix Colors (https://www.radix-ui.com/colors, MIT). branding/theme.py imports it,
+ * through `/hub_desk_theme.css` (`app_include_css`), only when Website Settings has an Accent and a Gray, and sets the
+ * inputs below there, once for light and once for dark: Radix's own light scales in the light block, its own dark
+ * scales in the dark block. With no theme this file is not loaded and the framework's own look stays. Nothing here names
+ * a company color.
  *
- * It sets the design tokens of the framework version 16 (Espresso names and their legacy aliases), so every Desk screen changes in one
- * place. The framework's own shadows and border colors stay: no shadow is set and no line is colored except the active form
- * tab's 1px underline. Each value set for light is set for dark too: the light block matches :root, so a token missing
- * from the dark block would keep its light value in dark mode (branding/__tests__/test_theme.py checks it). */
+ * Every color is a step of a 12-step Radix scale, used for the step's own job: 1-2 backgrounds, 3-5 components, 6-8
+ * borders, 9-10 solids, 11-12 text. The steps are used as Radix ships them: Radix sets their contrast to its APCA
+ * targets. The gray paints almost everything; the accent shows only on small areas.
+ *
+ * Inputs (branding/radix.py, `theme_values`; each set in light and in dark):
+ *   --hub-gray-1 … --hub-gray-12        the gray scale (gray, mauve, slate, sage, olive or sand)
+ *   --hub-accent-1 … --hub-accent-12    the accent scale
+ *   --hub-accent-contrast                text on the accent's step 9: white, or Radix's dark text on its five bright
+ *                                        scales (amber, yellow, lime, mint, sky)
+ *   --hub-green-N, --hub-amber-N, --hub-red-N, --hub-blue-N, --hub-violet-N   status scales (steps 2, 3, 6, 9, 11, 12);
+ *                                        red is the "problem" scale: Radix red, or tomato when the accent looks like red
+ *   --hub-chart-1 … --hub-chart-6        chart colors at step 9: the accent, other Radix scales apart from it, the gray
+ *
+ * It sets the design tokens of the framework version 16 (Espresso names and their older aliases), so every Desk screen
+ * changes in one place. The mapping is the same in light and dark: the inputs change, the roles do not. */
 
 :root,
 [data-theme="light"] {
-	/* Cool slate grays in place of the framework's neutral grays. Every Desk gray (lines, fills, text) follows. */
-	--gray-50: #f4f6f9;
-	--gray-100: #eceff4;
-	--gray-200: #dce2ea;
-	--gray-300: #c8d0db;
-	--gray-400: #9ba6b5;
-	--gray-500: #7b8798;
-	--gray-600: #5a6779;
-	--gray-700: #445163;
-	--gray-800: #2e3a4a;
-	--gray-900: #1c2836;
-	--gray-950: #111a25;
+	/* Light: the page is gray 2 and panels (cards, forms, lists, dialogs) are white. */
+	--hub-page: var(--hub-gray-2);
+	--hub-panel: #ffffff;
+	--hub-on-dark-solid: #ffffff;
+}
 
-	/* The page is tinted and cards, forms, dialogs and pop-ups stay white.
-	 * The framework version 16 gives all of them --surface-base, so the page needs its own value. */
-	--bg-color: var(--gray-50);
-	--fg-color: var(--surface-base);
-	--card-bg: var(--surface-base);
-	--modal-bg: var(--surface-base);
-	--popover-bg: var(--surface-base);
-	--navbar-bg: var(--gray-50);
-	--surface-sidebar: var(--gray-50);
+[data-theme="dark"] {
+	/* Dark: Radix Themes' own pairing, the page gray 1 and panels gray 2. */
+	--hub-page: var(--hub-gray-1);
+	--hub-panel: var(--hub-gray-2);
+	--hub-on-dark-solid: var(--hub-gray-1);
+}
 
-	/* One brand color for primary buttons, checkboxes, the picked date and the selected sidebar item. */
-	--primary: var(--hub-brand);
-	--primary-color: var(--hub-brand);
-	--btn-primary: var(--hub-brand);
-	--checkbox-color: var(--hub-brand);
-	--date-active-bg: var(--hub-brand);
-	--date-active-text: #ffffff;
-	/* Text on a fill of the main color: white in light, dark ink on the lighter main color of dark mode. */
-	--hub-brand-on: #ffffff;
-	--progress-bar-bg: var(--hub-brand);
-	--ink-blue-link: var(--hub-brand);
-	--sidebar-select-color: color-mix(in srgb, var(--hub-brand) 11%, var(--surface-base));
-	--hub-brand-ink: var(--hub-brand);
-	--focus-default: 0 0 0 2px color-mix(in srgb, var(--hub-brand) 38%, transparent);
-	--focus-outline-default: 2px solid color-mix(in srgb, var(--hub-brand) 38%, transparent);
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+	/* Page and panels (the framework's older names, which most Desk CSS reads). */
+	--bg-color: var(--hub-page);
+	--navbar-bg: var(--hub-page);
+	--surface-sidebar: var(--hub-page);
+	--fg-color: var(--hub-panel);
+	--card-bg: var(--hub-panel);
+	--modal-bg: var(--hub-panel);
+	--popover-bg: var(--hub-panel);
 
-	/* The framework's placeholder (gray-400) is below AA; use the second-text gray. */
-	--placeholder-color: var(--gray-600);
+	/* Espresso surfaces: 2 subtle, 3 component, 4 hover, 5 selected, then borders and solids. */
+	--surface-base: var(--hub-panel);
+	--surface-gray-1: var(--hub-gray-2);
+	--surface-gray-2: var(--hub-gray-3);
+	--surface-gray-3: var(--hub-gray-4);
+	--surface-gray-4: var(--hub-gray-5);
+	--surface-gray-5: var(--hub-gray-6);
+	--surface-gray-6: var(--hub-gray-7);
+	--surface-gray-7: var(--hub-gray-8);
+	--surface-gray-8: var(--hub-gray-9);
+	--surface-gray-9: var(--hub-gray-10);
+	--surface-gray-10: var(--hub-gray-12);
 
-	/* Status badges: soft tint, dark text of the same hue. The framework's indicator pills read --bg-<c> / --text-on-<c>,
-	 * which alias these Espresso tokens, and its badges read them directly. */
-	--surface-green-2: #e3f4ea;
-	--ink-green-8: #1d6b43;
-	--surface-amber-2: #fdf0d5;
-	--ink-amber-8: #8a5300;
-	--surface-orange-2: #fdf0d5;
-	--ink-orange-8: #8a5300;
-	--surface-yellow-2: #fdf0d5;
-	--ink-yellow-8: #8a5300;
-	--surface-red-2: #fce6e6;
-	--ink-red-8: #a8262b;
-	--surface-blue-2: #e4edfa;
-	--ink-blue-8: #24518f;
-	--surface-violet-2: #ede8fb;
-	--ink-violet-8: #5b3fa8;
+	/* Espresso ink: Radix has two text steps, 11 for second text and 12 for text and headings. The framework's ink grays
+	 * 1 to 3 are not text (lines and disabled marks). */
+	--ink-base: var(--hub-on-dark-solid);
+	--ink-gray-1: var(--hub-gray-6);
+	--ink-gray-2: var(--hub-gray-7);
+	--ink-gray-3: var(--hub-gray-9);
+	--ink-gray-4: var(--hub-gray-11);
+	--ink-gray-5: var(--hub-gray-11);
+	--ink-gray-6: var(--hub-gray-11);
+	--ink-gray-7: var(--hub-gray-12);
+	--ink-gray-8: var(--hub-gray-12);
+	--ink-gray-9: var(--hub-gray-12);
+
+	/* Espresso outlines: 6 subtle lines, 7 component borders, 8 hover. */
+	--outline-gray-1: var(--hub-gray-6);
+	--outline-gray-2: var(--hub-gray-7);
+	--outline-gray-3: var(--hub-gray-8);
+	--outline-gray-4: var(--hub-gray-9);
+	--outline-gray-5: var(--hub-gray-10);
+	--outline-gray-6: var(--hub-gray-11);
+
+	/* Older names the Desk still reads. */
+	--text-color: var(--hub-gray-12);
+	--heading-color: var(--hub-gray-12);
+	--text-muted: var(--hub-gray-11);
+	--text-light: var(--hub-gray-11);
+	--placeholder-color: var(--hub-gray-11);
+	--control-bg: var(--hub-gray-3);
+	--control-bg-on-gray: var(--hub-gray-4);
+	--subtle-fg: var(--hub-gray-2);
+	--subtle-accent: var(--hub-gray-2);
+	--fg-hover-color: var(--hub-gray-3);
+	--highlight-color: var(--hub-gray-3);
+	--border-color: var(--hub-gray-6);
+	--table-border-color: var(--hub-gray-6);
+	--dark-border-color: var(--hub-gray-7);
+	--btn-default-bg: var(--hub-gray-3);
+	--btn-default-hover-bg: var(--hub-gray-4);
+	--btn-ghost-hover-bg: var(--hub-gray-4);
+	/* A field's line: Radix's UI element border. */
+	--hub-field-line: var(--hub-gray-7);
+
+	/* The accent, on small areas only: the primary button, the selected item, links, the focus ring, checkboxes. Solids
+	 * are step 9 (hover 10) with the scale's contrast text; the focus ring is step 8, as in Radix Themes. */
+	--btn-primary: var(--hub-accent-9);
+	--date-active-bg: var(--hub-accent-9);
+	--date-active-text: var(--hub-accent-contrast);
+	--primary: var(--hub-accent-9);
+	--primary-color: var(--hub-accent-9);
+	--checkbox-color: var(--hub-accent-9);
+	--progress-bar-bg: var(--hub-accent-9);
+	--ink-blue-link: var(--hub-accent-11);
+	--sidebar-select-color: var(--hub-accent-4);
+	--focus-default: 0 0 0 2px var(--hub-accent-8);
+	--focus-outline-default: 2px solid var(--hub-accent-8);
+	/* Older Hub Core names, kept for a company page's own CSS (docs/erp-app/brand.md). */
+	--hub-brand: var(--hub-accent-9);
+	--hub-brand-on: var(--hub-accent-contrast);
+	--hub-brand-text: var(--hub-accent-11);
+	--hub-brand-tint: var(--hub-accent-2);
+	--hub-brand-soft: var(--hub-accent-4);
+	--hub-brand-hover: var(--hub-accent-10);
+	--hub-brand-press: var(--hub-accent-10);
+
+	/* Status: Radix green, amber and red (and blue and violet for the framework's other pills). Badges are soft: step 3
+	 * fill, step 11 text. */
+	--bg-green: var(--hub-green-3);
+	--text-on-green: var(--hub-green-11);
+	--bg-amber: var(--hub-amber-3);
+	--text-on-amber: var(--hub-amber-11);
+	--bg-orange: var(--hub-amber-3);
+	--text-on-orange: var(--hub-amber-11);
+	--bg-yellow: var(--hub-amber-3);
+	--text-on-yellow: var(--hub-amber-11);
+	--bg-red: var(--hub-red-3);
+	--text-on-red: var(--hub-red-11);
+	--bg-blue: var(--hub-blue-3);
+	--text-on-blue: var(--hub-blue-11);
+	--bg-violet: var(--hub-violet-3);
+	--text-on-violet: var(--hub-violet-11);
+	--bg-gray: var(--hub-gray-3);
+	--text-on-gray: var(--hub-gray-12);
+	--surface-green-2: var(--hub-green-3);
+	--surface-amber-2: var(--hub-amber-3);
+	--surface-orange-2: var(--hub-amber-3);
+	--surface-yellow-2: var(--hub-amber-3);
+	--surface-red-1: var(--hub-red-2);
+	--surface-red-2: var(--hub-red-3);
+	--surface-red-5: var(--hub-red-9);
+	--surface-blue-2: var(--hub-blue-3);
+	--surface-violet-2: var(--hub-violet-3);
+	--ink-green-8: var(--hub-green-11);
+	--ink-amber-4: var(--hub-amber-11);
+	--ink-amber-8: var(--hub-amber-11);
+	--ink-orange-8: var(--hub-amber-11);
+	--ink-yellow-8: var(--hub-amber-11);
+	--ink-red-4: var(--hub-red-11);
+	--ink-red-7: var(--hub-red-11);
+	--ink-red-8: var(--hub-red-11);
+	--ink-blue-8: var(--hub-blue-11);
+	--ink-violet-8: var(--hub-violet-11);
+
+	/* Charts: the framework's UI kit charts read --chart-*; the Job Events page reads --hub-chart-ok, -calls, -failed
+	 * and -other for its fixed series. */
+	--chart-categorical-1: var(--hub-chart-1);
+	--chart-categorical-2: var(--hub-chart-2);
+	--chart-categorical-3: var(--hub-chart-3);
+	--chart-categorical-4: var(--hub-chart-4);
+	--chart-categorical-5: var(--hub-chart-5);
+	--chart-categorical-6: var(--hub-chart-6);
+	--chart-gridline: var(--hub-gray-6);
+	--chart-axis-line: var(--hub-gray-7);
+	--hub-chart-ok: var(--hub-gray-9);
+	--hub-chart-calls: var(--hub-chart-1);
+	--hub-chart-failed: var(--hub-red-9);
+	--hub-chart-other: var(--hub-gray-8);
 
 	/* Shape: 6px on inputs and buttons (--radius), 10px on dialogs (--radius-md, the framework's own value). */
 	--radius: 6px;
 	--border-radius: 6px;
 	--border-radius-sm: 6px;
-
-	/* Part 2: color. The company color (--hub-brand)
-	 * drives every color in the Desk; status badges keep their meaning colors and are the only other colors.
-	 * The steps below take the company color's hue and set their own lightness and chroma (CSS relative color syntax). */
-	--st-tint: 0.965 0.022;
-	--st-soft: 0.925 0.045;
-	--st-strong: 0.5 0.13;
-	--st-ink: 0.42 0.11;
-	--hub-on-strong: #ffffff;
-
-	/* The company color as text: never lighter than L 0.46, so it reads on white and on its own tints. */
-	--hub-brand-text: oklch(from var(--hub-brand) min(l, 0.46) c h);
-	--hub-brand-line: var(--hub-brand);
-	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
-	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
-}
-
-[data-theme="dark"] {
-	/* Dark keeps the framework's mapping (surface-base = gray-950, text = gray-100), so this scale runs dark to light. */
-	--gray-50: #f3f6fa;
-	--gray-100: #e1e7ef;
-	--gray-200: #c3ccd8;
-	--gray-300: #a7b2c1;
-	--gray-400: #8c98a9;
-	--gray-450: #5f6b7c;
-	--gray-500: #465264;
-	--gray-600: #364152;
-	--gray-700: #222b38;
-	--gray-800: #2a3442;
-	--gray-900: #19212b;
-	--gray-950: #151c25;
-
-	--bg-color: #0f141b;
-	--fg-color: var(--surface-base);
-	--card-bg: var(--surface-base);
-	--modal-bg: var(--gray-900);
-	--popover-bg: var(--gray-900);
-	--navbar-bg: #0f141b;
-	--surface-sidebar: #0f141b;
-
-	/* In dark, the brand is mixed with white so it reads on dark gray; button text then uses the dark ink. */
-	--hub-brand-ink: color-mix(in oklab, var(--hub-brand) 45%, #ffffff);
-	--primary: var(--hub-brand-ink);
-	--primary-color: var(--hub-brand-ink);
-	--btn-primary: var(--hub-brand-ink);
-	--checkbox-color: var(--hub-brand-ink);
-	--date-active-bg: var(--hub-brand-ink);
-	--date-active-text: var(--gray-950);
-	--hub-brand-on: var(--gray-950);
-	--progress-bar-bg: var(--hub-brand-ink);
-	--ink-blue-link: var(--hub-brand-ink);
-	--sidebar-select-color: color-mix(in srgb, var(--hub-brand-ink) 16%, var(--surface-base));
-	--focus-default: 0 0 0 3px color-mix(in srgb, var(--hub-brand-ink) 40%, transparent);
-	--focus-outline-default: 3px solid color-mix(in srgb, var(--hub-brand-ink) 40%, transparent);
-
-	--placeholder-color: var(--gray-400);
-
-	--surface-green-2: #153a2a;
-	--ink-green-8: #8fdcb2;
-	--surface-amber-2: #3d2c0d;
-	--ink-amber-8: #f2c46d;
-	--surface-orange-2: #3d2c0d;
-	--ink-orange-8: #f2c46d;
-	--surface-yellow-2: #3d2c0d;
-	--ink-yellow-8: #f2c46d;
-	--surface-red-2: #451c1f;
-	--ink-red-8: #f5a3a6;
-	--surface-blue-2: #1a2e4d;
-	--ink-blue-8: #a3c4f2;
-	--surface-violet-2: #2d2450;
-	--ink-violet-8: #c9b8f5;
-
-	--radius: 6px;
-	--border-radius: 6px;
-	--border-radius-sm: 6px;
-
-	--st-tint: 0.255 0.035;
-	--st-soft: 0.31 0.05;
-	--st-strong: 0.78 0.11;
-	--st-ink: 0.87 0.07;
-	--hub-on-strong: #111a25;
-
-	--hub-brand-text: oklch(from var(--hub-brand) max(l, 0.8) min(c, 0.12) h);
-	--hub-brand-line: var(--hub-brand-ink);
-	--hub-brand-tint: oklch(from var(--hub-brand) var(--st-tint) h);
-	--hub-brand-soft: oklch(from var(--hub-brand) var(--st-soft) h);
 }
 
 /* The few component rules tokens cannot reach. */
@@ -172,86 +195,62 @@ body {
 	border-radius: var(--radius-md);
 }
 
-/* Status colors: the same OKLCH steps for each status hue. */
-:root {
-	--h-blue: 255;
-	--h-green: 150;
-	--h-amber: 75;
-	--h-red: 25;
-	--h-violet: 295;
-	--hub-c-blue-tint: oklch(var(--st-tint) var(--h-blue));
-	--hub-c-blue-soft: oklch(var(--st-soft) var(--h-blue));
-	--hub-c-blue-strong: oklch(var(--st-strong) var(--h-blue));
-	--hub-c-blue-ink: oklch(var(--st-ink) var(--h-blue));
-	--hub-c-green-tint: oklch(var(--st-tint) var(--h-green));
-	--hub-c-green-soft: oklch(var(--st-soft) var(--h-green));
-	--hub-c-green-strong: oklch(var(--st-strong) var(--h-green));
-	--hub-c-green-ink: oklch(var(--st-ink) var(--h-green));
-	--hub-c-amber-tint: oklch(var(--st-tint) var(--h-amber));
-	--hub-c-amber-soft: oklch(var(--st-soft) var(--h-amber));
-	--hub-c-amber-strong: oklch(var(--st-strong) var(--h-amber));
-	--hub-c-amber-ink: oklch(var(--st-ink) var(--h-amber));
-	--hub-c-red-tint: oklch(var(--st-tint) var(--h-red));
-	--hub-c-red-soft: oklch(var(--st-soft) var(--h-red));
-	--hub-c-red-strong: oklch(var(--st-strong) var(--h-red));
-	--hub-c-red-ink: oklch(var(--st-ink) var(--h-red));
-	--hub-c-violet-tint: oklch(var(--st-tint) var(--h-violet));
-	--hub-c-violet-soft: oklch(var(--st-soft) var(--h-violet));
-	--hub-c-violet-strong: oklch(var(--st-strong) var(--h-violet));
-	--hub-c-violet-ink: oklch(var(--st-ink) var(--h-violet));
+/* Sidebar: neutral; only the selected item and the company chip carry the accent. */
+.body-sidebar { background: var(--hub-page); }
+.body-sidebar .standard-sidebar-item .sidebar-item-icon { color: var(--hub-gray-11); }
+.body-sidebar .standard-sidebar-item:hover { background: var(--hub-gray-4); }
+.body-sidebar .standard-sidebar-item.active-sidebar { background: var(--hub-accent-4); color: var(--hub-accent-12); }
+.body-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon { color: var(--hub-accent-11); }
+.body-sidebar .sidebar-header .header-logo { background: var(--hub-accent-9); color: var(--hub-accent-contrast); }
 
-	/* Filled status badges. Only the pill tokens change; --ink-<c>-8 stays for plain colored text. */
-	--bg-green: var(--hub-c-green-strong);
-	--text-on-green: var(--hub-on-strong);
-	--bg-amber: var(--hub-c-amber-strong);
-	--text-on-amber: var(--hub-on-strong);
-	--bg-orange: var(--hub-c-amber-strong);
-	--text-on-orange: var(--hub-on-strong);
-	--bg-yellow: var(--hub-c-amber-strong);
-	--text-on-yellow: var(--hub-on-strong);
-	--bg-red: var(--hub-c-red-strong);
-	--text-on-red: var(--hub-on-strong);
-	--bg-blue: var(--hub-c-blue-strong);
-	--text-on-blue: var(--hub-on-strong);
-	--bg-violet: var(--hub-c-violet-strong);
-	--text-on-violet: var(--hub-on-strong);
+/* Primary buttons. The framework version 16 draws a form's primary action (Save, Submit) as an Espresso solid button,
+ * which reads its own --bt-solid-* and not --btn-primary. This sets them for the default (gray) theme only: Espresso's
+ * red theme and `.btn-danger` are more specific and keep red. */
+.es-button {
+	--bt-solid-bg: var(--hub-accent-9);
+	--bt-solid-bg-hover: var(--hub-accent-10);
+	--bt-solid-bg-active: var(--hub-accent-10);
+	--bt-solid-fg: var(--hub-accent-contrast);
 }
-.es-badge[data-theme="green"] { --c-fill: var(--hub-c-green-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="green"] { --c-fill: var(--hub-green-3); --c-fg: var(--hub-green-11); }
 .es-badge[data-theme="amber"],
 .es-badge[data-theme="orange"],
-.es-badge[data-theme="yellow"] { --c-fill: var(--hub-c-amber-strong); --c-fg: var(--hub-on-strong); }
-.es-badge[data-theme="red"] { --c-fill: var(--hub-c-red-strong); --c-fg: var(--hub-on-strong); }
-.es-badge[data-theme="blue"] { --c-fill: var(--hub-c-blue-strong); --c-fg: var(--hub-on-strong); }
-.es-badge[data-theme="violet"] { --c-fill: var(--hub-c-violet-strong); --c-fg: var(--hub-on-strong); }
+.es-badge[data-theme="yellow"] { --c-fill: var(--hub-amber-3); --c-fg: var(--hub-amber-11); }
+.es-badge[data-theme="red"] { --c-fill: var(--hub-red-3); --c-fg: var(--hub-red-11); }
 
-/* Page head: a very soft tint band. No colored lines except the active form tab's underline: color is fills, icons,
- * text and buttons. */
-.page-head { background: var(--hub-brand-tint); }
+/* The active form tab: the framework's own 1px line, in the accent. */
+.form-tabs-list .form-tabs .nav-item .nav-link.active { border-bottom-color: var(--hub-accent-9); }
 
-/* Sidebar: soft tint, icons in the company color, selected item a stronger tint with company-color text. */
-.body-sidebar { background: var(--hub-brand-tint); }
-.body-sidebar .sidebar-search { background: color-mix(in srgb, var(--card-bg) 70%, transparent); }
-.body-sidebar .standard-sidebar-item .sidebar-item-icon { color: var(--hub-brand-text); }
-.body-sidebar .standard-sidebar-item:hover { background: color-mix(in srgb, var(--hub-brand-soft) 60%, transparent); }
-.body-sidebar .standard-sidebar-item.active-sidebar,
-.body-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
-.body-sidebar .sidebar-header .header-logo { background: var(--hub-brand-soft); color: var(--hub-brand-text); }
+/* Shortcut icons: the accent on a soft accent chip (a small area). */
+.shortcut .chip { background: var(--hub-accent-3); color: var(--hub-accent-11); }
 
-/* Primary buttons. The framework version 16 draws a form's primary action (Save, Submit) as an Espresso solid button, which reads its
- * own --bt-solid-* and not --btn-primary. This sets them for the default (gray) theme only: Espresso's red theme and
- * `.btn-danger` are more specific and keep red. */
-.es-button {
-	--bt-solid-bg: var(--btn-primary);
-	--bt-solid-bg-hover: color-mix(in oklab, var(--btn-primary) 88%, black);
-	--bt-solid-bg-active: color-mix(in oklab, var(--btn-primary) 78%, black);
-	--bt-solid-fg: var(--hub-brand-on);
+/* Fields: a 1px line, and the focus ring kept on top of it. */
+.form-control,
+input[type="checkbox"] { box-shadow: inset 0 0 0 1px var(--hub-field-line); }
+.form-control:focus { box-shadow: inset 0 0 0 1px var(--hub-field-line), var(--focus-default); }
+
+/* The framework's UI kit pages on the Desk (Job Events): the same steps on the kit's names, inside `.hub-ui`. The kit's
+ * solid "blue" button is the primary button, so blue takes the accent; red stays the problem color. */
+.hub-ui {
+	--surface-blue-2: var(--hub-accent-2);
+	--surface-blue-3: var(--hub-accent-3);
+	--surface-blue-4: var(--hub-accent-5);
+	--surface-blue-6: var(--hub-accent-9);
+	--surface-blue-7: var(--hub-accent-10);
+	--surface-blue-8: var(--hub-accent-10);
+	--ink-blue-5: var(--hub-accent-11);
+	--ink-blue-8: var(--hub-accent-11);
+	--ink-blue-link: var(--hub-accent-11);
+	--outline-blue-1: var(--hub-accent-6);
+	--outline-blue-4: var(--hub-accent-8);
+	--focus-outline-blue: 2px solid var(--hub-accent-8);
+	--focus-outline-default: 2px solid var(--hub-accent-8);
+	--surface-red-2: var(--hub-red-3);
+	--ink-red-4: var(--hub-red-11);
+	--ink-red-5: var(--hub-red-11);
+	--ink-red-6: var(--hub-red-11);
+	--ink-red-7: var(--hub-red-11);
+	--ink-red-8: var(--hub-red-11);
+	--outline-red-1: var(--hub-red-6);
+	--outline-red-3: var(--hub-red-11);
 }
-
-/* Workspace links and the active form tab's underline (the framework's own 1px line, in the company color). The focus ring
- * (--focus-default above) is tinted with it too. The selectors are the framework's own (desk/desktop.scss, desk/form.scss),
- * so these rules, loaded later, win over the framework's gray. */
-.widget.links-widget-box .link-item { color: var(--hub-brand-text); }
-.form-tabs-list .form-tabs .nav-item .nav-link.active { border-bottom-color: var(--hub-brand-line); }
-
-/* Number cards: white card, company-color number. */
-.widget.number-widget-box .widget-body .widget-content .number { color: var(--hub-brand-text); }

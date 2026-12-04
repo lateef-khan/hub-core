@@ -8,6 +8,6 @@ sitemap = 0
 
 
 def get_context(context):
-	stylesheet_context(context, DESK_THEME)
+	stylesheet_context(context, DESK_THEME, with_dark=True)
 
 	return context

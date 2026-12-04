@@ -130,9 +130,9 @@ doc_events = {
 	},
 	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
 	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
-	# The theme's Brand Color must be a color white text reads on; one close to a status color is saved with a warning
+	# The theme's Accent and Gray go together; an accent that looks like the problem color is saved with a warning
 	# (branding/brand_fields.py).
-	"Website Settings": {"validate": "hub_erp.branding.brand_fields.validate_brand_color"},
+	"Website Settings": {"validate": "hub_erp.branding.brand_fields.validate_theme"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
 	# A service row that needs an API key and has none is refused (geolocation/settings_check.py).
 	"Geolocation Settings": {
@@ -692,7 +692,7 @@ page_renderer = [
 	"hub_erp.service.contractors.money_page.ContractorMoneyPage",
 	"hub_erp.front_door.sign_in_page.CompanySignInPage",
 ]
-# The last stylesheet is the theme's framework UI kit layer, empty with no Brand Color (branding/theme.py, docs/erp-app/brand.md).
+# The last stylesheet is the theme's framework UI kit layer, empty with no Accent and Gray (branding/theme.py, docs/erp-app/brand.md).
 web_include_css = [
 	"/assets/hub_erp/css/shop_finished_good_filter.css",
 	"/assets/hub_erp/css/shop_grid.css",
@@ -762,8 +762,8 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup", "System
 # signs the user out (see docs/erp-app/external-apps.md). The other hides the framework's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/erp-app/frappe-links.md. The BOM box
 # bundle is the BOM box of the Item Explorer page and of the item picker (docs/erp-app/item-explorer.md).
-# The second stylesheet is the Desk theme, empty with no Brand Color, so the framework's own look stays (branding/theme.py,
-# docs/erp-app/brand.md). It is a page made for each request, not a file: it carries the site's color.
+# The second stylesheet is the Desk theme, empty with no Accent and Gray, so the framework's own look stays (branding/theme.py,
+# docs/erp-app/brand.md). It is a page made for each request, not a file: it carries the site's scales.
 # The third is the Ask AI side panel's layout (public/js/ask_ai.js below, docs/erp-app/ask-ai/index.md).
 app_include_css = [
 	"/assets/hub_erp/css/hub_page.css",

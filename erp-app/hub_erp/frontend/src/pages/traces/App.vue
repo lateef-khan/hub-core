@@ -62,7 +62,7 @@ loaded and keeps loading. -->
 			</div>
 		</div>
 
-		<div class="h-80 rounded-lg border border-outline-gray-2 p-3">
+		<div ref="runsChart" class="h-80 rounded-lg border border-outline-gray-2 p-3">
 			<BarChart
 				:title="grain === 'week' ? __('Runs and calls per week') : __('Runs and calls per day')"
 				:subtitle="partial ? __('So far: the range is still loading') : undefined"
@@ -134,7 +134,7 @@ loaded and keeps loading. -->
 </template>
 
 <script setup>
-import { BarChart } from "frappe-ui/charts";
+import { BarChart, useChartTokens } from "frappe-ui/charts";
 import { Alert, Badge, Button, TabButtons } from "frappe-ui";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
@@ -154,6 +154,7 @@ import { count, duration, megabytes } from "./lib/format.js";
 import { loadRange } from "./lib/load.js";
 import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
 import { OTHER, RESULT } from "./lib/breakdown.js";
+import { chartColors } from "./lib/theme_colors.js";
 import { browserViews } from "./lib/views.js";
 
 defineProps({ route: { type: Array, default: () => [] } });
@@ -230,12 +231,20 @@ const metrics = [
 	{ value: "p95", label: __("Duration p95") },
 ];
 const chartSeries = computed(() => ({ runs: ["jobs", "calls", "failed"], failures: ["failed"], p95: ["duration_p95"] })[metric.value]);
-const seriesConfig = {
-	jobs: { label: __("Job runs"), color: "#c7c7c7" },
-	calls: { label: __("API calls"), color: "#7aa7e8" },
-	failed: { label: __("Failed"), color: "#e03636" },
-	duration_p95: { label: __("Duration p95 (s)") },
-};
+const runsChart = ref();
+const { tokens } = useChartTokens(runsChart);
+const seriesConfig = computed(() => {
+	// The chart's own tokens are read again when the Desk flips light and dark: read the theme's colors with them.
+	void tokens.value;
+	const colors = chartColors(runsChart.value);
+
+	return {
+		jobs: { label: __("Job runs"), color: colors.ok },
+		calls: { label: __("API calls"), color: colors.calls },
+		failed: { label: __("Failed"), color: colors.failed },
+		duration_p95: { label: __("Duration p95 (s)") },
+	};
+});
 
 // The five cards. With both kinds, the counts say how many are job runs and how many API calls. A call a 4xx refused is not
 // a failure (OpenTelemetry's rule for a server span): with only calls, the Refused card counts them.

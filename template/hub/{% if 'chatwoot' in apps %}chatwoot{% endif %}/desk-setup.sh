@@ -113,7 +113,8 @@ if [ -n "$inbox_errors" ]; then
 fi
 
 # A Website inbox takes the brand colour (BRAND_COLOR, a hex like #015BB5, as Chatwoot takes it) when
-# the brand has one; else it keeps Chatwoot's. Chatwoot saves the colour in the case it was given.
+# the brand has one; else it keeps Chatwoot's. Chatwoot saves the colour in the case it was given. Only
+# the widget reads BRAND_COLOR: the ERP's theme is BRAND_ACCENT and BRAND_GRAY.
 widget_color=""
 if [ "$(jq '[.[] | select(.channel == "website")] | length' <<<"$inboxes")" != 0 ] \
     && widget_color="$("$here/../brand/value.sh" BRAND_COLOR 2>/dev/null)"; then

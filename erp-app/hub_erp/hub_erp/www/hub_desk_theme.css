@@ -1,7 +1,18 @@
-{#- The theme stylesheet (branding/theme.py): empty with no Brand Color, so the framework's own look stays. -#}
+{#- The theme stylesheet (branding/theme.py): empty with no Accent and Gray, so the framework's own look stays. -#}
 {%- for path in hub_imports %}
 @import url("{{ path }}?v={{ build_version }}");
 {%- endfor %}
-{%- if hub_brand_color %}
-:root { --hub-brand: {{ hub_brand_color }}; }
+{%- if hub_light %}
+:root, [data-theme="light"] {
+{%- for name, value in hub_light.items() %}
+	{{ name }}: {{ value }};
+{%- endfor %}
+}
+{%- endif %}
+{%- if hub_dark %}
+[data-theme="dark"] {
+{%- for name, value in hub_dark.items() %}
+	{{ name }}: {{ value }};
+{%- endfor %}
+}
 {%- endif %}

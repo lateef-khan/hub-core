@@ -1,66 +1,67 @@
-/* The theme's layer for the framework's UI kit pages on the website: the company's sign-in page, and Hub Core's own website pages
- * (Field Service, the contractor money pages). branding/theme.py imports it, through `/hub_web_theme.css`
- * (`web_include_css`), only when Website Settings has a Brand Color, and sets `--hub-brand` to it on :root there.
+/* The theme's layer for the framework's UI kit pages on the website: the company's sign-in page, and Hub Core's own
+ * website pages (Field Service, the contractor money pages). branding/theme.py imports it, through `/hub_web_theme.css`
+ * (`web_include_css`), only when Website Settings has an Accent and a Gray, and sets the light inputs on :root there
+ * (`--hub-gray-*`, `--hub-accent-*`, the status scales; see hub_desk_theme.css).
  *
- * Every framework UI kit class reads a framework version 16 Espresso name (`--surface-*`, `--ink-*`, `--outline-*`), the names the Desk
- * theme (hub_desk_theme.css) sets on the Desk. A website page has none of them, so this sets them, light only (the framework's
+ * Every framework UI kit class reads a framework version 16 Espresso name (`--surface-*`, `--ink-*`, `--outline-*`), the
+ * names the Desk theme sets on the Desk. A website page has none of them, so this sets them, light only (the framework's
  * website pages have no dark mode), on the element that holds a page: `.hub-ui` (`frontend/src/shared/mount.js`, and the
- * sign-in page's shell, www/hub_sign_in.html). The Webshop pages are not inside it and keep their look.
- * The main-color shades use the same formulas as the Desk theme. */
+ * sign-in page's shell, www/hub_sign_in.html). The Webshop pages are not inside it and keep their look. The steps are
+ * the Desk theme's, used as Radix ships them. */
 
 :root {
-	/* The main color's shades, for a company page's own rules. */
-	--hub-brand-text: oklch(from var(--hub-brand) min(l, 0.46) c h);
-	--hub-brand-tint: oklch(from var(--hub-brand) 0.965 0.022 h);
-	--hub-brand-soft: oklch(from var(--hub-brand) 0.925 0.045 h);
-	--hub-brand-hover: oklch(from var(--hub-brand) calc(l - 0.05) c h);
-	--hub-brand-press: oklch(from var(--hub-brand) calc(l - 0.1) c h);
+	/* Older Hub Core names, kept for a company page's own CSS (docs/erp-app/brand.md). */
+	--hub-brand: var(--hub-accent-9);
+	--hub-brand-on: var(--hub-accent-contrast);
+	--hub-brand-text: var(--hub-accent-11);
+	--hub-brand-tint: var(--hub-accent-2);
+	--hub-brand-soft: var(--hub-accent-4);
+	--hub-brand-hover: var(--hub-accent-10);
+	--hub-brand-press: var(--hub-accent-10);
 }
 
 .hub-ui {
-	/* The Desk theme's cool slate grays, on the framework's UI kit's names. */
+	/* The gray: white panels, 2 subtle, 3 component, 4 hover, 5 selected; text 11 and 12; lines 6, 7 and 8. */
 	--surface-base: #ffffff;
 	--surface-white: #ffffff;
-	--surface-gray-1: #f4f6f9;
-	--surface-gray-2: #eceff4;
-	--surface-gray-3: #dce2ea;
-	--surface-gray-4: #c8d0db;
-	--ink-gray-9: #111a25;
-	--ink-gray-8: #1c2836;
-	--ink-gray-7: #2e3a4a;
-	--ink-gray-6: #445163;
-	--ink-gray-5: #5a6779;
-	/* The framework's UI kit's placeholder ink (gray-4) is below AA; the second-text gray, as in the Desk theme. */
-	--ink-gray-4: #5a6779;
-	--outline-gray-1: #dce2ea;
-	/* Field and outline-button lines: 3:1 or more on white (WCAG 1.4.11, non-text contrast), so a field shows where to
-	 * type. Hover and focus are a darker slate gray; only the focus ring takes the company color. */
-	--outline-gray-2: #7b8798;
-	--outline-gray-3: #5a6779;
-	--outline-gray-4: #445163;
+	--surface-gray-1: var(--hub-gray-2);
+	--surface-gray-2: var(--hub-gray-3);
+	--surface-gray-3: var(--hub-gray-4);
+	--surface-gray-4: var(--hub-gray-5);
+	--ink-gray-4: var(--hub-gray-11);
+	--ink-gray-5: var(--hub-gray-11);
+	--ink-gray-6: var(--hub-gray-11);
+	--ink-gray-7: var(--hub-gray-12);
+	--ink-gray-8: var(--hub-gray-12);
+	--ink-gray-9: var(--hub-gray-12);
+	--outline-gray-1: var(--hub-gray-6);
+	--outline-gray-2: var(--hub-gray-7);
+	--outline-gray-3: var(--hub-gray-8);
+	--outline-gray-4: var(--hub-gray-9);
 
-	/* The framework's UI kit's solid "blue" button is the page's primary button: it takes the main color. */
-	--surface-blue-6: var(--hub-brand);
-	--surface-blue-7: var(--hub-brand-hover);
-	--surface-blue-8: var(--hub-brand-press);
-	--surface-blue-4: oklch(from var(--hub-brand) 0.78 0.06 h);
-	--surface-blue-2: var(--hub-brand-tint);
-	--surface-blue-3: var(--hub-brand-soft);
-	--ink-blue-5: var(--hub-brand-text);
-	--ink-blue-link: var(--hub-brand-text);
-	--outline-blue-1: var(--hub-brand-soft);
-	--outline-blue-4: #445163;
-	--focus-outline-blue: 2px solid color-mix(in srgb, var(--hub-brand) 45%, transparent);
-	--focus-outline-default: 2px solid color-mix(in srgb, var(--hub-brand) 45%, transparent);
+	/* The framework's UI kit's solid "blue" button is the page's primary button: it takes the accent. */
+	--surface-blue-2: var(--hub-accent-2);
+	--surface-blue-3: var(--hub-accent-3);
+	--surface-blue-4: var(--hub-accent-5);
+	--surface-blue-6: var(--hub-accent-9);
+	--surface-blue-7: var(--hub-accent-10);
+	--surface-blue-8: var(--hub-accent-10);
+	--ink-blue-5: var(--hub-accent-11);
+	--ink-blue-link: var(--hub-accent-11);
+	--outline-blue-1: var(--hub-accent-6);
+	--outline-blue-4: var(--hub-accent-8);
+	--focus-outline-blue: 2px solid var(--hub-accent-8);
+	--focus-outline-default: 2px solid var(--hub-accent-8);
 
-	/* Status colors keep their meaning: red for a problem. The Desk theme's values. */
-	--surface-red-2: #fce6e6;
-	--ink-red-5: #c4343a;
-	--ink-red-6: #a8262b;
-	--ink-red-7: #a8262b;
-	--ink-red-8: #a8262b;
-	--outline-red-1: #e8a5a7;
-	--outline-red-3: #a8262b;
+	/* Status colors keep their meaning: red (or tomato) for a problem. */
+	--surface-red-2: var(--hub-red-3);
+	--ink-red-4: var(--hub-red-11);
+	--ink-red-5: var(--hub-red-11);
+	--ink-red-6: var(--hub-red-11);
+	--ink-red-7: var(--hub-red-11);
+	--ink-red-8: var(--hub-red-11);
+	--outline-red-1: var(--hub-red-6);
+	--outline-red-3: var(--hub-red-11);
 
 	--radius: 6px;
 
