@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Claude Code PostToolUse hook: check the docs right after Claude edits one (.claude/settings.json).
 
-Claude Code sends the event as JSON on stdin. When the edited file is a .md under docs/, or a README.md or
-CLAUDE.md anywhere, the hook runs the docs checks of docs/CLAUDE.md on the file's repository:
+Claude Code sends the event as JSON on stdin. When the edited file is a .md under docs/ or
+template/hub/conventions/, or a README.md or CLAUDE.md anywhere, the hook runs the docs checks of docs/CLAUDE.md on the file's repository:
 - scripts/docs-check.py: length (a doc the branch adds or changes holds at most 1,000 words) and orphans
   (every doc has a link from its parent index.md);
-- lychee, offline: every local link and #anchor in docs/, GLOSSARY.md and every README.md and CLAUDE.md. It
+- lychee, offline: every local link and #anchor in docs/, template/hub/conventions/, GLOSSARY.md and every README.md and CLAUDE.md. It
   checks the whole set, not only the edited file, because an edit can break a link that points at it. One
   run takes well under a second. lychee must be installed on the computer (on the PATH).
 
@@ -27,6 +27,7 @@ LYCHEE_VERSION = "0.24.2"
 LYCHEE_ARGS = ["--offline", "--include-fragments", "--no-progress", "--"]
 LINKED_FILES = [
 	"docs/*.md",
+	"template/hub/conventions/*.md",
 	"GLOSSARY.md",
 	"*README.md",
 	"*CLAUDE.md",
@@ -49,7 +50,9 @@ def is_doc(repo, file):
 	if relative.name in ("README.md", "CLAUDE.md"):
 		return True
 
-	return relative.suffix == ".md" and relative.parts[0] == "docs"
+	return relative.suffix == ".md" and (
+		relative.parts[0] == "docs" or relative.is_relative_to("template/hub/conventions")
+	)
 
 
 def repo_of(file):

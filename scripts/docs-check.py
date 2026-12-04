@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Check the docs tree: each doc the branch adds or changes is short enough, and no doc is an orphan.
+"""Check the doc trees: each doc the branch adds or changes is short enough, and no doc is an orphan.
 
 The Claude Code docs hook runs this after each doc edit (.claude/hooks/docs-check.py). The rules it checks are
 in docs/CLAUDE.md.
 
-Length: a doc under docs/ that the branch adds or changes may hold at most --limit words (whitespace
+The doc trees are docs/ and the shared conventions, template/hub/conventions/. Each has its own root index.md.
+
+Length: a doc in a doc tree that the branch adds or changes may hold at most --limit words (whitespace
 separated, so a link or a code word is one word). "Changed" comes from git, as in sonar-new-code.py: the
 docs in `git diff <merge-base of the base and HEAD>`, uncommitted edits and new untracked files included,
 so a fix round sees its own fix. A doc the branch does not touch is not measured, so a long doc is split
 the next time someone edits it. A doc that is only moved, with its word count the same, is not a change:
 fixing its links does not make the mover split it.
 
-Orphans: every doc under docs/ has a link from its parent index.md. The parent of `a/b.md` is
-`a/index.md`; the parent of `a/index.md` is the index.md one folder up. docs/index.md is the root. A
-CLAUDE.md is instructions, not a doc, so it needs no link.
+Orphans: every doc in a doc tree has a link from its parent index.md. The parent of `a/b.md` is
+`a/index.md`; the parent of `a/index.md` is the index.md one folder up. A tree's own index.md is its root.
+A CLAUDE.md is instructions, not a doc, so it needs no link.
 
 Each problem prints as `path: what is wrong`. Exit 1 means at least one problem.
 
@@ -27,8 +29,8 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-DOCS = PurePosixPath("docs")
-ROOT_INDEX = DOCS / "index.md"
+TREES = (PurePosixPath("docs"), PurePosixPath("template/hub/conventions"))
+ROOT_INDEXES = {tree / "index.md" for tree in TREES}
 LINK = re.compile(r"\]\(<?([^)\s>#]+)")
 
 
@@ -37,12 +39,22 @@ def git(*args):
 
 
 def all_docs():
-	files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f"{DOCS}/*.md").split(
-		"\0"
-	)
+	files = git(
+		"ls-files",
+		"-z",
+		"--cached",
+		"--others",
+		"--exclude-standard",
+		"--",
+		*(f"{tree}/*.md" for tree in TREES),
+	).split("\0")
 	return sorted(
 		PurePosixPath(f) for f in files if f and Path(f).is_file() and PurePosixPath(f).name != "CLAUDE.md"
 	)
+
+
+def in_a_tree(path):
+	return any(PurePosixPath(path).is_relative_to(tree) for tree in TREES)
 
 
 def words(text):
@@ -56,7 +68,7 @@ def changed_docs(merge_base):
 	for line in git("diff", "--name-status", "-M", merge_base).splitlines():
 		status, *paths = line.split("\t")
 		path = paths[-1]
-		if status.startswith("D") or not PurePosixPath(path).is_relative_to(DOCS):
+		if status.startswith("D") or not in_a_tree(path):
 			continue
 
 		if status.startswith("R"):
@@ -66,7 +78,7 @@ def changed_docs(merge_base):
 
 		changed.add(path)
 
-	for path in git("ls-files", "-z", "--others", "--exclude-standard", "--", str(DOCS)).split("\0"):
+	for path in git("ls-files", "-z", "--others", "--exclude-standard", "--", *map(str, TREES)).split("\0"):
 		if path:
 			changed.add(path)
 
@@ -119,7 +131,7 @@ def links_from(index):
 def orphans(docs):
 	problems = []
 	for doc in docs:
-		if doc == ROOT_INDEX:
+		if doc in ROOT_INDEXES:
 			continue
 
 		parent = parent_index(doc)

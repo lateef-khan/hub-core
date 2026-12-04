@@ -120,7 +120,8 @@ just hub-core-bump 0.11.0
 ```
 
 The company's CI runs `hub/ci/check-version.sh` (every part takes the pinned version) and
-`hub/ci/check-drift.sh` (`hub/` is the template at that version); `just hub-check` runs both.
+`hub/ci/check-drift.sh` (`hub/` is the template at that version); `just hub-check` runs both. On a pull
+request it also runs `hub/ci/check-names.py`, the check of the names rule in `hub/conventions/naming.md`.
 
 Every image the server runs is built by CI. A company cuts a release tag such as `v2026.11.1`
 (`vYYYY.MM.N`); its `deploy.yml` runs `just images-release`, which builds and pushes the Chatwoot and

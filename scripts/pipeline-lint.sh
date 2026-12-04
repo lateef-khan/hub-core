@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The no-mistakes lint step (.no-mistakes.yaml, commands.lint). It runs the linters CI runs, for the
-# files this branch changed, then the SonarQube new-code check (scripts/sonar-new-code.py). It runs
+# files this branch changed, the names check, then the SonarQube new-code check (scripts/sonar-new-code.py). It runs
 # every check, prints what each one found, and fails when any of them fails.
 #
 # "Changed" means changed since the merge base with origin/main (main when there is no origin/main),
@@ -86,6 +86,10 @@ fi
 if ((${#shell[@]})) && has_tool shellcheck "ShellCheck"; then
 	run "shellcheck" shellcheck -- "${shell[@]}"
 fi
+
+# The names rule (template/hub/conventions/naming.md) on the lines this branch adds and its commit messages.
+# CI runs it too, with the PR title and body (.github/workflows/names.yml).
+run "names" python3 template/hub/ci/check-names.py --base "$base"
 
 run "sonar-new-code" scripts/sonar-new-code.py --base "$base"
 

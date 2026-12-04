@@ -89,6 +89,16 @@ class DocsHook(unittest.TestCase):
 		self.assertIn("docs/erp/shop.md: 1001 words, over the limit of 1000", result.stderr)
 
 	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
+	def test_a_broken_link_in_a_shared_conventions_page_is_shown_to_claude(self):
+		self.write("template/hub/conventions/index.md", "[Names](naming.md)\n")
+		self.write("template/hub/conventions/naming.md", "[Gone](gone.md)\n")
+
+		result = self.edit("template/hub/conventions/naming.md", tool="Write")
+
+		self.assertEqual(result.returncode, 2)
+		self.assertIn("gone.md", result.stderr)
+
+	@unittest.skipUnless(HAS_LYCHEE, "needs lychee on the PATH")
 	def test_a_broken_link_in_a_readme_is_shown_to_claude(self):
 		self.write("app/README.md", "[Gone](../docs/erp/gone.md)\n")
 

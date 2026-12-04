@@ -2,7 +2,7 @@
 
 The expected results come from the rules in docs/CLAUDE.md: a doc the branch adds or changes may hold
 at most the word limit, a doc the branch does not touch is not measured, a move alone is not a change,
-and every doc under docs/ has a link from its parent index.md.
+and every doc under docs/ or template/hub/conventions/ has a link from its parent index.md.
 
 Run: python3 -m unittest discover -s tests/scripts
 """
@@ -145,6 +145,27 @@ class DocsCheck(unittest.TestCase):
 		result = self.check()
 
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+	def test_the_shared_conventions_are_their_own_tree(self):
+		self.write("template/hub/conventions/index.md", "[Names](naming.md)\n")
+		self.write("template/hub/conventions/naming.md", SHORT)
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+	def test_a_long_or_unlinked_conventions_page_fails(self):
+		self.write("template/hub/conventions/index.md", "[Names](naming.md)\n")
+		self.write("template/hub/conventions/naming.md", LONG)
+		self.write("template/hub/conventions/taste.md", SHORT)
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("template/hub/conventions/naming.md: 7 words", result.stdout)
+		self.assertIn(
+			"template/hub/conventions/taste.md: no link from template/hub/conventions/index.md", result.stdout
+		)
 
 
 if __name__ == "__main__":

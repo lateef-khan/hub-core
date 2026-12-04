@@ -10,11 +10,10 @@
 - Use a maintained library where one exists. Write own code only for GPT-Live, Chatwoot, GoTo and the
   Open WebUI REST API. If a library cannot do the job, say why in the task report, then use plain
   `reqwest`.
-- Test expected values come from a spec, a real recorded answer, or the code being ported. Never from
-  the code under test. No test asserts that something is absent.
+- Tests: [template/hub/conventions/tests.md](../../template/hub/conventions/tests.md).
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass. Build with
   `-j 2` on the server and in Docker (little free memory).
-- Comments are few and say why, in plain words.
+- Comments: [template/hub/conventions/comments.md](../../template/hub/conventions/comments.md).
 - Settings are read with `figment` from the environment. A feature's setting is
   `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`CHAT`, `PHONE`, `KB`,
   `CALLS`, `DESK`, `SETUP`); what the whole program shares is `OPENWEBUI_HUB_<NAME>`; a documented

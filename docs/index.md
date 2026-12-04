@@ -9,8 +9,10 @@ Start here, then open only the area and the page you need.
 
 ## Conventions
 
-- [Conventions](conventions/index.md): how code is written in this repo, one page per topic (all code, tests,
-  the ERP, Rust, UI, outside data), and when to read each
+- [Shared conventions](../template/hub/conventions/index.md): how code is written in Hub Core and in every
+  company repo, one page per topic (all code, names, comments, taste, Python, JavaScript, tests, the ERP,
+  UI, outside data), and when to read each. Copier ships them to a company repo's `hub/conventions/`
+- [Hub Core's own conventions](conventions/index.md): the shapes Hub Core owns, and Rust
 
 ## Areas
 
