@@ -131,6 +131,21 @@ class CheckNames(unittest.TestCase):
 		self.assertEqual(result.returncode, 1)
 		self.assertIn("docs/my page.md:2: ERPNext", result.stdout)
 
+	def test_a_file_name_with_glob_signs_is_read_only_on_its_own_changed_lines(self):
+		self.git("checkout", "-q", "main")
+		self.write("app/pages/[id].vue", "<!-- ERPNext sends the id. -->\n<p>One</p>\n")
+		self.write("app/pages/i.vue", "<p>Two</p>\n")
+		self.commit("add pages")
+		self.git("checkout", "-q", "-B", "work")
+		self.write("app/pages/[id].vue", "<!-- ERPNext sends the id. -->\n<!-- Frappe shows it. -->\n")
+		self.write("app/pages/i.vue", "<p>Three</p>\n")
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("app/pages/[id].vue:2: Frappe", result.stdout)
+		self.assertNotIn("app/pages/[id].vue:1", result.stdout)
+
 	def test_a_commit_message_with_the_name_fails(self):
 		self.write("app/other.py", "OTHER = 1\n")
 		self.commit("fix: ERPNext refuses the bill")

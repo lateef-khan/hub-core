@@ -62,7 +62,11 @@ SKIPPED = (
 
 def git(*args):
 	return subprocess.run(
-		["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True, check=True
+		["git", "-c", "core.quotePath=false", *args],
+		capture_output=True,
+		text=True,
+		check=True,
+		env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"},
 	).stdout
 
 
