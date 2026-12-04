@@ -203,6 +203,11 @@ body {
 .body-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon { color: var(--hub-accent-11); }
 .body-sidebar .sidebar-header .header-logo { background: var(--hub-accent-9); color: var(--hub-accent-contrast); }
 
+/* A selected list row (its checkbox checked) takes the accent, as the selected sidebar item does. The framework marks a
+ * selected row only by its checked checkbox, not by a class. */
+.list-row-container:has(.list-row-checkbox:checked) .list-row,
+.list-row-container:has(.list-row-checkbox:checked) .level-right { background: var(--hub-accent-4); }
+
 /* Primary buttons. The framework version 16 draws a form's primary action (Save, Submit) as an Espresso solid button,
  * which reads its own --bt-solid-* and not --btn-primary. This sets them for the default (gray) theme only: Espresso's
  * red theme and `.btn-danger` are more specific and keep red. */
