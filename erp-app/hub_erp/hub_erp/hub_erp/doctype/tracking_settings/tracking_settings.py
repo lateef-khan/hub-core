@@ -10,10 +10,6 @@ from hub_erp.shipping.tracking.types.service_row import ServiceRow
 
 
 class TrackingSettings(Document):
-	def onload(self):
-		# The Service list is the providers the installed apps list, so the form cannot hold it as fixed options.
-		self.set_onload("provider_names", registry.provider_names())
-
 	def validate(self):
 		# A saved key reads as asterisks here, a new one as typed, a removed one as blank.
 		rows = [

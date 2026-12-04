@@ -28,11 +28,10 @@ provider.
 Saving refuses a service no installed app lists, a service on two rows, and a row with no key (`settings_check.py`). To
 turn a provider off, an admin removes its row.
 
-The Service list has no fixed options: the server sends the names when the form loads, and the form sets them on the
-table on `refresh`, after the table is drawn (`tracking_settings.js`). Set on `onload`, they reached no row and the list
-was empty (v0.40.1). `browser-check/tracking_service_select.check.mjs` checks the list on a test site, in the table and
-in the row's own form, for a new and a saved row: `SITE_URL=http://127.0.0.1:<port> npm run check:tracking`. It
-refuses a site whose Tracking Settings has rows, and removes the row it adds.
+The Service list is the names under `hub_erp_tracking_providers`. On every install and migrate, Hub Core writes them
+as the field's options (a Property Setter, `shared/provider_list.py`), the way it writes the Address services list of
+Geolocation Settings and the Provider list of Tax Service Settings. No form script fills the list. After an app adds a
+provider, run `bench migrate` to see it in the list.
 
 ## Which provider answers
 

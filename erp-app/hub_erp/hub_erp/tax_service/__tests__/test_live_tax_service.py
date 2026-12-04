@@ -220,6 +220,19 @@ class TestTaxServiceLive(IntegrationTestCase):
 		self.assertTrue(frappe.get_meta("Tax Group").has_field("tax_code"))
 		self.assertIn("Avalara", provider_names())
 
+	def test_the_provider_list_is_the_listed_providers_with_an_empty_choice_first(self):
+		options = frappe.get_meta("Tax Service Settings").get_field("provider").options
+
+		self.assertEqual(options.split("\n"), ["", "Avalara"])
+
+	def test_a_provider_not_in_the_list_is_refused_on_save(self):
+		doc = frappe.get_single("Tax Service Settings")
+		doc.provider = "Not A Provider"
+		doc.set("companies", [])
+
+		with self.assertRaises(frappe.ValidationError):
+			doc.save()
+
 	def test_a_second_run_of_the_fields_changes_nothing(self):
 		before = frappe.db.count("Custom Field")
 
