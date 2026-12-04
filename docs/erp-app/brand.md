@@ -58,7 +58,7 @@ The gray paints almost everything; the accent shows only on small areas.
   a problem shows in Radix tomato instead. An accent close to both red and tomato (tomato, red, ruby, orange) is saved
   with a warning, and setup says so: the problem color will look like the accent.
 - **Charts**: the UI kit charts' first six colors are the accent, then other Radix scales at least 12 apart from each
-  other (blue, teal, amber, plum, orange and so on), then the gray, each at step 9. The Job Events page draws job runs in
+  other (blue, teal, amber, plum, orange and so on), then the gray, each at step 9. The Traces page draws job runs in
   gray 9, API calls in the first chart color (the accent), failures in the problem color's step 9 and "(no value)" in
   gray 8.
 - **Website pages built with the framework's UI kit** (`public/css/hub_web_theme.css`): the same steps, light only, on

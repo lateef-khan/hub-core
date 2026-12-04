@@ -162,7 +162,7 @@
 	--ink-blue-8: var(--hub-blue-11);
 	--ink-violet-8: var(--hub-violet-11);
 
-	/* Charts: the framework's UI kit charts read --chart-*; the Job Events page reads --hub-chart-ok, -calls, -failed
+	/* Charts: the framework's UI kit charts read --chart-*; the Traces page reads --hub-chart-ok, -calls, -failed
 	 * and -other for its fixed series. */
 	--chart-categorical-1: var(--hub-chart-1);
 	--chart-categorical-2: var(--hub-chart-2);
@@ -234,7 +234,7 @@ body {
 input[type="checkbox"] { box-shadow: inset 0 0 0 1px var(--hub-field-line); }
 .form-control:focus { box-shadow: inset 0 0 0 1px var(--hub-field-line), var(--focus-default); }
 
-/* The framework's UI kit pages on the Desk (Job Events): the same steps on the kit's names, inside `.hub-ui`. The kit's
+/* The framework's UI kit pages on the Desk (Traces): the same steps on the kit's names, inside `.hub-ui`. The kit's
  * solid "blue" button is the primary button, so blue takes the accent; red stays the problem color. */
 .hub-ui {
 	--surface-blue-2: var(--hub-accent-2);
