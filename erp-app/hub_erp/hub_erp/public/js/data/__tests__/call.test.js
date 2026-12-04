@@ -34,7 +34,7 @@ describe("call on a Desk page", () => {
 		);
 	});
 
-	it("rejects with Frappe's answer when Desk calls error", async () => {
+	it("rejects with the framework's answer when Desk calls error", async () => {
 		const answer = { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "No stock" })]) };
 		const { frappe } = deskFrappe((opts) => opts.error(answer));
 		vi.stubGlobal("frappe", frappe);

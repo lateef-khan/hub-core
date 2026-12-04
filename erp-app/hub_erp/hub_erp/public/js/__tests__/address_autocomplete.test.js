@@ -115,7 +115,7 @@ describe("address_autocomplete", () => {
 		expect(server.mock.calls.length).toBe(gets ? 1 : 0);
 	});
 
-	it("gives the list to a dialog's box, as Frappe's quick entry and Webshop's New Address pop-up are dialogs", async () => {
+	it("gives the list to a dialog's box, as the framework's quick entry and Webshop's New Address pop-up are dialogs", async () => {
 		const { box, server } = load();
 		const layout = { fields_dict: { address_line1: {} }, set_value: vi.fn() };
 		const control = box({ fieldname: "address_line1" }, { layout });

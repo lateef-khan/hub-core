@@ -1,7 +1,7 @@
 // Hub Shop: white and black, pill buttons, one accent (the theme's Primary Color).
-// Frappe puts this after the website styles of every app. Webshop's own sheet loads after the theme and
+// The framework puts this after the website styles of every app. Webshop's own sheet loads after the theme and
 // reads the CSS variables below, so setting them restyles the shop with no markup change.
-// The Primary Color of the theme (see overrides.scss). Frappe's template writes --primary from $primary after this
+// The Primary Color of the theme (see overrides.scss). The framework's template writes --primary from $primary after this
 // file, so putting $primary back here makes every rule below, and the template's own, use it.
 $primary: $hub-primary;
 
@@ -94,7 +94,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -0.03em; font-weight: 600; }
 
 .section-carousel .carousel-item img { border-radius: 0; }
 
-// Add to Cart: Frappe's icons draw with --icon-stroke, which is black on a black button.
+// Add to Cart: the framework's icons draw with --icon-stroke, which is black on a black button.
 .btn-primary .icon, .btn-primary svg { --icon-stroke: #fff; stroke: #fff; }
 .product-image, .product-image.border { border: 0 !important; background: var(--gray-100); border-radius: var(--card-border-radius) !important; overflow: hidden; }
 .product-container { padding: 1.5rem; }

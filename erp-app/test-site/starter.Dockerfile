@@ -1,5 +1,5 @@
 # The starter image: frappe_docker's image (compose.build.yaml passes it in as `frappe`) plus the
-# Solufy S3 app, as the company ERPNext image has it (template/*erpnext*/image/Dockerfile). The
+# Solufy S3 app, as the company ERP image has it (template/*erpnext*/image/Dockerfile). The
 # snapshot's site installs none of the extra apps; a branch's apps are added on top by `start`.
 FROM frappe
 

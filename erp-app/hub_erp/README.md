@@ -65,7 +65,7 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
-      hub_erp/                the one Frappe Module, "Hub ERP": every DocType, page and report of the app (the module's folder is its scrubbed name)
+      hub_erp/                the one framework Module, "Hub ERP": every DocType, page and report of the app (the module's folder is its scrubbed name)
       <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, purchasing, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file

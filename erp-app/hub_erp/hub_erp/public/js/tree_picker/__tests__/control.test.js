@@ -67,7 +67,7 @@ describe("tree picker control", () => {
 		expect(make({ df: link("Item Group"), frm: FRM, grid: {}, grid_row: {} })).toBeInstanceOf(ControlLink);
 	});
 
-	it("gives a Table MultiSelect field whose child table links to a tree the tree picker: still Frappe's multi-select", () => {
+	it("gives a Table MultiSelect field whose child table links to a tree the tree picker: still the framework's multi-select", () => {
 		const { make, stock, ControlTableMultiSelect } = load();
 		const opts = { df: multi("Case Issue Type"), frm: FRM };
 
@@ -78,7 +78,7 @@ describe("tree picker control", () => {
 		expect(stock).not.toHaveBeenCalled();
 	});
 
-	it("hands a picked node to Frappe's own multi-select, which adds it as a chip, and marks no row of the tree as the value", () => {
+	it("hands a picked node to the framework's own multi-select, which adds it as a chip, and marks no row of the tree as the value", () => {
 		const { make } = load();
 		const control = make({ df: multi("Case Issue Type"), frm: FRM });
 		control.value = [{ issue_type: "Billing" }];
@@ -100,13 +100,13 @@ describe("tree picker control", () => {
 		["a Table MultiSelect field outside a form", { df: multi("Case Issue Type") }],
 		["a Link field outside a form, such as the list's filter row", { df: link("Warehouse") }],
 		["a field of another type", { df: { fieldname: "notes", fieldtype: "Data", options: "Warehouse" }, frm: FRM }],
-	])("leaves %s to Frappe", (_name, opts) => {
+	])("leaves %s to the framework", (_name, opts) => {
 		const { make, stock } = load();
 
 		expect(make(opts)).toEqual({ stock: opts });
 	});
 
-	it("leaves every field to Frappe when the boot has no list of trees", () => {
+	it("leaves every field to the framework when the boot has no list of trees", () => {
 		const { make, stock } = load({ trees: null });
 		const opts = { df: link("Warehouse"), frm: FRM };
 
@@ -124,7 +124,7 @@ describe("tree picker control", () => {
 		expect(control.stock_list_shown).toBeUndefined();
 	});
 
-	it("keeps Frappe's flat list for a field whose query is a server method (set_query with `query`)", () => {
+	it("keeps the framework's flat list for a field whose query is a server method (set_query with `query`)", () => {
 		const { make, panel } = load({ args: { query: "erpnext.controllers.queries.warehouse_query" } });
 		const control = make({ df: link("Warehouse"), frm: FRM });
 

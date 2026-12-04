@@ -220,7 +220,7 @@ describe("the website places that call the box", () => {
 		document.body.innerHTML = "";
 	});
 
-	it("gives the Address web form's State box the drop-down once Frappe has made the form", async () => {
+	it("gives the Address web form's State box the drop-down once the framework has made the form", async () => {
 		const ready = [];
 		const { control, country, frappe } = page("Canada", {
 			scripts: ["address_web_form.js"],

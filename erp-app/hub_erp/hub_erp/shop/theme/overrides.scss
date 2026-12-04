@@ -1,5 +1,5 @@
-// Hub Shop: Bootstrap variable overrides. Frappe puts these before Bootstrap compiles.
-// No Google Fonts import: the system font stack, then the Inter that Frappe bundles.
+// Hub Shop: Bootstrap variable overrides. The framework puts these before Bootstrap compiles.
+// No Google Fonts import: the system font stack, then the Inter that the framework bundles.
 $font-family-sans-serif: -apple-system, BlinkMacSystemFont, "SF Pro Text", "InterVariable", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 $border-radius: 0.75rem;
 $border-radius-lg: 1rem;
@@ -11,7 +11,7 @@ $btn-padding-y: 0.5rem;
 $btn-padding-x: 1.25rem;
 $headings-font-weight: 600;
 $input-border-color: #d2d2d7;
-// The Website Theme's own Light Color field is not read by Frappe 16, so $light is set here.
+// The Website Theme's own Light Color field is not read by the framework (Frappe 16), so $light is set here.
 $light: #f5f5f7;
 // Frappe 16's login components (espresso/_colors.scss:26) reset $primary to its own near-black after this
 // file, so the theme's Primary Color never reaches the rest of the sheet. Keep the value here, where it is

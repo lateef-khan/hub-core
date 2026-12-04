@@ -1,8 +1,8 @@
 # One test site's image: the starter image plus the app folders `start` was given (copied into
-# apps/ of the build context). Installs each like the company ERPNext Dockerfile does, the app's npm
-# packages if it has any (not its test tools), and Frappe's asset build for an app that has a public
+# apps/ of the build context). Installs each like the company ERP Dockerfile does, the app's npm
+# packages if it has any (not its test tools), and the framework's asset build for an app that has a public
 # folder. The pip install brings the app's own Python packages: an app such as payments needs stripe,
-# braintree and more, which Frappe's environment lacks, and without them install-app stops half-way.
+# braintree and more, which the framework's environment lacks, and without them install-app stops half-way.
 # (The company image gets them from apps.json; a folder given to `start` has no other way.) The build
 # targets es2020, as the company image does: hub_erp's bundles import TanStack Query, which es2017 can not compile.
 # `bench build` also runs an app's own `build` script: hub_erp's builds its frappe-ui pages (frontend/), which needs yarn and network.
@@ -18,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 USER frappe
 
-# Frappe makes Chrome PDFs with the image's Chromium, which the configurator in compose.yaml sets as chromium_path, as the
+# The framework makes Chrome PDFs with the image's Chromium, which the configurator in compose.yaml sets as chromium_path, as the
 # company image does. Stop the build if it cannot start. Here and not in starter.Dockerfile, for the same reason as tesseract.
 RUN chromium-headless-shell --version
 

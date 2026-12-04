@@ -14,7 +14,7 @@ describe("stockStatus", () => {
 		expect(stockStatus({ actual: 0, reserved: 0, available: 0 }).kind).toBe("out");
 	});
 
-	it("is unknown when ERPNext gave no answer for the part", () => {
+	it("is unknown when the ERP gave no answer for the part", () => {
 		expect(stockStatus(undefined).kind).toBe("unknown");
 	});
 });

@@ -23,7 +23,7 @@ describe("the Issue Type filter of the Issue list", () => {
 		]);
 	});
 
-	it("keeps the filters ERPNext's list already has, whether it gave a list or a function", async () => {
+	it("keeps the filters the ERP's list already has, whether it gave a list or a function", async () => {
 		const erpnext = { fieldtype: "Data", fieldname: "subject" };
 
 		expect((await configsOf([erpnext]))[0]).toEqual(erpnext);

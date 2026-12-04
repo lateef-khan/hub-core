@@ -52,7 +52,7 @@ describe("a Task's title", () => {
 		]);
 	});
 
-	it("keeps ERPNext's own title for a visit that has moved on", () => {
+	it("keeps the ERP's own title for a visit that has moved on", () => {
 		expect(settings().get_indicator({ status: "Completed", workflow_state: "Proposed" })).toEqual([
 			"Completed",
 			"green",
@@ -61,7 +61,7 @@ describe("a Task's title", () => {
 		expect(settings().get_indicator({ status: "Open", workflow_state: "Scheduled" })[0]).toBe("Open");
 	});
 
-	it("keeps ERPNext's own list fields and adds its two", () => {
+	it("keeps the ERP's own list fields and adds its two", () => {
 		expect(settings().add_fields).toEqual(["project", "status", "workflow_state"]);
 	});
 });

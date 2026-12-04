@@ -73,7 +73,7 @@ FIELDS = [
 		"depends_on": OFFER_ONLY,
 		"description": (
 			"Offers the record to one party at a time, as an Assignment Offer with Accept and Decline links and a time to "
-			"reply. Frappe does not run this rule on a save; Hub Core runs it. The Assign Condition is optional here: blank "
+			"reply. The framework does not run this rule on a save; Hub Core runs it. The Assign Condition is optional here: blank "
 			'holds for every record. Besides the record\'s own fields it can use value("Item", item_code, "brand") to read '
 			'another record and is_under("Territory", territory, "West") for a tree.'
 		),

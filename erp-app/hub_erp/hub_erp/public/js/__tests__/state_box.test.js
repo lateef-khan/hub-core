@@ -136,7 +136,7 @@ describe("state_box", () => {
 		return { ...loaded, layout, country: layout.fields_dict.country, control: loaded.use(layout, "state", "country") };
 	}
 
-	it("turns the listed box of a form into the drop-down, and leaves the form's other boxes as Frappe made them", () => {
+	it("turns the listed box of a form into the drop-down, and leaves the form's other boxes as the framework made them", () => {
 		const { control, layout, ControlAutocomplete, form } = formBox({ country: "United States" });
 
 		expect(control).toBeInstanceOf(ControlAutocomplete);
@@ -150,7 +150,7 @@ describe("state_box", () => {
 		expect(use(layout, "state", "country")).toBe(control);
 	});
 
-	it("leaves the box to Frappe when this Frappe has no Autocomplete control", () => {
+	it("leaves the box to the framework when this framework version has no Autocomplete control", () => {
 		const { control, form } = formBox({ country: "United States" }, { options: { with_autocomplete: false } });
 
 		expect(control).toBeInstanceOf(form.ControlData);

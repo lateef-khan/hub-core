@@ -26,14 +26,14 @@ function scan(frm, data, { prompted } = {}) {
 }
 
 describe("the Delivery Note a pick sheet was made for", () => {
-	it("hides ERPNext's scan box and shows the Scanned Qty column", () => {
+	it("hides the ERP's scan box and shows the Scanned Qty column", () => {
 		const frm = form([]);
 		loadForm().handlers.refresh(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 1);
 		expect(frm.fields_dict.items.grid.set_column_disp).toHaveBeenCalledWith("scanned_qty", true);
 	});
 
-	it("keeps ERPNext's scan box on a submitted note and still shows what was scanned", () => {
+	it("keeps the ERP's scan box on a submitted note and still shows what was scanned", () => {
 		const frm = form([], { docstatus: 1 });
 		loadForm().handlers.refresh(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 0);
@@ -50,7 +50,7 @@ describe("the Delivery Note a pick sheet was made for", () => {
 		expect(frm.get_field.mock.results.map((r) => r.value.$input.focus.mock.calls.length)).toEqual([1, 1]);
 	});
 
-	it("scans with ERPNext's scanner into Scanned Qty, capped by the line's Qty in Stock UOM, adding no line", async () => {
+	it("scans with the ERP's scanner into Scanned Qty, capped by the line's Qty in Stock UOM, adding no line", async () => {
 		const frm = form([line("BOLT", 2)]);
 		const { scanner } = await scan(frm, { item_code: "BOLT", stock_qty_per_scan: 1 });
 		expect(scanner.opts).toMatchObject({
@@ -152,7 +152,7 @@ describe("any other Delivery Note", () => {
 	});
 
 
-	it("keeps ERPNext's scan box and has no Scanned Qty column", () => {
+	it("keeps the ERP's scan box and has no Scanned Qty column", () => {
 		const frm = form([], { ship_queue_scan: 0 });
 		loadForm().handlers.refresh(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 0);

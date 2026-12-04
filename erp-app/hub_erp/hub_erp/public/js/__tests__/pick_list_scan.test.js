@@ -24,13 +24,13 @@ function scan(frm, data, { prompted } = {}) {
 const BOLT = { item_code: "BOLT", stock_qty_per_scan: 1 };
 
 describe("a draft Pick List for delivery in Scan Mode", () => {
-	it("hides ERPNext's Scan Barcode box, so a scan is not counted twice", () => {
+	it("hides the ERP's Scan Barcode box, so a scan is not counted twice", () => {
 		const frm = form([]);
 		loadPlug("pick_list_scan.js", "Pick List").refresh(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 1);
 	});
 
-	it("hides ERPNext's box as soon as Scan Mode is turned on", () => {
+	it("hides the ERP's box as soon as Scan Mode is turned on", () => {
 		const frm = form([], { scan_mode: 1 });
 		loadPlug("pick_list_scan.js", "Pick List").scan_mode(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 1);
@@ -49,7 +49,7 @@ describe("a draft Pick List for delivery in Scan Mode", () => {
 		expect(alerts).toEqual([["NUT is not on this Pick List.", "red"]]);
 	});
 
-	it("asks how many packages when ERPNext's Prompt Qty is on", async () => {
+	it("asks how many packages when the ERP's Prompt Qty is on", async () => {
 		const locations = [line("BOLT", { qty: 40, stock_qty: 40 })];
 		await scan(form(locations, { prompt_qty: 1 }), BOLT, { prompted: 7 });
 		expect(locations[0].picked_qty).toBe(7);
@@ -96,7 +96,7 @@ describe("any other Pick List", () => {
 		["Scan Mode is off", { scan_mode: 0 }],
 		["it is for a Material Transfer", { purpose: "Material Transfer" }],
 		["it is submitted", { docstatus: 1 }],
-	])("keeps ERPNext's Scan Barcode box when %s", (_case, doc) => {
+	])("keeps the ERP's Scan Barcode box when %s", (_case, doc) => {
 		const frm = form([], doc);
 		loadPlug("pick_list_scan.js", "Pick List").refresh(frm);
 		expect(frm.set_df_property).toHaveBeenCalledWith("scan_barcode", "hidden", 0);

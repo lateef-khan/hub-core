@@ -208,7 +208,7 @@ jobs:
       # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
       # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
       # so the cache holds one version. Pyright's own rules are in hub_erp's pyproject.toml.
-      - name: Frappe and ERPNext names
+      - name: Framework and ERP names
         working-directory: erp-app/hub_erp
         run: |
           frappe="$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' "$GITHUB_WORKSPACE"/template/hub/*erpnext*/build.sh)"
@@ -613,5 +613,5 @@ jobs:
         run: tests/ops-kit/alloy-errors-test.sh
 
       # The ERP's frontend in nginx: /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job>.
-      - name: ERPNext's /api/ext addresses
+      - name: The ERP's /api/ext addresses
         run: tests/ops-kit/api-ext-test.sh

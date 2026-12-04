@@ -53,7 +53,7 @@ def _message(item_code: str, orders: list[tuple[str, int]]) -> str:
 		[
 			_(
 				"Allow Purchase is now off for {0}, but these Purchase Orders still have it. "
-				"ERPNext refuses to receive or bill a part that cannot be purchased, and to submit a draft with it. "
+				"The ERP refuses to receive or bill a part that cannot be purchased, and to submit a draft with it. "
 				"Receive and bill them first, or delete the drafts, or turn Allow Purchase on again."
 			).format(frappe.bold(item_code)),
 			*links,

@@ -110,7 +110,7 @@ describe("MapPanel", () => {
 		expect(titles(wrapper)).toEqual(["Visit: Easton"]);
 	});
 
-	it("loads Frappe's Leaflet when the page has none yet, then the plugins", async () => {
+	it("loads the framework's Leaflet when the page has none yet, then the plugins", async () => {
 		const { markerClusterGroup, ExtraMarkers, heatLayer } = L;
 		delete window.L;
 		delete L.markerClusterGroup;
@@ -130,7 +130,7 @@ describe("MapPanel", () => {
 		expect(pins(wrapper)).toHaveLength(1);
 	});
 
-	it("loads Frappe's Leaflet when window.L is only a stub of a plugin, which holds no Leaflet", async () => {
+	it("loads the framework's Leaflet when window.L is only a stub of a plugin, which holds no Leaflet", async () => {
 		// A fresh Desk page: a plugin has run before Leaflet and left an `L` that holds just its own part.
 		const { markerClusterGroup, ExtraMarkers, heatLayer } = L;
 		delete L.markerClusterGroup;

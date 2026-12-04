@@ -20,7 +20,7 @@ except ImportError:
 	frappe = None
 
 if frappe is None or isinstance(frappe, mock.MagicMock):
-	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.selling.doctype.quotation.quotation import make_sales_order as order_from_quotation

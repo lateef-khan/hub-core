@@ -20,7 +20,7 @@ describe("applyTiles", () => {
 		expect(defaults.tiles.default_tile).toEqual({ url: "https://tiles.example.org/{z}/{x}/{y}.png", options: { attribution: "© Example Tiles" } });
 	});
 
-	it("keeps Frappe's OpenStreetMap tiles when the setting is blank, and adds the geocoder's credit", () => {
+	it("keeps the framework's OpenStreetMap tiles when the setting is blank, and adds the geocoder's credit", () => {
 		const defaults = frappeDefaults();
 
 		applyTiles(defaults, { url: "", attribution: "", geocoder_attribution: "Powered by Geoapify" });
@@ -31,7 +31,7 @@ describe("applyTiles", () => {
 		});
 	});
 
-	it("leaves the maps as Frappe draws them when the page has no tile setting", () => {
+	it("leaves the maps as the framework draws them when the page has no tile setting", () => {
 		const defaults = frappeDefaults();
 
 		applyTiles(defaults, undefined);

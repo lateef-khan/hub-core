@@ -250,7 +250,7 @@ ships.
 ```
 partner A's "ship order" call   -> partner A's mapping  --+
 partner B's tracking file        -> partner B's mapping  --+--> Shipment shape --> ship() --> Delivery Note submitted
-the label program's tracking     -> its mapping          --+                                + ERPNext Shipment
+the label program's tracking     -> its mapping          --+                                + the ERP's Shipment
 an EDI ship notice (file exchange, later) -> its handler --+
 ```
 

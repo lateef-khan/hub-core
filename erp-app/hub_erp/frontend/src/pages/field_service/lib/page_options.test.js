@@ -104,7 +104,7 @@ describe("what the page gives the app", () => {
 		const refusal = { exc_type: "CannotAcceptOnline", _server_messages: messagesOf("This job cannot be accepted online. Please call the office.") };
 		const ANSWER = "hub_erp.service.contractors.offer_portal.answer_offer";
 
-		it("opens in Frappe's dialog for a refused call", async () => {
+		it("opens in the framework's dialog for a refused call", async () => {
 			const frappe = frappeWith();
 			onPage(frappe, fetching(false, refusal, 417));
 			const options = pageOptions(page(boot));
@@ -114,7 +114,7 @@ describe("what the page gives the app", () => {
 			expect(frappe.msgprint).toHaveBeenCalledWith({ message: "This job cannot be accepted online. Please call the office." });
 		});
 
-		it("opens in no Frappe dialog for a silent call, which rejects with the server's answer all the same", async () => {
+		it("opens in no dialog of the framework for a silent call, which rejects with the server's answer all the same", async () => {
 			const frappe = frappeWith();
 			onPage(frappe, fetching(false, refusal, 417));
 			const options = pageOptions(page(boot));
@@ -164,7 +164,7 @@ describe("posting a file", () => {
 });
 
 describe("the reason of a refused call", () => {
-	it("joins the messages Frappe sends", () => {
+	it("joins the messages the framework sends", () => {
 		const messages = JSON.stringify([JSON.stringify({ message: "One." }), JSON.stringify({ message: "Two." })]);
 
 		expect(serverReason({ _server_messages: messages })).toBe("One. Two.");

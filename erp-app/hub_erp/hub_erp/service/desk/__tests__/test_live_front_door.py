@@ -22,7 +22,7 @@ except ImportError:
 	frappe = None
 
 if frappe is None or isinstance(frappe, mock.MagicMock):
-	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from frappe.desk.doctype.number_card.number_card import get_result
 from frappe.desk.notifications import get_open_count

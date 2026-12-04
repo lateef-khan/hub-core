@@ -10,7 +10,7 @@ version keeps it: it is data, and Hub Core does not delete it.
 
 Every screen reads with the signed-in person's own rights (`frappe.get_list`, `has_permission`). A part the person may not read is
 left out, and the screen says so rather than show a false zero. The list below says what a person needs for each screen, on top of
-what the ERP gives its own roles. "ERPNext gives" is the standard framework/ERP rows at the time of writing; check a site's
+what the ERP gives its own roles. "the ERP gives it to" is the standard framework/ERP rows at the time of writing; check a site's
 Role Permissions Manager before relying on it.
 
 | Screen or action | The person needs | the ERP gives it to | Left for a company to grant |

@@ -141,7 +141,7 @@ describe("act", () => {
 	});
 });
 
-describe("Frappe's change messages", () => {
+describe("The framework's change messages", () => {
 	it("joins the room of a DocType once, when its first answer is kept", async () => {
 		const { frappe } = fakeFrappe({ "hub_erp.a": () => 1, "hub_erp.b": () => 2, "hub_erp.c": () => 3 });
 		vi.stubGlobal("frappe", frappe);
@@ -169,7 +169,7 @@ describe("Frappe's change messages", () => {
 		expect(store.getQueryState(keyOf("Task", "hub_erp.offers", {})).isInvalidated).toBe(false);
 	});
 
-	it("still clears after Frappe's list view drops every list_update handler", async () => {
+	it("still clears after the framework's list view drops every list_update handler", async () => {
 		const { frappe, emit } = fakeFrappe({ "hub_erp.rows": () => [] });
 		vi.stubGlobal("frappe", frappe);
 		await read("Item", "hub_erp.rows", {}, { staleTime: 60_000 });

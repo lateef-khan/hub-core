@@ -54,7 +54,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 const MATCH = { Jane: [{ customer: "Jane Alvarez" }, { customer: "Jane Alvarez" }, { customer: "Peak Fitness Gym" }] };
 
 describe("the search box of the Customer list", () => {
-	it("keeps ERPNext's own list setup", () => {
+	it("keeps the ERP's own list setup", () => {
 		const { erpnext_onload, listview } = loadList();
 		expect(erpnext_onload).toHaveBeenCalledWith(listview);
 	});

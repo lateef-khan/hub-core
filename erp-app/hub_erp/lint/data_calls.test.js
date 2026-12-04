@@ -26,7 +26,7 @@ describe("the data call guard", () => {
 
 	it("does not take a comment, a string or another object's fetch for a call", () => {
 		const source = [
-			"// as Frappe's frappe.call does",
+			"// as the framework's frappe.call does",
 			"/* new QueryClient() */",
 			"const text = 'frappe.xcall';",
 			"const doc = `fetch(${url})`;",
