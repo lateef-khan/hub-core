@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "description": "The apps the Apps screen opens in a frame inside the ERP. Site setup writes this list from hub_erp_external_apps in the company app's hooks.py, so a change made here does not last.",
+   "description": "The apps the Apps screen opens in a frame inside the ERP. Site setup writes this list, so a change made here does not last.",
    "fieldname": "apps",
    "fieldtype": "Table",
    "label": "Apps",
@@ -18,7 +18,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-18 12:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "External Apps Settings",
