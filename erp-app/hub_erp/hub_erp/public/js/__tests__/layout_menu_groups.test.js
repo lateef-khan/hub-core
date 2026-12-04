@@ -106,12 +106,12 @@ describe("a list's layout menu", () => {
 		expect(labels(global.options)).toEqual(["Drafts", "Ship queue", "To Deliver", "Counter"]);
 	});
 
-	it("leaves the list as Frappe built it when no point has tabs", async () => {
+	it("leaves the list as the framework built it when no point has tabs", async () => {
 		const { submenu, items } = load({ groups: [] });
 		expect(await submenu()).toEqual(items);
 	});
 
-	it("leaves the list as Frappe built it when the groups cannot be had", async () => {
+	it("leaves the list as the framework built it when the groups cannot be had", async () => {
 		const { submenu, items } = load({ fails: true });
 		expect(await submenu()).toEqual(items);
 	});

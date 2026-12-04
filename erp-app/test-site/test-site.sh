@@ -193,7 +193,7 @@ cmd_snapshot() {
     # The name holds every input, so an image of this name is the right one: it is built again only
     # when it is missing, or with --force. That lets a snapshot that failed after the build resume.
     if [ "$force" -eq 1 ] || ! docker image inspect "$STARTER" >/dev/null 2>&1; then
-        say "Build the starter image $STARTER (Frappe and the apps from source: 15-30 minutes)"
+        say "Build the starter image $STARTER (the framework and the apps from source: 15-30 minutes)"
         # Docker's cache does not see a change in apps.json (a build secret), so build from nothing.
         docker compose --file "$here/compose.build.yaml" build --no-cache base
         docker compose --file "$here/compose.build.yaml" build starter

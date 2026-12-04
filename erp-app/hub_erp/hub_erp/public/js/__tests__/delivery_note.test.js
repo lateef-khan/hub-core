@@ -58,7 +58,7 @@ describe("the Delivery Note of a Warranty Claim's part", () => {
 		expect(service.show_case_path).toHaveBeenCalledWith(frm);
 	});
 
-	it("is left as ERPNext has it when no line came from a claim", () => {
+	it("is left as the ERP has it when no line came from a claim", () => {
 		expect(refreshed([{ item_code: "BELT", warranty_claim_part: null }]).service.show_case_path).not.toHaveBeenCalled();
 		expect(refreshed([]).service.show_case_path).not.toHaveBeenCalled();
 	});

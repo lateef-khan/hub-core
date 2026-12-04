@@ -66,12 +66,12 @@ def _check_the_site_knows(settings: WizardSettings) -> str:
 	Returns the name of the language, which the wizard wants in place of its code.
 	"""
 	if not frappe.db.exists("Country", settings.country):
-		raise SetupError(f"The country {settings.country!r} in {WHERE} is not an ERPNext country.")
+		raise SetupError(f"The country {settings.country!r} in {WHERE} is not a country the ERP knows.")
 	if not frappe.db.exists("Currency", settings.currency):
-		raise SetupError(f"The currency {settings.currency!r} in {WHERE} is not an ERPNext currency.")
+		raise SetupError(f"The currency {settings.currency!r} in {WHERE} is not a currency the ERP knows.")
 	language_name = frappe.db.get_value("Language", settings.language_code, "language_name")
 	if not language_name:
 		raise SetupError(
-			f"The language code {settings.language_code!r} in {WHERE} is not an ERPNext language."
+			f"The language code {settings.language_code!r} in {WHERE} is not a language the ERP knows."
 		)
 	return language_name

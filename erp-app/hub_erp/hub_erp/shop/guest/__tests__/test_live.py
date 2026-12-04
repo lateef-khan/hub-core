@@ -20,7 +20,7 @@ except ImportError:
 	frappe = None
 
 if frappe is None or isinstance(frappe, mock.MagicMock):
-	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from frappe.tests import IntegrationTestCase
 from webshop.webshop.doctype.website_item.website_item import make_website_item

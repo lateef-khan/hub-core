@@ -14,7 +14,7 @@ describe("an amount", () => {
 });
 
 describe("the print view", () => {
-	it("is Frappe's /printview of the document, with no format named so the document type's default one prints", () => {
+	it("is the framework's /printview of the document, with no format named so the document type's default one prints", () => {
 		expect(printUrl("Purchase Invoice", "PINV-00082")).toBe("/printview?doctype=Purchase%20Invoice&name=PINV-00082");
 	});
 });

@@ -1,4 +1,4 @@
-{#- The theme stylesheet (branding/theme.py): empty with no Brand Color, so Frappe's own look stays. -#}
+{#- The theme stylesheet (branding/theme.py): empty with no Brand Color, so the framework's own look stays. -#}
 {%- for path in hub_imports %}
 @import url("{{ path }}?v={{ build_version }}");
 {%- endfor %}

@@ -20,7 +20,7 @@ except ImportError:
 	frappe = None
 
 if frappe is None or isinstance(frappe, mock.MagicMock):
-	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from frappe.core.page.permission_manager.permission_manager import update as update_right
 from frappe.tests.test_api import FrappeAPITestCase

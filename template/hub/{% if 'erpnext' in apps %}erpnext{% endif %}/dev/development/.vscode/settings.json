@@ -4,7 +4,7 @@
     // --- Node modules ---
     "**/node_modules/**": true,
 
-    // --- Frappe bench core dirs ---
+    // --- framework bench core dirs ---
     "**/env/**": true,
     "**/config/**": true,
 

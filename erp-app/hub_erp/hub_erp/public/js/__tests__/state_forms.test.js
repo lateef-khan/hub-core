@@ -57,7 +57,7 @@ describe("state_forms", () => {
 		expect(use).toHaveBeenCalledWith(layout, "state", "country");
 	});
 
-	it("turns the listed boxes of a listed DocType's Quick Entry, and keeps what Frappe's render_dialog gives", () => {
+	it("turns the listed boxes of a listed DocType's Quick Entry, and keeps what the framework's render_dialog gives", () => {
 		const { use, QuickEntryForm } = load();
 		const dialog = new QuickEntryForm("Address", ["address_line1", "state", "country"]);
 
@@ -65,7 +65,7 @@ describe("state_forms", () => {
 		expect(use).toHaveBeenCalledWith(dialog, "state", "country");
 	});
 
-	it("pairs the state of ERPNext's Customer Quick Entry with its country_address box", () => {
+	it("pairs the state of the ERP's Customer Quick Entry with its country_address box", () => {
 		const { use, QuickEntryForm } = load();
 		const dialog = new QuickEntryForm("Customer", ["customer_name", "state", "country_address"]);
 

@@ -21,7 +21,7 @@ const ORDER = {
 };
 
 describe("the Sales Order of a Warranty Claim", () => {
-	it("shows the case path bar and Ship items, which opens the Delivery Note ERPNext makes from the order", () => {
+	it("shows the case path bar and Ship items, which opens the Delivery Note the ERP makes from the order", () => {
 		const open_mapped_doc = vi.fn();
 		const { frm, service } = refreshed(ORDER, { model: { open_mapped_doc } });
 		expect(service.show_case_path).toHaveBeenCalledWith(frm);
@@ -34,7 +34,7 @@ describe("the Sales Order of a Warranty Claim", () => {
 		});
 	});
 
-	it("is left as ERPNext has it when the order bills no claim", () => {
+	it("is left as the ERP has it when the order bills no claim", () => {
 		const { frm, service } = refreshed({ ...ORDER, warranty_claim: null });
 		expect(service.show_case_path).not.toHaveBeenCalled();
 		expect(frm.add_custom_button).not.toHaveBeenCalled();

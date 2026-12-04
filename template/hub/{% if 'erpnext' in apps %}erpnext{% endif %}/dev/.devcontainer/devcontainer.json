@@ -1,18 +1,18 @@
 {
-  "name": "ERPNext dev",
+  "name": "ERP dev",
   "forwardPorts": [8000, 9000, 6787],
   "portsAttributes": {
     "8000-8099": {
-      "label": "Frappe web",
+      "label": "Framework web",
       "protocol": "http",
       "onAutoForward": "notify"
     },
     "9000-9099": {
-      "label": "Frappe realtime",
+      "label": "Framework realtime",
       "onAutoForward": "silent"
     },
     "6787": {
-      "label": "Frappe asset watcher",
+      "label": "Framework asset watcher",
       "onAutoForward": "silent"
     }
   },

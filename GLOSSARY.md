@@ -33,7 +33,7 @@ A Linked app for customer records.
 _Avoid_: contacts app
 
 **ERP**:
-A Linked app for stock, orders and service work, such as ERPNext.
+A Linked app for stock, orders and service work.
 _Avoid_: ERPNext (in product language), back office
 
 **Agent**:

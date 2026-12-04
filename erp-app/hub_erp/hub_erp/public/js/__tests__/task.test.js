@@ -71,7 +71,7 @@ describe("the review of a contractor's finished job", () => {
 		expect(labels(frm)).toEqual(["Approve result", "Send back"]);
 	});
 
-	it("reviews a job that ERPNext turned Overdue while it waited, but not an ordinary late job", () => {
+	it("reviews a job that the ERP turned Overdue while it waited, but not an ordinary late job", () => {
 		const waiting = refreshed({ ...visit, status: "Overdue", review_date: "2026-11-05" });
 		const late = refreshed({ ...visit, status: "Overdue" });
 		expect(labels(waiting.frm)).toEqual(["Approve result", "Send back"]);

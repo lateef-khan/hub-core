@@ -24,7 +24,7 @@ const FRM = { doctype: "Contact" };
 const field = (fieldtype, options) => ({ fieldname: "phone", fieldtype, options });
 
 describe("phone_control", () => {
-	it("shows a Data field with the option Phone in a form as Frappe's Phone control, given the same options", () => {
+	it("shows a Data field with the option Phone in a form as the framework's Phone control, given the same options", () => {
 		const { make, stock, ControlPhone } = load();
 		const opts = { df: field("Data", "Phone"), frm: FRM };
 
@@ -35,7 +35,7 @@ describe("phone_control", () => {
 		expect(stock).not.toHaveBeenCalled();
 	});
 
-	it("marks the box's wrapper as a Phone field, the type Frappe's own style for the flag inside the box is keyed on", () => {
+	it("marks the box's wrapper as a Phone field, the type the framework's own style for the flag inside the box is keyed on", () => {
 		const { make } = load();
 
 		const control = make({ df: field("Data", "Phone"), frm: FRM });
@@ -43,7 +43,7 @@ describe("phone_control", () => {
 		expect(control.attrs["data-fieldtype"]).toBe("Phone");
 	});
 
-	it("does the same for the field of a row in a form's table, which Frappe makes with the form too", () => {
+	it("does the same for the field of a row in a form's table, which the framework makes with the form too", () => {
 		const { make, ControlPhone } = load();
 
 		expect(make({ df: field("Data", "Phone"), frm: FRM, grid: {}, grid_row: {} })).toBeInstanceOf(ControlPhone);
@@ -52,9 +52,9 @@ describe("phone_control", () => {
 	it.each([
 		["a Data field with another option", field("Data", "Email")],
 		["a Data field with no option", field("Data")],
-		["a field of the type Phone, which Frappe already shows so", field("Phone")],
+		["a field of the type Phone, which the framework already shows so", field("Phone")],
 		["a Select field whose options include the word Phone", field("Select", "Phone")],
-	])("leaves %s to Frappe", (_name, df) => {
+	])("leaves %s to the framework", (_name, df) => {
 		const { make, stock } = load();
 		const opts = { df, frm: FRM };
 
@@ -62,14 +62,14 @@ describe("phone_control", () => {
 		expect(stock).toHaveBeenCalledWith(opts);
 	});
 
-	it("leaves a box outside a form, such as the list's filter row and a dialog, to Frappe: a filter is typed text, not a number", () => {
+	it("leaves a box outside a form, such as the list's filter row and a dialog, to the framework: a filter is typed text, not a number", () => {
 		const { make } = load();
 		const opts = { df: field("Data", "Phone") };
 
 		expect(make(opts)).toEqual({ stock: opts });
 	});
 
-	it("leaves the field to Frappe when this Frappe has no Phone control", () => {
+	it("leaves the field to the framework when this framework version has no Phone control", () => {
 		const { make } = load({ with_phone_control: false });
 		const opts = { df: field("Data", "Phone"), frm: FRM };
 

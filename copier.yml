@@ -54,7 +54,7 @@ apps:
   choices:
     PostgreSQL (the shared database server): postgres
     Chatwoot (the Desk): chatwoot
-    ERPNext (the front door): erpnext
+    The ERP (the front door): erpnext
     Open WebUI (staff chat and AI programs): open-webui
     Cloudflare Tunnel (the way in from the internet): cloudflared
     Server monitoring (disks, drives, containers and backups, to Grafana Cloud): monitoring

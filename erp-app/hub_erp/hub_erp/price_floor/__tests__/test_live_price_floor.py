@@ -25,7 +25,7 @@ except ImportError:
 	frappe = None
 
 if frappe is None or isinstance(frappe, mock.MagicMock):
-	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from erpnext.controllers.accounts_controller import update_child_qty_rate
 from frappe.tests import IntegrationTestCase

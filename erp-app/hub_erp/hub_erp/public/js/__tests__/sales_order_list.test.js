@@ -29,7 +29,7 @@ function loadList(answers, filters = [], globals = {}) {
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe("the ship queue's bulk actions in the Sales Order list", () => {
-	it("keeps ERPNext's own list actions", () => {
+	it("keeps the ERP's own list actions", () => {
 		const { erpnext_onload, listview } = loadList({});
 		expect(erpnext_onload).toHaveBeenCalledWith(listview);
 	});

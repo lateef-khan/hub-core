@@ -297,7 +297,7 @@ hub/secrets/set.sh dev ERPNEXT_HOST_NAME http://erp.acme.localhost:53002
 hub/secrets/set.sh dev OPENWEBUI_ERP_INTERNAL_URL http://erpnext:8080
 hub/secrets/set.sh dev CHATWOOT_URL https://desk.example.test
 [ "$(just open-webui _programs)" = "https://desk.example.test sample /config/inboxes.tsv [true] sample http://erpnext:8080 sample sample" ] \
-    || fail "the programs' settings with a public Chatwoot and an internal ERPNext address: $(just open-webui _programs)"
+    || fail "the programs' settings with a public Chatwoot and an internal ERP address: $(just open-webui _programs)"
 
 step "just chatwoot setup makes the company's inboxes, and the bot only for a turned-on feature"
 # A fake Chatwoot: curl writes each call (method, path, body) to a log and answers as Chatwoot's
@@ -433,7 +433,7 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
 printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.services.configurator.image, .services.backend.image, .services.scheduler.image, .services.backend.pull_policy] | join(\" \")'" >> erpnext/justfile
 [ "$(just erpnext _image)" = "ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local never" ] \
-    || fail "the ERPNext image: $(just erpnext _image)"
+    || fail "the ERP image: $(just erpnext _image)"
 # The configurator points the framework's PDF maker at the image's Chromium (chromium_path in
 # sites/common_site_config.json) when the program is there and the key is empty, and leaves a value the
 # company set. The framework version 16 reads the key as `frappe.get_common_site_config().get("chromium_path")`
@@ -1050,16 +1050,16 @@ first_push="$(line_of '^push ')"
     || fail "images-release must pull hub-chatwoot and hub-erp with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
 [ "$(count '^pull ghcr.io/lateef-khan/')" = 2 ] || fail "images-release pulls exactly hub-chatwoot and hub-erp: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-chatwoot:0.0.1" "$log" || fail "the pulled hub-chatwoot image is not removed from the machine: $(cat "$log")"
-[ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERPNext base, ERPNext and the worker: $(cat "$log")"
+[ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERP base, the ERP and the worker: $(cat "$log")"
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
     '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1' \
     '--provenance=false' '--sbom=false'; do
     [[ "$chatwoot_build" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $chatwoot_build"
-    [[ "$erpnext_build" == *"$part"* ]] || fail "the ERPNext build lacks $part: $erpnext_build"
+    [[ "$erpnext_build" == *"$part"* ]] || fail "the ERP build lacks $part: $erpnext_build"
 done
-[[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERPNext build does not label its base: $erpnext_build"
+[[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERP build does not label its base: $erpnext_build"
 # The company's own app: build-image.sh, with the same labels, its folder as the context. The stock-image app api has no build.
 worker_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-worker:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
@@ -1067,7 +1067,7 @@ for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.op
     '--provenance=false' '--sbom=false' '--tag ghcr.io/acme/acme-worker:2026.11.1 .'; do
     [[ "$worker_build" == *"$part"* ]] || fail "the worker build lacks $part: $worker_build"
 done
-[[ "$worker_build" != *hub-core.erpnext-base* ]] || fail "the worker image carries the ERPNext base label: $worker_build"
+[[ "$worker_build" != *hub-core.erpnext-base* ]] || fail "the worker image carries the ERP base label: $worker_build"
 grep -q 'acme-api' "$log" && fail "images-release touched the stock-image app api: $(cat "$log")"
 grep -qE "^build --no-cache --provenance=false --sbom=false .*--tag $base " "$log" || fail "the missing base is not built as one manifest: $(cat "$log")"
 base_push="$(line_of "^push $base\$")"
@@ -1075,10 +1075,10 @@ erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
 { [ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ]; } || fail "the new base is pushed before the image on it: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwoot image is not pushed: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-worker:2026.11.1' "$log" || fail "the worker image is not pushed: $(cat "$log")"
-[ "$(count '^push ')" = 4 ] || fail "images-release pushes exactly Chatwoot, the base, ERPNext and the worker: $(cat "$log")"
+[ "$(count '^push ')" = 4 ] || fail "images-release pushes exactly Chatwoot, the base, the ERP and the worker: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-worker:2026.11.1" "$log" || fail "the built worker image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
-grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERPNext image is not removed from the machine: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERP image is not removed from the machine: $(cat "$log")"
 # Registry clean-up: the 5 newest releases and this one stay (ids 13-17), the older ones go, the untagged version stays; the base no kept image uses goes.
 for id in 11 12; do
     for image in acme-chatwoot acme-erpnext acme-worker; do
@@ -1099,7 +1099,7 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKE
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
 grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
 { [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
-{ [ "$(count '^build ')" = 3 ] && [ "$(count '^push ')" = 3 ]; } || fail "a release builds and pushes Chatwoot, ERPNext and the worker: $(cat "$log")"
+{ [ "$(count '^build ')" = 3 ] && [ "$(count '^push ')" = 3 ]; } || fail "a release builds and pushes Chatwoot, the ERP and the worker: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
 
 # The company's Postgres layer: CI pulls hub-postgres with Hub Core's key before the company's login,
@@ -1154,7 +1154,7 @@ JSON
 )"
 [ "$plan" = '{"delete":[6],"keep":["2026.1.1","2026.10.2","2026.9.10"]}' ] || fail "the clean-up plan: $plan"
 
-step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
+step "The ERP base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
 hash_dir="$work/hash"
 reset_hash() { rm -rf "$hash_dir"; mkdir "$hash_dir"; cp erpnext/apps.json hub/erpnext/build.sh "$hash_dir/"; }
 base_hash() { hub/erpnext/base-inputs-hash.sh "$hash_dir/apps.json" "$hash_dir/build.sh"; }
@@ -1169,7 +1169,7 @@ base="$(base_hash)"
 [[ "$base" =~ ^[0-9a-f]{64}$ ]] || fail "not a sha256: $base"
 [ "$(cd erpnext && hub_hash="$(../hub/erpnext/base-inputs-hash.sh)" && echo "$hub_hash")" = "$base" ] || fail "the hash differs without its arguments"
 sed -i 's/"v16\.[0-9.]*"/"v16.0.0"/' "$hash_dir/apps.json"
-expect_hash different "an ERPNext tag in apps.json"
+expect_hash different "an ERP tag in apps.json"
 sed -i 's|crm"|crm2"|' "$hash_dir/apps.json"
 expect_hash different "an app url in apps.json"
 sed -i 's/^FRAPPE_BRANCH=.*/FRAPPE_BRANCH="v16.0.0"/' "$hash_dir/build.sh"
