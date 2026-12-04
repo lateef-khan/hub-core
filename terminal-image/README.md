@@ -94,7 +94,8 @@ the home folder Open Terminal reports holds `AGENTS.md`; the base packages are t
 ones and cannot be changed; `uv run --with` gives one script another version and leaves the base alone;
 only the package index is reachable; the recipe in Hub Core's skill `excel-and-charts` makes a workbook with a chart; the nightly
 clean empties the scratch folder and deletes only reports older than 90 days. It needs docker, the
-`NET_ADMIN` capability and PyPI. CI runs it, and so does the release before it pushes.
+`NET_ADMIN` capability and PyPI. The release workflow runs it before it pushes; CI on a pull request
+does not build the image.
 
 Open Terminal is pinned in the `Dockerfile` (the `slim` image, which has no package installs at start:
 the Hub's list is built in). To take a newer one, change the tag and run the test.
