@@ -64,7 +64,9 @@ calls are limited to five a second
 
 ## Failures
 
-A call times out after 10 seconds. EasyPost's error is `{"error": {"code", "message", "errors"}}`
+A call times out after 10 seconds. An answer of 429, 502, 503 or 504 is asked again, a tracker's create too (a
+second create gives the first tracker back), through the shared `HttpSession`
+([Outside data](../../conventions/outside-data.md)); the table reads the last answer. EasyPost's error is `{"error": {"code", "message", "errors"}}`
 (<https://docs.easypost.com/docs/errors>). The answer's message names EasyPost's code, never its key or the body.
 
 | EasyPost answer | `failure.code` |

@@ -8,6 +8,8 @@
   /reference/lookup-1, and its error codes are https://docs.locationiq.com/docs/errors;
 - HERE's is the example of https://docs.here.com/geocoding-and-search/docs/code-geocode-address."""
 
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import pytest
@@ -174,7 +176,7 @@ def answer(json, status=200):
 
 @pytest.fixture
 def get():
-	with mock.patch("requests.get") as get:
+	with mock.patch("requests.Session.request") as get:
 		yield get
 
 
@@ -192,7 +194,7 @@ def test_nominatim_is_asked_with_a_user_agent_that_names_the_site(get):
 
 	nominatim.Nominatim(SETTINGS).geocode("411 Woody Hayes Dr")
 
-	url = get.call_args.args[0]
+	url = get.call_args.args[1]
 	assert url == "https://nominatim.example.org/search"
 	assert get.call_args.kwargs["headers"]["User-Agent"] == "hub_erp (+https://erp.example.com)"
 
@@ -203,7 +205,7 @@ def test_geoapify_geocodes_with_its_first_result(get):
 	place = geoapify.Geoapify(SETTINGS).geocode("1313 Broadway, Tacoma, WA 98402")
 
 	assert (place.lat, place.lng) == (47.25094496732003, -122.43941302945888)
-	assert get.call_args.args[0] == "https://api.geoapify.com/v1/geocode/search"
+	assert get.call_args.args[1] == "https://api.geoapify.com/v1/geocode/search"
 	assert get.call_args.kwargs["params"]["apiKey"] == "key"
 
 
@@ -212,7 +214,7 @@ def test_geoapify_suggests_the_address_of_each_result(get):
 
 	[place] = geoapify.Geoapify(SETTINGS).suggest("1313 Broad")
 
-	assert get.call_args.args[0] == "https://api.geoapify.com/v1/geocode/autocomplete"
+	assert get.call_args.args[1] == "https://api.geoapify.com/v1/geocode/autocomplete"
 	assert get.call_args.kwargs["params"]["text"] == "1313 Broad"
 	assert (place.line1, place.city, place.county, place.state, place.postcode) == (
 		"1313 Broadway",
@@ -231,7 +233,7 @@ def test_locationiq_suggests_the_address_of_each_place(get):
 
 	[place] = locationiq.LocationIQ(SETTINGS).suggest("350 5th Av")
 
-	assert get.call_args.args[0] == "https://api.locationiq.com/v1/autocomplete"
+	assert get.call_args.args[1] == "https://api.locationiq.com/v1/autocomplete"
 	assert get.call_args.kwargs["params"]["key"] == "key"
 	assert (place.line1, place.city, place.state, place.postcode, place.country_code) == (
 		"350 5th Avenue",
@@ -250,7 +252,7 @@ def test_locationiq_geocodes_with_its_first_place(get):
 
 	place = locationiq.LocationIQ(SETTINGS).geocode("350 5th Avenue, New York")
 
-	assert get.call_args.args[0] == "https://api.locationiq.com/v1/search"
+	assert get.call_args.args[1] == "https://api.locationiq.com/v1/search"
 	assert (place.lat, place.lng) == (40.74844205, -73.98565890160751)
 	assert place.county == "New York County"
 
@@ -260,7 +262,7 @@ def test_locationiq_picks_a_place_again_by_its_osm_id(get):
 
 	place = locationiq.LocationIQ(SETTINGS).pick("W50637691")
 
-	assert get.call_args.args[0] == "https://api.locationiq.com/v1/lookup"
+	assert get.call_args.args[1] == "https://api.locationiq.com/v1/lookup"
 	assert get.call_args.kwargs["params"]["osm_ids"] == "W50637691"
 	assert (place.id, place.line1, place.city, place.postcode, place.country_code) == (
 		"W50637691",
@@ -285,7 +287,7 @@ def test_here_gives_the_point_of_its_first_item(get):
 	place = here.Here(SETTINGS).geocode("240 Washington St., Boston")
 
 	assert (place.lat, place.lng) == (42.35814, -71.05765)
-	assert get.call_args.args[0] == "https://geocode.search.hereapi.com/v1/geocode"
+	assert get.call_args.args[1] == "https://geocode.search.hereapi.com/v1/geocode"
 
 
 @pytest.mark.parametrize(
@@ -325,6 +327,37 @@ def test_a_failed_answer_is_an_error_that_says_what_kind_of_failure_it_is(get, p
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
 
 	assert raised.value.kind == kind
+
+
+def test_a_429_is_a_rate_limit_at_once_with_one_call_made():
+	# The registry asks the next service at once (outages.py), so the service itself must not wait and ask again.
+	calls = []
+
+	class TooMany(BaseHTTPRequestHandler):
+		def do_GET(self):
+			calls.append(self.path)
+			self.send_response(429)
+			self.send_header("Retry-After", "60")
+			self.send_header("Content-Length", "2")
+			self.end_headers()
+			self.wfile.write(b"{}")
+
+		def log_message(self, *_args):
+			pass
+
+	server = ThreadingHTTPServer(("127.0.0.1", 0), TooMany)
+	threading.Thread(target=server.serve_forever, daemon=True).start()
+	try:
+		settings = ServiceSettings(
+			api_key="", base_url=f"http://127.0.0.1:{server.server_port}", lang="en", user_agent="hub_erp"
+		)
+		with pytest.raises(ServiceError) as raised:
+			nominatim.Nominatim(settings).geocode("411 Woody Hayes Dr")
+	finally:
+		server.shutdown()
+		server.server_close()
+
+	assert (raised.value.kind, len(calls)) == (FailureKind.RATE_LIMIT, 1)
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)

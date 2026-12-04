@@ -1,7 +1,7 @@
 # License: MIT
 """EasyPost as a tracking provider (`providers/easypost.py`), against EasyPost's own sample answers (samples/README.md)
 and docs/erp-app/tracking/easypost.md: which call is made, how a tracker reads, and how each refusal reads. No call
-leaves the test: `requests` is a stand-in."""
+leaves the test: `requests.Session.request` is a stand-in."""
 
 import copy
 import json
@@ -47,7 +47,7 @@ def easypost():
 	"""EasyPost with a key, on a site in US Central time, that answers each call with the next of `site.answers`."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(module.requests, "request") as request,
+		mock.patch.object(requests.Session, "request") as request,
 		mock.patch.object(module, "get_system_timezone", return_value="America/Chicago"),
 		mock.patch.object(module.EasyPost, "key", KEY),
 	):

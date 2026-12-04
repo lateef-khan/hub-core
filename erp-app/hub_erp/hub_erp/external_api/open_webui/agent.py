@@ -33,6 +33,7 @@ from hub_erp.external_api.open_webui.types.agent_reply import AgentReply
 from hub_erp.external_api.open_webui.types.created_chat import CreatedChat
 from hub_erp.external_api.open_webui.types.open_webui_error import OpenWebUiError
 from hub_erp.external_api.open_webui.types.saved_chat import SavedChat
+from hub_erp.shared.http import HttpSession
 
 NO_BACKGROUND_TASKS = {"title_generation": False, "tags_generation": False, "follow_up_generation": False}
 
@@ -51,8 +52,11 @@ class OpenWebUiAgent:
 		self.model = model
 		self.answer_seconds = answer_seconds
 		self.call_seconds = call_seconds
-		self.http = requests.Session()
-		self.http.headers["Authorization"] = f"Bearer {token}"
+		self.http = HttpSession(_unreached(call_seconds), timeout=call_seconds)
+		# The streamed answer is one long POST that must run once: a second would ask the agent again.
+		self.once = HttpSession(_unreached(answer_seconds), timeout=answer_seconds, retries=0)
+		for http in (self.http, self.once):
+			http.headers["Authorization"] = f"Bearer {token}"
 		self.tool_ids: list[str] | None = None
 
 	def __enter__(self) -> Self:
@@ -103,6 +107,7 @@ class OpenWebUiAgent:
 
 	def close(self) -> None:
 		self.http.close()
+		self.once.close()
 
 	def _answer(
 		self, question: str, chat_id: str, user: dict, reply_id: str, response_format: dict | None
@@ -144,9 +149,7 @@ class OpenWebUiAgent:
 		return AgentReply(text=text, tools=saved.tool_names(), seconds=seconds)
 
 	def _complete(self, body: dict, stop: threading.Event) -> None:
-		response = self._request(
-			"POST", "/api/chat/completions", timeout=self.answer_seconds, json=body, stream=True
-		)
+		response = self._request("POST", "/api/chat/completions", http=self.once, json=body, stream=True)
 		try:
 			for _ in response.iter_content(chunk_size=None):
 				if stop.is_set():
@@ -163,15 +166,10 @@ class OpenWebUiAgent:
 		except ValidationError as error:
 			raise OpenWebUiError(f"Open WebUI's answer to {method} {path} has an unknown shape") from error
 
-	def _request(self, method: str, path: str, timeout: float | None = None, **kwargs) -> requests.Response:
-		timeout = self.call_seconds if timeout is None else timeout
-		try:
-			response = self.http.request(method, f"{self.url}{path}", timeout=timeout, **kwargs)
-		except requests.Timeout as error:
-			raise OpenWebUiError(f"no answer from Open WebUI in {timeout:g} s") from error
-		except requests.RequestException as error:
-			raise OpenWebUiError(f"Open WebUI could not be reached ({type(error).__name__})") from error
-
+	def _request(
+		self, method: str, path: str, http: HttpSession | None = None, **kwargs
+	) -> requests.Response:
+		response = (http or self.http).request(method, f"{self.url}{path}", **kwargs)
 		if response.status_code >= 400:
 			raise OpenWebUiError(f"Open WebUI answered HTTP {response.status_code} to {method} {path}")
 		return response
@@ -182,3 +180,15 @@ class OpenWebUiAgent:
 			self._request("DELETE", f"/api/v1/chats/{chat_id}")
 		except OpenWebUiError:
 			pass
+
+
+def _unreached(seconds: float):
+	"""The error of a call that got no answer, for a session whose calls may take `seconds`."""
+
+	def error_of(error: requests.RequestException) -> OpenWebUiError:
+		if isinstance(error, requests.Timeout):
+			return OpenWebUiError(f"no answer from Open WebUI in {seconds:g} s")
+
+		return OpenWebUiError(f"Open WebUI could not be reached ({type(error).__name__})")
+
+	return error_of

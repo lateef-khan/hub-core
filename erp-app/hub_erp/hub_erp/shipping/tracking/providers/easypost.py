@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import get_system_timezone
 from pydantic import ValidationError
 
+from hub_erp.shared.http import HttpSession
 from hub_erp.shipping.tracking.provider import TrackingProvider
 from hub_erp.shipping.tracking.types.carrier import Carrier
 from hub_erp.shipping.tracking.types.easypost_tracker import EasyPostDetail, EasyPostError, EasyPostTracker
@@ -71,14 +72,9 @@ class EasyPost(TrackingProvider):
 
 	def _call(self, method: str, path: str, number: str, carrier: Carrier, body: dict | None = None):
 		"""The tracker EasyPost answers with; None for a tracker id it no longer has."""
-		try:
-			response = requests.request(
-				method, f"{API}{path}", json=body, auth=(self.key, ""), timeout=TIMEOUT_SECONDS
-			)
-		except requests.RequestException:
-			raise TrackingError(
-				FailureCode.UNAVAILABLE, _("EasyPost did not answer. Try again later.")
-			) from None
+		# A second create of the same tracker gives the first back and bills nothing, so a POST is safe to repeat.
+		with HttpSession(unanswered, timeout=TIMEOUT_SECONDS, retry_post=True) as http:
+			response = http.request(method, f"{API}{path}", json=body, auth=(self.key, ""))
 
 		if method == "GET" and response.status_code == 404:
 			return None
@@ -93,6 +89,10 @@ class EasyPost(TrackingProvider):
 			raise TrackingError(
 				FailureCode.BAD_ANSWER, _("EasyPost gave an answer Hub Core could not read.")
 			) from None
+
+
+def unanswered(_error: requests.RequestException) -> TrackingError:
+	return TrackingError(FailureCode.UNAVAILABLE, _("EasyPost did not answer. Try again later."))
 
 
 def refusal(response, number: str, carrier: Carrier) -> TrackingError:
