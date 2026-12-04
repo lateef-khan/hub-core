@@ -28,6 +28,7 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 	const sandbox = {
 		__: (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text),
 		$,
+		console: { error: vi.fn() },
 		document,
 		localStorage: {
 			getItem: (key) => (storage.has(key) ? storage.get(key) : null),
@@ -54,7 +55,7 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 		$(document).trigger("page-change", page);
 		await Promise.resolve();
 	};
-	return { page, storage, shortcuts, mount, chat, frappe: sandbox.frappe, show };
+	return { page, storage, shortcuts, mount, chat, frappe: sandbox.frappe, console: sandbox.console, show };
 }
 
 const panel = () => document.querySelector(".hub-ask-ai-panel");
@@ -111,6 +112,20 @@ describe("the Ask AI panel", () => {
 		expect(frappe.require.mock.calls[0][0]).toEqual(["/assets/hub_erp/frontend/ask_ai/ask_ai.js"]);
 		expect(mount).toHaveBeenCalledTimes(1);
 		expect(panel().contains(mount.mock.calls[0][0])).toBe(true);
+	});
+
+	it("tries to load the chat again on the next open when loading it failed", async () => {
+		const { page, mount, frappe, console } = await load();
+		const failure = new Error("asset not found");
+		frappe.require.mockImplementationOnce(() => Promise.reject(failure));
+
+		await click(button(page));
+		await click(panel().querySelector(".hub-ask-ai-close"));
+		await click(button(page));
+
+		expect(console.error).toHaveBeenCalledWith(failure);
+		expect(frappe.require).toHaveBeenCalledTimes(2);
+		expect(mount).toHaveBeenCalledTimes(1);
 	});
 
 	it("opens and closes with Ctrl+Shift+Space", async () => {

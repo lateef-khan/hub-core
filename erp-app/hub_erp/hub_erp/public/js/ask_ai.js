@@ -86,7 +86,13 @@
 	function load_chat() {
 		if (chat) return;
 
-		chat = frappe.require([CHAT]).then(() => hub_erp.ask_ai.mount(panel.querySelector(".hub-ask-ai-chat-host")));
+		chat = frappe
+			.require([CHAT])
+			.then(() => hub_erp.ask_ai.mount(panel.querySelector(".hub-ask-ai-chat-host")))
+			.catch((error) => {
+				chat = null;
+				console.error(error);
+			});
 	}
 
 	function is_open() {
