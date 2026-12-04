@@ -53,7 +53,7 @@ for file in "${changed[@]}"; do
 
 	case "$file" in
 		erp-app/hub_erp/*.py) python+=("${file#erp-app/hub_erp/}") ;;
-		erp-app/hub_erp/*.js | erp-app/hub_erp/*.mjs | erp-app/hub_erp/*.vue | erp-app/hub_erp/*.html) frontend=true ;;
+		template/hub/ci/data_calls.mjs | erp-app/hub_erp/*.js | erp-app/hub_erp/*.mjs | erp-app/hub_erp/*.vue | erp-app/hub_erp/*.html) frontend=true ;;
 		rust/*) rust=true ;;
 	esac
 
@@ -69,9 +69,9 @@ if ((${#python[@]})) && has_tool ruff "Ruff"; then
 	run "ruff check" env -C erp-app/hub_erp ruff check -- "${python[@]}"
 fi
 
-# CI's erp-app job: "JavaScript lint and tests", the guard of the one door to the server (lint/data_calls.mjs).
+# CI's erp-app job: "JavaScript lint and tests", the guard of the one door to the server (template/hub/ci/data_calls.mjs).
 if $frontend && has_tool node "the data call guard"; then
-	run "data calls" env -C erp-app/hub_erp node lint/data_calls.mjs
+	run "data calls" env -C erp-app/hub_erp node ../../template/hub/ci/data_calls.mjs hub_erp frontend/src
 fi
 
 # CI's rust job: rustfmt and clippy for the whole workspace, two build jobs (little free memory).

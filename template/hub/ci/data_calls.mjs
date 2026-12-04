@@ -1,16 +1,19 @@
 // License: MIT
-// The lint guard of the one door to the server (docs/erp-app/frappe-ui-pages.md, "Getting data"). Hub Core's front-end code asks the
-// server only through the shared data module (hub_erp/public/js/data/: `call`, `read`, `act`), so this fails on:
+// The lint guard of the one door to the server (Hub Core's docs/erp-app/frappe-ui-pages.md, "Getting data"). Front-end code
+// asks the server only through Hub Core's shared data module (`hub_erp.data`: `call`, `read`, `act`), so this fails on:
 // - a store of its own: `new QueryClient`;
 // - a direct call: `frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, or `fetch(` (`window.fetch`, `globalThis.fetch`).
-// The shared module itself, tests, the third-party libraries in public/js/lib/ and the built pages are not checked. A call with
-// a real reason to stay direct (a file upload) carries `data-call-ok: <reason>` in a comment on its line, or on a comment line just
-// above it.
+// Tests and node_modules are not checked, nor any folder named with --skip. A call with a real reason to stay direct (a file
+// upload) carries `data-call-ok: <reason>` in a comment on its line, or on a comment line just above it.
 // Comments and strings are read as blanks, so a comment that names `frappe.call` is not a call.
+// It is part of Hub Core's ops kit: a company gets this same file at hub/ci/data_calls.mjs. It needs node and no packages.
 //
-//   node lint/data_calls.mjs          (from erp-app/hub_erp; npm run lint)
+//   node data_calls.mjs [--skip <folder>]... [<folder>]...
+//
+// Folders are from the current folder. With no folder, it checks Hub Core's own front-end code from erp-app/hub_erp:
+// `hub_erp/` and `frontend/src/`. Hub Core's shared module, its libraries in public/js/lib/ and its built pages are always
+// skipped (a company's folders do not have these paths).
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RULES = [
@@ -24,16 +27,41 @@ const RULES = [
 const EXCEPTION = "data-call-ok:";
 const SOURCE = /\.(js|mjs|vue|html)$/;
 
-// The folders of Hub Core's front-end code, from erp-app/hub_erp.
+// Hub Core's front-end code, from erp-app/hub_erp: the folders it checks when it is given none, and the folders it always skips
+// (the shared module, the third-party libraries and the built pages).
 export const ROOTS = ["hub_erp", "frontend/src"];
+export const SKIPS = ["hub_erp/public/js/data", "hub_erp/public/js/lib", "hub_erp/public/frontend"];
 
-// Whether a file (its path from erp-app/hub_erp, with `/`) is Hub Core front-end code this guard reads.
-export function isChecked(path) {
+// Whether a file (its path from the current folder, with `/`) is front-end code this guard reads: a source file that is not a
+// test, not in node_modules and not in one of the `skips` folders.
+export function isChecked(path, skips = SKIPS) {
 	if (!SOURCE.test(path)) return false;
 	if (/(^|\/)(node_modules|__tests__)\//.test(path) || path.endsWith(".test.js")) return false;
-	if (path.startsWith("hub_erp/public/js/data/")) return false;
-	if (path.startsWith("hub_erp/public/js/lib/") || path.startsWith("hub_erp/public/frontend/")) return false;
-	return true;
+	return !skips.some((skip) => path.startsWith(`${skip}/`));
+}
+
+// The folders to check and the folders to skip, from the command's arguments. A folder may end with `/`.
+export function parseArgs(args) {
+	const roots = [];
+	const skips = [];
+
+	for (let i = 0; i < args.length; i += 1) {
+		if (args[i] === "--skip") {
+			if (i + 1 >= args.length) throw new Error("--skip needs a folder");
+			skips.push(trimFolder(args[i + 1]));
+			i += 1;
+		} else if (args[i].startsWith("-")) {
+			throw new Error(`unknown option ${args[i]}`);
+		} else {
+			roots.push(trimFolder(args[i]));
+		}
+	}
+
+	return { roots: roots.length ? roots : ROOTS, skips: [...SKIPS, ...skips] };
+}
+
+function trimFolder(folder) {
+	return folder.replace(/^\.\//, "").replace(/\/+$/, "");
 }
 
 // The findings of one file: `{ line, message }`, one for each direct call or store not marked with `data-call-ok:`.
@@ -111,32 +139,40 @@ function stringEnd(text, i) {
 	return Math.min(end + 1, text.length);
 }
 
-function* sourceFiles(base, folder) {
-	for (const entry of readdirSync(join(base, folder), { withFileTypes: true })) {
+function* sourceFiles(folder, skips) {
+	for (const entry of readdirSync(folder, { withFileTypes: true })) {
 		const path = `${folder}/${entry.name}`;
 		if (entry.isDirectory()) {
-			if (entry.name !== "node_modules") yield* sourceFiles(base, path);
-		} else if (isChecked(path)) {
+			if (entry.name !== "node_modules") yield* sourceFiles(path, skips);
+		} else if (isChecked(path, skips)) {
 			yield path;
 		}
 	}
 }
 
 function main() {
-	const base = join(dirname(fileURLToPath(import.meta.url)), "..");
+	let roots;
+	let skips;
+	try {
+		({ roots, skips } = parseArgs(process.argv.slice(2)));
+	} catch (error) {
+		console.error(`data-calls: ${error.message}. Usage: node data_calls.mjs [--skip <folder>]... [<folder>]...`);
+		process.exit(2);
+	}
+
 	let count = 0;
 
-	for (const root of ROOTS) {
-		for (const path of sourceFiles(base, root)) {
-			for (const { line, message } of findDataCalls(readFileSync(join(base, path), "utf8"))) {
-				console.error(`${relative(process.cwd(), join(base, path))}:${line}: ${message}`);
+	for (const root of roots) {
+		for (const path of sourceFiles(root, skips)) {
+			for (const { line, message } of findDataCalls(readFileSync(path, "utf8"))) {
+				console.error(`${path}:${line}: ${message}`);
 				count += 1;
 			}
 		}
 	}
 
 	if (count) {
-		console.error(`data-calls: ${count} direct server call(s) or store(s). See docs/erp-app/frappe-ui-pages.md, "Getting data".`);
+		console.error(`data-calls: ${count} direct server call(s) or store(s). See Hub Core's docs/erp-app/frappe-ui-pages.md, "Getting data".`);
 		process.exit(1);
 	}
 

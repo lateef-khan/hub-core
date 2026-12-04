@@ -1,7 +1,26 @@
 // License: MIT
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { findDataCalls, isChecked } from "./data_calls.mjs";
+// The guard is in the ops kit, so a company gets the same file at hub/ci/data_calls.mjs.
+import { findDataCalls, isChecked } from "../../../template/hub/ci/data_calls.mjs";
+
+const GUARD = join(dirname(fileURLToPath(import.meta.url)), "../../../template/hub/ci/data_calls.mjs");
+
+// Runs the guard as a company's CI does: plain node, in the folder `files` (path -> text) are written to.
+function runGuard(files, args) {
+	const folder = mkdtempSync(join(tmpdir(), "data-calls-"));
+	for (const [path, text] of Object.entries(files)) {
+		mkdirSync(dirname(join(folder, path)), { recursive: true });
+		writeFileSync(join(folder, path), text);
+	}
+
+	return spawnSync(process.execPath, [GUARD, ...args], { cwd: folder, encoding: "utf8" });
+}
 
 const lines = (text) => findDataCalls(text).map((finding) => finding.line);
 
@@ -26,7 +45,7 @@ describe("the data call guard", () => {
 
 	it("does not take a comment, a string or another object's fetch for a call", () => {
 		const source = [
-			"// as Frappe's frappe.call does",
+			"// as the framework's frappe.call does",
 			"/* new QueryClient() */",
 			"const text = 'frappe.xcall';",
 			"const doc = `fetch(${url})`;",
@@ -60,5 +79,29 @@ describe("the data call guard", () => {
 		expect(isChecked("hub_erp/public/js/lib/leaflet_heat/leaflet-heat.js")).toBe(false);
 		expect(isChecked("hub_erp/public/frontend/field_service/field_service.js")).toBe(false);
 		expect(isChecked("hub_erp/hub_erp/doctype/rma/rma.py")).toBe(false);
+	});
+
+	it("checks the folders it is given and leaves out each --skip folder", () => {
+		const files = {
+			"my_app/public/js/page.js": "const a = 1;\nfrappe.call({ method: 'my_app.x' });\n",
+			"my_app/public/built/page.js": "frappe.call({ method: 'my_app.x' });\n",
+			"other/page.js": "frappe.call({ method: 'my_app.x' });\n",
+		};
+
+		const result = runGuard(files, ["--skip", "my_app/public/built/", "my_app/"]);
+
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain("my_app/public/js/page.js:2: calls the server directly");
+		expect(result.stderr).not.toContain("built");
+		expect(result.stderr).not.toContain("other/");
+	});
+
+	it("passes when the folders it is given have no unmarked call", () => {
+		const files = { "my_app/page.js": "// data-call-ok: a file goes up as a form\nfetch(url, { body });\n" };
+
+		const result = runGuard(files, ["my_app"]);
+
+		expect(result.status).toBe(0);
+		expect(result.stdout).toContain("data-calls: passed.");
 	});
 });
