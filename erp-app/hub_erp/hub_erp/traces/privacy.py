@@ -1,5 +1,5 @@
 # License: MIT
-"""Keeps personal data out of a job's items. The monitor log becomes day files that go to a bucket and to a browser,
+"""Keeps personal data out of the items of a job run or an API call. The monitor log becomes day files that go to a bucket and to a browser,
 so this is a rule in code, not a review habit.
 
 - An item name given to `record_item` must be on the allow-list (names.py, or an app's hook). An unknown name records no

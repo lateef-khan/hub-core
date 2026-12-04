@@ -1,8 +1,10 @@
 // License: MIT
-// DuckDB-WASM in the browser: holds the job spans the page loaded, and answers the page's questions in SQL
+// DuckDB-WASM in the browser: holds the spans the page loaded, and answers the page's questions in SQL
 // (docs/erp-app/traces-reading.md, "The page"). Two tables of one row per span, with the day files' columns
 // (traces/parquet.py): `day_spans` from the day files, `live_spans` from `get_live_events`. The view `spans` joins them
-// and drops a live span a day file already has (same trace and span id); `runs` is one row per job run, the root spans.
+// and drops a live span a day file already has (same trace and span id); `runs` is one row per job run or API call, the
+// root spans. A root span of OpenTelemetry's SERVER kind (2) is an API call; any other root is a job run (CONSUMER, or
+// INTERNAL in a file written before calls were kept).
 //
 // The engine and its parquet and json add-ons are served by the ERP itself (`base`, built by assets.mjs): no third-party call.
 import * as duckdb from "@duckdb/duckdb-wasm";
@@ -55,6 +57,22 @@ SELECT
 	attributes['error.type'] AS error_type, resource_attributes, attributes
 FROM flat`;
 
+// The two kinds of run, from the root span's OpenTelemetry kind.
+export const JOB = "job";
+export const CALL = "call";
+const SERVER = 2;
+
+// Who started a run or a call (the Started by filter): the values of the `runs` view's `started_by` each one keeps. A job
+// run is started by the scheduler or enqueued; a call says how its caller signed in (traces/calls.py).
+export const STARTED_BY = {
+	scheduler: ["scheduler"],
+	enqueued: ["enqueued"],
+	api_key: ["token", "basic"],
+	oauth: ["bearer"],
+	guest: ["guest"],
+	session: ["session"],
+};
+
 const SETUP = [
 	`CREATE TABLE day_spans (${COLUMNS})`,
 	`CREATE TABLE live_spans (${COLUMNS})`,
@@ -66,19 +84,32 @@ const SETUP = [
 		WITH items AS (
 			SELECT trace_id, count(*) AS items, count(*) FILTER (WHERE status_code = 2) AS failed_items
 			FROM spans WHERE parent_span_id IS NOT NULL GROUP BY trace_id
+		), roots AS (
+			SELECT *, coalesce(kind = ${SERVER}, false) AS is_call,
+				TRY_CAST(attributes['http.response.status_code'] AS INTEGER) AS http_status
+			FROM spans WHERE parent_span_id IS NULL
 		)
 		SELECT s.trace_id, s.span_id, s.operation, s.start_time, s.end_time, s.status_code = 2 AS failed, s.error_type,
 			s.service_name, s.service_version, s.service_namespace, s.deployment_environment_name,
 			(epoch_ns(s.end_time) - epoch_ns(s.start_time)) / 1000 AS duration_us,
+			CASE WHEN s.is_call THEN '${CALL}' ELSE '${JOB}' END AS kind,
 			TRY_CAST(s.attributes['hub_core.job.wait_us'] AS BIGINT) AS wait_us,
 			s.attributes['hub_core.job.scheduled'] = 'true' AS scheduled,
+			CASE
+				WHEN s.is_call THEN s.attributes['hub_core.request.auth']
+				WHEN s.attributes['hub_core.job.scheduled'] = 'true' THEN 'scheduler'
+				ELSE 'enqueued'
+			END AS started_by,
+			s.attributes['http.request.method'] AS http_method, s.attributes['http.route'] AS http_route, s.http_status,
+			TRY_CAST(s.attributes['http.response.body.size'] AS BIGINT) AS body_size,
+			s.is_call AND s.http_status BETWEEN 400 AND 499 AS refused,
+			s.attributes['hub_core.request_id'] AS request_id,
 			coalesce(i.items, 0) AS items, coalesce(i.failed_items, 0) AS failed_items
-		FROM spans s LEFT JOIN items i USING (trace_id)
-		WHERE s.parent_span_id IS NULL`,
+		FROM roots s LEFT JOIN items i USING (trace_id)`,
 ];
 
 // The columns the run table can sort on, and their SQL.
-const SORTS = { started: "start_time", job: "operation", duration: "duration_us", wait: "wait_us", items: "items" };
+const SORTS = { started: "start_time", operation: "operation", duration: "duration_us", wait: "wait_us", items: "items" };
 
 // Starts DuckDB from the files under `base` (an absolute path, such as /assets/hub_erp/frontend/traces/duckdb/).
 export async function startDuck(base) {
@@ -156,7 +187,7 @@ class Duck {
 			SELECT DISTINCT operation AS v FROM spans
 			WHERE parent_span_id IS NOT NULL AND operation IS NOT NULL AND trace_id IN (SELECT trace_id FROM runs ${where}) ORDER BY 1`);
 		return {
-			jobs: await values("operation"),
+			operations: await values("operation"),
 			errorTypes: await values("error_type"),
 			services: await values("service_name"),
 			itemOperations: itemOperations.map((row) => row.v),
@@ -200,27 +231,36 @@ class Duck {
 		return { rows, values, top };
 	}
 
-	// The five numbers over the filtered runs.
+	// The numbers of the cards, over the filtered runs and calls: `runs` counts both, `job_runs` and `calls` each kind.
 	async totals(filters) {
 		const [row] = await this.rows(`
-			SELECT count(*)::DOUBLE AS runs, count(*) FILTER (WHERE failed)::DOUBLE AS failed,
-				count(DISTINCT operation)::DOUBLE AS jobs, count(DISTINCT operation) FILTER (WHERE failed)::DOUBLE AS failing_jobs,
+			SELECT count(*)::DOUBLE AS runs, count(*) FILTER (WHERE kind = '${JOB}')::DOUBLE AS job_runs,
+				count(*) FILTER (WHERE kind = '${CALL}')::DOUBLE AS calls,
+				count(*) FILTER (WHERE failed)::DOUBLE AS failed, count(*) FILTER (WHERE failed AND kind = '${JOB}')::DOUBLE AS failed_runs,
+				count(*) FILTER (WHERE failed AND kind = '${CALL}')::DOUBLE AS failed_calls, count(*) FILTER (WHERE refused)::DOUBLE AS refused,
+				count(DISTINCT operation)::DOUBLE AS operations,
+				count(DISTINCT operation) FILTER (WHERE kind = '${JOB}')::DOUBLE AS job_operations,
+				count(DISTINCT operation) FILTER (WHERE kind = '${CALL}')::DOUBLE AS call_operations,
+				count(DISTINCT operation) FILTER (WHERE failed)::DOUBLE AS failing_operations,
 				quantile_cont(duration_us, 0.95)::DOUBLE AS duration_p95, max(duration_us)::DOUBLE AS duration_max,
 				quantile_cont(wait_us, 0.95)::DOUBLE AS wait_p95, max(wait_us)::DOUBLE AS wait_max
 			FROM runs ${whereOf(filters)}`);
 		return row;
 	}
 
-	// One row a day (or a week, `grain`) of the range, with the days that have no run: OK and failed runs, and the p95 duration.
+	// One row a day (or a week, `grain`) of the range, with the days that have no run: the job runs and the calls that did
+	// not fail, the failed ones of both, and the p95 duration.
 	async perPeriod(filters, grain) {
 		return this.rows(`
 			WITH periods AS (${periodsOf(filters.range, grain)}), counted AS (
 				SELECT date_trunc(${text(grain)}, start_time)::DATE AS period,
-					count(*) FILTER (WHERE NOT failed)::DOUBLE AS ok, count(*) FILTER (WHERE failed)::DOUBLE AS failed,
+					count(*) FILTER (WHERE NOT failed AND kind = '${JOB}')::DOUBLE AS jobs,
+					count(*) FILTER (WHERE NOT failed AND kind = '${CALL}')::DOUBLE AS calls, count(*) FILTER (WHERE failed)::DOUBLE AS failed,
 					(quantile_cont(duration_us, 0.95) / 1e6)::DOUBLE AS duration_p95
 				FROM runs ${whereOf(filters)} GROUP BY 1
 			)
-			SELECT strftime(p.period, '%Y-%m-%d') AS period, coalesce(c.ok, 0) AS ok, coalesce(c.failed, 0) AS failed,
+			SELECT strftime(p.period, '%Y-%m-%d') AS period, coalesce(c.jobs, 0) AS jobs, coalesce(c.calls, 0) AS calls,
+				coalesce(c.failed, 0) AS failed,
 				coalesce(c.duration_p95, 0) AS duration_p95
 			FROM periods p LEFT JOIN counted c USING (period) ORDER BY p.period`);
 	}
@@ -229,8 +269,9 @@ class Duck {
 	async runs(filters, { sort = { id: "started", desc: true }, offset = 0, limit = 100 } = {}) {
 		const column = SORTS[sort.id] ?? SORTS.started;
 		return this.rows(`
-			SELECT trace_id, span_id, operation, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended, failed,
-				error_type, duration_us::DOUBLE AS duration_us, wait_us::DOUBLE AS wait_us, scheduled, items::DOUBLE AS items,
+			SELECT trace_id, span_id, kind, operation, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended, failed,
+				error_type, duration_us::DOUBLE AS duration_us, wait_us::DOUBLE AS wait_us, scheduled, started_by, http_method, http_route,
+				http_status, body_size::DOUBLE AS body_size, refused, request_id, items::DOUBLE AS items,
 				failed_items::DOUBLE AS failed_items, service_name, service_version, service_namespace, deployment_environment_name
 			FROM runs ${whereOf(filters)}
 			ORDER BY ${column} ${sort.desc ? "DESC" : "ASC"} NULLS LAST, trace_id
@@ -251,21 +292,22 @@ class Duck {
 	}
 }
 
-// The WHERE of the runs the filters keep. `range` is `{ from, to }` (UTC days, both in); every other filter is optional.
-// `itemMatch` (`{ operation, item, field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item
-// of that operation in that bucket: a value, Other (a value not in `top`) or (no value).
-export function whereOf({ range, jobs, result, errorTypes, startedBy, services, itemMatch } = {}) {
+// The WHERE of the runs and calls the filters keep. `range` is `{ from, to }` (UTC days, both in); every other filter is
+// optional. `kind` is `JOB`, `CALL` or "all"; `startedBy` a key of `STARTED_BY` or "all". `itemMatch` (`{ operation, item,
+// field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item of that operation in that
+// bucket: a value, Other (a value not in `top`) or (no value).
+export function whereOf({ range, kind, operations, result, errorTypes, startedBy, services, itemMatch } = {}) {
 	const terms = [];
 	if (range) {
 		terms.push(`start_time >= TIMESTAMP ${text(range.from)}`, `start_time < TIMESTAMP ${text(range.to)} + INTERVAL 1 DAY`);
 	}
-	if (jobs?.length) terms.push(`operation IN (${jobs.map(text).join(", ")})`);
+	if (kind === JOB || kind === CALL) terms.push(`kind = ${text(kind)}`);
+	if (operations?.length) terms.push(`operation IN (${operations.map(text).join(", ")})`);
 	if (errorTypes?.length) terms.push(`error_type IN (${errorTypes.map(text).join(", ")})`);
 	if (services?.length) terms.push(`service_name IN (${services.map(text).join(", ")})`);
 	if (result === "ok") terms.push("NOT failed");
 	if (result === "failed") terms.push("failed");
-	if (startedBy === "scheduler") terms.push("scheduled");
-	if (startedBy === "enqueued") terms.push("NOT coalesce(scheduled, false)");
+	if (STARTED_BY[startedBy]) terms.push(`started_by IN (${STARTED_BY[startedBy].map(text).join(", ")})`);
 	if (itemMatch) {
 		terms.push(`trace_id IN (SELECT trace_id FROM spans WHERE ${itemTerms(itemMatch)} AND ${inBucket(itemMatch)})`);
 	}

@@ -1,11 +1,12 @@
 <!-- License: MIT -->
-<!-- One job run, in a drawer at the side of the page: the table stays in view, and the up and down arrow keys step to the
-run above or below (App.vue). Only the error's type is shown: its message is never recorded (docs/erp-app/traces.md,
-"The allow-list"). A failed run links to the Error Log list near its time. -->
+<!-- One job run or API call, in a drawer at the side of the page: the table stays in view, and the up and down arrow keys
+step to the row above or below (App.vue). Only the error's type is shown: its message is never recorded
+(docs/erp-app/traces.md, "The allow-list"). A failed run or call links to its Error Log, by the framework's request id.
+A call says what is never stored of it. -->
 <template>
 	<aside
 		class="fixed bottom-0 right-0 top-12 z-20 flex w-[28rem] max-w-full flex-col rounded-l-7 border-l border-outline-gray-2 bg-surface-base shadow-xl"
-		:aria-label="__('Job run')"
+		:aria-label="isCall ? __('API call') : __('Job run')"
 		data-run-drawer
 	>
 		<div class="flex items-start gap-2 border-b border-outline-gray-2 p-4">
@@ -14,7 +15,8 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 				<p class="mt-1 text-sm tabular-nums text-ink-gray-5">{{ longMoment(run.started) }}</p>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					<Badge :theme="run.failed ? 'red' : 'green'" :label="run.failed ? __('Failed') : __('OK')" />
-					<Badge :theme="run.scheduled ? 'gray' : 'blue'" :label="run.scheduled ? __('Scheduler') : __('Enqueued')" />
+					<Badge theme="gray" :label="isCall ? __('API call') : __('Job run')" />
+					<Badge :theme="isCall ? 'blue' : 'gray'" :label="startedByLabel(run.started_by)" />
 				</div>
 			</div>
 			<Button variant="ghost" icon="lucide-x" :aria-label="__('Close')" @click="emit('close')" />
@@ -24,17 +26,32 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 			<section v-if="run.failed" class="rounded-lg bg-surface-red-1 p-3 text-base text-ink-red-4" data-run-error>
 				<p class="font-semibold">{{ run.error_type || __("Unknown error") }}</p>
 				<p class="mt-1 text-ink-gray-8">
-					{{ failedItem ? __("Item {0} of the run failed with {1}.", [failedItem.number, failedItem.error_type || __("an error")]) : "" }}
-					{{ __("The message is not recorded. For the full traceback, open the Error Log near this time.") }}
+					{{ failedItem ? __("Item {0} failed with {1}.", [failedItem.number, failedItem.error_type || __("an error")]) : "" }}
+					{{ __("The message is not recorded. The Error Log the framework wrote for it, if any, holds the full traceback.") }}
 				</p>
-				<Button class="mt-2" :label="__('Error Log near {0}', [shortTime(run.started)])" icon-right="lucide-arrow-up-right" @click="emit('error-log')" />
+				<Button
+					v-if="errorLogId(run)"
+					class="mt-2"
+					:label="isCall ? __('Error Log of this call') : __('Error Log of this run')"
+					icon-right="lucide-arrow-up-right"
+					data-error-log
+					@click="emit('error-log', errorLogId(run))"
+				/>
 			</section>
 
 			<dl class="grid grid-cols-[8rem_1fr] gap-y-1.5 text-base">
+				<template v-if="isCall">
+					<dt class="text-ink-gray-5">{{ __("Request") }}</dt>
+					<dd class="break-all text-ink-gray-9">{{ [run.http_method, run.http_route].filter(Boolean).join(" ") }}</dd>
+					<dt class="text-ink-gray-5">{{ __("Answer") }}</dt>
+					<dd class="tabular-nums text-ink-gray-9" data-answer>{{ answer }}</dd>
+				</template>
 				<dt class="text-ink-gray-5">{{ __("Duration") }}</dt>
 				<dd class="tabular-nums text-ink-gray-9">{{ duration(run.duration_us) }}</dd>
-				<dt class="text-ink-gray-5">{{ __("Wait in queue") }}</dt>
-				<dd class="tabular-nums text-ink-gray-9">{{ duration(run.wait_us) }}</dd>
+				<template v-if="!isCall">
+					<dt class="text-ink-gray-5">{{ __("Wait in queue") }}</dt>
+					<dd class="tabular-nums text-ink-gray-9">{{ duration(run.wait_us) }}</dd>
+				</template>
 				<dt class="text-ink-gray-5">{{ __("Service") }}</dt>
 				<dd class="text-ink-gray-9">{{ service }}</dd>
 				<dt class="text-ink-gray-5">{{ __("Trace id") }}</dt>
@@ -65,7 +82,7 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 			</section>
 
 			<section v-if="attributes.length">
-				<h3 class="mb-2 text-base font-medium text-ink-gray-9">{{ __("All attributes of the run") }}</h3>
+				<h3 class="mb-2 text-base font-medium text-ink-gray-9">{{ isCall ? __("All attributes of the call") : __("All attributes of the run") }}</h3>
 				<dl class="divide-y divide-outline-gray-1 text-sm">
 					<div v-for="[key, value] in attributes" :key="key" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 py-1.5">
 						<dt class="break-all text-ink-gray-6">{{ key }}</dt>
@@ -73,6 +90,10 @@ run above or below (App.vue). Only the error's type is shown: its message is nev
 					</div>
 				</dl>
 			</section>
+
+			<p v-if="isCall" class="text-sm text-ink-gray-5" data-not-stored>
+				{{ __("Not stored: the caller's IP address, the query string, the user, and the request and answer bodies.") }}
+			</p>
 		</div>
 	</aside>
 </template>
@@ -82,7 +103,9 @@ import { Badge, Button } from "frappe-ui";
 import { computed } from "vue";
 
 import { __ } from "../../../shared/i18n.js";
-import { duration, longMoment, splitName } from "../lib/format.js";
+import { CALL } from "../lib/duck.js";
+import { count, duration, longMoment, splitName } from "../lib/format.js";
+import { errorLogId, startedByLabel } from "../lib/runs.js";
 
 const props = defineProps({
 	// The run's row of the table (duck.js `runs`).
@@ -90,7 +113,15 @@ const props = defineProps({
 	// Every span of the run (duck.js `run`): the run's own span, then its items.
 	spans: { type: Array, default: () => [] },
 });
+// `error-log` gets the `trace_id` of the run's Error Log (lib/runs.js `errorLogId`).
 const emit = defineEmits(["close", "error-log"]);
+
+const isCall = computed(() => props.run.kind === CALL);
+// The call's answer: its status, and its size when the framework knew it.
+const answer = computed(() => {
+	const size = props.run.body_size ? __("{0} bytes", [count(props.run.body_size)]) : "";
+	return [props.run.http_status, size].filter(Boolean).join(" · ") || "—";
+});
 
 const root = computed(() => props.spans.find((span) => !span.parent_span_id));
 
@@ -114,8 +145,4 @@ const service = computed(() =>
 		.filter(Boolean)
 		.join(" · ")
 );
-
-function shortTime(ms) {
-	return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(ms);
-}
 </script>

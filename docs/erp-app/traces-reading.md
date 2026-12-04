@@ -1,6 +1,6 @@
 # Reading traces
 
-Two whitelisted ERP methods give a page the job spans of the site it runs on (`erp-app/hub_erp/hub_erp/traces/api.py`).
+Two whitelisted ERP methods give a page the spans of job runs and API calls of the site it runs on (`erp-app/hub_erp/hub_erp/traces/api.py`).
 The page loads the day files from the bucket ([Shipping traces](traces-shipping.md)), adds the spans not
 shipped yet, and merges them in the browser: see [The Traces page](traces-page.md).
 
@@ -49,15 +49,16 @@ A link names the bucket's file, as a link must, so it is not logged.
 {"requests": [{"resourceSpans": ["..."]}], "truncated": false}
 ```
 
-- `requests` are this site's job spans not shipped yet, oldest first, as OTLP JSON
-  `ExportTraceServiceRequest`s, one per job run: the same shape [the converter](traces.md#the-converter) gives
+- `requests` are this site's spans not shipped yet, oldest first, as OTLP JSON
+  `ExportTraceServiceRequest`s, one per job run or kept API call: the same shape [the converter](traces.md#the-converter) gives
   the nightly job. The page flattens them the way the nightly job flattens a day.
 - They come from the live monitor log, and from the closed files this site has not recorded as shipped. A file
-  recorded with no bucket counts as not shipped. A job line in two files is sent once.
+  recorded with no bucket counts as not shipped. A line in two files is sent once.
 - A run can also be in a day file from `get_day_links`: a closed file whose ship failed part way stays not shipped,
-  though some of its days are in the bucket. Span ids come from the line's uuid, so the page drops a span whose
+  though some of its days are in the bucket. Span ids come from the line, so the page drops a span whose
   `traceId` and `spanId` it already has from a day file.
-- Request lines are never sent: they carry the visitor's IP address.
+- A request line is sent only when it is a kept API call, and never with its IP address
+  ([API calls](traces-calls.md)).
 - The reply is cut at 20 MB of JSON, and `truncated` is then `true`. The runs sent are the oldest ones.
 
 The newest minutes can be missing. The framework keeps a job's line in Redis until its own scheduled flush

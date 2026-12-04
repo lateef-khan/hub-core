@@ -96,7 +96,7 @@ import { COLORED, NAME, OTHER, RESULT, breakdown, fieldLabel } from "../lib/brea
 import { count, splitName, valueCount } from "../lib/format.js";
 
 const props = defineProps({
-	// The one operation (a job's method) in the Job filter that has items, or null.
+	// The one operation (a job's or an API call's method) in the Operation filter that has items, or null.
 	operation: { type: String, default: null },
 	// The operations with items in the range, to pick from.
 	operations: { type: Array, default: () => [] },

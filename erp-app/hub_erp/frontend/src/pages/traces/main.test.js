@@ -8,12 +8,12 @@ const { mount } = window.hub_erp.traces;
 
 // DuckDB stands in with no runs: these tests are about the calls, not the data.
 function fakeDuck() {
-	const none = { runs: 0, failed: 0, jobs: 0, failing_jobs: 0, duration_p95: null, duration_max: null, wait_p95: null, wait_max: null };
+	const none = { runs: 0, failed: 0, operations: 0, failing_operations: 0, duration_p95: null, duration_max: null, wait_p95: null, wait_max: null };
 	return {
 		clear: async () => {},
 		setLive: async () => {},
 		addDayFile: async () => {},
-		options: async () => ({ jobs: [], errorTypes: [], services: [], itemOperations: [] }),
+		options: async () => ({ operations: [], errorTypes: [], services: [], itemOperations: [] }),
 		totals: async () => none,
 		perPeriod: async () => [],
 		runs: async () => [],
@@ -31,7 +31,7 @@ const REPLY = "acme_custom.mail.draft_reply";
 function mailDuck() {
 	return {
 		...fakeDuck(),
-		options: async () => ({ jobs: [JOB], errorTypes: [], services: [], itemOperations: [JOB] }),
+		options: async () => ({ operations: [JOB], errorTypes: [], services: [], itemOperations: [JOB] }),
 		itemFields: async () => ({
 			kinds: [{ item: REPLY, items: 5 }],
 			fields: [{ item: REPLY, field: "acme.mail.outcome", items: 5, values: 2, samples: ["drafted", "skipped"] }],
@@ -133,7 +133,7 @@ describe("the Traces page's app", () => {
 		await flushPromises();
 
 		expect(duck.runs).toHaveBeenLastCalledWith(
-			expect.objectContaining({ jobs: [JOB], itemMatch: expect.objectContaining({ operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
+			expect.objectContaining({ operations: [JOB], itemMatch: expect.objectContaining({ operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
 			expect.anything()
 		);
 		app.destroy();

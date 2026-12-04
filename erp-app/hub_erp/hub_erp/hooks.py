@@ -812,7 +812,10 @@ app_include_js = [
 # The framework serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
 # The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py
 # and ai_agents/own_rights.py (no shared record counts for an AI agent user).
+# traces/calls.py notes in the monitor line of an API method call how the caller signed in (an API key, OAuth, a Desk
+# session or none), from the request's headers only, so Traces keeps the calls from outside the Desk.
 before_request = [
+	"hub_erp.traces.calls.note_auth",
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",

@@ -34,15 +34,16 @@ def _job(uuid, timestamp, site=SITE, method="hub_erp.service.coverage.restamp_al
 	return json.dumps(line, sort_keys=True, separators=(",", ":"))
 
 
-def _request(uuid, timestamp, site=SITE):
-	"""A request line as the same monitor writes it: it holds the visitor's IP address."""
+def _request(uuid, timestamp, site=SITE, auth=None, path="/api/method/ping"):
+	"""A request line as the same monitor writes it: it holds the visitor's IP address. `auth` is how the caller signed
+	in, as Hub Core's `before_request` hook adds it; a Desk click has `session`."""
 	line = {
 		"duration": 8000,
 		"request": {
 			"counter": 1,
 			"ip": "203.0.113.7",
 			"method": "GET",
-			"path": "/api/method/ping",
+			"path": path,
 			"response_length": 18,
 			"status_code": 200,
 		},
@@ -51,6 +52,8 @@ def _request(uuid, timestamp, site=SITE):
 		"transaction_type": "request",
 		"uuid": uuid,
 	}
+	if auth:
+		line["hub_core_auth"] = auth
 	return json.dumps(line, sort_keys=True, separators=(",", ":"))
 
 
@@ -72,7 +75,8 @@ DEC_2_ITEMS = _job(
 )
 TODAY_JOB = _job("44444444-4444-4444-8444-444444444444", "2026-12-03 00:01:00+00:00")
 OTHER_SITE = _job("55555555-5555-4555-8555-555555555555", "2026-12-01 10:00:00+00:00", site=OTHER)
-REQUEST = _request("66666666-6666-4666-8666-666666666666", "2026-12-02 10:00:00+00:00")
+REQUEST = _request("66666666-6666-4666-8666-666666666666", "2026-12-02 10:00:00+00:00", auth="session")
+API_CALL = _request("88888888-8888-4888-8888-888888888888", "2026-12-02 11:00:00+00:00", auth="token")
 TODAY_REQUEST = _request("77777777-7777-4777-8777-777777777777", "2026-12-03 00:02:00+00:00")
 
 
@@ -179,14 +183,21 @@ def test_the_live_file_is_rotated_shipped_per_day_and_the_closed_file_deleted(lo
 	frappe.log_error.assert_not_called()
 
 
-def test_request_lines_are_never_shipped(log, frappe, tmp_path):
-	_close(log, REQUEST, DEC_2_FAILED)
+def test_an_api_call_is_shipped_in_the_same_day_file_with_no_ip_and_a_desk_click_is_not(
+	log, frappe, tmp_path
+):
+	_close(log, REQUEST, DEC_2_FAILED, API_CALL)
 	s3 = FakeS3()
 
 	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
 	(data,) = s3.objects.values()
-	assert _rows(data, tmp_path, "SELECT count(*) FROM day") == [(1,)]
+	assert _rows(
+		data, tmp_path, "SELECT name, kind, operation, attributes['hub_core.request.auth'] FROM day"
+	) == [
+		("hub_erp.service.coverage.restamp_all", 5, "hub_erp.service.coverage.restamp_all", None),
+		("GET /api/method/ping", 2, "ping", "token"),
+	]
 	assert b"203.0.113.7" not in data
 
 
@@ -202,7 +213,7 @@ def test_a_file_has_the_open_telemetry_columns_and_is_zstd(log, frappe, tmp_path
 		"SELECT trace_id, parent_span_id, kind, start_time, end_time, attributes['hub_core.job.wait_us'] FROM day",
 	)
 	# The trace id is the line's uuid; 2026-12-01 23:59:58.5 UTC plus the 1.5 s the job took.
-	assert row[:3] == ("11111111111141118111111111111111", None, 1)
+	assert row[:3] == ("11111111111141118111111111111111", None, 5)
 	assert row[3:5] == (datetime(2026, 12, 1, 23, 59, 58, 500000), datetime(2026, 12, 2))
 	assert row[5] == "4200"
 	codecs = duckdb.sql(
@@ -232,6 +243,29 @@ def test_a_closed_file_waits_for_every_site_with_job_lines_in_it(log, frappe):
 	assert len(_closed(log)) == 2
 
 	ship.ship_site(OTHER, NIGHT, DayFiles(FakeS3(), BUCKET, OTHER), BENCH)
+	assert _closed(log) == []
+
+
+def test_a_closed_file_waits_for_a_site_whose_own_list_keeps_a_desk_call_in_it(log, frappe, tmp_path):
+	listed_on_other = _request(
+		"99999999-9999-4999-8999-999999999999",
+		"2026-12-02 12:00:00+00:00",
+		site=OTHER,
+		auth="session",
+		path="/api/method/acme.api.orders",
+	)
+	_close(log, DEC_1, listed_on_other)
+
+	with mock.patch.object(ship.calls, "recorded_methods", return_value=()):
+		ship.ship_site(SITE, NIGHT, DayFiles(FakeS3(), BUCKET, SITE), BENCH)
+	assert len(_closed(log)) == 2
+
+	other = FakeS3()
+	with mock.patch.object(ship.calls, "recorded_methods", return_value=("acme.api.",)):
+		ship.ship_site(OTHER, NIGHT, DayFiles(other, BUCKET, OTHER), BENCH)
+
+	(data,) = other.objects.values()
+	assert _rows(data, tmp_path, "SELECT name, site FROM day") == [("GET /api/method/acme.api.orders", OTHER)]
 	assert _closed(log) == []
 
 
@@ -271,7 +305,7 @@ def test_a_failed_upload_writes_one_error_log_a_night_and_the_file_goes_after_se
 
 	assert _closed(log) == []
 	frappe.log_error.assert_called_once()
-	assert frappe.log_error.call_args.kwargs["title"] == "Traces: unshipped job runs dropped"
+	assert frappe.log_error.call_args.kwargs["title"] == "Traces: unshipped runs and calls dropped"
 
 
 def test_the_dropped_error_log_names_only_the_sites_that_did_not_ship(log, frappe):
@@ -286,7 +320,9 @@ def test_the_dropped_error_log_names_only_the_sites_that_did_not_ship(log, frapp
 
 	assert _closed(log) == []
 	frappe.log_error.assert_called_once()
-	assert frappe.log_error.call_args.kwargs["message"].startswith(f"Job runs of {OTHER} could not")
+	assert frappe.log_error.call_args.kwargs["message"].startswith(
+		f"Job runs and API calls of {OTHER} could not"
+	)
 
 
 def test_a_closed_file_another_site_deleted_is_skipped_and_the_next_one_shipped(log, frappe):

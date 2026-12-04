@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- The Views menu, next to Refresh: the views saved in this browser (lib/views.js). Opening one sets the Job filter and the
+<!-- The Views menu, next to Refresh: the views saved in this browser (lib/views.js). Opening one sets the Operation filter and the
 Items card's field; it keeps the date range and the other filters. Each can be renamed or deleted. -->
 <template>
 	<Popover v-model:open="open" align="end">

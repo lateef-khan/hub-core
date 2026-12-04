@@ -1,7 +1,8 @@
 <!-- License: MIT -->
-<!-- The Traces page (docs/erp-app/traces-reading.md, "The page"): the job runs of a date range, from the site's day files
-and the runs not shipped yet, as one set. The filters are a bar on top; then five numbers, a chart of runs a day (a week past 92
-days) and the table of runs. A run opens in a drawer at the side. A wide range shows what is loaded and keeps loading. -->
+<!-- The Traces page (docs/erp-app/traces-page.md): the job runs and API calls of a date range, from the site's day files
+and the ones not shipped yet, as one set. The filters are a bar on top, the kind first; then five numbers, a chart of runs and
+calls a day (a week past 92 days) and the table. A run or a call opens in a drawer at the side. A wide range shows what is
+loaded and keeps loading. -->
 <template>
 	<div class="space-y-4 pb-8 pt-4" :class="selected ? 'pr-[28rem]' : ''">
 		<div class="flex flex-wrap items-center gap-2">
@@ -18,11 +19,11 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 		<FilterBar :range="range" :filters="filters" :options="options" :today="today" @range="setRange" @update:filters="setFilters" />
 
 		<Alert v-if="failure" theme="red" :title="failure" />
-		<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs of the last 2 days, not shipped yet, are here.')" />
+		<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs and calls of the last 2 days, not shipped yet, are here.')" />
 		<Alert
 			v-if="failedDays.length"
 			theme="red"
-			:title="__('{0} day files could not be downloaded, so their runs are missing.', [failedDays.length])"
+			:title="__('{0} day files could not be downloaded, so their runs and calls are missing.', [failedDays.length])"
 			:primary-action="{ label: __('Try again'), onClick: load }"
 		/>
 		<Alert
@@ -31,7 +32,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
 			:primary-action="{ label: __('Load again'), onClick: load }"
 		/>
-		<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs not shipped yet came. The newest are missing until tonight\'s ship.')" />
+		<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs and calls not shipped yet came. The newest are missing until tonight\'s ship.')" />
 
 		<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
 			<div class="flex items-center gap-2 text-sm">
@@ -63,7 +64,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 
 		<div class="h-80 rounded-lg border border-outline-gray-2 p-3">
 			<BarChart
-				:title="grain === 'week' ? __('Runs per week') : __('Runs per day')"
+				:title="grain === 'week' ? __('Runs and calls per week') : __('Runs and calls per day')"
 				:subtitle="partial ? __('So far: the range is still loading') : undefined"
 				:data="periods"
 				x="period"
@@ -91,7 +92,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			:item-match="filters.itemMatch"
 			:days="partial ? progress.days : dayCount(range.from, range.to)"
 			:busy="itemsBusy"
-			@pick-operation="(operation) => setFilters({ ...filters, jobs: [operation] })"
+			@pick-operation="(operation) => setFilters({ ...filters, operations: [operation] })"
 			@pick-field="pickField"
 			@filter="keepRunsWith"
 			@save="startSave(false)"
@@ -115,7 +116,7 @@ days) and the table of runs. A run opens in a drawer at the side. A wide range s
 			@select="open"
 		/>
 
-		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="errorLog" />
+		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="(traceId) => host.openErrorLog(traceId)" />
 
 		<SaveView
 			v-if="saving"
@@ -148,7 +149,7 @@ import ViewsMenu from "./components/ViewsMenu.vue";
 import { CACHE_CAP, openDayCache, opfsStore } from "./lib/day_cache.js";
 import { CHUNK_DAYS, dayCount } from "./lib/day_links.js";
 import { download } from "./lib/download.js";
-import { startDuck } from "./lib/duck.js";
+import { CALL, JOB, startDuck } from "./lib/duck.js";
 import { count, duration, megabytes } from "./lib/format.js";
 import { loadRange } from "./lib/load.js";
 import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
@@ -159,14 +160,12 @@ defineProps({ route: { type: Array, default: () => [] } });
 
 const host = useHost();
 const PAGE = 100;
-// The Error Log is searched this long before a run starts and after it ends.
-const ERROR_LOG_MARGIN_MS = 2 * 60 * 1000;
-const NO_FILTERS = { jobs: [], result: "all", errorTypes: [], startedBy: "all", services: [], itemMatch: null };
+const NO_FILTERS = { kind: "all", operations: [], result: "all", errorTypes: [], startedBy: "all", services: [], itemMatch: null };
 
 const today = utcDay(host.now());
 const range = ref(firstRange(host.storage, host.now()));
 const filters = ref({ ...NO_FILTERS });
-const options = ref({ jobs: [], errorTypes: [], services: [], itemOperations: [] });
+const options = ref({ operations: [], errorTypes: [], services: [], itemOperations: [] });
 const sort = ref({ id: "started", desc: true });
 const metric = ref("runs");
 
@@ -185,7 +184,7 @@ const rowsBusy = ref(false);
 const selected = ref(null);
 const selectedSpans = ref([]);
 
-// The Items card: the field picked (`{ item, field }`), what the job's items carry, and the counts by the field's values.
+// The Items card: the field picked (`{ item, field }`), what the operation's items carry, and the counts by the field's values.
 const views = browserViews(host.storage, host.site, host.user);
 const viewList = ref([]);
 const openView = ref(null);
@@ -213,45 +212,88 @@ const grain = computed(() => (dayCount(range.value.from, range.value.to) > CHUNK
 const partial = computed(() => Boolean(progress.value && !progress.value.done));
 const stopped = computed(() => partial.value && !loading.value);
 const query = computed(() => ({ ...filters.value, range: { from: range.value.from, to: range.value.to } }));
-// The labels and colors of the view open, while the card shows its own job and field.
+// The labels and colors of the view open, while the card shows its own operation and field.
 const viewValues = computed(() => {
 	const view = openView.value;
 	const same = view && picked.value && view.operation === itemOperation.value && view.field === picked.value.field && view.item === picked.value.item;
 	return same ? view.values : [];
 });
-// The one job of the Job filter, when it has items in the range: the operation the Items card shows.
+// The one operation of the Operation filter, when it has items in the range: the operation the Items card shows.
 const itemOperation = computed(() => {
-	const [job, ...more] = filters.value.jobs;
-	return job && !more.length && options.value.itemOperations.includes(job) ? job : null;
+	const [operation, ...more] = filters.value.operations;
+	return operation && !more.length && options.value.itemOperations.includes(operation) ? operation : null;
 });
 
 const metrics = [
-	{ value: "runs", label: __("Runs") },
+	{ value: "runs", label: __("Runs and calls") },
 	{ value: "failures", label: __("Failures") },
 	{ value: "p95", label: __("Duration p95") },
 ];
-const chartSeries = computed(() => ({ runs: ["ok", "failed"], failures: ["failed"], p95: ["duration_p95"] })[metric.value]);
+const chartSeries = computed(() => ({ runs: ["jobs", "calls", "failed"], failures: ["failed"], p95: ["duration_p95"] })[metric.value]);
 const seriesConfig = {
-	ok: { label: __("OK"), color: "#c7c7c7" },
+	jobs: { label: __("Job runs"), color: "#c7c7c7" },
+	calls: { label: __("API calls"), color: "#7aa7e8" },
 	failed: { label: __("Failed"), color: "#e03636" },
 	duration_p95: { label: __("Duration p95 (s)") },
 };
 
+// The five cards. With both kinds, the counts say how many are job runs and how many API calls. A call a 4xx refused is not
+// a failure (OpenTelemetry's rule for a server span): with only calls, the Refused card counts them.
 const cards = computed(() => {
 	const t = totals.value ?? {};
+	const kind = filters.value.kind;
 	const days = partial.value ? progress.value.days : dayCount(range.value.from, range.value.to);
 	const soFar = partial.value ? ` ${__("so far")}` : "";
+	const share = (part) => ((100 * part) / t.runs).toFixed(2);
+
+	const totalNote = () => {
+		if (kind === "all" && t.runs) return __("{0} job runs · {1} API calls", [count(t.job_runs), count(t.calls)]);
+		if (t.runs && days) return __("{0} a day", [perDay(t.runs / days)]);
+		return "";
+	};
+	const failedNote = () => {
+		if (!t.runs) return "";
+		if (kind === "all") return __("{0}% · {1} runs, {2} calls", [share(t.failed), count(t.failed_runs), count(t.failed_calls)]);
+		return __("{0}%", [share(t.failed)]);
+	};
+	const operationsNote = () => {
+		if (kind === "all" && t.operations) return __("{0} jobs · {1} API methods", [count(t.job_operations), count(t.call_operations)]);
+		if (t.failing_operations) return __("{0} had a failure", [t.failing_operations]);
+		return "";
+	};
+
+	const total = {
+		label: { [JOB]: __("Runs"), [CALL]: __("API calls") }[kind] ?? __("Runs and calls"),
+		value: count(t.runs),
+		note: totalNote(),
+	};
+	const failed = {
+		label: { [JOB]: __("Failed runs"), [CALL]: __("Failed (5xx)") }[kind] ?? __("Failed"),
+		value: count(t.failed),
+		red: t.failed > 0,
+		note: failedNote(),
+	};
+	const operations = {
+		label: __("Operations"),
+		value: count(t.operations),
+		note: operationsNote(),
+	};
+	const slowest = { label: __("Duration p95"), value: duration(t.duration_p95), note: t.runs ? __("slowest {0}", [duration(t.duration_max)]) : "" };
+	const last =
+		kind === CALL
+			? { label: __("Refused (4xx)") + soFar, value: count(t.refused), note: t.runs ? __("{0}% · not failures", [share(t.refused)]) : "" }
+			: {
+					label: kind === JOB ? __("Wait in queue p95") : __("Wait in queue p95 · jobs"),
+					value: duration(t.wait_p95),
+					note: t.job_runs ? __("longest {0}", [duration(t.wait_max)]) : "",
+				};
+
 	return [
-		{ label: __("Runs") + soFar, value: count(t.runs), note: t.runs && days ? __("{0} a day", [perDay(t.runs / days)]) : "" },
-		{
-			label: __("Failed runs") + soFar,
-			value: count(t.failed),
-			red: t.failed > 0,
-			note: t.runs ? __("{0}% of runs", [((100 * t.failed) / t.runs).toFixed(2)]) : "",
-		},
-		{ label: __("Jobs"), value: count(t.jobs), note: t.failing_jobs ? __("{0} had a failure", [t.failing_jobs]) : "" },
-		{ label: __("Duration p95"), value: duration(t.duration_p95), note: t.runs ? __("slowest {0}", [duration(t.duration_max)]) : "" },
-		{ label: __("Wait in queue p95"), value: duration(t.wait_p95), note: t.runs ? __("longest {0}", [duration(t.wait_max)]) : "" },
+		{ ...total, label: total.label + soFar },
+		{ ...failed, label: failed.label + soFar },
+		operations,
+		slowest,
+		last,
 	];
 });
 
@@ -378,7 +420,7 @@ async function refresh({ options: withOptions }) {
 	await refreshItems();
 }
 
-// Asks DuckDB again for the Items card: the fields of the job's items, and the counts by the picked field. The card counts the
+// Asks DuckDB again for the Items card: the fields of the operation's items, and the counts by the picked field. The card counts the
 // items of the runs the filters keep, but not the legend's own filter, so every value stays on it to click.
 async function refreshItems() {
 	if (!duck.value || left) return;
@@ -437,12 +479,12 @@ function keepRunsWith(entry) {
 	filters.value = { ...filters.value, itemMatch };
 }
 
-// Opens a saved view: the Job filter holds its operation, and the card its field and labels. The range and other filters stay.
+// Opens a saved view: the Operation filter holds its operation, and the card its field and labels. The range and other filters stay.
 function openSaved(view) {
 	openView.value = view;
 	picked.value = { item: view.item, field: view.field };
 	views.rememberOpen(view.id);
-	filters.value = { ...filters.value, jobs: [view.operation], itemMatch: null };
+	filters.value = { ...filters.value, operations: [view.operation], itemMatch: null };
 }
 
 function leaveView() {
@@ -507,13 +549,13 @@ function setRange(choice) {
 }
 
 function setFilters(next) {
-	const jobChanged = next.jobs.join() !== filters.value.jobs.join();
-	filters.value = jobChanged ? { ...next, itemMatch: null } : next;
-	if (!jobChanged) return;
+	const operationChanged = next.operations.join() !== filters.value.operations.join();
+	filters.value = operationChanged ? { ...next, itemMatch: null } : next;
+	if (!operationChanged) return;
 
-	// Another job: the card starts again on the item's result, and a view of another operation is left.
+	// Another operation: the card starts again on the item's result, and a view of another operation is left.
 	picked.value = null;
-	if (openView.value && next.jobs.join() !== openView.value.operation) leaveView();
+	if (openView.value && next.operations.join() !== openView.value.operation) leaveView();
 }
 
 async function open(run) {
@@ -544,11 +586,6 @@ function step(event) {
 	const at = rows.value.findIndex((row) => row.trace_id === selected.value.trace_id);
 	const next = rows.value[at + by];
 	if (next) open(next);
-}
-
-function errorLog() {
-	const run = selected.value;
-	host.openErrorLog(run.operation, run.started - ERROR_LOG_MARGIN_MS, run.ended + ERROR_LOG_MARGIN_MS);
 }
 
 function perDay(value) {

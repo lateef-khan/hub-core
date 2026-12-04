@@ -1,15 +1,14 @@
 # Traces
 
-`hub_erp` records each background job run, and the items a job works on, with the framework's own monitor
-(`frappe.monitor`), and turns them into OpenTelemetry spans (`erp-app/hub_erp/hub_erp/traces/`). A span is one
-unit of work with a start, an end, and an OK or an error. The spans use the standard OTLP JSON encoding. A nightly
-job rotates the log and ships them to the site's S3 bucket: see [Shipping traces](traces-shipping.md).
-A page reads them back: see [Reading traces](traces-reading.md).
+`hub_erp` records each background job run, each API call from outside the Desk ([API calls](traces-calls.md)), and
+their items, with the framework's monitor (`frappe.monitor`), as OpenTelemetry spans (`erp-app/hub_erp/hub_erp/traces/`).
+A span is one unit of work with a start, an end, and an OK or an error, in the OTLP JSON encoding. A nightly job ships
+them to the site's S3 bucket ([Shipping traces](traces-shipping.md)); a page reads them back
+([Reading traces](traces-reading.md)).
 
 ## The monitor
 
-The framework's monitor writes one JSON line per request and per background job run, when the site's config has
-`monitor: 1`. Hub Core writes that key on every install and migrate (`traces/apply.py`), together with the
+The framework's monitor writes one JSON line per request and per job run, with `monitor: 1` in the site's config. Hub Core writes that key on every install and migrate (`traces/apply.py`), with the
 jobs that rotate `logs/monitor.json.log` and delete it once shipped, because its request lines hold client IP
 addresses. Every job run is one line, so one span, with no change to the job. A job line holds:
 
@@ -44,7 +43,8 @@ for message in messages:
   as `frappe.exceptions.ValidationError`; never its message. The error still reaches the job.
 - Each item goes into the job's monitor line as it starts, so the items done before a crash are kept.
 - One job run records at most 1,000 items. Past that, items are not recorded, and a warning is logged once.
-- With the monitor off, or outside a background job, nothing is recorded.
+- Inside an API method call, an item goes into the call's line the same way ([API calls](traces-calls.md)). With the
+  monitor off, or outside both, nothing is recorded.
 - The name and every attribute key must be on the allow-list (below). A name that is not on it records no item,
   and the name is logged. A key that is not on it is dropped.
 
@@ -80,17 +80,17 @@ The old key, `hub_erp_job_span_attributes`, is still read. The company itself is
 ## The converter
 
 `traces.convert.convert(lines)` reads the lines of `logs/monitor.json.log` and gives one OTLP JSON
-`ExportTraceServiceRequest` per job line:
+`ExportTraceServiceRequest` per job line and per kept request line:
 
-- The job run is the root span: its name and `code.function.name` are `job.method` (a job with no dotted name, a
+- The job run is the root span, of kind CONSUMER: its name and `code.function.name` are `job.method` (a job with no dotted name, a
   lambda say, is `unnamed job`). It starts at `timestamp` and lasts `duration`. It carries `hub_core.site`,
   `hub_core.job.wait_us` and `hub_core.job.scheduled`. Its status is ERROR with `error.type` from `exception`, else
   unset, never OK: a job that fails with a database error the framework does not tag (`InternalError`,
   `QueryDeadlockError`, `QueryTimeoutError`, `RetryBackgroundJobError` on its last try) has no `exception`.
 - Each item is a child span with its own start, end, status and attributes. An unfinished item ends with the run.
-- Request lines are skipped: they carry the visitor's IP address. A line that is not a monitor line is skipped
-  and logged. A job line seen twice (the same `uuid`) gives one request.
-- The ids come from the line's `uuid`, so converting a line again gives the same spans.
+- A kept request line is an API call's span ([API calls](traces-calls.md#a-call-as-a-span)); any other is skipped. A
+  line that is not a monitor line is skipped and logged. A line seen twice gives one request.
+- The ids come from the line, so converting a line again gives the same spans.
 
 The spans are plain dicts, so no OpenTelemetry package is needed.
 
