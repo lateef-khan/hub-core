@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+# The fast checks only. CI builds no Docker image: the image builds were the slow part of a run on the one
+# shared runner. release.yml builds every image at a version tag, runs each image's checks, and pushes the
+# image only when they pass; the company release is then tested on a copy of production with those images.
+# Here only the shell scripts of the image folders are checked (the image-scripts job).
+#
 # Only the newest run on a branch matters, so a newer run (on main, or on the same pull request) cancels
-# an older one still queued or running. Runs here only test and build images locally and publish nothing,
-# so cancelling a superseded main run is safe. release.yml is separate and is not in this group.
+# an older one still queued or running. Runs here only test and publish nothing, so cancelling a
+# superseded main run is safe. release.yml is separate and is not in this group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -22,19 +27,16 @@ jobs:
   changes:
     runs-on: [self-hosted, hubcore-lab]
     outputs:
-      chatwoot-image: ${{ steps.areas.outputs.chatwoot-image }}
+      image-scripts: ${{ steps.areas.outputs.image-scripts }}
       erp-app: ${{ steps.areas.outputs.erp-app }}
       rust: ${{ steps.areas.outputs.rust }}
-      agents-image: ${{ steps.areas.outputs.agents-image }}
-      terminal-image: ${{ steps.areas.outputs.terminal-image }}
-      ms365-mail-image: ${{ steps.areas.outputs.ms365-mail-image }}
-      postgres-image: ${{ steps.areas.outputs.postgres-image }}
-      open-webui-image: ${{ steps.areas.outputs.open-webui-image }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
       open-webui-python: ${{ steps.areas.outputs.open-webui-python }}
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the chatwoot-image job).
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job. The one deliberate
+      # exception is the Rust job's build cache in one named Docker volume (see the rust job), which is capped.
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -45,9 +47,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Each pattern lists the folders and files its job builds or tests. agents-image builds from the
-      # repository root but copies only rust/ and template/hub/ (rust/Dockerfile), and .dockerignore says
-      # what it is sent.
+      # Each pattern lists the folders and files its job tests.
       - name: Find the changed areas
         id: areas
         env:
@@ -56,14 +56,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           declare -A patterns=(
-            [chatwoot-image]='^chatwoot-image/'
+            [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui)-image/'
             [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
-            [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
-            [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
-            [ms365-mail-image]='^ms365-mail-image/'
-            [postgres-image]='^postgres-image/'
-            [open-webui-image]='^(open-webui-image/|\.dockerignore$|template/hub/[^/]*open-webui[^/]*/filters/doc_router\.py$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
           )
@@ -81,15 +76,14 @@ jobs:
           done
           cat "$GITHUB_OUTPUT"
 
-  chatwoot-image:
+  # The shell scripts of the image folders. The images themselves are built and checked in release.yml.
+  image-scripts:
     needs: changes
-    if: needs.changes.outputs.chatwoot-image == 'true'
+    if: needs.changes.outputs.image-scripts == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job. The one deliberate
-      # exception is the Rust job's build cache in one named Docker volume (see the rust job), which is capped.
+      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -99,57 +93,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Shellcheck
-        run: shellcheck chatwoot-image/bin/brand-icons
-
-      # The release job pushes this image. Its files and their paths are the contract in chatwoot-image/README.md.
-      - name: Build the files image
-        run: docker build -f chatwoot-image/Dockerfile -t ghcr.io/lateef-khan/hub-chatwoot:ci chatwoot-image
-
-      - name: The files image holds the three files
-        run: |
-          docker build -f chatwoot-image/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" chatwoot-image
-          (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
-            | diff - <(printf '%s\n' ./bin/brand-icons ./initializers/hub_glue.rb ./initializers/hub_public_contact_guard.rb)
-          test -x "$RUNNER_TEMP/files/bin/brand-icons"
-
-      # A real build of the example Dockerfile against a test logo: the initializers land in Chatwoot's
-      # config and brand-icons writes the tab icons at the sizes Chatwoot links. It takes the files
-      # from the image built above (the tag stands in for ghcr.io), then again from a checkout.
-      - name: Build the example image from the files image
         run: >
-          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example
-          --build-arg HUB_CORE_VERSION=ci
-          --build-context brand=chatwoot-image/test/brand
-          chatwoot-image
-
-      - name: Build the example image from a checkout
-        run: >
-          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example-local
-          --build-arg HUB_CHATWOOT_SOURCE=local
-          --build-context hub-core=chatwoot-image
-          --build-context brand=chatwoot-image/test/brand
-          chatwoot-image
-
-      - name: The images have the Hub files and the tab icons
-        run: |
-          for image in hub-chatwoot-example hub-chatwoot-example-local; do
-            docker run --rm --entrypoint sh "$image" -c '
-              set -eu
-              test -f /app/config/initializers/hub_public_contact_guard.rb
-              test -f /app/config/initializers/hub_glue.rb
-              test -f /app/public/brand-assets/test-logo.png
-              for s in 16 32 96; do
-                test "$(magick identify -format %wx%h /app/public/favicon-${s}x${s}.png)" = "${s}x${s}"
-                test "$(magick identify -format %wx%h /app/public/favicon-badge-${s}x${s}.png)" = "${s}x${s}"
-              done
-              test "$(magick identify -format %wx%h /app/public/android-icon-192x192.png)" = "192x192"
-            '
-          done
-
-      # The runner is shared: remove the images this job built, and nothing else.
-      - name: Remove this job's images
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-chatwoot:ci hub-chatwoot-example hub-chatwoot-example-local || true
+          shellcheck chatwoot-image/bin/brand-icons
+          terminal-image/bin/* terminal-image/test/test.sh
+          ms365-mail-image/bin/* ms365-mail-image/test/test.sh
+          postgres-image/schedule.sh
+          open-webui-image/test/test.sh
 
   erp-app:
     needs: changes
@@ -250,27 +199,12 @@ jobs:
           git clone --depth 1 --branch version-16 https://github.com/frappe/webshop "$RUNNER_TEMP/webshop"
           WEBSHOP_DIR="$RUNNER_TEMP/webshop" npm run check:shop
 
-      # The release job pushes this image. A company's ERP Dockerfile copies /hub_erp out of it
-      # (erp-app/hub_erp/README.md).
-      - name: Build the files image
-        run: docker build -f erp-app/Dockerfile -t ghcr.io/lateef-khan/hub-erp:ci erp-app
-
-      - name: The files image holds the app and nothing else
-        run: |
-          docker build -f erp-app/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" erp-app
-          (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
-            | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)
-
-      # What the framework's `bench build` runs for hub_erp (package.json "build"): the script and stylesheet of each framework UI kit page. It is last,
-      # since it writes public/frontend/, which the files image above must not hold.
+      # What the framework's `bench build` runs for hub_erp (package.json "build"): the script and stylesheet
+      # of each framework UI kit page. The files image (built and checked in release.yml) must not hold the
+      # public/frontend/ it writes.
       - name: Frappe-ui page build
         working-directory: erp-app/hub_erp
         run: npm run build
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-erp:ci || true
 
   # The Rust workspace in rust/: SDK crates and programs. Build with two jobs; the runner has little free memory.
   # The runner has no C compiler and some crates (ring, aws-lc-sys) build C code, so the checks run in the
@@ -345,203 +279,6 @@ jobs:
       - name: Remove this job's container
         if: always()
         run: docker rm -f "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true
-
-  # The release job pushes this image. The build context is the repository root: the image also holds
-  # the Open WebUI Python files of the ops kit. The one program must refuse to set up without its
-  # settings, serve with every feature off and say so, and stop at once on SIGTERM; test-caller must
-  # not be in the image.
-  agents-image:
-    needs: changes
-    if: needs.changes.outputs.agents-image == 'true'
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - name: Build the agents image
-        run: docker build -f rust/Dockerfile -t ghcr.io/lateef-khan/hub-agents:ci .
-
-      - name: The image runs as a non-root user and holds the program and the Python files
-        run: |
-          docker run --rm --entrypoint sh ghcr.io/lateef-khan/hub-agents:ci -c '
-            set -eu
-            test "$(id -u)" != 0
-            command -v hub-agents
-            ! command -v test-caller
-            test -f /opt/hub/open-webui/tools/phone_call.py
-            test -f /opt/hub/open-webui/filters/model_tools.py
-            test -f /opt/hub/open-webui/skills/excel-and-charts/SKILL.md
-          '
-
-      - name: Setup with no settings stops and names the missing one
-        run: |
-          if docker run --rm ghcr.io/lateef-khan/hub-agents:ci setup; then
-            echo "setup ran without its settings"
-            exit 1
-          fi
-
-      # With no settings at all every feature is off, the program still serves, and /health says
-      # so. A stop (SIGTERM, which a process 1 ignores unless it handles it) ends it with code 0
-      # well inside Docker's 10 seconds, so the program handled the signal.
-      - name: Serve with no settings starts, reports every feature off, and stops on SIGTERM
-        run: |
-          docker run -d --name hub-agents-ci ghcr.io/lateef-khan/hub-agents:ci
-          for _ in $(seq 30); do
-            docker exec hub-agents-ci hub-agents health >/dev/null 2>&1 && break
-            sleep 1
-          done
-          health="$(docker exec hub-agents-ci hub-agents health)"
-          echo "$health"
-          test "$(echo "$health" | grep -o '"state":"off"' | wc -l)" = 5
-          start=$(date +%s)
-          docker stop hub-agents-ci
-          test "$(docker inspect -f '{{.State.ExitCode}}' hub-agents-ci)" = 0
-          test $(( $(date +%s) - start )) -lt 8
-
-      - name: Remove the test container
-        if: always()
-        run: docker rm -f hub-agents-ci || true
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-agents:ci || true
-
-  # The Hub terminal (terminal-image/README.md): Open Terminal with the Hub's pinned Python packages, its
-  # rules and its nightly clean. The release job pushes this image. test/test.sh runs it the way Open WebUI
-  # does and checks what the admin agent relies on. It needs the package index (PyPI) and the NET_ADMIN
-  # capability for the egress filter.
-  terminal-image:
-    needs: changes
-    if: needs.changes.outputs.terminal-image == 'true'
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - name: Shellcheck
-        run: shellcheck terminal-image/bin/* terminal-image/test/test.sh
-
-      - name: Build the terminal image
-        run: docker build -f terminal-image/Dockerfile -t ghcr.io/lateef-khan/hub-terminal:ci terminal-image
-
-      - name: Test the terminal image
-        run: terminal-image/test/test.sh ghcr.io/lateef-khan/hub-terminal:ci
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-terminal:ci || true
-
-  # The Hub mail server (ms365-mail-image/README.md): Softeria's Microsoft 365 MCP server in app mode, with three
-  # tools or the company's own list, behind a Streamable HTTP bridge. The release job pushes this image. test/test.sh runs it the way
-  # Open WebUI does, with no network and made-up Microsoft ids, and checks the settings it insists on, the
-  # bridge's key, the three tools and their permissions, and the company's own tool list.
-  ms365-mail-image:
-    needs: changes
-    if: needs.changes.outputs.ms365-mail-image == 'true'
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - name: Shellcheck
-        run: shellcheck ms365-mail-image/bin/* ms365-mail-image/test/test.sh
-
-      - name: Build the mail image
-        run: docker build -f ms365-mail-image/Dockerfile -t ghcr.io/lateef-khan/hub-ms365-mail:ci ms365-mail-image
-
-      - name: Test the mail image
-        run: ms365-mail-image/test/test.sh ghcr.io/lateef-khan/hub-ms365-mail:ci
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-ms365-mail:ci || true
-
-  # The Hub's PostgreSQL (postgres-image/README.md). The release job pushes this image. Here it must build,
-  # and pgBackRest, the one thing it adds to the stock image, must run.
-  postgres-image:
-    needs: changes
-    if: needs.changes.outputs.postgres-image == 'true'
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - name: Shellcheck
-        run: shellcheck postgres-image/schedule.sh
-
-      - name: Build the postgres image
-        run: docker build -f postgres-image/Dockerfile -t ghcr.io/lateef-khan/hub-postgres:ci postgres-image
-
-      - name: Run pgBackRest in the postgres image
-        run: docker run --rm --entrypoint pgbackrest ghcr.io/lateef-khan/hub-postgres:ci version
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-postgres:ci || true
-
-  # The Hub's Open WebUI (open-webui-image/README.md). The release job pushes this image. Here it must build
-  # from the repository root, and open-webui-image/test/test.sh must find the doc router's requirements
-  # already installed, with no network.
-  open-webui-image:
-    needs: changes
-    if: needs.changes.outputs.open-webui-image == 'true'
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - name: Shellcheck
-        run: shellcheck open-webui-image/test/test.sh
-
-      - name: Build the Open WebUI image
-        run: docker build -f open-webui-image/Dockerfile -t ghcr.io/lateef-khan/hub-open-webui:ci .
-
-      - name: Test the Open WebUI image
-        run: open-webui-image/test/test.sh ghcr.io/lateef-khan/hub-open-webui:ci
-
-      # The runner is shared: remove the image this job built, and nothing else.
-      - name: Remove this job's image
-        if: always()
-        run: docker rmi -f ghcr.io/lateef-khan/hub-open-webui:ci || true
 
   # Hub Core's Open WebUI Python files: the doc router filter and the doc check (tests/open-webui/). On Python
   # 3.12, Open WebUI v0.13.3's, with the router's LiteLLM; the Decisions API is a stand-in on a local port.

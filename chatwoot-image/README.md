@@ -27,8 +27,8 @@ Chatwoot, and the build copies these files in. The layout is fixed:
 ```
 
 A later release may add files. The three above keep their paths, so a Dockerfile that copies them by
-name keeps working. `chatwoot-image/Dockerfile` builds it; the release workflow pushes it and CI builds
-it on every pull request that changes `chatwoot-image/`.
+name keeps working. `chatwoot-image/Dockerfile` builds it; the release workflow builds it, checks its files and pushes
+it at each version tag. CI on a pull request does not build it.
 
 ## Pulling it
 
@@ -87,8 +87,8 @@ The home-screen and tile icons (`apple-icon-*`, `ms-icon-*`, the other `android-
 Chatwoot's, to match the Chatwoot name in its `manifest.json`. A missing `BRAND_LOGO_FILE`, or a
 logo that is not in `logos/`, stops the script with a message, so the build fails.
 
-CI builds `Dockerfile.example` against the test logo in `chatwoot-image/test/brand/` and checks the
-result.
+Before it pushes the files image, the release workflow builds `Dockerfile.example` against the test
+logo in `chatwoot-image/test/brand/` and checks the result.
 
 ## The contact guard (required)
 

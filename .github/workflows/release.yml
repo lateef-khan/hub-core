@@ -6,6 +6,10 @@ name: release
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag. The retention
 # job keeps the last 10 versions of each image: a company must take a newer Hub Core release before
 # the one it pins ages out, because its image build reads hub-chatwoot and hub-erp at that version.
+#
+# ci.yml builds no image, so this is where each image is built and checked. Every image job runs its
+# image's checks after the build and pushes the image only when they pass: a broken image stops the
+# release and is not published. The company release is then tested on a copy of production with these images.
 on:
   push:
     tags:
@@ -20,7 +24,8 @@ concurrency:
 
 jobs:
   # The Chatwoot files a company's Dockerfile copies in (chatwoot-image/README.md), as a files-only image
-  # on GHCR: ghcr.io/lateef-khan/hub-chatwoot:<version>. It holds no Chatwoot and cannot run.
+  # on GHCR: ghcr.io/lateef-khan/hub-chatwoot:<version>. It holds no Chatwoot and cannot run. Before the
+  # push: the image holds the three files, and the example Dockerfile builds with them.
   chatwoot-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -42,23 +47,67 @@ jobs:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # A re-run of the same tag pushes the image again over the same tag.
-      - name: Build and push the files image
+      - name: Build the files image
         run: |
           version="${GITHUB_REF_NAME#v}"
-          image="ghcr.io/lateef-khan/hub-chatwoot:$version"
-          docker build --provenance=false --sbom=false -f chatwoot-image/Dockerfile --build-arg "VERSION=$version" -t "$image" chatwoot-image
-          docker push "$image"
+          docker build --provenance=false --sbom=false -f chatwoot-image/Dockerfile --build-arg "VERSION=$version" -t "ghcr.io/lateef-khan/hub-chatwoot:$version" chatwoot-image
 
-      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      # Its files and their paths are the contract in chatwoot-image/README.md.
+      - name: The files image holds the three files
+        run: |
+          docker build -f chatwoot-image/Dockerfile --build-arg "VERSION=${GITHUB_REF_NAME#v}" --output "type=local,dest=$RUNNER_TEMP/files" chatwoot-image
+          (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
+            | diff - <(printf '%s\n' ./bin/brand-icons ./initializers/hub_glue.rb ./initializers/hub_public_contact_guard.rb)
+          test -x "$RUNNER_TEMP/files/bin/brand-icons"
+
+      # A real build of the example Dockerfile against a test logo: the initializers land in Chatwoot's
+      # config and brand-icons writes the tab icons at the sizes Chatwoot links. It takes the files
+      # from the image built above (the local tag, before the push), then again from a checkout.
+      - name: Build the example image from the files image
+        run: >
+          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example
+          --build-arg "HUB_CORE_VERSION=${GITHUB_REF_NAME#v}"
+          --build-context brand=chatwoot-image/test/brand
+          chatwoot-image
+
+      - name: Build the example image from a checkout
+        run: >
+          docker build -f chatwoot-image/Dockerfile.example -t hub-chatwoot-example-local
+          --build-arg HUB_CHATWOOT_SOURCE=local
+          --build-context hub-core=chatwoot-image
+          --build-context brand=chatwoot-image/test/brand
+          chatwoot-image
+
+      - name: The images have the Hub files and the tab icons
+        run: |
+          for image in hub-chatwoot-example hub-chatwoot-example-local; do
+            docker run --rm --entrypoint sh "$image" -c '
+              set -eu
+              test -f /app/config/initializers/hub_public_contact_guard.rb
+              test -f /app/config/initializers/hub_glue.rb
+              test -f /app/public/brand-assets/test-logo.png
+              for s in 16 32 96; do
+                test "$(magick identify -format %wx%h /app/public/favicon-${s}x${s}.png)" = "${s}x${s}"
+                test "$(magick identify -format %wx%h /app/public/favicon-badge-${s}x${s}.png)" = "${s}x${s}"
+              done
+              test "$(magick identify -format %wx%h /app/public/android-icon-192x192.png)" = "192x192"
+            '
+          done
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Push the files image
+        run: docker push "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}"
+
+      # The runner is shared: log out, and remove the images this job built, and nothing else.
       - name: Clean up
         if: always()
         run: |
           docker logout ghcr.io || true
-          docker rmi -f "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}" || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}" hub-chatwoot-example hub-chatwoot-example-local || true
 
   # The framework app hub_erp (erp-app/hub_erp/README.md), as a files-only image on GHCR:
-  # ghcr.io/lateef-khan/hub-erp:<version>. It holds no framework and cannot run.
+  # ghcr.io/lateef-khan/hub-erp:<version>. It holds no framework and cannot run. Before the push: the
+  # image holds the app's files and nothing else.
   erp-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -100,13 +149,21 @@ jobs:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # A re-run of the same tag pushes the image again over the same tag.
-      - name: Build and push the files image
+      - name: Build the files image
         run: |
           version="${GITHUB_REF_NAME#v}"
-          image="ghcr.io/lateef-khan/hub-erp:$version"
-          docker build --provenance=false --sbom=false -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
-          docker push "$image"
+          docker build --provenance=false --sbom=false -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "ghcr.io/lateef-khan/hub-erp:$version" erp-app
+
+      # A company's ERP Dockerfile copies /hub_erp out of it (erp-app/hub_erp/README.md).
+      - name: The files image holds the app and nothing else
+        run: |
+          docker build -f erp-app/Dockerfile --build-arg "VERSION=${GITHUB_REF_NAME#v}" --output "type=local,dest=$RUNNER_TEMP/files" erp-app
+          (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
+            | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Push the files image
+        run: docker push "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
       - name: Clean up
@@ -117,7 +174,9 @@ jobs:
 
   # The Rust program (rust/README.md), as one image on GHCR: ghcr.io/lateef-khan/hub-agents:<version>.
   # Compose runs it as `serve` and, once, as `setup`. The build context is the repository root:
-  # the image also holds the Open WebUI Python files of the ops kit.
+  # the image also holds the Open WebUI Python files of the ops kit. Before the push: the one program must
+  # run as a non-root user, refuse to set up without its settings, serve with every feature off and say
+  # so, and stop at once on SIGTERM; test-caller must not be in the image.
   agents-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -138,23 +197,62 @@ jobs:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # A re-run of the same tag pushes the image again over the same tag.
-      - name: Build and push the agents image
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          image="ghcr.io/lateef-khan/hub-agents:$version"
-          docker build --provenance=false --sbom=false -f rust/Dockerfile -t "$image" .
-          docker push "$image"
+      - name: Build the agents image
+        run: docker build --provenance=false --sbom=false -f rust/Dockerfile -t "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" .
 
-      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      - name: The image runs as a non-root user and holds the program and the Python files
+        run: |
+          docker run --rm --entrypoint sh "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" -c '
+            set -eu
+            test "$(id -u)" != 0
+            command -v hub-agents
+            ! command -v test-caller
+            test -f /opt/hub/open-webui/tools/phone_call.py
+            test -f /opt/hub/open-webui/filters/model_tools.py
+            test -f /opt/hub/open-webui/skills/excel-and-charts/SKILL.md
+          '
+
+      - name: Setup with no settings stops and names the missing one
+        run: |
+          if docker run --rm "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" setup; then
+            echo "setup ran without its settings"
+            exit 1
+          fi
+
+      # With no settings at all every feature is off, the program still serves, and /health says
+      # so. A stop (SIGTERM, which a process 1 ignores unless it handles it) ends it with code 0
+      # well inside Docker's 10 seconds, so the program handled the signal.
+      - name: Serve with no settings starts, reports every feature off, and stops on SIGTERM
+        run: |
+          docker run -d --name "hub-agents-release-$GITHUB_RUN_ID" "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}"
+          for _ in $(seq 30); do
+            docker exec "hub-agents-release-$GITHUB_RUN_ID" hub-agents health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          health="$(docker exec "hub-agents-release-$GITHUB_RUN_ID" hub-agents health)"
+          echo "$health"
+          test "$(echo "$health" | grep -o '"state":"off"' | wc -l)" = 5
+          start=$(date +%s)
+          docker stop "hub-agents-release-$GITHUB_RUN_ID"
+          test "$(docker inspect -f '{{.State.ExitCode}}' "hub-agents-release-$GITHUB_RUN_ID")" = 0
+          test $(( $(date +%s) - start )) -lt 8
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Push the agents image
+        run: docker push "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}"
+
+      # The runner is shared: log out, and remove the container and the image this job made, and nothing else.
       - name: Clean up
         if: always()
         run: |
           docker logout ghcr.io || true
+          docker rm -f "hub-agents-release-$GITHUB_RUN_ID" || true
           docker rmi -f "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" || true
 
   # The Hub terminal (terminal-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-terminal:<version>.
-  # Compose runs it as the open-terminal service when a company turns it on.
+  # Compose runs it as the open-terminal service when a company turns it on. Before the push, test/test.sh
+  # runs it the way Open WebUI does and checks what the admin agent relies on. It needs the package index
+  # (PyPI) and the NET_ADMIN capability for the egress filter.
   terminal-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -192,7 +290,9 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-terminal:${GITHUB_REF_NAME#v}" || true
 
   # The Hub mail server (ms365-mail-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-ms365-mail:<version>.
-  # Compose runs it as the ms365-mail service when a company turns it on.
+  # Compose runs it as the ms365-mail service when a company turns it on. Before the push, test/test.sh runs
+  # it the way Open WebUI does, with no network and made-up Microsoft ids, and checks the settings it insists
+  # on, the bridge's key, the three tools and their permissions, and the company's own tool list.
   ms365-mail-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -231,6 +331,7 @@ jobs:
 
   # The Hub's PostgreSQL (postgres-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-postgres:<version>.
   # The postgres app's compose files run it. It has no company input, so every company pulls this one.
+  # Before the push, pgBackRest, the one thing it adds to the stock image, must run.
   postgres-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -252,11 +353,12 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       # A re-run of the same tag pushes the image again over the same tag.
-      - name: Build and push the postgres image
+      - name: Build, test and push the postgres image
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-postgres:$version"
           docker build --provenance=false --sbom=false -f postgres-image/Dockerfile -t "$image" postgres-image
+          docker run --rm --entrypoint pgbackrest "$image" version
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -269,7 +371,8 @@ jobs:
   # The Hub's Open WebUI (open-webui-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-open-webui:<version>.
   # Compose runs it as the open-webui service. It is the stock image plus LiteLLM, so the doc router
   # downloads nothing when Open WebUI starts. The build context is the repository root: the image reads the
-  # doc router's `requirements:` line.
+  # doc router's `requirements:` line. Before the push, test/test.sh must find the doc router's requirements
+  # already installed, with no network.
   open-webui-image:
     runs-on: [self-hosted, hubcore-lab]
 

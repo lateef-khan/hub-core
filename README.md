@@ -21,8 +21,9 @@ Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.
 files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
 `hub_erp` framework app for its ERP image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres` and `hub-open-webui`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
-Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
-`hub-*` image on GHCR.
+Pushing a tag runs `.github/workflows/release.yml`. It builds each image, runs that image's checks, and
+pushes it only when they pass; it also keeps only the last 10 versions of each `hub-*` image on GHCR.
+CI on a pull request (`.github/workflows/ci.yml`) runs the fast checks and builds no image.
 
 ## Develop Hub Core
 

@@ -28,8 +28,8 @@ open-webui-image/test/test.sh ghcr.io/lateef-khan/hub-open-webui:local
 ```
 
 `test/test.sh` runs the image with no network and fails when pip needs the package index for the router's
-`requirements:` line, or when `litellm.adecisions` does not import. CI runs it on every change to this
-folder or to the router's head, and the release workflow runs it before it pushes.
+`requirements:` line, or when `litellm.adecisions` does not import. The release workflow runs it before
+it pushes; CI on a pull request does not build the image.
 
 ## Open WebUI version
 
