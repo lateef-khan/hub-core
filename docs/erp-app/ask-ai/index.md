@@ -41,6 +41,6 @@ connected yet: the chat runs in the browser, sends nothing anywhere, and answers
 - `frontend/src/pages/ask_ai/main.test.js`: the chat says "Not connected yet", answers in the browser with no `fetch` or
   `XMLHttpRequest`, shows no license warning, and follows the dark theme.
 - `browser-check/ask_ai.check.mjs` (`DESK_CSS=<desk.bundle.css> npm run check:ask-ai`, the file's head says where to get it):
-  the built chat in Chrome on the framework's own Desk stylesheet and layout, in light, dark and with a Brand Color: the page
+  the built chat in Chrome on the framework's own Desk stylesheet and layout, in light, dark and with a theme: the page
   ends where the panel starts, no error where `Array.prototype.move` is read-only, the chat's colors and font are the Desk's, no
   request leaves the page, the Desk's elements keep their look, and a phone gets the full width.

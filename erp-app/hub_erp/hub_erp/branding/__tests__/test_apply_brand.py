@@ -34,9 +34,16 @@ def test_the_name_logo_and_footers_go_to_every_place_frappe_shows_its_own():
 	}
 
 
-def test_the_main_color_goes_to_website_settings_next_to_the_name_and_logo():
-	settings = apply_brand.wanted_settings("Acme", URL, with_crm=False, color="#015BB5")
-	assert settings["Website Settings"]["hub_brand_color"] == "#015BB5"
+def test_the_theme_s_scales_go_to_website_settings_next_to_the_name_and_logo():
+	settings = apply_brand.wanted_settings("Acme", URL, with_crm=False, accent="iris", gray="slate")
+	assert settings["Website Settings"]["hub_accent"] == "iris"
+	assert settings["Website Settings"]["hub_gray"] == "slate"
+
+
+def test_with_no_theme_in_brand_env_a_theme_set_by_hand_is_left_alone():
+	settings = apply_brand.wanted_settings("Acme", URL, with_crm=False)
+	assert "hub_accent" not in settings["Website Settings"]
+	assert "hub_gray" not in settings["Website Settings"]
 
 
 def test_without_crm_its_settings_are_left_out():

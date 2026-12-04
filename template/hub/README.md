@@ -142,6 +142,13 @@ add `BRAND_COLOR=#RRGGBB` (see `brand/README.md`). The old starter colour `oklch
 `#015BB5`. `hub/chatwoot/oklch-hex.sh` is gone; to turn another OKLCH colour into hex, use a browser or any
 colour converter.
 
+### Moving to the Radix theme
+
+The ERP's theme was one `BRAND_COLOR`; now it is two [Radix Colors](https://www.radix-ui.com/colors) scale names,
+`BRAND_ACCENT` and `BRAND_GRAY` (see `brand/README.md`). An upgrade does not change `brand/brand.env`, so add the two
+lines by hand, for example `BRAND_ACCENT=indigo` and `BRAND_GRAY=slate`, then run `just erpnext setup`. No colour is
+carried over: with no `BRAND_ACCENT`, the ERP has its own look. Keep `BRAND_COLOR` for Chatwoot's chat widget, which takes one hex.
+
 ### Upgrading Open WebUI
 
 A new Open WebUI version can change the database schema, and Open WebUI changes the schema on its

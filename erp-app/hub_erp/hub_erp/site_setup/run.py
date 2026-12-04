@@ -33,6 +33,8 @@ from hub_erp.ai_agents.first_rights import grant_first_rights, load_first_rights
 from hub_erp.ai_agents.shared_users import turn_off_shared_users
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
+from hub_erp.branding.brand_fields import problem_look_warning
+from hub_erp.branding.radix import looks_like_problem
 from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
@@ -105,6 +107,8 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Shop: wrote {_names(apply_shop())}.")
 	_say(f"Help menu: hid {_names(hide_frappe_help_items())}.")
 	_say(f"Brand: {brand.name}; saved {_names(apply_brand(brand))}.")
+	if brand.accent and looks_like_problem(brand.accent):
+		_say(problem_look_warning(brand.accent))
 	saved = apply_external_apps(external_apps)
 	_say(
 		f"External apps: {', '.join(app.title for app in external_apps) or 'none'}; {'saved' if saved else 'already set'}."

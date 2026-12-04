@@ -5,8 +5,8 @@
 // The page is a stand-in for one Desk page: the framework's own Desk stylesheet (desk.bundle.css, from DESK_CSS) and the Desk's
 // layout around a page (the sidebar and `.main-section`, as www/desk.html and the sidebar draw them), a page head with the
 // framework's top bar, the framework's read-only `Array.prototype.move` and `Object.prototype.setDefault` (frappe/utils/utils.js),
-// the framework's design tokens with stand-in values (light and dark), and, for the Brand Color, Hub Core's real Desk theme
-// (public/css/hub_desk_theme.css) with `--hub-brand` set as branding/theme.py does. The checks open the panel, measure the page
+// the framework's design tokens with stand-in values (light and dark), and, for a theme, Hub Core's real Desk theme
+// (public/css/hub_desk_theme.css) with the accent inputs set as branding/theme.py does. The checks open the panel, measure the page
 // beside it, read the chat's colors inside its shadow root and compare them with the tokens, send a message, and count every
 // request the page makes.
 //
@@ -44,7 +44,8 @@ const deskCss = readFileSync(DESK_CSS, "utf8");
 
 const jquery = readFileSync(createRequire(import.meta.url).resolve("jquery/dist/jquery.min.js"), "utf8");
 const ORIGIN = "http://desk.test";
-const BRAND = "#015bb5";
+// The theme inputs branding/theme.py sets for Accent iris (Radix's published step 9 and its text), light and dark.
+const THEME_INPUTS = ":root, [data-theme=\"light\"], [data-theme=\"dark\"] { --hub-accent-9: #5b5bd6; --hub-accent-contrast: #ffffff; }";
 
 // Stand-ins for the framework's tokens: the values do not matter, only that the chat shows these and no others. Dark is set on
 // <html data-theme="dark">, as the framework does.
@@ -96,7 +97,7 @@ window.frappe = {
 `;
 
 function pageHtml({ dark, brand }) {
-	const theme = brand ? `<style>${read("hub_erp/public/css/hub_desk_theme.css")}</style><style>:root { --hub-brand: ${BRAND}; }</style>` : "";
+	const theme = brand ? `<style>${read("hub_erp/public/css/hub_desk_theme.css")}</style><style>${THEME_INPUTS}</style>` : "";
 	return `<!doctype html><html data-theme="${dark ? "dark" : "light"}"><head>
 <style>${deskCss}</style><style>${TOKENS}</style>${theme}<style>${read("hub_erp/public/css/ask_ai.css")}</style>
 <script>${jquery}</script><script>${FRAPPE}</script><script>${read("hub_erp/public/js/ask_ai.js")}</script>
@@ -223,8 +224,8 @@ await check("the chat loads with no error where the Desk has made Array.prototyp
 for (const { label, options } of [
 	{ label: "light", options: {} },
 	{ label: "dark", options: { dark: true } },
-	{ label: "light, with a Brand Color", options: { brand: true } },
-	{ label: "dark, with a Brand Color", options: { dark: true, brand: true } },
+	{ label: "light, with a theme", options: { brand: true } },
+	{ label: "dark, with a theme", options: { dark: true, brand: true } },
 ]) {
 	await check(`${label}: the chat's colors and font are the Desk's tokens`, async () => {
 		const page = await open(options);
@@ -237,7 +238,7 @@ for (const { label, options } of [
 		assert.equal(look.send, await token(page, "--btn-primary", "background-color"));
 		assert.equal(look.sendText, await token(page, options.brand ? "--hub-brand-on" : "--neutral"));
 		assert.match(look.font, /Hub Test Sans/);
-		if (options.brand && !options.dark) assert.equal(look.send, "rgb(1, 91, 181)");
+		if (options.brand) assert.equal(look.send, "rgb(91, 91, 214)");
 		await page.context().close();
 	});
 }

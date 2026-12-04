@@ -94,6 +94,7 @@ import { computed, ref, watch } from "vue";
 import { __ } from "../../../shared/i18n.js";
 import { COLORED, NAME, OTHER, RESULT, breakdown, fieldLabel } from "../lib/breakdown.js";
 import { count, splitName, valueCount } from "../lib/format.js";
+import { chartColors } from "../lib/theme_colors.js";
 
 const props = defineProps({
 	// The one operation (a job's or an API call's method) in the Operation filter that has items, or null.
@@ -119,9 +120,6 @@ const props = defineProps({
 // `filter` gets a legend entry (or null to show every run again); `save` gets the values on screen.
 const emit = defineEmits(["pick-operation", "pick-field", "filter", "save"]);
 
-// (no value) is the grey of the runs chart's OK runs: it is not a value of its own.
-const NO_VALUE_GREY = "#c7c7c7";
-
 const card = ref();
 const { tokens } = useChartTokens(card);
 const scale = ref("count");
@@ -136,7 +134,13 @@ const pickedKey = computed(() => (props.picked ? keyOf(props.picked.item, props.
 
 const shown = computed(() =>
 	props.counted && props.picked
-		? breakdown(props.counted.rows, { field: props.picked.field, values: props.values, colors: tokens.value.categorical, grey: NO_VALUE_GREY })
+		? breakdown(props.counted.rows, {
+				field: props.picked.field,
+				values: props.values,
+				colors: tokens.value.categorical,
+				// (no value) is the theme's "other" grey: it is not a value of its own.
+				grey: chartColors(card.value).other,
+			})
 		: null
 );
 const seriesConfig = computed(() => Object.fromEntries((shown.value?.series ?? []).map((entry) => [entry.key, { label: entry.label, color: entry.color }])));

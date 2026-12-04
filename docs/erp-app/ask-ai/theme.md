@@ -4,13 +4,13 @@ The colors and font of the [Ask AI side panel](index.md)'s chat.
 
 `frontend/src/pages/ask_ai/theme.css` is the one mapping of the Desk's theme to CopilotKit's color slots. Each slot reads a Desk
 token, so the chat follows light and dark (the framework flips its tokens on `<html data-theme>`) and the
-[Brand Color](../brand.md#theme) (the Hub Core theme sets `--btn-primary`); no color is written in it.
+[theme's Accent](../brand.md#theme); no color is written in it.
 
 | CopilotKit slot | Desk token |
 | --- | --- |
 | `--background`, `--card`, `--popover` | `--fg-color`, `--card-bg`, `--popover-bg` |
 | `--foreground` and every `-foreground` but the primary's | `--text-color` |
-| `--primary`, `--primary-foreground` | `--btn-primary`, `--hub-brand-on` (else `--neutral`) |
+| `--primary`, `--primary-foreground` | `--hub-accent-9`, `--hub-accent-contrast` (with no theme: `--btn-primary`, `--neutral`) |
 | `--secondary`, `--muted`, `--accent` | `--control-bg`, `--subtle-fg`, `--fg-hover-color` |
 | `--muted-foreground` | `--text-muted` |
 | `--border`, `--input`, `--ring` | `--border-color`, `--border-color`, `--outline-gray-3` |

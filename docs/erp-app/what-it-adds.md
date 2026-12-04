@@ -58,7 +58,7 @@
 | `help_menu/` | The Help menu rows that open the framework's About dialog or a framework or ERP page hidden (Navbar Settings) |
 | `public/js/hide_frappe_links.js` | the framework's links taken out of the Desk in the browser (hook `app_include_js`; see [the framework's links](frappe-links.md#the-frameworks-own-links)) |
 | `public/js/payment_schedule_dialog.js` | A stopgap: no row pencil in the ERP's "Select Payment Schedule" dialog (Create > Payment Request on a Sales Order), because that pencil opens a broken row editor (hook `app_include_js`; the why and when to remove it are in the file, under `HACK(payreq-pencil)`) |
-| `branding/` | The company's name and logo in System, Website and Navbar Settings, and FCRM Settings when CRM is installed; the standard email footer off; the website footer "© <name>"; the theme of one main color, Website Settings' Brand Color, on the Desk and UI-kit website pages (see [Brand: Theme](brand.md#theme)) |
+| `branding/` | The company's name and logo in System, Website and Navbar Settings, and FCRM Settings when CRM is installed; the standard email footer off; the website footer "© <name>"; the theme of two Radix Colors scales, Website Settings' Accent and Gray, on the Desk and UI-kit website pages (see [Brand: Theme](brand.md#theme)) |
 | `access/module_access.py` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see [S3](s3.md#s3)) |

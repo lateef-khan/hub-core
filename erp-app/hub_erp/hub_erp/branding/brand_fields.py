@@ -1,58 +1,69 @@
 # License: MIT
-"""The company's main color: a Color field on Website Settings, next to the site's name and logo.
+"""The theme's two settings: Accent and Gray, Select fields on Website Settings next to the site's name and logo. Each
+names a Radix Colors scale (`radix.py`).
 
 Why there. The framework has no setting that colors the Desk: Navbar Settings' only color is the announcement bar's, and
 Website Theme's `primary_color` reaches only website pages, through a whole compiled Bootstrap theme that would also
 restyle the shop. Website Settings already holds the brand the framework shows (`app_name`, `app_logo`, set by
-`apply_brand.py`), and the framework's own Color field gives the picker. The field is made on every install and migrate
-(`hooks.py`); the framework's `create_custom_fields` brings it back to this declaration, so a second run changes nothing.
+`apply_brand.py`). The fields are made on every install and migrate (`hooks.py`); the framework's `create_custom_fields`
+brings them back to this declaration, so a second run changes nothing. A Select field keeps a value to its options.
 
-Saving Website Settings checks the color (its `validate` hook): white text must read on it, and a color close to a
-status color is saved with a warning.
+Saving Website Settings checks the pair (its `validate` hook): both or neither, and an accent that looks like the problem
+color is saved with a warning.
 """
 
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from hub_erp.branding.brand_color import brand_color_problem, near_status_colors
+from hub_erp.branding.radix import accents, grays, looks_like_problem
 
 WEBSITE_SETTINGS = "Website Settings"
-BRAND_COLOR_FIELD = "hub_brand_color"
+ACCENT_FIELD = "hub_accent"
+GRAY_FIELD = "hub_gray"
 
 
 def apply_brand_fields() -> None:
 	"""The `after_install` and `after_migrate` hook."""
-	create_custom_fields({WEBSITE_SETTINGS: [brand_color_field()]})
+	create_custom_fields({WEBSITE_SETTINGS: theme_fields()})
 
 
-def brand_color_field() -> dict:
-	return {
-		"fieldname": BRAND_COLOR_FIELD,
-		"fieldtype": "Color",
-		"label": "Brand Color",
-		"description": "The one main color of the Desk and the sign-in page: the sidebar, primary buttons, links and "
-		"the focus ring. White text must read on it. Empty: the ERP's own look.",
-		"insert_after": "app_logo",
-	}
+def theme_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": ACCENT_FIELD,
+			"fieldtype": "Select",
+			"label": "Accent",
+			"options": "\n" + "\n".join(accents()),
+			"description": "The theme's color: a Radix Colors scale (radix-ui.com/colors). It colors the primary "
+			"button, the selected item, links, the focus ring and checkboxes on the Desk and the sign-in page. "
+			"Empty, with Gray empty: the ERP's own look.",
+			"insert_after": "app_logo",
+		},
+		{
+			"fieldname": GRAY_FIELD,
+			"fieldtype": "Select",
+			"label": "Gray",
+			"options": "\n" + "\n".join(grays()),
+			"description": "The theme's grays: a Radix Colors gray scale. It paints the pages, panels, lines and text.",
+			"insert_after": ACCENT_FIELD,
+		},
+	]
 
 
-def validate_brand_color(doc, method=None) -> None:
+def validate_theme(doc, method=None) -> None:
 	"""Website Settings' `validate` hook."""
-	color = doc.get(BRAND_COLOR_FIELD)
-	if not color:
-		return
+	accent = doc.get(ACCENT_FIELD)
+	gray = doc.get(GRAY_FIELD)
+	if bool(accent) != bool(gray):
+		frappe.throw(_("Pick both an Accent and a Gray, or neither."), title=_("Theme"))
 
-	problem = brand_color_problem(color)
-	if problem:
-		frappe.throw(problem, title=_("Brand Color"))
+	if accent and looks_like_problem(accent):
+		frappe.msgprint(problem_look_warning(accent), title=_("Theme"), indicator="orange")
 
-	statuses = near_status_colors(color)
-	if statuses:
-		frappe.msgprint(
-			_(
-				"Brand Color {0} is close to the {1} status color. A primary button in it can be read as a status."
-			).format(color, ", ".join(statuses)),
-			title=_("Brand Color"),
-			indicator="orange",
-		)
+
+def problem_look_warning(accent: str) -> str:
+	"""Said on save and by site setup."""
+	return _(
+		"The accent {0} is close to red and to tomato: the problem color will look like the accent."
+	).format(accent)
