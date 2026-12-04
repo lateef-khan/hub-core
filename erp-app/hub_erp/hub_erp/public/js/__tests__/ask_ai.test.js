@@ -20,7 +20,7 @@ function deskPage() {
 	return page;
 }
 
-async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
+async function load({ route = ["Workspaces", "Home"], stored = {}, docs = {} } = {}) {
 	const storage = new Map(Object.entries(stored));
 	const shortcuts = {};
 	const chat = { destroy: vi.fn() };
@@ -31,6 +31,7 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 		$,
 		console: { error: vi.fn() },
 		document,
+		locals: docs,
 		localStorage: {
 			getItem: (key) => (storage.has(key) ? storage.get(key) : null),
 			setItem: (key, value) => storage.set(key, String(value)),
@@ -197,6 +198,18 @@ describe("what the panel says it is about", () => {
 		await load({ route: ["Form", "Sales Order", "new-sales-order-abcdef"] });
 
 		expect(about().textContent).toBe("About: New Sales Order");
+	});
+
+	it("names a saved record whose name starts with new- by its name", async () => {
+		await load({ route: ["Form", "Item", "new-widget"], docs: { Item: { "new-widget": { name: "new-widget" } } } });
+
+		expect(about().textContent).toBe("About: Item new-widget");
+	});
+
+	it("names an open record that is not saved yet as new", async () => {
+		await load({ route: ["Form", "Item", "new-item-abcdef"], docs: { Item: { "new-item-abcdef": { __islocal: 1 } } } });
+
+		expect(about().textContent).toBe("About: New Item");
 	});
 
 	it("is hidden on a page that is not about a DocType", async () => {

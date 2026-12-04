@@ -67,7 +67,9 @@
 	function about_text() {
 		const [view, doctype, name] = frappe.get_route() || [];
 		if (view === "Form" && doctype && name) {
-			return name.startsWith(NEW_NAME) ? __("About: New {0}", [__(doctype)]) : __("About: {0} {1}", [__(doctype), name]);
+			const doc = locals[doctype]?.[name];
+			const unsaved = doc ? Boolean(doc.__islocal) : name.startsWith(NEW_NAME);
+			return unsaved ? __("About: New {0}", [__(doctype)]) : __("About: {0} {1}", [__(doctype), name]);
 		}
 
 		if (["List", "Report", "Tree", "Kanban", "Calendar", "Gantt", "Map", "Image", "Dashboard"].includes(view) && doctype) {
