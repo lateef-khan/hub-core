@@ -73,8 +73,8 @@ CopilotKit's `dark` class on the chat while the Desk is dark.
 
 ## Tests
 
-- `hub_erp/public/js/__tests__/ask_ai.test.js`: the button on each page, open and close, the shortcut, what is remembered, the
-  history placeholder and the "About" line.
+- `hub_erp/public/js/__tests__/ask_ai.test.js`: the button on each page, open and close, a new try after the chat failed to
+  load, the shortcut, what is remembered, the history placeholder and the "About" line.
 - `frontend/src/pages/ask_ai/main.test.js`: the chat says "Not connected yet", answers in the browser with no `fetch` or
   `XMLHttpRequest`, shows no license warning, and follows the dark theme.
 - `browser-check/ask_ai.check.mjs` (`npm run check:ask-ai`): the built chat in Chrome, in light, dark and with a Brand Color:
