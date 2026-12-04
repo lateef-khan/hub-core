@@ -10,8 +10,8 @@ a person has checked (the Checked box) is kept as it is when the import runs aga
 import frappe
 from erpnext.stock.get_item_details import get_default_bom
 from frappe import _
+from frappe.core.api.file import get_max_file_size
 from frappe.utils.background_jobs import is_job_enqueued
-from frappe.utils.file_manager import get_max_file_size, save_file
 
 from hub_erp.exploded_view import importer, orientation, rule, settings, view
 
@@ -66,7 +66,7 @@ def _import(doc) -> None:
 	source = _read_pdf(doc)
 	field = settings.callout_field()
 	known = _known_numbers(doc, field)
-	# `save_file` refuses a file over this size: the SVG must fit it.
+	# A File insert refuses a file over this size: the SVG must fit it.
 	result = importer.run(
 		source, known, max_svg_bytes=get_max_file_size(), chosen_turn=orientation.by_hand(doc.turn)
 	)
@@ -164,7 +164,20 @@ def _store(doc, field: str, filename: str, content: bytes) -> None:
 		pluck="name",
 	):
 		frappe.delete_doc(FILE, old, ignore_permissions=True, force=True)
-	saved = save_file(filename, content, EXPLODED_VIEW, doc.name, is_private=1, df=field)
+	# A File insert, not `frappe.utils.file_manager.save_file`: that one calls a `write_file` hook the old way, and the
+	# S3 app's hook takes only the File, so it fails for every new drawing.
+	saved = frappe.get_doc(
+		{
+			"doctype": FILE,
+			"file_name": filename,
+			"attached_to_doctype": EXPLODED_VIEW,
+			"attached_to_name": doc.name,
+			"attached_to_field": field,
+			"content": content,
+			"is_private": 1,
+		}
+	)
+	saved.insert(ignore_permissions=True)
 	doc.set(field, saved.file_url)
 
 

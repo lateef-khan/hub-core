@@ -21,7 +21,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from frappe.tests import IntegrationTestCase
-from frappe.utils.file_manager import save_file
 
 from hub_erp.exploded_view import api, importer, job
 from hub_erp.exploded_view.__tests__ import pdfs
@@ -35,12 +34,27 @@ def fake_reader(paths, box, dpi=None, padding=None, digits_only=True):
 	return READS[round(box[1])] if digits_only else ""
 
 
+def private_file(file_name, content, doctype=None, name=None, field=None):
+	"""A private File, inserted as the import job inserts its own (not with `file_manager.save_file`, which the S3
+	app's `write_file` hook does not take)."""
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": file_name,
+			"attached_to_doctype": doctype,
+			"attached_to_name": name,
+			"attached_to_field": field,
+			"content": content,
+			"is_private": 1,
+		}
+	)
+	return file.insert(ignore_permissions=True)
+
+
 def make_imported_view(title, bom, content=None):
 	"""An Exploded View with the PDF attached to its Drawing field."""
 	doc = make_view(title, "XI-M1", bom=bom)
-	saved = save_file(
-		f"{title}.pdf", content or pdfs.make_pdf(), "Exploded View", doc.name, is_private=1, df="drawing"
-	)
+	saved = private_file(f"{title}.pdf", content or pdfs.make_pdf(), "Exploded View", doc.name, "drawing")
 	doc.drawing = saved.file_url
 	doc.save()
 	return doc
@@ -173,7 +187,7 @@ class TestImportLive(IntegrationTestCase):
 
 	def test_a_drawing_that_links_to_a_private_file_the_user_cannot_read_is_not_read(self):
 		"""Saving the link makes a File row on the view that the user owns. The first row's permission still decides."""
-		secret = save_file("XI-secret.pdf", pdfs.make_pdf(), None, None, is_private=1)
+		secret = private_file("XI-secret.pdf", pdfs.make_pdf())
 		make_view("XI-11", "XI-M1", bom=self.bom)
 		make_user("xi-editor@example.com", "Item Manager")
 		try:

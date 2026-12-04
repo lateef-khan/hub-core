@@ -9,10 +9,11 @@ entry backdated before a later one left its Repost Item Valuation Failed. The ER
 app (`/frappe_s3_attachment.` in the URL).
 
 The file is the repost's working state, and the ERP deletes it when the repost completes. So it stays on the disk, as
-on a site with no S3, and the ERP reads and writes it there. `install()` wraps the S3 app's File `before_insert` so it
-leaves such a File alone; every other File still goes to S3. The framework looks the hook up by its dotted name on
-every insert, so the wrapper is what it calls. `KeepsRepostDataLocal`, mixed into File by hooks.py, runs `install()`
-before every File's `before_insert` hooks, so the wrapper is in place in the background job that reposts.
+on a site with no S3, and the ERP reads and writes it there. `install()` wraps the S3 app's `write_file` hook, which
+File's own `before_insert` calls to save new bytes, so it writes such a File to the disk the framework's way; every
+other File still goes to S3. The framework looks the hook up by its dotted name on every write, so the wrapper is what
+it calls. `KeepsRepostDataLocal`, mixed into File by hooks.py, runs `install()` before File's `before_insert`, so the
+wrapper is in place in the background job that reposts.
 """
 
 import functools
@@ -31,7 +32,7 @@ def is_repost_data(file_doc) -> bool:
 
 
 def install() -> None:
-	"""Makes the S3 app's File `before_insert` leave a repost data file on the disk. Safe to call again. Does nothing
+	"""Makes the S3 app's `write_file` hook leave a repost data file on the disk. Safe to call again. Does nothing
 	when the S3 app is not on this bench."""
 	try:
 		# The dotted import: no S3 app, or one with no `file_hooks`, raises ModuleNotFoundError, the one
@@ -39,23 +40,23 @@ def install() -> None:
 		import erpnext_s3_integration.file_hooks as file_hooks  # noqa: PLR0402
 	except ModuleNotFoundError:
 		return
-	original = file_hooks.before_insert
+	original = file_hooks.write_file
 	if getattr(original, _MARK, False):
 		return
 
 	@functools.wraps(original)
-	def before_insert(file_doc, method):
+	def write_file(file_doc):
 		if is_repost_data(file_doc):
-			return
-		original(file_doc, method)
+			return file_doc.save_file_on_filesystem()
+		return original(file_doc)
 
-	setattr(before_insert, _MARK, True)
-	file_hooks.before_insert = before_insert
+	setattr(write_file, _MARK, True)
+	file_hooks.write_file = write_file
 
 
 class KeepsRepostDataLocal:
-	"""A mixin for File (`extend_doctype_class` in hooks.py): runs `install()` before the framework looks up the
-	File's `before_insert` hooks."""
+	"""A mixin for File (`extend_doctype_class` in hooks.py): runs `install()` before File's `before_insert`, which
+	looks up the `write_file` hook."""
 
 	def run_method(self, method, *args, **kwargs):
 		if method == "before_insert":

@@ -76,6 +76,9 @@ def fake_s3_app():
 		def setup_client(self):
 			self._client, self.sent = s3_client()
 
+		def set_object_acl(self, key, is_public):
+			self._client.put_object_acl(Bucket="b", Key=key, ACL="public-read" if is_public else "private")
+
 	s3_client_module.S3Client = S3Client
 	package = types.ModuleType("erpnext_s3_integration")
 	package.s3_client = s3_client_module
@@ -90,6 +93,17 @@ def test_install_makes_every_client_the_s3_app_builds_strip_the_acl():
 		app_client.setup_client()
 		app_client._client.put_object(Bucket="b", Key="k", Body=b"x", ACL="public-read")
 	assert "x-amz-acl" not in app_client.sent[0].headers
+
+
+def test_after_install_making_a_file_public_or_private_sends_nothing():
+	modules, s3_client_class = fake_s3_app()
+	with mock.patch.dict(sys.modules, modules):
+		object_acl.install()
+		app_client = s3_client_class()
+		app_client.setup_client()
+		app_client.set_object_acl("k", is_public=True)
+		app_client.set_object_acl("k", is_public=False)
+	assert app_client.sent == []
 
 
 def test_installing_twice_wraps_setup_client_once():
