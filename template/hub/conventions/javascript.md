@@ -1,6 +1,7 @@
 # JavaScript and Vue
 
-MUST READ BEFORE VUE IMPLEMENTATION: `.claude/skills/vue-best-practices/SKILL.md`. Our pages are JavaScript,
+MUST READ BEFORE VUE IMPLEMENTATION:
+[../skills/vue-best-practices/SKILL.md](../skills/vue-best-practices/SKILL.md). Our pages are JavaScript,
 not TypeScript: skip its TypeScript defaults (`lang="ts"`, `vue-tsc`) and keep the rest.
 MUST READ BEFORE A DESK SCRIPT (a form, list or page script): `.claude/skills/frappe-syntax-clientscripts/SKILL.md`
 and `.claude/skills/frappe-impl-clientscripts/SKILL.md`.

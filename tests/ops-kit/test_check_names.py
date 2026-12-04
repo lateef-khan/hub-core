@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "template/hub/ci/check-names.py"
+ROLES = "ERPNext gives each user a role.\nA role holds rights.\nEach right opens one page.\nA page shows one list.\n"
 
 
 class CheckNames(unittest.TestCase):
@@ -21,7 +22,7 @@ class CheckNames(unittest.TestCase):
 
 		self.git("init", "-q", "-b", "main")
 		self.write("app/rule.py", "# Frappe does not run this rule.\nRULE = 1\n")
-		self.write("docs/old.md", "ERPNext gives each user a role.\n")
+		self.write("docs/old.md", ROLES)
 		self.commit("base")
 		self.git("checkout", "-q", "-b", "work")
 
@@ -96,6 +97,20 @@ class CheckNames(unittest.TestCase):
 
 		self.assertEqual(result.returncode, 1)
 		self.assertIn("docs/new.md:2: ERPNext", result.stdout)
+
+	def test_a_moved_file_is_read_only_on_its_changed_lines(self):
+		self.git("mv", "docs/old.md", "docs/new.md")
+		self.commit("move the roles page")
+
+		self.assertPasses(self.check())
+
+		self.write("docs/new.md", ROLES.replace("A page shows one list.", "Frappe shows one list."))
+
+		result = self.check()
+
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("docs/new.md:4: Frappe", result.stdout)
+		self.assertNotIn("docs/new.md:1", result.stdout)
 
 	def test_a_commit_message_with_the_name_fails(self):
 		self.write("app/other.py", "OTHER = 1\n")

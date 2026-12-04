@@ -26,7 +26,8 @@ touches them again.
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
 | `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
-| `conventions/`: the shared code conventions. The root `CLAUDE.md` imports `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
+| `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
+| `skills/`: the language skills that `conventions/python.md` and `conventions/javascript.md` name | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
 ## The settings
@@ -99,6 +100,14 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
+
+### Taking the conventions for the first time
+
+The first release with `hub/conventions/` needs two steps by hand, one time. Copier does not do them.
+
+1. Copy the `names` job from Hub Core's `template/.github/workflows/deploy.yml` into the company's
+   `.github/workflows/deploy.yml`. Copier never rewrites that file.
+2. Add the line `@hub/conventions/index.md` to the company's root `CLAUDE.md`.
 
 ## The data call guard
 

@@ -4,7 +4,8 @@ How code is written in Hub Core and in every company repo built on it. Hub Core 
 company repo they are in `hub/conventions/`, written by copier at the pinned Hub Core version: never edit
 them there (`hub/ci/check-drift.sh` fails). A shared rule changes in Hub Core's `template/hub/conventions/`.
 
-The root `CLAUDE.md` imports this page, so it loads in every session. Each repo's own rules are in its
+The root `CLAUDE.md` must import this page (`@hub/conventions/index.md` in a company repo), so it loads in
+every session. Each repo's own rules are in its
 `docs/conventions/index.md`, which the root `CLAUDE.md` also imports. Before you do one of these, read its page.
 
 - Every change: [code.md](code.md) (rules for all code, the shared channels, share do not copy, and what to

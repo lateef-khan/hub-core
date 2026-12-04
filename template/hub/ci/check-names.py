@@ -49,9 +49,10 @@ CODE = {
 }
 
 # Files that must name the products: the rule's own page, this check and its test, and the upstream
-# skills, which we never edit.
+# skills (installed in .claude/skills/, or shipped in the kit at hub/skills/), which we never edit.
 SKIPPED = (
 	".claude/skills/*",
+	"*hub/skills/*",
 	"*/node_modules/*",
 	"*conventions/naming.md",
 	"*ci/check-names.py",
@@ -121,14 +122,23 @@ def checked(path):
 	return not any(fnmatch(path, pattern) for pattern in SKIPPED)
 
 
-def added_lines(merge_base, path):
-	"""The line numbers a file has that the merge base does not."""
-	wanted = set()
-	for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "-M", merge_base, "--", path).splitlines():
+def added_lines(merge_base):
+	"""The line numbers each file has that the merge base does not, keyed by the file's path now."""
+	wanted = {}
+	current = None
+	header = False
+	for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "-M", merge_base).splitlines():
+		if line.startswith("diff --git "):
+			current, header = None, True
+		elif header and line.startswith("+++ b/"):
+			current = line[len("+++ b/"):]
+
 		hunk = re.match(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
 		if hunk:
+			header = False
+		if hunk and current is not None:
 			first, count = int(hunk.group(1)), int(hunk.group(2) or 1)
-			wanted.update(range(first, first + count))
+			wanted.setdefault(current, set()).update(range(first, first + count))
 
 	return wanted
 
@@ -147,13 +157,12 @@ def branch_problems(base):
 		return []
 
 	problems = []
+	added = added_lines(merge_base)
 	changed = git("diff", "--name-only", "-z", "--diff-filter=AMR", "-M", merge_base).split("\0")
 	new = git("ls-files", "-z", "--others", "--exclude-standard").split("\0")
 	for path in sorted({p for p in changed if p} - {p for p in new if p}):
 		if checked(path) and Path(path).is_file():
-			problems += problems_in(
-				path, read(path), added_lines(merge_base, path), Path(path).suffix in PROSE
-			)
+			problems += problems_in(path, read(path), added.get(path, set()), Path(path).suffix in PROSE)
 
 	for path in sorted(p for p in new if p):
 		if checked(path) and Path(path).is_file():
