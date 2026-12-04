@@ -26,6 +26,8 @@ if (!site) {
 const user = process.env.SITE_USER || "Administrator";
 const password = process.env.SITE_PASSWORD || "admin";
 const PROVIDER = "EasyPost";
+// The framework's Select has no data-fieldname of its own; the control around it has.
+const SERVICE = '.frappe-control[data-fieldname="service"] select';
 
 const browser = await chromium.launch(
 	process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }
@@ -51,19 +53,19 @@ async function openSettings() {
 }
 
 const serviceOptions = (scope) =>
-	page.$eval(`${scope} select[data-fieldname="service"]`, (select) => [...select.options].map((option) => option.value));
+	page.$eval(`${scope} ${SERVICE}`, (select) => [...select.options].map((option) => option.value));
 
 const tableRow = (idx) => `.frappe-control[data-fieldname="tracking_services"] .grid-body .grid-row[data-idx="${idx}"]`;
 
 async function tableOptions(idx) {
 	await page.click(`${tableRow(idx)} .grid-static-col[data-fieldname="service"]`);
-	await page.waitForSelector(`${tableRow(idx)} select[data-fieldname="service"]`, { state: "attached" });
+	await page.waitForSelector(`${tableRow(idx)} ${SERVICE}`, { state: "attached" });
 	return serviceOptions(tableRow(idx));
 }
 
 async function rowFormOptions(idx) {
 	await page.click(`${tableRow(idx)} .btn-open-row`);
-	await page.waitForSelector(`.grid-row-open .form-in-grid select[data-fieldname="service"]`, { state: "visible" });
+	await page.waitForSelector(`.grid-row-open .form-in-grid ${SERVICE}`, { state: "visible" });
 	const options = await serviceOptions(".grid-row-open .form-in-grid");
 	await page.keyboard.press("Escape");
 	await page.waitForSelector(".grid-row-open", { state: "detached" });
@@ -106,7 +108,7 @@ try {
 	await openSettings();
 	await check("a saved row in the table offers EasyPost and shows it", async () => {
 		assert.ok((await tableOptions(1)).includes(PROVIDER));
-		assert.equal(await page.$eval(`${tableRow(1)} select[data-fieldname="service"]`, (select) => select.value), PROVIDER);
+		assert.equal(await page.$eval(`${tableRow(1)} ${SERVICE}`, (select) => select.value), PROVIDER);
 	});
 	await check("a saved row's own form offers EasyPost", async () => {
 		assert.ok((await rowFormOptions(1)).includes(PROVIDER));
