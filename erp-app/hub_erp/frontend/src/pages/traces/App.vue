@@ -246,21 +246,37 @@ const cards = computed(() => {
 	const soFar = partial.value ? ` ${__("so far")}` : "";
 	const share = (part) => ((100 * part) / t.runs).toFixed(2);
 
+	const totalNote = () => {
+		if (kind === "all" && t.runs) return __("{0} job runs · {1} API calls", [count(t.job_runs), count(t.calls)]);
+		if (t.runs && days) return __("{0} a day", [perDay(t.runs / days)]);
+		return "";
+	};
+	const failedNote = () => {
+		if (!t.runs) return "";
+		if (kind === "all") return __("{0}% · {1} runs, {2} calls", [share(t.failed), count(t.failed_runs), count(t.failed_calls)]);
+		return __("{0}%", [share(t.failed)]);
+	};
+	const operationsNote = () => {
+		if (kind === "all" && t.operations) return __("{0} jobs · {1} API methods", [count(t.job_operations), count(t.call_operations)]);
+		if (t.failing_operations) return __("{0} had a failure", [t.failing_operations]);
+		return "";
+	};
+
 	const total = {
 		label: { [JOB]: __("Runs"), [CALL]: __("API calls") }[kind] ?? __("Runs and calls"),
 		value: count(t.runs),
-		note: kind === "all" && t.runs ? __("{0} job runs · {1} API calls", [count(t.job_runs), count(t.calls)]) : t.runs && days ? __("{0} a day", [perDay(t.runs / days)]) : "",
+		note: totalNote(),
 	};
 	const failed = {
 		label: { [JOB]: __("Failed runs"), [CALL]: __("Failed (5xx)") }[kind] ?? __("Failed"),
 		value: count(t.failed),
 		red: t.failed > 0,
-		note: !t.runs ? "" : kind === "all" ? __("{0}% · {1} runs, {2} calls", [share(t.failed), count(t.failed_runs), count(t.failed_calls)]) : __("{0}%", [share(t.failed)]),
+		note: failedNote(),
 	};
 	const operations = {
 		label: __("Operations"),
 		value: count(t.operations),
-		note: kind === "all" && t.operations ? __("{0} jobs · {1} API methods", [count(t.job_operations), count(t.call_operations)]) : t.failing_operations ? __("{0} had a failure", [t.failing_operations]) : "",
+		note: operationsNote(),
 	};
 	const slowest = { label: __("Duration p95"), value: duration(t.duration_p95), note: t.runs ? __("slowest {0}", [duration(t.duration_max)]) : "" };
 	const last =
