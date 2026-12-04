@@ -143,6 +143,9 @@
 	});
 
 	$(document).on("page-change", (_event, page) => on_page(page));
-	$(document).on("form-refresh", (_event, frm) => frm?.wrapper && add_button(frm.wrapper));
+	$(document).on("form-refresh", (_event, frm) => {
+		if (frm?.wrapper) add_button(frm.wrapper);
+		if (panel) show_about();
+	});
 	frappe.router.on("change", () => panel && show_about());
 })();

@@ -206,6 +206,17 @@ describe("what the panel says it is about", () => {
 		expect(about().textContent).toBe("About: Item new-widget");
 	});
 
+	it("names a saved record whose name starts with new- by its name once the form has loaded it", async () => {
+		const docs = {};
+		const { page, move } = await load({ route: ["List", "Item", "List"], docs });
+
+		await move(["Form", "Item", "new-widget"]);
+		docs.Item = { "new-widget": { name: "new-widget" } };
+		$(document).trigger("form-refresh", { wrapper: page });
+
+		expect(about().textContent).toBe("About: Item new-widget");
+	});
+
 	it("names an open record that is not saved yet as new", async () => {
 		await load({ route: ["Form", "Item", "new-item-abcdef"], docs: { Item: { "new-item-abcdef": { __islocal: 1 } } } });
 
