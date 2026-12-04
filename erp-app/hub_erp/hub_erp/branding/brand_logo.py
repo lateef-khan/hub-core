@@ -25,5 +25,5 @@ def ensure_logo_file(file_name: str, content: bytes) -> str:
 	logo = frappe.get_doc(
 		{"doctype": "File", "file_name": file_name, "content": content, "is_private": 0}
 	).insert()
-	# Read it back: with the S3 app on, its before_insert hook has rewritten file_url to /s3/<key>.
+	# Read it back: with the S3 app on, its write_file hook has rewritten file_url to /s3/<key>.
 	return frappe.db.get_value("File", logo.name, "file_url")

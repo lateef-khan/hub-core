@@ -107,7 +107,7 @@ lines up to 60 points long count.
 on the page is left out, and one with more is cut to the page, so a row never starts left of or above the page (an X or
 Y below 0 is refused when the row is saved). A filled shape with no area and no visible outline (a hairline some drawing
 programs write as a fill, by the hundred thousand) is not read: it is no digit, and an SVG does not draw it. When the
-page's lines would still make an SVG larger than the limit `save_file` allows (10 MB, or the site's `max_file_size`), as
+page's lines would still make an SVG larger than the limit a File insert allows (10 MB, or the site's `max_file_size`), as
 with a scan traced to one tiny square for each pixel, `drawing_svg` is one picture of the page at the same size and the
 report says so.
 
