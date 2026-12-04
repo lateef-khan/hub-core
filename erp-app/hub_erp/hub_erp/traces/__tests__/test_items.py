@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hub_erp.traces import items, job_item, privacy, record_item
+from hub_erp.job_events import job_item
+from hub_erp.traces import items, privacy, record_item
 from hub_erp.traces.convert import convert
 
 
@@ -65,7 +66,7 @@ def test_an_item_that_ends_is_an_ok_item_with_its_allowed_attributes_in_the_jobs
 	assert recorded["attributes"] == {"acme.outcome": "drafted", "gen_ai.request.model": "a-model"}
 
 
-def test_an_app_on_the_old_names_job_item_and_the_old_hook_key_still_records_its_items(monitor):
+def test_an_app_on_the_old_import_job_item_and_the_old_hook_key_still_records_its_items(monitor):
 	monitor.hooks.clear()
 	monitor.hooks["hub_erp_job_span_attributes"] = {"acme_custom.mail.draft_reply": ["acme.outcome"]}
 

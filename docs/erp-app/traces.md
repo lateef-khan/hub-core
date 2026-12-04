@@ -29,7 +29,7 @@ What can be lost, and is accepted:
 
 ## Recording items
 
-A job that wants a span per item wraps each item in `record_item` (`job_item`, its old name, still works):
+A job that wants a span per item wraps each item in `record_item` (`job_item`, its old name, still works, also from the old module `hub_erp.job_events`):
 
 ```python
 from hub_erp.traces import record_item
