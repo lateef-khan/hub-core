@@ -25,6 +25,7 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 	const shortcuts = {};
 	const chat = { destroy: vi.fn() };
 	const mount = vi.fn(() => chat);
+	const routeChange = [];
 	const sandbox = {
 		__: (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text),
 		$,
@@ -38,6 +39,7 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 		hub_erp: { ask_ai: { mount } },
 		frappe: {
 			get_route: () => route,
+			router: { on: (event, handler) => event === "change" && routeChange.push(handler) },
 			require: vi.fn(() => Promise.resolve()),
 			utils: { icon: (name) => `<svg data-icon="${name}"></svg>`, is_mac: () => false },
 			ui: { keys: { add_shortcut: (options) => (shortcuts[options.shortcut] = options), get_shortcut_label: (key) => (key === "shift+ctrl+space" ? "Shift+Ctrl+Space" : key) } },
@@ -50,12 +52,15 @@ async function load({ route = ["Workspaces", "Home"], stored = {} } = {}) {
 	await Promise.resolve();
 	await Promise.resolve();
 
-	const show = async (next) => {
+	const go = async (next, { samePage = false } = {}) => {
 		route = next;
-		$(document).trigger("page-change", page);
+		if (!samePage) $(document).trigger("page-change", page);
+		routeChange.forEach((handler) => handler());
 		await Promise.resolve();
 	};
-	return { page, storage, shortcuts, mount, chat, frappe: sandbox.frappe, console: sandbox.console, show };
+	const show = (next) => go(next);
+	const move = (next) => go(next, { samePage: true });
+	return { page, storage, shortcuts, mount, chat, frappe: sandbox.frappe, console: sandbox.console, show, move };
 }
 
 const panel = () => document.querySelector(".hub-ask-ai-panel");
@@ -206,5 +211,21 @@ describe("what the panel says it is about", () => {
 		await show(["Form", "Customer", "CUST-0001"]);
 
 		expect(about().textContent).toBe("About: Customer CUST-0001");
+	});
+
+	it("follows the user to the next record of the same form", async () => {
+		const { move } = await load({ route: ["Form", "Sales Order", "SO-0001"] });
+
+		await move(["Form", "Sales Order", "SO-0002"]);
+
+		expect(about().textContent).toBe("About: Sales Order SO-0002");
+	});
+
+	it("names a new record by its name once it is saved", async () => {
+		const { move } = await load({ route: ["Form", "Sales Order", "new-sales-order-abcdef"] });
+
+		await move(["Form", "Sales Order", "SO-0003"]);
+
+		expect(about().textContent).toBe("About: Sales Order SO-0003");
 	});
 });

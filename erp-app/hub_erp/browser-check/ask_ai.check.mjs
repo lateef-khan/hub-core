@@ -80,6 +80,7 @@ window.__ = (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]
 window.hub_erp = {};
 window.frappe = {
 	get_route: () => ["Form", "Sales Order", "SO-0123"],
+	router: { on: () => {} },
 	require: (urls) => Promise.all(urls.map((url) => new Promise((done, fail) => {
 		const script = document.createElement("script");
 		script.src = url;

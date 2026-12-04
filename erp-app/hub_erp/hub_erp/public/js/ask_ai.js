@@ -131,7 +131,6 @@
 		}
 
 		add_button(page);
-		show_about();
 	}
 
 	frappe.ui.keys.add_shortcut({
@@ -143,4 +142,5 @@
 
 	$(document).on("page-change", (_event, page) => on_page(page));
 	$(document).on("form-refresh", (_event, frm) => frm?.wrapper && add_button(frm.wrapper));
+	frappe.router.on("change", () => panel && show_about());
 })();
