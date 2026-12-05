@@ -223,4 +223,38 @@ describe("MapPanel", () => {
 		expect(pinOf(wrapper, "Visit: Columbus Zoo").classes()).toContain("extra-marker-circle-blue");
 		expect(pinOf(wrapper, "Visit: Ohio Stadium").classes()).toContain("extra-marker-circle-red");
 	});
+
+	describe("with an origin, the searched place", () => {
+		// COSI, the lab's visit place (the maps design, section 5.1). The box around it is worked by hand: the Zoo is the
+		// farthest north-south (0.1965472°) and east-west (0.1112322°), so the box is COSI ± those.
+		const COSI = { id: "near", lat: 39.9596528, lng: -83.0066678, label: "COSI" };
+		const AROUND_COSI = [
+			[39.7631056, -83.1179],
+			[40.1562, -82.8954356],
+		];
+
+		function expectFittedTo(fit, [[south, west], [north, east]]) {
+			const [[s, w], [n, e]] = fit.mock.calls.at(-1)[0];
+			expect([s, w, n, e].map((value) => value.toFixed(7))).toEqual([south, west, north, east].map((value) => value.toFixed(7)));
+		}
+
+		it("centres the map on it and zooms to its nearest points; more points do not move the map, a new origin does", async () => {
+			const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+			const wrapper = await mountMap({ points: [COSI, STADIUM, ZOO, EASTON], origin: "near" });
+
+			expectFittedTo(fit, AROUND_COSI);
+			const fits = fit.mock.calls.length;
+
+			await wrapper.setProps({ points: [COSI, STADIUM, ZOO, EASTON, { id: "TASK-6", lat: 41.4993, lng: -81.6944, label: "Cleveland" }] });
+			expect(fit.mock.calls.length).toBe(fits);
+
+			await wrapper.setProps({ points: [{ ...COSI, lat: 40.0016458, lng: -83.0197374 }, ZOO] });
+			// The Stadium to the Zoo: 0.1545542° north, 0.0981626° west.
+			expectFittedTo(fit, [
+				[39.8470916, -83.1179],
+				[40.1562, -82.9215748],
+			]);
+			fit.mockRestore();
+		});
+	});
 });

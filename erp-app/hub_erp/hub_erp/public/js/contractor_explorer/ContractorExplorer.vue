@@ -11,11 +11,17 @@
 				class="ce-map"
 				:points="mapPoints"
 				:hovered="hovered"
+				:origin="mapOrigin"
 				heat
 				@pick="showContractor"
 				@hover="(id) => (hovered = id)"
 			/>
-			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
+			<div v-if="statusText" class="pe-status text-muted">
+				{{ statusText }}
+				<button v-if="activeSort" type="button" class="btn btn-xs btn-link" @click="useRanking">
+					{{ __("Rank by the rule") }}
+				</button>
+			</div>
 			<div v-if="desk" class="ce-tools">
 				<div ref="columnsMenu" class="ce-columns">
 					<button type="button" class="btn btn-xs btn-default" :aria-expanded="columnsOpen" @click="columnsOpen = !columnsOpen">
@@ -198,7 +204,7 @@ import { nextPageParam } from "../virtual_list/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { call } from "../data/call.js";
-import { FIND_METHOD, pageKey } from "./grid_keys.js";
+import { DISTANCE, FIND_METHOD, pageKey, startSorting } from "./grid_keys.js";
 import { loadPrefs, savePrefs } from "./layout_prefs.js";
 
 // `store` is shared with the page or the dialog that mounted the grid: their filter controls write `filters`, and the
@@ -267,7 +273,7 @@ function toggleColumn(id) {
 	if (!hiding) return;
 
 	texts.drop(id);
-	sorting.value = sorting.value.filter((sort) => sort.id !== id);
+	chosenSort.value = sorting.value.filter((sort) => sort.id !== id);
 }
 
 function closeColumns(event) {
@@ -311,8 +317,20 @@ const typed = reactive({});
 const texts = columnTexts(typed, (clean) => (props.store.columnFilters = clean));
 const filters = computed(() => ({ ...props.store.filters, columns: props.store.columnFilters }));
 
-// The server ranks the contractors; a click on a heading sorts by that column instead.
-const sorting = ref([]);
+// The server ranks the contractors; with a place to measure from, the rows start with the nearest first (`startSorting`),
+// and a click on a heading sorts by that column instead. `chosenSort` is the user's own choice, null until there is one;
+// a new place drops it, so the new place's nearest come first again.
+const chosenSort = ref(null);
+const sorting = computed(() => chosenSort.value ?? startSorting(props.store.filters, shownColumns.value.map((column) => column.id)));
+const placeKey = computed(() => `${String(props.store.filters.near || "").trim()}|${props.store.filters.task || ""}`);
+watch(placeKey, () => {
+	chosenSort.value = null;
+});
+
+function useRanking() {
+	chosenSort.value = [];
+	scrollToTop();
+}
 
 const query = useInfiniteQuery({
 	queryKey: computed(() => pageKey(filters.value, sorting.value, props.store.pageSize)),
@@ -346,7 +364,7 @@ const table = useTable({
 		applySelection(props.store.picks, entries.value, before, typeof update === "function" ? update(before) : update, CONTRACTOR);
 	},
 	onSortingChange: (update) => {
-		sorting.value = typeof update === "function" ? update(sorting.value) : update;
+		chosenSort.value = typeof update === "function" ? update(sorting.value) : update;
 		scrollToTop();
 	},
 });
@@ -388,6 +406,7 @@ const focused = ref(null);
 // The contractor under the mouse, on its row or its pin: both are lit. A row off screen is not drawn, so a pin lights its
 // row only when the row is on screen; the list does not scroll to it, as it would jump while the mouse crosses the map.
 const hovered = ref(null);
+const mapOrigin = computed(() => (pages.value[0]?.origin ? NEAR : null));
 const showMap = computed(() => mapPoints.value.length > 0 && !(desk && prefs.mapHidden));
 const mapPoints = computed(() => {
 	const first = pages.value[0];
@@ -419,7 +438,15 @@ function distanceText(value) {
 	return value === null || value === undefined || value === "" ? "" : `${value} ${unit.value}`;
 }
 
-// The line above the grid: what the ranking counted, so the user knows why the order is what it is.
+// The sort in use, if any. Sorted by distance with no place found, the rows keep the ranking (a blank distance keeps its
+// place, `explorer.sort_rows`), so the line says the ranking.
+const activeSort = computed(() => {
+	const sort = sorting.value[0];
+	if (!sort || (sort.id === DISTANCE && !pages.value[0]?.origin)) return null;
+	return sort;
+});
+
+// The line above the grid: the order in use, and what the ranking counted, so the user knows why the order is what it is.
 const statusText = computed(() => {
 	const first = pages.value[0];
 	if (!first) return "";
@@ -429,6 +456,17 @@ const statusText = computed(() => {
 		return __("{0} was not found on the map, so there are no distances · {1} contractors", [near, first.total]);
 	}
 
+	const place = near || __("the visit");
+	const sort = activeSort.value;
+	if (sort?.id === DISTANCE && !sort.desc) {
+		return __("{0} contractors · sorted by distance from {1}, nearest first", [first.total, place]);
+	}
+	if (sort) {
+		const header = props.columns.find((column) => column.id === sort.id)?.header || sort.id;
+		const sorted = __("{0} contractors · sorted by {1}", [first.total, header]);
+		return first.origin ? `${sorted} · ${__("distance from {0}", [place])}` : sorted;
+	}
+
 	const parts = [];
 	if (area) parts.push(__("area {0}", [area]));
 	if (item_code) parts.push(__("model {0}", [item_code]));
@@ -436,7 +474,7 @@ const statusText = computed(() => {
 	const ranked = __("{0} contractors · ranked by {1}", [first.total, parts.join(" · ")]);
 	if (!first.origin) return ranked;
 
-	return `${ranked} · ${__("distance from {0}", [near || __("the visit")])}`;
+	return `${ranked} · ${__("distance from {0}", [place])}`;
 });
 
 // The page's Refresh button spins while this is true (explorer_grid/busy_button.js); the grid has no line for it.

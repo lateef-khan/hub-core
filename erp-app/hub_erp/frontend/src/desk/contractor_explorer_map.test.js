@@ -304,3 +304,49 @@ it("keeps the Hide map button, the Columns menu and the hover link between a row
 		await flushPromises();
 	}
 });
+
+const sortOf = (call) => ({ sort_by: call[1].sort_by, sort_order: call[1].sort_order });
+const NEAREST_FIRST = { sort_by: "distance", sort_order: "asc" };
+const RANKED = { sort_by: undefined, sort_order: undefined };
+
+it("lists the nearest first when a Near place is typed, says so, and goes back to the ranking in one click", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI, near_found: true }), { filters: { near: "1 Science Way" } });
+
+	expect(sortOf(server.mock.calls.at(-1))).toEqual(NEAREST_FIRST);
+	expect(status(host)).toContain("sorted by distance from 1 Science Way, nearest first");
+	expect(headings(host)).toEqual(["Contractor", "Distance↑"]);
+
+	await click(buttonOf(host, "Rank by the rule"));
+
+	expect(sortOf(server.mock.calls.at(-1))).toEqual(RANKED);
+	expect(status(host)).toContain("ranked by");
+	expect(headings(host)).toEqual(["Contractor", "Distance"]);
+});
+
+it("lists the nearest first again when another Near place is typed after the ranking was chosen", async () => {
+	const { host, grid } = await mountExplorer(page({ origin: COSI, near_found: true }), { filters: { near: "1 Science Way" } });
+	await click(buttonOf(host, "Rank by the rule"));
+
+	grid.store.filters = { near: "Easton" };
+	await flushPromises();
+
+	expect(sortOf(server.mock.calls.at(-1))).toEqual(NEAREST_FIRST);
+});
+
+it("lists the nearest first in the Book visit dialog too", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }), { pickable: true, filters: { task: "TASK-1" } });
+
+	expect(sortOf(server.mock.calls.at(-1))).toEqual(NEAREST_FIRST);
+	expect(status(host)).toContain("sorted by distance from the visit, nearest first");
+});
+
+it("centres the map on the visit and zooms to its contractors", async () => {
+	const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+
+	await mountExplorer(page({ origin: COSI }), { pickable: true, filters: { task: "TASK-1" } });
+
+	// COSI ± the farthest office each way, worked by hand: Lab Contractor West, 0.1133409° north and 0.1232075° west.
+	const [[south, west], [north, east]] = fit.mock.calls.at(-1)[0];
+	expect([south, west, north, east].map((value) => value.toFixed(7))).toEqual(["39.8463119", "-83.1298753", "40.0729937", "-82.8834603"]);
+	fit.mockRestore();
+});

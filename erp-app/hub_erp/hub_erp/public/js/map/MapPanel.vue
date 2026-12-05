@@ -6,6 +6,8 @@ whose pin is clicked (`pick`). A point is `{ id, lat, lng, label }`. With `heat`
 heat layer of the points (map/heat_layer.js).
 Hover, on a device with a mouse: `hover` reports the point the mouse is on (null when it leaves), and the pin of the
 `hovered` point is lit, so a list beside the map can light its row and its pin together.
+With `origin`, the id of a searched place's point, the map centres on that place and zooms to its nearest points
+(map/near_view.js); it moves again only when the place moves, not when more points come in.
 -->
 <template>
 	<div ref="host" class="hub-map"></div>
@@ -16,12 +18,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { addHeat, heatPoints } from "./heat_layer.js";
 import { loadLeaflet } from "./load_leaflet.js";
+import { nearBounds } from "./near_view.js";
 import { highlightPin, pinLayer } from "./pin_layer.js";
 
 const props = defineProps({
 	points: { type: Array, required: true },
 	heat: { type: Boolean, default: false },
 	hovered: { type: String, default: null },
+	origin: { type: String, default: null },
 });
 const emit = defineEmits(["pick", "hover"]);
 
@@ -34,6 +38,9 @@ let byId = new Map();
 let lit = null;
 let gone = false;
 let sizeWatcher = null;
+// Where the origin was when the map last zoomed to it ("lat,lng"), so more points coming in do not move the map.
+let zoomedTo = null;
+const FIT = { padding: [32, 32], maxZoom: 15 };
 
 onMounted(async () => {
 	const L = await loadLeaflet();
@@ -81,9 +88,33 @@ function draw(L) {
 	lit = null;
 	light(L);
 	heat?.setLatLngs(heatPoints(props.points));
-	if (pins.getLayers().length) {
-		map.fitBounds(pins.getBounds(), { padding: [32, 32], maxZoom: 15 });
+	fit();
+}
+
+function fit() {
+	const origin = props.origin && props.points.find((point) => point.id === props.origin && point.lat != null && point.lng != null);
+	if (!origin) {
+		zoomedTo = null;
+		if (pins.getLayers().length) {
+			map.fitBounds(pins.getBounds(), FIT);
+		}
+
+		return;
 	}
+
+	const place = `${origin.lat},${origin.lng}`;
+	if (place === zoomedTo) {
+		return;
+	}
+
+	zoomedTo = place;
+	map.fitBounds(
+		nearBounds(
+			origin,
+			props.points.filter((point) => point !== origin),
+		),
+		FIT,
+	);
 }
 // On a touch screen a tap is a click: it keeps its action, and lights nothing.
 function hover(id) {
