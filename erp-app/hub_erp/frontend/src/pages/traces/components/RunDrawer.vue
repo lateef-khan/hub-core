@@ -2,10 +2,11 @@
 <!-- One job run or API call, in a drawer at the side of the page: the table stays in view, and the up and down arrow keys
 step to the row above or below (App.vue). Only the error's type is shown: its message is never recorded
 (docs/erp-app/traces.md, "The allow-list"). A failed run or call links to its Error Log, by the framework's request id.
-A call says what is never stored of it. -->
+A call says what is never stored of it. It ends where the page ends: at the Desk's Ask AI panel when that is open
+(`--hub-page-right`, hub_erp/public/css/ask_ai.css). -->
 <template>
 	<aside
-		class="fixed bottom-0 right-0 top-12 z-20 flex w-[28rem] max-w-full flex-col rounded-l-7 border-l border-outline-gray-2 bg-surface-base shadow-xl"
+		class="fixed bottom-0 right-[var(--hub-page-right,0px)] top-12 z-20 flex w-[28rem] max-w-[calc(100vw-var(--hub-page-right,0px))] flex-col rounded-l-7 border-l border-outline-gray-2 bg-surface-base shadow-xl"
 		:aria-label="isCall ? __('API call') : __('Job run')"
 		data-run-drawer
 	>

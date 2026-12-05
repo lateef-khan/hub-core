@@ -4,132 +4,136 @@ and the ones not shipped yet, as one set. The filters are a bar on top, the kind
 calls a day (a week past 92 days) and the table. A run or a call opens in a drawer at the side. A wide range shows what is
 loaded and keeps loading. -->
 <template>
-	<div class="space-y-4 pb-8 pt-4" :class="selected ? 'pr-[28rem]' : ''">
-		<div class="flex flex-wrap items-center gap-2">
-			<span class="flex-1" />
-			<Badge v-if="openView" theme="blue" size="lg" data-open-view>
-				{{ __("View: {0}", [openView.name]) }}
-				<button type="button" class="ml-1" :aria-label="__('Leave the view')" @click="leaveView">✕</button>
-			</Badge>
-			<ViewsMenu :views="viewList" :can-save="Boolean(itemOperation && picked)" @open="openSaved" @rename="renameView" @remove="removeView" @new="startSave(true)" />
-			<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
-			<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />
-		</div>
-
-		<FilterBar :range="range" :filters="filters" :options="options" :today="today" @range="setRange" @update:filters="setFilters" />
-
-		<Alert v-if="failure" theme="red" :title="failure" />
-		<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs and calls of the last 2 days, not shipped yet, are here.')" />
-		<Alert
-			v-if="failedDays.length"
-			theme="red"
-			:title="__('{0} day files could not be downloaded, so their runs and calls are missing.', [failedDays.length])"
-			:primary-action="{ label: __('Try again'), onClick: load }"
-		/>
-		<Alert
-			v-if="stopped"
-			theme="amber"
-			:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
-			:primary-action="{ label: __('Load again'), onClick: load }"
-		/>
-		<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs and calls not shipped yet came. The newest are missing until tonight\'s ship.')" />
-
-		<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
-			<div class="flex items-center gap-2 text-sm">
-				<Badge theme="blue" :label="__('Loading')" />
-				<span class="text-ink-gray-8">
-					{{ __("Part {0} of {1} · {2} of {3} days", [Math.min(progress.chunk + 1, progress.chunks), progress.chunks, progress.days, progress.totalDays]) }}
-				</span>
-				<span class="text-ink-gray-5">{{ __("{0} from this browser", [progress.fromCache]) }}</span>
+	<!-- The page keeps the drawer's room free only when it is wide enough to keep a usable width beside it (it is not when the
+	Ask AI panel is open beside it); when it is narrower, the drawer covers its right side. -->
+	<div class="[container-type:inline-size]">
+		<div class="space-y-4 pb-8 pt-4" :class="selected ? '[@container(min-width:60rem)]:pr-[28rem]' : ''">
+			<div class="flex flex-wrap items-center gap-2">
 				<span class="flex-1" />
-				<Button variant="ghost" :label="__('Stop')" @click="stop" />
+				<Badge v-if="openView" theme="blue" size="lg" data-open-view>
+					{{ __("View: {0}", [openView.name]) }}
+					<button type="button" class="ml-1" :aria-label="__('Leave the view')" @click="leaveView">✕</button>
+				</Badge>
+				<ViewsMenu :views="viewList" :can-save="Boolean(itemOperation && picked)" @open="openSaved" @rename="renameView" @remove="removeView" @new="startSave(true)" />
+				<Badge v-if="cacheBytes !== null" theme="gray" :label="__('Cache {0} of {1}', [megabytes(cacheBytes), megabytes(CACHE_CAP)])" />
+				<Button icon-left="lucide-refresh-cw" :label="__('Refresh')" :loading="loading" @click="load" />
 			</div>
-			<div class="mt-2 flex gap-1">
-				<span
-					v-for="part in progress.chunks"
-					:key="part"
-					class="h-1.5 flex-1 rounded"
-					:class="part <= progress.chunk ? 'bg-surface-gray-7' : 'bg-surface-gray-2'"
-				/>
+
+			<FilterBar :range="range" :filters="filters" :options="options" :today="today" @range="setRange" @update:filters="setFilters" />
+
+			<Alert v-if="failure" theme="red" :title="failure" />
+			<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs and calls of the last 2 days, not shipped yet, are here.')" />
+			<Alert
+				v-if="failedDays.length"
+				theme="red"
+				:title="__('{0} day files could not be downloaded, so their runs and calls are missing.', [failedDays.length])"
+				:primary-action="{ label: __('Try again'), onClick: load }"
+			/>
+			<Alert
+				v-if="stopped"
+				theme="amber"
+				:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
+				:primary-action="{ label: __('Load again'), onClick: load }"
+			/>
+			<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs and calls not shipped yet came. The newest are missing until tonight\'s ship.')" />
+
+			<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
+				<div class="flex items-center gap-2 text-sm">
+					<Badge theme="blue" :label="__('Loading')" />
+					<span class="text-ink-gray-8">
+						{{ __("Part {0} of {1} · {2} of {3} days", [Math.min(progress.chunk + 1, progress.chunks), progress.chunks, progress.days, progress.totalDays]) }}
+					</span>
+					<span class="text-ink-gray-5">{{ __("{0} from this browser", [progress.fromCache]) }}</span>
+					<span class="flex-1" />
+					<Button variant="ghost" :label="__('Stop')" @click="stop" />
+				</div>
+				<div class="mt-2 flex gap-1">
+					<span
+						v-for="part in progress.chunks"
+						:key="part"
+						class="h-1.5 flex-1 rounded"
+						:class="part <= progress.chunk ? 'bg-surface-gray-7' : 'bg-surface-gray-2'"
+					/>
+				</div>
 			</div>
-		</div>
 
-		<div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-totals>
-			<div v-for="card in cards" :key="card.label" class="rounded-lg border border-outline-gray-2 p-3">
-				<p class="text-sm text-ink-gray-5">{{ card.label }}</p>
-				<p class="mt-1 text-2xl font-semibold tabular-nums" :class="card.red ? 'text-ink-red-4' : 'text-ink-gray-9'">{{ card.value }}</p>
-				<p class="mt-0.5 text-sm tabular-nums text-ink-gray-5">{{ card.note }}</p>
+			<div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-totals>
+				<div v-for="card in cards" :key="card.label" class="rounded-lg border border-outline-gray-2 p-3">
+					<p class="text-sm text-ink-gray-5">{{ card.label }}</p>
+					<p class="mt-1 text-2xl font-semibold tabular-nums" :class="card.red ? 'text-ink-red-4' : 'text-ink-gray-9'">{{ card.value }}</p>
+					<p class="mt-0.5 text-sm tabular-nums text-ink-gray-5">{{ card.note }}</p>
+				</div>
 			</div>
+
+			<div ref="runsChart" class="h-80 rounded-lg border border-outline-gray-2 p-3">
+				<BarChart
+					:title="grain === 'week' ? __('Runs and calls per week') : __('Runs and calls per day')"
+					:subtitle="partial ? __('So far: the range is still loading') : undefined"
+					:data="periods"
+					x="period"
+					:y="chartSeries"
+					:stacked="metric === 'runs'"
+					:series-config="seriesConfig"
+					:loading="!periods.length && loading"
+				>
+					<template #actions>
+						<TabButtons v-model="metric" :options="metrics" />
+					</template>
+				</BarChart>
+			</div>
+
+			<ItemsCard
+				v-if="options.itemOperations.length"
+				ref="itemsCard"
+				:grain="grain"
+				:operation="itemOperation"
+				:operations="options.itemOperations"
+				:fields="itemFields"
+				:picked="picked"
+				:counted="itemCounts"
+				:values="viewValues"
+				:item-match="filters.itemMatch"
+				:days="partial ? progress.days : dayCount(range.from, range.to)"
+				:busy="itemsBusy"
+				@pick-operation="(operation) => setFilters({ ...filters, operations: [operation] })"
+				@pick-field="pickField"
+				@filter="keepRunsWith"
+				@save="startSave(false)"
+			/>
+
+			<div v-if="filters.itemMatch" class="flex items-center gap-2 text-sm" data-item-match>
+				<Badge theme="blue" size="lg">
+					{{ __("Only runs with an item: {0}", [filters.itemMatch.label]) }}
+					<button type="button" class="ml-1" :aria-label="__('Show every run')" @click="keepRunsWith(null)">✕</button>
+				</Badge>
+			</div>
+
+			<RunTable
+				v-model:sort="sort"
+				:rows="rows"
+				:total="totals?.runs ?? 0"
+				:has-more="rows.length < (totals?.runs ?? 0)"
+				:busy="rowsBusy"
+				:selected="selected?.trace_id ?? null"
+				@more="moreRows"
+				@select="open"
+			/>
+
+			<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="(traceId) => host.openErrorLog(traceId)" />
+
+			<SaveView
+				v-if="saving"
+				:operation="itemOperation"
+				:item="picked.item"
+				:field="picked.field"
+				:series="saving.series"
+				:current="saving.asNew ? null : openView"
+				:views="viewList"
+				:error="saveError"
+				@save="saveView"
+				@close="saving = null"
+			/>
 		</div>
-
-		<div ref="runsChart" class="h-80 rounded-lg border border-outline-gray-2 p-3">
-			<BarChart
-				:title="grain === 'week' ? __('Runs and calls per week') : __('Runs and calls per day')"
-				:subtitle="partial ? __('So far: the range is still loading') : undefined"
-				:data="periods"
-				x="period"
-				:y="chartSeries"
-				:stacked="metric === 'runs'"
-				:series-config="seriesConfig"
-				:loading="!periods.length && loading"
-			>
-				<template #actions>
-					<TabButtons v-model="metric" :options="metrics" />
-				</template>
-			</BarChart>
-		</div>
-
-		<ItemsCard
-			v-if="options.itemOperations.length"
-			ref="itemsCard"
-			:grain="grain"
-			:operation="itemOperation"
-			:operations="options.itemOperations"
-			:fields="itemFields"
-			:picked="picked"
-			:counted="itemCounts"
-			:values="viewValues"
-			:item-match="filters.itemMatch"
-			:days="partial ? progress.days : dayCount(range.from, range.to)"
-			:busy="itemsBusy"
-			@pick-operation="(operation) => setFilters({ ...filters, operations: [operation] })"
-			@pick-field="pickField"
-			@filter="keepRunsWith"
-			@save="startSave(false)"
-		/>
-
-		<div v-if="filters.itemMatch" class="flex items-center gap-2 text-sm" data-item-match>
-			<Badge theme="blue" size="lg">
-				{{ __("Only runs with an item: {0}", [filters.itemMatch.label]) }}
-				<button type="button" class="ml-1" :aria-label="__('Show every run')" @click="keepRunsWith(null)">✕</button>
-			</Badge>
-		</div>
-
-		<RunTable
-			v-model:sort="sort"
-			:rows="rows"
-			:total="totals?.runs ?? 0"
-			:has-more="rows.length < (totals?.runs ?? 0)"
-			:busy="rowsBusy"
-			:selected="selected?.trace_id ?? null"
-			@more="moreRows"
-			@select="open"
-		/>
-
-		<RunDrawer v-if="selected" :run="selected" :spans="selectedSpans" @close="close" @error-log="(traceId) => host.openErrorLog(traceId)" />
-
-		<SaveView
-			v-if="saving"
-			:operation="itemOperation"
-			:item="picked.item"
-			:field="picked.field"
-			:series="saving.series"
-			:current="saving.asNew ? null : openView"
-			:views="viewList"
-			:error="saveError"
-			@save="saveView"
-			@close="saving = null"
-		/>
 	</div>
 </template>
 

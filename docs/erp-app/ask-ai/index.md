@@ -11,8 +11,11 @@ connected yet: the chat runs in the browser, sends nothing anywhere, and answers
   framework's Jump to field). In the framework version 16 the search and the bell are in the left sidebar, not the top bar.
 - **The panel.** It opens on the right, and the page gets narrower by its width (400 pixels, at most 40% of the window), so it
   covers nothing: the framework's body is a flex row with `padding: 0 !important`, so `ask_ai.css` gives `.main-section` a right
-  margin. On a phone (under 768 pixels) it fills the screen. The button, the shortcut and close open and close it. The
-  browser remembers whether it was open (`localStorage`, `hub_erp.ask_ai.open`).
+  margin. A part of a page fixed to the right edge of the window, like the Traces page's drawer, ends where the page ends:
+  it sets `right: var(--hub-page-right, 0px)`, which `ask_ai.css` makes the panel's width while it is open. On a phone
+  (under 768 pixels) the panel fills the screen. The button and the shortcut open it; the panel's close button and the
+  shortcut close it. While the panel is open the button is hidden, and it comes back when the panel closes. The browser
+  remembers whether it was open (`localStorage`, `hub_erp.ask_ai.open`).
 - **The header.** The title, the page the user has open, a history button and close. The page is "About: Sales Order SO-0123"
   on a form, "About: New Sales Order" on a record not saved yet, and "About: Sales Order" on a list, report, tree or other view
   of a DocType; on any other page the line is hidden. It is only shown: nothing is sent.
@@ -25,7 +28,7 @@ connected yet: the chat runs in the browser, sends nothing anywhere, and answers
 | Where | What |
 | --- | --- |
 | `hub_erp/public/js/ask_ai.js` (`app_include_js`) | The button, the shortcut, the panel and its header (Desk's own buttons and icons), the page it is about, and what the browser remembers. It loads the chat the first time the panel opens |
-| `hub_erp/public/css/ask_ai.css` (`app_include_css`) | The panel's place and width, the narrower page, the phone width |
+| `hub_erp/public/css/ask_ai.css` (`app_include_css`) | The panel's place and width, the narrower page (`--hub-page-right`), the hidden button, the phone width |
 | `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host)`), `Chat.vue`, `offline_agent.js`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
 
 ## More
@@ -36,11 +39,11 @@ connected yet: the chat runs in the browser, sends nothing anywhere, and answers
 
 ## Tests
 
-- `hub_erp/public/js/__tests__/ask_ai.test.js`: the button on each page, open and close, a new try after the chat failed to
-  load, the shortcut, what is remembered, the history placeholder and the "About" line.
+- `hub_erp/public/js/__tests__/ask_ai.test.js`: the button on each page and hidden while the panel is open, open and close, a
+  new try after the chat failed to load, the shortcut, what is remembered, the history placeholder and the "About" line.
 - `frontend/src/pages/ask_ai/main.test.js`: the chat says "Not connected yet", answers in the browser with no `fetch` or
   `XMLHttpRequest`, shows no license warning, and follows the dark theme.
 - `browser-check/ask_ai.check.mjs` (`DESK_CSS=<desk.bundle.css> npm run check:ask-ai`, the file's head says where to get it):
   the built chat in Chrome on the framework's own Desk stylesheet and layout, in light, dark and with a theme: the page
-  ends where the panel starts, no error where `Array.prototype.move` is read-only, the chat's colors and font are the Desk's, no
+  ends where the panel starts, the button is hidden while it is open, no error where `Array.prototype.move` is read-only, the chat's colors and font are the Desk's, no
   request leaves the page, the Desk's elements keep their look, and a phone gets the full width.

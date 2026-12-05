@@ -201,12 +201,11 @@ await check("the button opens the panel, and on the Desk's own layout the page e
 
 	const after = await page.locator(".main-section").boundingBox();
 	const panel = await page.locator(".hub-ask-ai-panel").boundingBox();
-	const button = await page.locator(".hub-ask-ai-button").boundingBox();
 	assert.equal(panel.width, 400);
 	assert.equal(panel.x + panel.width, 1440);
 	assert.equal(after.x + after.width, panel.x);
 	assert.equal(before.width - after.width, 400);
-	assert.ok(button.x + button.width <= panel.x, "the Ask AI button is under the panel");
+	assert.ok(await page.locator(".hub-ask-ai-button").isHidden(), "the Ask AI button is hidden while the panel is open");
 	assert.equal(await page.locator(".hub-ask-ai-about").innerText(), "About: Sales Order SO-0123");
 	assert.match((await chatLook(page)).bodyText, /Not connected yet/);
 	await page.context().close();
@@ -260,9 +259,10 @@ await check("a message is answered in the browser: no request leaves the page", 
 
 await check("CopilotKit's styles stay in the chat's shadow root: the Desk's own elements keep their look", async () => {
 	const page = await open();
+	// `--hub-page-right` is ask_ai.css's own: it is the panel's width while the panel is open, on every element.
 	const look = () => page.evaluate(() => {
 		const style = getComputedStyle(document.querySelector("#small-search-button"));
-		return [...style].map((property) => `${property}: ${style.getPropertyValue(property)}`);
+		return [...style].filter((property) => property !== "--hub-page-right").map((property) => `${property}: ${style.getPropertyValue(property)}`);
 	});
 	const before = await look();
 

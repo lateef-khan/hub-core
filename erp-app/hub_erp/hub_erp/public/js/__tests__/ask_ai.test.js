@@ -97,6 +97,30 @@ describe("the Ask AI button", () => {
 
 		expect(page.querySelectorAll(".hub-ask-ai-button")).toHaveLength(1);
 	});
+
+	it("is hidden while the panel is open, and back when the panel's close button closes it", async () => {
+		const { page } = await load();
+		button(page).focus();
+
+		await click(button(page));
+		const hiddenWhileOpen = button(page).hidden;
+		const focusedWhileOpen = document.activeElement;
+		await click(panel().querySelector(".hub-ask-ai-close"));
+
+		expect(hiddenWhileOpen).toBe(true);
+		expect(focusedWhileOpen).toBe(panel().querySelector(".hub-ask-ai-close"));
+		expect(button(page).hidden).toBe(false);
+	});
+
+	it("is hidden on a page first shown while the panel is open", async () => {
+		const { shortcuts } = await load();
+		shortcuts["shift+ctrl+space"].action();
+
+		const next = deskPage();
+		$(document).trigger("page-change", next);
+
+		expect(button(next).hidden).toBe(true);
+	});
 });
 
 describe("the Ask AI panel", () => {
