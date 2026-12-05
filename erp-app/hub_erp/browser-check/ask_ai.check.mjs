@@ -201,12 +201,11 @@ await check("the button opens the panel, and on the Desk's own layout the page e
 
 	const after = await page.locator(".main-section").boundingBox();
 	const panel = await page.locator(".hub-ask-ai-panel").boundingBox();
-	const button = await page.locator(".hub-ask-ai-button").boundingBox();
 	assert.equal(panel.width, 400);
 	assert.equal(panel.x + panel.width, 1440);
 	assert.equal(after.x + after.width, panel.x);
 	assert.equal(before.width - after.width, 400);
-	assert.ok(button.x + button.width <= panel.x, "the Ask AI button is under the panel");
+	assert.ok(await page.locator(".hub-ask-ai-button").isHidden(), "the Ask AI button is hidden while the panel is open");
 	assert.equal(await page.locator(".hub-ask-ai-about").innerText(), "About: Sales Order SO-0123");
 	assert.match((await chatLook(page)).bodyText, /Not connected yet/);
 	await page.context().close();

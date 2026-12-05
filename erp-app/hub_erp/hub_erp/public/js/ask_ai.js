@@ -1,6 +1,6 @@
 // License: MIT
 // The Ask AI side panel of the Desk (docs/erp-app/ask-ai/index.md): a button in each page's top bar (and Ctrl+Shift+Space) opens a panel on the
-// right, and the page gets narrower so the panel covers nothing (public/css/ask_ai.css). The panel's header is drawn here, with
+// right, and the page gets narrower so the panel covers nothing (public/css/ask_ai.css). The button is hidden while the panel is open. The panel's header is drawn here, with
 // Desk's own buttons and icons: the title, the page it is about ("About: Sales Order SO-0123"), a history button that does
 // nothing yet, and close. The chat under it is CopilotKit's, built in frontend/src/pages/ask_ai/ and loaded the first time the panel
 // opens. No backend is connected: nothing the user types leaves the browser, and the page it is about is only shown.
@@ -106,7 +106,11 @@
 		panel.hidden = !open;
 		document.body.classList.toggle("hub-ask-ai-open", open);
 		localStorage.setItem(OPEN_KEY, open ? "1" : "0");
-		document.querySelectorAll(".hub-ask-ai-button").forEach((button) => button.setAttribute("aria-expanded", String(open)));
+		// The button is hidden while the panel is open: the panel's close button (or the shortcut) closes it. Focus on the button
+		// moves to that close button, so it is not lost with the button.
+		const had_focus = document.activeElement?.classList.contains("hub-ask-ai-button");
+		document.querySelectorAll(".hub-ask-ai-button").forEach((button) => (button.hidden = open));
+		if (open && had_focus) panel.querySelector(".hub-ask-ai-close").focus();
 		if (open) load_chat();
 	}
 
@@ -120,9 +124,9 @@
 		button.className = "btn-reset search-bar hub-ask-ai-button";
 		button.title = label();
 		button.setAttribute("aria-label", __("Ask AI"));
-		button.setAttribute("aria-expanded", String(is_open()));
+		button.hidden = is_open();
 		button.innerHTML = `<span class="search-icon">${frappe.utils.icon("sparkles", "sm")}</span>`;
-		button.addEventListener("click", () => set_open(!is_open()));
+		button.addEventListener("click", () => set_open(true));
 		section.prepend(button);
 	}
 

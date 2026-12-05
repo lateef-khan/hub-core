@@ -5,6 +5,13 @@
    CopilotKit's in frontend/src/pages/ask_ai/theme.css. */
 :root {
 	--hub-ask-ai-width: min(400px, 40vw);
+	/* Where the page ends on the right: 0, or the room the open panel takes. A part of a page that is fixed to the right edge
+	   of the window (the Traces page's drawer) sets `right: var(--hub-page-right, 0px)`, so the panel does not cover it. */
+	--hub-page-right: 0px;
+}
+
+body.hub-ask-ai-open {
+	--hub-page-right: var(--hub-ask-ai-width);
 }
 
 /* The framework version 16's body is a flex row (the sidebar, then `.main-section` at width 100%) and its padding is
@@ -13,7 +20,7 @@ body.hub-ask-ai-open .main-section {
 	flex: 1 1 auto;
 	width: auto;
 	min-width: 0;
-	margin-right: var(--hub-ask-ai-width);
+	margin-right: var(--hub-page-right);
 }
 
 .hub-ask-ai-panel {
@@ -71,16 +78,20 @@ body.hub-ask-ai-open .main-section {
 	margin-right: 10px;
 }
 
+/* While the panel is open the button is hidden: the panel's own close button closes it. It names the top bar too, so it wins over
+   a display that the framework's `.search-bar` rules give the button. */
+.standard-items-section .hub-ask-ai-button[hidden] {
+	display: none;
+}
+
 @media (max-width: 767px) {
 	:root {
 		--hub-ask-ai-width: 100vw;
 	}
 
-	body.hub-ask-ai-open .main-section {
-		margin-right: 0;
-	}
-
+	/* The panel covers the page, so the page keeps the full width. */
 	body.hub-ask-ai-open {
+		--hub-page-right: 0px;
 		overflow: hidden;
 	}
 }

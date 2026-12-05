@@ -22,7 +22,9 @@ and queries them in the browser with DuckDB-WASM. It is a UI-kit page ([The UI-k
   job run or API call: the root span of a trace (a call's is of kind SERVER). One column shows a job's wait or a call's
   method and status, a 4xx in amber. There is no queue column: the framework's monitor line does not hold the queue.
 - **The run or call, in a drawer** at the side. The table stays in view, and the up and down arrow keys step to the
-  row above or below; Escape closes it. It shows the error type (the message is never recorded,
+  row above or below; Escape closes it. The drawer ends where the page ends, at the [Ask AI panel](ask-ai/index.md) when
+  it is open. The page keeps the drawer's room free when it is at least 60rem wide; when it is narrower (as with the panel
+  open), the drawer covers the page's right side, so the page keeps a usable width. It shows the error type (the message is never recorded,
   [Traces](traces.md#the-allow-list)), a call's request and answer, the duration, a job's wait, the service, the
   trace id, each item on the time line, every attribute, and for a call what is never stored. A failed one links to its
   Error Log: the list filtered on `trace_id`, which is the framework's request id (a job's uuid, a call's
