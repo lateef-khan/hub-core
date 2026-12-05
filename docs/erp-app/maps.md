@@ -294,7 +294,8 @@ With an origin, on the Desk page and in the Book visit dialog alike, the rows st
 and a contractor with no office point last (`startSorting` in `public/js/contractor_explorer/grid_keys.js`). The line above
 the grid says which order is in use. A click on another heading sorts by that column, and **Rank by the rule** on that line
 goes back to the assignment rule's order in one click. A new origin (another Near typed) starts with the nearest first
-again. With no origin, or a Near the provider does not place, the rows keep the rule's order.
+again. With no origin, a Near the provider does not place, or a Distance column the office has hidden on the Desk page,
+the rows keep the rule's order.
 
 A map shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance, and a Heat box.
 With an origin, the map centres on it and zooms to show it with the nearest 10 offices that have a point, fewer when fewer
