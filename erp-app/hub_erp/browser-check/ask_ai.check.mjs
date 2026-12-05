@@ -259,9 +259,10 @@ await check("a message is answered in the browser: no request leaves the page", 
 
 await check("CopilotKit's styles stay in the chat's shadow root: the Desk's own elements keep their look", async () => {
 	const page = await open();
+	// `--hub-page-right` is ask_ai.css's own: it is the panel's width while the panel is open, on every element.
 	const look = () => page.evaluate(() => {
 		const style = getComputedStyle(document.querySelector("#small-search-button"));
-		return [...style].map((property) => `${property}: ${style.getPropertyValue(property)}`);
+		return [...style].filter((property) => property !== "--hub-page-right").map((property) => `${property}: ${style.getPropertyValue(property)}`);
 	});
 	const before = await look();
 
