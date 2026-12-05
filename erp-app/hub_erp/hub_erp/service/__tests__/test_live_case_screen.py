@@ -156,8 +156,9 @@ class TestCaseScreenLive(IntegrationTestCase):
 			},
 		)
 		customer = customer_summary.get(CUSTOMER)["customer"]
+		# The phone hook stores every number as `+<country code>-<national number>` (`shared/phone.py`).
 		assert (customer["phone"], customer["email"], customer["address"]) == (
-			"+1 512 555 0100",
+			"+1-5125550100",
 			"sam@example.com",
 			"12 Barton Springs Rd, Austin",
 		)

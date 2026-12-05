@@ -24,6 +24,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
+from frappe.utils.global_search import sync_global_search
 
 from hub_erp.service import claims, coverage, customer_360, customer_summary
 from hub_erp.service.__tests__.test_live_claims import (
@@ -227,6 +228,8 @@ class TestCustomer360Live(IntegrationTestCase):
 
 	def test_a_customer_is_found_by_part_of_the_name(self):
 		world = make_world("Findable Name")
+		# The words search reads Global Search, which only the scheduler fills, and a test site runs no scheduler.
+		sync_global_search()
 		found = customer_360.find("Findable")
 		self.assertEqual((found[0]["customer"], found[0]["kind"]), (world.customer, "Customer"))
 
