@@ -225,7 +225,8 @@ shared list (`public/js/virtual_list/`); the UI-kit pages through `frontend/src/
 
 It draws on the framework's Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`), loaded with `frappe.require` when the
 first map is drawn (`load_leaflet.js`), so no map package is added. It takes points `{ id, lat, lng, label }`, draws a
-pin for each one that has a place, fits the map to them, and reports the point whose pin is clicked (`pick`).
+pin for each one that has a place, fits the map to them (with an `origin`, to that place and its nearest points: see
+[Near and distance](#near-and-distance-in-the-contractor-explorer)), and reports the point whose pin is clicked (`pick`).
 
 ### Hover
 
