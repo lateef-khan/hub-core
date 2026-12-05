@@ -45,7 +45,8 @@ let zoomedTo = null;
 // The bounds of the last fit, and whether the user has moved the map since it (so a size change does not undo that).
 let fitted = null;
 let moved = false;
-const FIT = { padding: [32, 32], maxZoom: 15 };
+// Not animated: Leaflet drops a fit that comes while a zoom animation runs, so a refit for a second size change would be lost.
+const FIT = { padding: [32, 32], maxZoom: 15, animate: false };
 
 onMounted(async () => {
 	const L = await loadLeaflet();
