@@ -1,6 +1,9 @@
+use std::any::Any;
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::FutureExt;
 use open_webui::Error;
 use open_webui::models::{ChatRef, ToolStarted};
 use tokio::sync::mpsc;
@@ -85,9 +88,17 @@ impl Call {
             )
         };
 
-        // A caller who hangs up has no use for the answer.
+        // A caller who hangs up has no use for the answer. A panic in the ask is a failed ask, so
+        // the caller still hears sorry or is put through, and the ask is closed.
+        let asking = AssertUnwindSafe(self.ask_through_failures(
+            assistant,
+            &words,
+            progress,
+            delegation.as_deref(),
+        ))
+        .catch_unwind();
         let answer = tokio::select! {
-            answer = self.ask_through_failures(assistant, &words, progress, delegation.as_deref()) => Some(answer),
+            answer = asking => Some(answer.unwrap_or_else(|panic| Err(self.ask_panicked(&*panic)))),
             () = self.closed() => None,
         };
         // The ask has let go of its end of the channel; the teller tells what is left and stops.
@@ -141,6 +152,17 @@ impl Call {
         self.close_ask();
         self.finish_ending(last.clone()).await;
         last
+    }
+
+    /// Logs a panic in the ask and gives the error the failed ask goes on with.
+    fn ask_panicked(&self, panic: &(dyn Any + Send)) -> Error {
+        let message = panic
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("no message");
+        tracing::error!(call = self.key, message, "the ask to the backend panicked");
+        Error::Middleware(format!("the ask panicked: {message}"))
     }
 
     /// One ask to the usual agent, or to the fallback agent `agent`.
