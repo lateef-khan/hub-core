@@ -65,7 +65,9 @@ use (the choice stays in the browser; hiding a column clears its filter and its 
 the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
 first, by their priority ("#1"), then those who serve the area, then those with every must-have skill, then those with
 more of the nice-to-have skills, then by the estimate (none last), then by name. A contractor the rule's steps leave out comes
-last, with why ("Left Out By the Rule"). The skills counted are the model's,
+last, with why ("Left Out By the Rule"). With a Near place, or the visit's address in Book visit, the rows start with the nearest
+first instead, and the map zooms to that place; the rule's order is one click away (see
+[Maps](../maps.md#near-and-distance-in-the-contractor-explorer)). The skills counted are the model's,
 the Must Have Skill, and in Book visit the visit's Required Skills; "Has the Skills" marks a contractor with every must-have,
 and "Lacks" names the must-haves it does not have. A contractor serves the area when the postal code starts with one of its prefixes
 (the longest is shown, "serves 787"), or the territory is one of its territories or under one (the nearest is shown). A link

@@ -45,3 +45,12 @@ export function cleanFilters(filters) {
 export function pageKey(filters, sorting, pageSize) {
 	return keyOf("Supplier", FIND_METHOD, cleanFilters(filters), sortArgs(sorting), pageSize);
 }
+
+export const DISTANCE = "distance";
+
+// The order the rows start in: with a place to measure from (a typed Near, else the visit), the nearest first, as someone
+// who searches by an address expects; else the server's ranking. `shown` is the ids of the columns on screen.
+export function startSorting(filters, shown) {
+	const near = String(filters?.near || "").trim();
+	return (near || filters?.task) && shown.includes(DISTANCE) ? [{ id: DISTANCE, desc: false }] : [];
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashKey } from "@tanstack/query-core";
-import { cleanFilters, pageKey, toColumns } from "../grid_keys.js";
+import { cleanFilters, pageKey, startSorting, toColumns } from "../grid_keys.js";
 
 describe("toColumns", () => {
 	const [name, estimate, prefixes] = toColumns([
@@ -34,5 +34,23 @@ describe("pageKey", () => {
 			postal_code: "78704",
 			columns: { supplier_name: "fix" },
 		});
+	});
+});
+
+describe("startSorting", () => {
+	const SHOWN = ["supplier_name", "distance", "estimate"];
+	const NEAREST_FIRST = [{ id: "distance", desc: false }];
+
+	it("sorts by distance, nearest first, from a typed Near place or from the visit", () => {
+		expect(startSorting({ near: "1 Science Way" }, SHOWN)).toEqual(NEAREST_FIRST);
+		expect(startSorting({ task: "TASK-1" }, SHOWN)).toEqual(NEAREST_FIRST);
+	});
+
+	it("keeps the ranking with no place to measure from", () => {
+		expect(startSorting({ near: "  ", postal_code: "43215" }, SHOWN)).toEqual([]);
+	});
+
+	it("keeps the ranking when the Distance column is hidden, as a hidden column never sorts", () => {
+		expect(startSorting({ near: "1 Science Way" }, ["supplier_name", "estimate"])).toEqual([]);
 	});
 });
