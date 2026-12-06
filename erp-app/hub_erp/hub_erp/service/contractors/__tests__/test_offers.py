@@ -290,8 +290,9 @@ def test_staff_accepting_an_offer_whose_visit_has_a_contractor_is_told_it_is_clo
 	site.frappe.db.set_value.assert_not_called()
 
 
-def visit_doc(before=None, **fields):
-	"""A saved visit. `before`: its values before the save (no contractor, unless it says one)."""
+def visit_doc(before=None, inserted=False, **fields):
+	"""A saved visit. `before`: its values before the save (no contractor, unless it says one). `inserted`: the save
+	made it."""
 	before = before or {}
 	values = {
 		"name": "TASK-1",
@@ -306,6 +307,7 @@ def visit_doc(before=None, **fields):
 		get=values.get,
 		db_set=values.update,
 		has_value_changed=lambda field: values.get(field) != before.get(field),
+		flags=SimpleNamespace(in_insert=inserted),
 	)
 
 
@@ -489,6 +491,26 @@ def test_a_visit_saved_with_a_new_contractor_records_the_booking_and_one_saved_a
 			visit_doc(before={"contractor": "Coast Fitness Repair"}, contractor="Coast Fitness Repair")
 		)
 		module.on_task_update(visit_doc(before={"contractor": "Coast Fitness Repair"}))
+
+	record.assert_called_once_with("TASK-1", "Coast Fitness Repair")
+
+
+def test_a_visit_made_with_its_contractor_records_the_booking():
+	"""A sync makes the visit with its contractor already set. Another hook in the same save can make the visit's
+	values before the save look like the saved ones, so the contractor does not seem changed."""
+	with (
+		mock.patch.object(module, "record_booking") as record,
+		mock.patch.object(module, "withdraw_open"),
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(
+			visit_doc(
+				before={"contractor": "Coast Fitness Repair"},
+				inserted=True,
+				contractor="Coast Fitness Repair",
+			)
+		)
 
 	record.assert_called_once_with("TASK-1", "Coast Fitness Repair")
 

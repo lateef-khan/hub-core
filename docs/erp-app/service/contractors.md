@@ -161,8 +161,8 @@ Then:
 - Book visit with "No contractor can take it" withdraws an open offer, and the visit's Contractor Assignment is Booked by a Person, so no rule offers it
   again. Book visit with a contractor withdraws an open offer and makes the office's own offer (see "Book visit"). The offers of the office count toward the
   rule's most offers, and their contractors are not offered the visit again, like a rule's.
-- A visit saved with a new contractor (the Contractor field of its form) records an **Accepted** offer to that
-  contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
+- A visit saved with a new contractor (the Contractor field of its form), or made with its contractor already set (a
+  company's sync, for one), records an **Accepted** offer to that contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
   an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
   **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link. A booking
   has no reply time, so it is no offer: it does not count toward the most offers, and a visit whose contractor is

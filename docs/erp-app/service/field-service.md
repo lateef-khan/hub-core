@@ -89,7 +89,7 @@ access at the person's next request.
 - **What the contractor sees.** The job, the time, the customer's name, phone (**Call**) and address (**Navigate**), the unit, the problem and the claim's parts (no billing: whether a part is
   covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. A finished job waits for the
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
-  an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
+  an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form or when the visit is made, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from an earlier release needs a one-time
   update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md)), not from a Timesheet; the contractor reads it on the ERP's
   Purchase Orders row ([Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)). The job screen keeps hiding the customer once the job is finished.

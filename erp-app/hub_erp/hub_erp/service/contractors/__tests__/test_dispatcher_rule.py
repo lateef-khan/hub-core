@@ -251,7 +251,11 @@ def saved_visit(**fields):
 	values = {"name": "TASK-1", "contractor": None, "status": "Open", "warranty_claim": "WC-1", **fields}
 
 	return SimpleNamespace(
-		name="TASK-1", get=values.get, db_set=values.update, has_value_changed=lambda field: False
+		name="TASK-1",
+		get=values.get,
+		db_set=values.update,
+		has_value_changed=lambda field: False,
+		flags=SimpleNamespace(in_insert=False),
 	)
 
 
