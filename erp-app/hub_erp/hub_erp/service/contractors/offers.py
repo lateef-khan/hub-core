@@ -21,8 +21,8 @@
   withdraws an open offer. The offer has the reply time of the rule the visit matches, and with no rule 2 days. After it: `auto_assign` off or no rule, back to a person; `auto_assign` on, the
   rule's `after_limit` decides. A person may also withdraw an open offer by hand
   (`withdraw_by_staff`); the visit then needs a person.
-- A visit saved with a new contractor (its form) records an Accepted offer to it (`record_booking`), so every contractor
-  that was given the job has an Accepted offer, however it got the job.
+- A visit saved with a new contractor (its form), or made with its contractor already set (a sync), records an Accepted
+  offer to it (`record_booking`), so every contractor that was given the job has an Accepted offer, however it got the job.
 """
 
 import time
@@ -72,9 +72,11 @@ def start(doc) -> None:
 
 def on_task_update(doc, method=None) -> None:
 	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers and leaves
-	the offers and the Needs a Person list. A visit saved with a new contractor records the booking. Starting the offers is
-	`start`."""
-	if doc.get("contractor") and doc.has_value_changed("contractor"):
+	the offers and the Needs a Person list. A visit saved with a new contractor, or made with one, records the booking.
+	Starting the offers is `start`."""
+	# A visit made in this save always has a new contractor. Its values before the save may not say so: a `db_set` in an
+	# earlier hook of the same save can load the saved row as those values.
+	if doc.get("contractor") and (doc.flags.in_insert or doc.has_value_changed("contractor")):
 		record_booking(doc.name, doc.get("contractor"))
 
 	left = leaving_note(doc)
