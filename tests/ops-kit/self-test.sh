@@ -746,7 +746,7 @@ for part in "--build-arg FRAPPE_BRANCH=$frappe_branch" '--secret id=apps_json,sr
     [[ "$base_build" == *"$part"* ]] || fail "the base build lacks $part: $base_build"
 done
 app_build="$(grep -E '^build --build-context frappe=' "$log")"
-for part in "frappe=docker-image://$base" '--build-arg HUB_ERP_VERSION=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_ERP_SOURCE=local' '--tag ghcr.io/acme/acme-erpnext:local image'; do
+for part in "frappe=docker-image://$base" '--build-arg HUB_ERP_VERSION=0.0.1' '--build-arg HUB_ERP_SOURCE=local' '--tag ghcr.io/acme/acme-erpnext:local image'; do
     [[ "$app_build" == *"$part"* ]] || fail "the app build lacks $part: $app_build"
 done
 
@@ -1057,11 +1057,12 @@ grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-chatwoot:0.0.1" "$log" || fail "
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
-    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1' \
+    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' \
     '--provenance=false' '--sbom=false'; do
     [[ "$chatwoot_build" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $chatwoot_build"
     [[ "$erpnext_build" == *"$part"* ]] || fail "the ERP build lacks $part: $erpnext_build"
 done
+[[ "$chatwoot_build" == *'--build-arg HUB_CORE_VERSION=0.0.1'* ]] || fail "the Chatwoot build lacks its Hub Core version: $chatwoot_build"
 [[ "$erpnext_build" == *'--build-arg HUB_ERP_VERSION=0.0.1'* ]] || fail "the ERP build lacks its hub_erp version: $erpnext_build"
 [[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERP build does not label its base: $erpnext_build"
 # The company's own app: build-image.sh, with the same labels, its folder as the context. The stock-image app api has no build.
@@ -1233,8 +1234,7 @@ git checkout --quiet -- justfile
 echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerfile
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
 git checkout --quiet -- chatwoot/Dockerfile
-# hub-erp takes HUB_ERP_VERSION, so even the pin itself is a fixed tag. The form before it,
-# ${HUB_CORE_VERSION}, still passes, with a warning.
+# hub-erp takes HUB_ERP_VERSION, so even the pin itself, or the Hub Core version, is the wrong tag.
 echo 'FROM ghcr.io/lateef-khan/hub-erp:0.0.2 AS pinned' >> erpnext/image/Dockerfile
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-erp image at a fixed tag"; fi
 git checkout --quiet -- erpnext/image/Dockerfile
@@ -1243,8 +1243,7 @@ if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a HU
 cp "$work/override" chatwoot/compose.override.yaml
 sed -i "s/hub-erp:\${HUB_ERP_VERSION}/hub-erp:\${HUB_CORE_VERSION}/" erpnext/image/Dockerfile
 grep -qF "hub-erp:\${HUB_CORE_VERSION}" erpnext/image/Dockerfile || fail "the starter ERP Dockerfile does not take hub-erp at \${HUB_ERP_VERSION}"
-hub/ci/check-version.sh 2>"$work/version.err" || fail "the version check failed the old hub-erp form: $(cat "$work/version.err")"
-grep -qF "use \${HUB_ERP_VERSION}" "$work/version.err" || fail "the version check did not warn on the old hub-erp form: $(cat "$work/version.err")"
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-erp image at \${HUB_CORE_VERSION}"; fi
 git checkout --quiet -- erpnext/image/Dockerfile
 
 step "Agno runs with its key, on the inside networks only"

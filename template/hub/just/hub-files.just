@@ -17,5 +17,4 @@ export HUB_ERP_VERSION := HUB_CORE_VERSION
 export HUB_CORE_SOURCE := if env("HUB_CORE_LOCAL", "") == "" { "registry" } else { "local" }
 hub_core_root := env("HUB_CORE_ROOT", module_directory() / "../../hub-core")
 export HUB_CORE_CHATWOOT_DIR := if HUB_CORE_SOURCE == "local" { hub_core_root / "chatwoot-image" } else { "" }
-hub_erp_dir := hub_core_root / "erp-app"
-export HUB_CORE_ERP_DIR := if HUB_CORE_SOURCE == "local" { hub_erp_dir } else { "" }
+export HUB_CORE_ERP_DIR := if HUB_CORE_SOURCE == "local" { hub_core_root / "erp-app" } else { "" }

@@ -23,13 +23,9 @@ while IFS= read -r line; do
 done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-(chatwoot|postgres):[A-Za-z0-9]' -- "${code[@]}" | grep -vE "ghcr\.io/lateef-khan/hub-(chatwoot|postgres):$pin([^0-9.]|$)" || true)
 
 # hub-erp takes its own version, so a company file names no tag for it, not even the pin.
-# ${HUB_CORE_VERSION} is the form before HUB_ERP_VERSION. It still passes for this release only.
 while IFS= read -r line; do
-    miss "$line: a hub-erp image at a fixed tag; use \${HUB_ERP_VERSION}."
-done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-erp:[A-Za-z0-9$]' -- "${code[@]}" | grep -vE 'ghcr\.io/lateef-khan/hub-erp:\$\{HUB_(ERP|CORE)_VERSION\}' || true)
-while IFS= read -r line; do
-    echo "version: $line: hub-erp at \${HUB_CORE_VERSION} still works in this release only; use \${HUB_ERP_VERSION}." >&2
-done < <(git grep --untracked -nF "ghcr.io/lateef-khan/hub-erp:\${HUB_CORE_VERSION}" -- "${code[@]}" || true)
+    miss "$line: a hub-erp image at another tag than \${HUB_ERP_VERSION}."
+done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-erp:[A-Za-z0-9$]' -- "${code[@]}" | grep -vE 'ghcr\.io/lateef-khan/hub-erp:\$\{HUB_ERP_VERSION\}' || true)
 
 while IFS= read -r line; do
     miss "$line: a version fixed to another version than $pin; let the recipes pass it."

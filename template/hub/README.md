@@ -144,9 +144,6 @@ it by hand: replace `ARG HUB_CORE_VERSION=unset` with `ARG HUB_ERP_VERSION=unset
 `apps/hub_erp` and delete the `pip install` line under it that names the packages: pip then reads them from
 `hub_erp`'s own `pyproject.toml`.
 
-The old `hub-erp:${HUB_CORE_VERSION}` still builds in this release, and `hub/ci/check-version.sh` passes it
-with a warning. A later release fails it.
-
 ### Moving from `BRAND_PRIMARY_COLOR`
 
 Older versions wrote `BRAND_PRIMARY_COLOR=oklch(...)` in `brand/brand.env`. Nothing reads it now, and an
