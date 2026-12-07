@@ -65,7 +65,12 @@ function start(render, host, options, plugins = []) {
 		storage: window.localStorage,
 		...options,
 	});
-	app.provide(PORTAL_TARGET, host);
-	app.mount(host);
+	// The app and its overlays each get their own element in `host`. When they share it, an overlay's place holder can be the
+	// node Vue draws a new screen before, and Vue removes it with the old screen first, so the page goes blank.
+	const root = document.createElement("div");
+	const portal = document.createElement("div");
+	host.replaceChildren(root, portal);
+	app.provide(PORTAL_TARGET, portal);
+	app.mount(root);
 	return app;
 }
