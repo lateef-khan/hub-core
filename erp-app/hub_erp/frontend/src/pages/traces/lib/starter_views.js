@@ -4,7 +4,7 @@
 // from the loaded data: one for each field the items carry (`ITEM_FIELDS`), so the code names no company's field. They
 // name the columns as lib/columns.js does.
 import { __ } from "../../../shared/i18n.js";
-import { ITEMS, RUNS, quoted, traceIdColumn } from "./columns.js";
+import { ITEMS, RUNS, itemColumnNames, quoted, traceIdColumn } from "./columns.js";
 import { splitName } from "./format.js";
 
 // A field with more values than this is a free text, not something to count by: it gets no view.
@@ -123,16 +123,19 @@ export function fixedViews() {
 
 // One view for each field of `fields` (rows of `ITEM_FIELDS`) worth counting by: the items of its item name a day, split by
 // the field's value, in words. A field gets none when it has one value, more than `MAX_VALUES`, or a value of its own on each item
-// (an id).
+// (an id). The split column is named after the field, or, when a column of `ITEMS` or the view's other columns has that name
+// (`error.type` is "Error type"), "Error type value".
 export function itemViews(fields) {
 	const count = __("Items");
 	const day = __("Day");
+	const taken = new Set([...itemColumnNames(), count, day]);
 
 	return fields
 		.filter((row) => row.values >= 2 && row.values <= MAX_VALUES && row.values < row.items)
 		.slice(0, MAX_ITEM_VIEWS)
 		.map(({ item, field }) => {
 			const label = fieldLabel(field);
+			const split = taken.has(label) ? __("{0} value", [label]) : label;
 			return {
 				id: `item:${item}:${field}`,
 				name: __("{0} by {1}", [itemLabel(item), label.toLowerCase()]),
@@ -142,10 +145,10 @@ export function itemViews(fields) {
 					expressions: {
 						[count]: quoted(__("Item")),
 						[day]: daySql(quoted(__("Start time"))),
-						[label]: wordsSql(`(${quoted(__("Attributes"))} ->> ${jsonPath(field)})`),
+						[split]: wordsSql(`(${quoted(__("Attributes"))} ->> ${jsonPath(field)})`),
 					},
 					group_by: [day],
-					split_by: [label],
+					split_by: [split],
 					columns: [count],
 					aggregates: { [count]: "count" },
 					filter: [[__("Item"), "==", item]],

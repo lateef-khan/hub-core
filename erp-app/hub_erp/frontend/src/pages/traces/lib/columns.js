@@ -48,7 +48,20 @@ export function shownViews() {
 		["request_id", __("Request ID")],
 		["trace_id", traceIdColumn()],
 	];
-	const items = [
+
+	return [
+		`CREATE OR REPLACE VIEW ${RUNS} AS SELECT ${select(runs)} FROM memory.runs`,
+		`CREATE OR REPLACE VIEW ${ITEMS} AS SELECT ${select(itemColumns())} FROM memory.items`,
+	];
+}
+
+// The names of the columns of `ITEMS`: a view's own column over it must have another name.
+export function itemColumnNames() {
+	return itemColumns().map(([, name]) => name);
+}
+
+function itemColumns() {
+	return [
 		["item", __("Item")],
 		["operation", __("Operation")],
 		["start_time", __("Start time")],
@@ -58,11 +71,6 @@ export function shownViews() {
 		["error_type", __("Error type")],
 		["attributes", __("Attributes")],
 		["trace_id", traceIdColumn()],
-	];
-
-	return [
-		`CREATE OR REPLACE VIEW ${RUNS} AS SELECT ${select(runs)} FROM memory.runs`,
-		`CREATE OR REPLACE VIEW ${ITEMS} AS SELECT ${select(items)} FROM memory.items`,
 	];
 }
 

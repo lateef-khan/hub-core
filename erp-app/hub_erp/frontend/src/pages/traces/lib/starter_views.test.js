@@ -9,6 +9,8 @@ import { connect } from "./perspective.js";
 import { ITEM_FIELDS, daySql, fixedViews, itemViews, weekSql } from "./starter_views.js";
 import { JOB, ORDERS, OTHER_JOB, REPLY, call, duckWith, item, run } from "./test-duck.js";
 
+const PUSH = "acme_custom.orders.push_order";
+
 let duck;
 let served;
 
@@ -132,6 +134,40 @@ describe("the item views", () => {
 			{ __ROW_PATH__: ["2026-12-02"], "Drafted|Items": 2, "No reply needed|Items": 1 },
 			{ __ROW_PATH__: ["2026-12-03"], "Drafted|Items": 1, "No reply needed|Items": null },
 		]);
+	});
+});
+
+describe("an item view by a field named as a column of the items", () => {
+	let failures;
+	let failuresServed;
+
+	// Three push orders failed: two timed out, one was refused.
+	beforeAll(async () => {
+		failures = await duckWith([
+			run("p1", OTHER_JOB, "2026-12-02 09:00:00", { kind: 5, status: 2 }),
+			item("p1", "o1", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true, operation: OTHER_JOB }),
+			item("p1", "o2", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true, operation: OTHER_JOB }),
+			item("p1", "o3", PUSH, "2026-12-02 09:00:00", { "error.type": "refused" }, { failed: true, operation: OTHER_JOB }),
+		]);
+		await failures.freshRuns();
+		failuresServed = await connect(perspective.wasmModule, failures);
+	});
+
+	afterAll(() => failuresServed?.close());
+
+	it("counts the items by error type, from the attributes", async () => {
+		const [byError] = itemViews(await failures.rows(ITEM_FIELDS));
+		const { table, plugin, ...config } = byError.config;
+		const view = await (await failuresServed.client.open_table(table)).view(config);
+		try {
+			expect(byError.name).toBe("Push order by error type");
+			expect(await view.to_json()).toEqual([
+				{ __ROW_PATH__: [], "Refused|Items": 1, "Timed out|Items": 2 },
+				{ __ROW_PATH__: ["2026-12-02"], "Refused|Items": 1, "Timed out|Items": 2 },
+			]);
+		} finally {
+			await view.delete();
+		}
 	});
 });
 
