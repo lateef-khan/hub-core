@@ -72,7 +72,7 @@ class FedEx(TrackingProvider):
 	def track(self, number: str, carrier: Carrier | None) -> Tracking:
 		host = SANDBOX_API if self.sandbox else API
 		# New keys, or the other server, get their own token; the cache key holds no key itself.
-		login = "\n".join((host, self.key, self.secret))
+		login = f"{host}\n{self.key}\n{self.secret}"
 		token_key = f"{TOKEN_PREFIX}:{hashlib.sha256(login.encode()).hexdigest()}"
 		body = {
 			"includeDetailedScans": True,
