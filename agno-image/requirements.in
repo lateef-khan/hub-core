@@ -1,0 +1,5 @@
+# What the Hub's AgentOS needs with no agent: Agno's server and the Postgres driver of its PostgresDb.
+# Pin each one with ==. Then rebuild requirements.txt (the whole tree, pinned):
+#   uv pip compile --python-version 3.13 --python-platform x86_64-manylinux_2_28 requirements.in -o requirements.txt
+agno[os]==3.3.0
+psycopg[binary]==3.3.9

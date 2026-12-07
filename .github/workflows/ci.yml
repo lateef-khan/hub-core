@@ -12,7 +12,7 @@ permissions:
 # The fast checks only. CI builds no Docker image: the image builds were the slow part of a run on the one
 # shared runner. release.yml builds every image at a version tag, runs each image's checks, and pushes the
 # image only when they pass; the company release is then tested on a copy of production with those images.
-# Here only the shell scripts of the image folders are checked (the image-scripts job).
+# Here only the shell scripts of the image folders and the Agno image's Python are checked (the image-scripts job).
 #
 # Only the newest run on a branch matters, so a newer run (on main, or on the same pull request) cancels
 # an older one still queued or running. Runs here only test and publish nothing, so cancelling a
@@ -56,7 +56,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           declare -A patterns=(
-            [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui)-image/'
+            [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui|agno)-image/'
             [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
@@ -76,7 +76,7 @@ jobs:
           done
           cat "$GITHUB_OUTPUT"
 
-  # The shell scripts of the image folders. The images themselves are built and checked in release.yml.
+  # The shell scripts of the image folders, and the Agno image's Python. The images themselves are built and checked in release.yml.
   image-scripts:
     needs: changes
     if: needs.changes.outputs.image-scripts == 'true'
@@ -99,6 +99,11 @@ jobs:
           ms365-mail-image/bin/* ms365-mail-image/test/test.sh
           postgres-image/schedule.sh
           open-webui-image/test/test.sh
+          agno-image/test/test.sh
+
+      # The Agno image's app, with the Ruff settings in agno-image/pyproject.toml.
+      - name: Format and lint the Agno app
+        run: pipx run ruff format --check agno-image && pipx run ruff check agno-image
 
   erp-app:
     needs: changes
