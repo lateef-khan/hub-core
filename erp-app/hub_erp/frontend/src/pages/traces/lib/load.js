@@ -56,21 +56,27 @@ export async function loadRange({ ask, askLive, download, cache, duck, from, to,
 		from,
 		to,
 		async (chunk) => {
+			const files = [];
 			await eachAtMost(PARALLEL, chunk.days, async (day) => {
 				if (signal?.aborted) return;
 
 				try {
-					const bytes = await dayFile(day, cache, download, progress);
-					if (signal?.aborted) return;
-
-					await change(async () => {
-						await duck.addDayFile(bytes);
-						fileDays.add(day.day);
-					});
+					files.push({ day: day.day, bytes: await dayFile(day, cache, download, progress) });
 				} catch {
 					failedDays.push(day.day);
 				}
 			});
+
+			// The chunk's files go into DuckDB in one insert (lib/duck.js `addDayFiles`).
+			if (files.length && !signal?.aborted) {
+				await change(async () => {
+					const refused = await duck.addDayFiles(files);
+					for (const { day } of files) {
+						if (refused.includes(day)) failedDays.push(day);
+						else fileDays.add(day);
+					}
+				}).catch(() => failedDays.push(...files.map((file) => file.day)));
+			}
 
 			progress.chunk += 1;
 			progress.days = Math.min(progress.totalDays, progress.chunk * 92);

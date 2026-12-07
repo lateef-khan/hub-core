@@ -4,7 +4,9 @@
 // (traces/parquet.py): `day_spans` from the day files, `live_spans` from `get_live_events`. The view `spans` joins them
 // and drops a live span a day file already has (same trace and span id); `runs` is one row per job run or API call, the
 // root spans. A root span of OpenTelemetry's SERVER kind (2) is an API call; any other root is a job run (CONSUMER, or
-// INTERNAL in a file written before calls were kept).
+// INTERNAL in a file written before calls were kept). `runs` is a table, made again from `spans` before the first
+// question after the spans change: on a year it takes about 3 s, and each question is then 10 to 80 times faster than on
+// a view, which DuckDB would make again for every question.
 //
 // The engine and its parquet and json add-ons are served by the ERP itself (`base`, built by assets.mjs): no third-party call.
 import * as duckdb from "@duckdb/duckdb-wasm";
@@ -62,7 +64,7 @@ export const JOB = "job";
 export const CALL = "call";
 const SERVER = 2;
 
-// Who started a run or a call (the Started by filter): the values of the `runs` view's `started_by` each one keeps. A job
+// Who started a run or a call (the Started by filter): the values of the `runs` table's `started_by` each one keeps. A job
 // run is started by the scheduler or enqueued; a call says how its caller signed in (traces/calls.py).
 export const STARTED_BY = {
 	scheduler: ["scheduler"],
@@ -80,7 +82,12 @@ const SETUP = [
 		SELECT * FROM day_spans
 		UNION ALL BY NAME
 		SELECT * FROM live_spans l WHERE NOT EXISTS (SELECT 1 FROM day_spans d WHERE d.trace_id = l.trace_id AND d.span_id = l.span_id)`,
-	`CREATE VIEW runs AS
+];
+
+// The old `runs` is dropped first, so only one copy of it is in memory at a time.
+const MAKE_RUNS = `
+	DROP TABLE IF EXISTS runs;
+	CREATE TABLE runs AS
 		WITH items AS (
 			SELECT trace_id, count(*) AS items, count(*) FILTER (WHERE status_code = 2) AS failed_items
 			FROM spans WHERE parent_span_id IS NOT NULL GROUP BY trace_id
@@ -105,8 +112,7 @@ const SETUP = [
 			s.is_call AND s.http_status BETWEEN 400 AND 499 AS refused,
 			s.attributes['hub_core.request_id'] AS request_id,
 			coalesce(i.items, 0) AS items, coalesce(i.failed_items, 0) AS failed_items
-		FROM roots s LEFT JOIN items i USING (trace_id)`,
-];
+		FROM roots s LEFT JOIN items i USING (trace_id)`;
 
 // The columns the run table can sort on, and their SQL.
 const SORTS = { started: "start_time", operation: "operation", duration: "duration_us", wait: "wait_us", items: "items" };
@@ -138,6 +144,8 @@ class Duck {
 		this.db = db;
 		this.conn = conn;
 		this.files = 0;
+		// The making of `runs` from the spans as they are, or null when the spans changed since.
+		this.runsMade = null;
 	}
 
 	// Stops the engine's worker, when the page is left. Queries still on their way are dropped with it.
@@ -147,32 +155,53 @@ class Duck {
 
 	// Forgets every span, for a new range.
 	async clear() {
-		await this.conn.query("DELETE FROM day_spans");
-		await this.conn.query("DELETE FROM live_spans");
+		await this.change("DELETE FROM day_spans");
+		await this.change("DELETE FROM live_spans");
 	}
 
-	// Adds a day file's spans. `bytes` is the Parquet file; DuckDB takes the buffer over, so pass a copy you no longer need.
-	async addDayFile(bytes) {
-		this.files += 1;
-		const name = `day-${this.files}.parquet`;
-		await this.db.registerFileBuffer(name, bytes);
+	// Adds a chunk's day files (`[{ day, bytes }]`, `bytes` the Parquet file) in one insert: one insert a file takes about 5
+	// times longer on a year. DuckDB takes each buffer over, so pass copies you no longer need. When the insert fails, each
+	// file goes in alone, so one file DuckDB cannot read leaves out only its own day. Gives the days left out.
+	async addDayFiles(days) {
+		const names = [];
 		try {
-			await this.conn.query(`INSERT INTO day_spans BY NAME SELECT * FROM read_parquet(${text(name)})`);
+			for (const { bytes } of days) {
+				this.files += 1;
+				const name = `day-${this.files}.parquet`;
+				await this.db.registerFileBuffer(name, bytes);
+				names.push(name);
+			}
+			if (!names.length) return [];
+
+			try {
+				await this.change(insertDays(names));
+				return [];
+			} catch {
+				const refused = [];
+				for (const [i, name] of names.entries()) {
+					try {
+						await this.change(insertDays([name]));
+					} catch {
+						refused.push(days[i].day);
+					}
+				}
+				return refused;
+			}
 		} finally {
-			await this.db.dropFile(name);
+			for (const name of names) await this.db.dropFile(name);
 		}
 	}
 
 	// Puts these live requests (OTLP JSON) in place of the live spans held so far.
 	async setLive(requests) {
-		await this.conn.query("DELETE FROM live_spans");
+		await this.change("DELETE FROM live_spans");
 		if (!requests.length) return;
 
 		this.files += 1;
 		const name = `live-${this.files}.jsonl`;
 		await this.db.registerFileText(name, requests.map((request) => JSON.stringify(request)).join("\n"));
 		try {
-			await this.conn.query(`INSERT INTO live_spans BY NAME ${flatten(name)}`);
+			await this.change(`INSERT INTO live_spans BY NAME ${flatten(name)}`);
 		} finally {
 			await this.db.dropFile(name);
 		}
@@ -288,7 +317,30 @@ class Duck {
 	}
 
 	async rows(sql) {
+		await this.freshRuns();
 		return (await this.conn.query(sql)).toArray().map((row) => row.toJSON());
+	}
+
+	// A statement that changes the spans. `runs` is marked old when the statement ends, not when it starts: a making of
+	// `runs` asked for in between may not hold the change.
+	async change(sql) {
+		try {
+			await this.conn.query(sql);
+		} finally {
+			this.runsMade = null;
+		}
+	}
+
+	// Makes `runs` again when the spans changed since it was made. The questions asked at once share one making.
+	async freshRuns() {
+		if (!this.runsMade) {
+			const made = (async () => this.conn.query(MAKE_RUNS))();
+			this.runsMade = made;
+			made.catch(() => {
+				if (this.runsMade === made) this.runsMade = null;
+			});
+		}
+		await this.runsMade;
 	}
 }
 
@@ -354,6 +406,12 @@ function inBucket({ field, bucket, top = [] }) {
 function periodsOf({ from, to }, grain) {
 	const step = grain === "week" ? "7 DAY" : "1 DAY";
 	return `SELECT unnest(generate_series(date_trunc(${text(grain)}, DATE ${text(from)}), DATE ${text(to)}, INTERVAL ${step}))::DATE AS period`;
+}
+
+// Day files written by an older nightly job can lack a column: each column is matched by its name, and is empty where a
+// file has none.
+function insertDays(names) {
+	return `INSERT INTO day_spans BY NAME SELECT * FROM read_parquet([${names.map(text).join(", ")}], union_by_name = true)`;
 }
 
 // A text as an SQL literal.

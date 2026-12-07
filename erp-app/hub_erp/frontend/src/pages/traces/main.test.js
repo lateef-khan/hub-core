@@ -12,7 +12,7 @@ function fakeDuck() {
 	return {
 		clear: async () => {},
 		setLive: async () => {},
-		addDayFile: async () => {},
+		addDayFiles: async () => [],
 		options: async () => ({ operations: [], errorTypes: [], services: [], itemOperations: [] }),
 		totals: async () => none,
 		perPeriod: async () => [],

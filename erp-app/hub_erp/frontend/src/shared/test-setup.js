@@ -15,5 +15,8 @@ globalThis.ResizeObserver ||= class {
 	}
 };
 
-HTMLCanvasElement.prototype.getContext = () => ({ scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), clearRect: vi.fn(), drawImage: vi.fn() });
-HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,iVBORw0KGgo=";
+// A test file in Node's own environment (`@vitest-environment node`) has no canvas.
+if (globalThis.HTMLCanvasElement) {
+	HTMLCanvasElement.prototype.getContext = () => ({ scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), clearRect: vi.fn(), drawImage: vi.fn() });
+	HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,iVBORw0KGgo=";
+}
