@@ -11,3 +11,4 @@ class ServiceRow:
 	index: int
 	service: str
 	has_key: bool
+	has_secret: bool = False

@@ -6,7 +6,9 @@
  "engine": "InnoDB",
  "field_order": [
   "service",
-  "api_key"
+  "api_key",
+  "secret_key",
+  "environment"
  ],
  "fields": [
   {
@@ -18,16 +20,32 @@
    "reqd": 1
   },
   {
-   "description": "The provider's secret key. It is stored encrypted and never sent to a browser.",
+   "description": "The provider's secret key (FedEx: its project's API Key). It is stored encrypted and never sent to a browser.",
    "fieldname": "api_key",
    "fieldtype": "Password",
    "in_list_view": 1,
    "label": "API Key"
+  },
+  {
+   "description": "FedEx needs one: its project's Secret Key. It is stored encrypted and never sent to a browser.",
+   "fieldname": "secret_key",
+   "fieldtype": "Password",
+   "in_list_view": 1,
+   "label": "Secret Key"
+  },
+  {
+   "default": "Production",
+   "description": "Sandbox: the provider's test server, for its test keys (FedEx has one). A provider with no test server, such as EasyPost, ignores it.",
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Environment",
+   "options": "Production\nSandbox"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Tracking Service",

@@ -42,3 +42,21 @@ def test_a_provider_with_no_row_or_no_key_has_a_blank_key(table, rows):
 	table += rows
 
 	assert settings.key_of("One") == ""
+
+
+def test_a_provider_gets_the_secret_key_of_its_own_row(table):
+	table += [
+		Row(service="One", api_key="a", secret_key="s1"),
+		Row(service="Two", api_key="b", secret_key="s2"),
+	]
+
+	assert settings.secret_of("Two") == "s2"
+
+
+@pytest.mark.parametrize(
+	("environment", "expected"), [("Sandbox", True), ("Production", False), (None, False)]
+)
+def test_only_a_row_set_to_sandbox_asks_the_test_server(table, environment, expected):
+	table += [Row(service="One", api_key="a", environment=environment)]
+
+	assert settings.is_sandbox("One") is expected
