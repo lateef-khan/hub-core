@@ -80,6 +80,30 @@ describe("the Traces page's app", () => {
 		app.destroy();
 	});
 
+	it("draws the page again each time the person comes back to it", async () => {
+		host = document.createElement("div");
+		document.body.append(host);
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		const app = mount(host, {
+			call: async (method) => (method === "get_live_events" ? { requests: [], truncated: false } : { links: [], has_bucket: false, next_cursor: null }),
+			notPermitted: vi.fn(),
+			startDuck: async () => fakeDuck(),
+			site: "erp.example.com",
+			storage: memoryStorage(),
+			now: () => Date.parse("2026-12-03T14:30:00Z"),
+		});
+		for (let visit = 1; visit <= 3; visit += 1) {
+			app.show([]);
+			await flushPromises();
+			expect(host.querySelector("[data-totals]"), `visit ${visit}`).not.toBeNull();
+		}
+
+		expect(errors).not.toHaveBeenCalled();
+		errors.mockRestore();
+		app.destroy();
+	});
+
 	it("says a bucket that cannot be read in place, with the server's reason", async () => {
 		host = document.createElement("div");
 		document.body.append(host);
