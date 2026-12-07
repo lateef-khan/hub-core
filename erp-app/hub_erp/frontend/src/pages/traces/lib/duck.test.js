@@ -1,11 +1,11 @@
 // @vitest-environment node
 // DuckDB loads its parquet and json add-ons in Node's own environment, not under jsdom.
 // The page's questions, asked of DuckDB's Node build (the same engine version as the browser's) over a few runs and calls.
-import { cpSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { NO_VALUE, OTHER, RESULT } from "./breakdown.js";
 import { openDuck } from "./duck.js";
@@ -25,6 +25,7 @@ let mixed;
 // The parquet and json add-ons the page ships (assets.mjs), where the Node build looks for them, so a test needs no network.
 const ADD_ONS = mkdtempSync(path.join(os.tmpdir(), "traces-duckdb-"));
 cpSync(path.join(import.meta.dirname, "..", "duckdb-ext", "v1.5.4"), path.join(ADD_ONS, "extensions.duckdb.org", "v1.5.4"), { recursive: true });
+afterAll(() => rmSync(ADD_ONS, { recursive: true, force: true }));
 
 // A page's DuckDB with these rows in its day files' table.
 async function duckWith(rows) {
