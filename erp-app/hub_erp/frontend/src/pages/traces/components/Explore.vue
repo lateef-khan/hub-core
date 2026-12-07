@@ -10,7 +10,6 @@ what it shows (`save`), and has it ask DuckDB again when the loaded data changed
 <script setup>
 import { resolve_client } from "@perspective-dev/client/registry";
 import { init_client } from "@perspective-dev/viewer";
-import "@perspective-dev/viewer";
 import "@perspective-dev/viewer-datagrid";
 import "@perspective-dev/viewer-charts";
 import "@perspective-dev/viewer/themes/pro-light.css";
