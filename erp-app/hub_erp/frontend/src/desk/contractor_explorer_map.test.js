@@ -6,6 +6,18 @@ import { flushPromises } from "@vue/test-utils";
 import L from "leaflet";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
+// What the bundle reads as it loads: the translate function, and the Desk's `frappe.provide` for the `hub_erp` it adds to.
+// vi.hoisted runs this before the imports below.
+vi.hoisted(() => {
+	globalThis.__ = (text, replace) => text.replace(/\{(\d+)\}/g, (_match, index) => replace[index]);
+	globalThis.hub_erp = { contractor_explorer: {} };
+	globalThis.frappe = { provide: () => {} };
+});
+
+// The bundle is a static import, so it loads while the file loads, which has no time limit. An import in beforeAll must
+// load the bundle and all it imports in the hook's 10 s, and while every test file of the run starts at once, that load
+// took more than 10 s on the CI runner.
+import "../../../hub_erp/public/js/contractor_explorer.bundle.js";
 import { sharedClient } from "../../../hub_erp/public/js/data/store.js";
 import { deskCalls } from "../shared/test-support.js";
 import { addLeafletPlugins } from "./leaflet_plugins.js";
@@ -66,18 +78,13 @@ const pinOf = (host, title) => [...host.querySelectorAll(".leaflet-marker-icon")
 const rowOf = (host, name) => [...host.querySelectorAll(".pe-tr")].find((row) => row.textContent.includes(name));
 const status = (host) => host.querySelector(".pe-status").textContent.trim();
 
-beforeAll(async () => {
+beforeAll(() => {
 	for (const key of Object.keys(SIZE)) {
 		Object.defineProperty(Element.prototype, key, { get: () => SIZE[key], configurable: true });
 	}
 
 	window.L = L;
 	addLeafletPlugins();
-
-	globalThis.__ = (text, replace) => text.replace(/\{(\d+)\}/g, (_match, index) => replace[index]);
-	globalThis.hub_erp = { contractor_explorer: {} };
-	globalThis.frappe = { provide: () => {} };
-	await import("../../../hub_erp/public/js/contractor_explorer.bundle.js");
 });
 
 afterAll(() => {
