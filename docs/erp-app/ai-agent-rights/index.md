@@ -43,7 +43,7 @@ In this order:
 2. **Reset the password**, if the key could have leaked before Hub Core's guard ([Only the agent's own roles
    count](own-roles.md)) was on the site: a key then could set the agent user's password, which a new key does not
    change. On the User form, set a new random password, and keep it nowhere. The agent needs no password.
-3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then `just open-webui setup <env>`
+3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then restart the agent's apps
    ([Setup](../ai-agent-users.md#setup)).
 4. Tick Enabled when the agent should work again. Setup never turns it back on.
 
