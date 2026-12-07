@@ -30,9 +30,10 @@ frappe.pages[TRACES_PAGE].on_page_load = function (wrapper) {
 			// The Error Log of one run or call: the framework keeps its request id in `trace_id`.
 			openErrorLog: (traceId) => frappe.set_route("List", "Error Log", { trace_id: traceId }),
 			site: frappe.boot.sitename,
-			// The Items card's views are kept in the browser per site and user (frontend/src/pages/traces/lib/views.js).
+			// The saved views are kept in the browser per site and user (frontend/src/pages/traces/lib/views.js).
 			user: frappe.session.user,
-			assets: `${TRACES_BUNDLE}duckdb/`,
+			// DuckDB's and Perspective's files are in its duckdb/ and perspective/ (frontend/src/pages/traces/assets.mjs).
+			assets: TRACES_BUNDLE,
 			opfs: () => navigator.storage.getDirectory(),
 		});
 		wrapper.traces.show(frappe.get_route().slice(1));

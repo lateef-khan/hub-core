@@ -1,6 +1,6 @@
 <!-- License: MIT -->
-<!-- One job run or API call, in a drawer at the side of the page: the table stays in view, and the up and down arrow keys
-step to the row above or below (App.vue). Only the error's type is shown: its message is never recorded
+<!-- One job run or API call, in a drawer at the side of the page, opened by a click on its row in Perspective: what
+Perspective shows stays in view (App.vue). Only the error's type is shown: its message is never recorded
 (docs/erp-app/traces.md, "The allow-list"). A failed run or call links to its Error Log, by the framework's request id.
 A call says what is never stored of it. It ends where the page ends: at the Desk's Ask AI panel when that is open
 (`--hub-page-right`, hub_erp/public/css/ask_ai.css). -->

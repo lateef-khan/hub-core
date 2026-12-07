@@ -169,8 +169,8 @@
 	--ink-blue-8: var(--hub-blue-11);
 	--ink-violet-8: var(--hub-violet-11);
 
-	/* Charts: the framework's UI kit charts read --chart-*; the Traces page reads --hub-chart-ok, -calls, -failed
-	 * and -other for its fixed series. */
+	/* Charts: the framework's UI kit charts read --chart-*, and so does the Traces page's Perspective
+	 * (frontend/src/pages/traces/perspective.css). */
 	--chart-categorical-1: var(--hub-chart-1);
 	--chart-categorical-2: var(--hub-chart-2);
 	--chart-categorical-3: var(--hub-chart-3);
@@ -179,10 +179,6 @@
 	--chart-categorical-6: var(--hub-chart-6);
 	--chart-gridline: var(--hub-gray-6);
 	--chart-axis-line: var(--hub-gray-7);
-	--hub-chart-ok: var(--hub-gray-9);
-	--hub-chart-calls: var(--hub-chart-1);
-	--hub-chart-failed: var(--hub-red-9);
-	--hub-chart-other: var(--hub-gray-8);
 
 	/* Shape: 6px on inputs and buttons (--radius), 10px on dialogs (--radius-md, the framework's own value). */
 	--radius: 6px;
