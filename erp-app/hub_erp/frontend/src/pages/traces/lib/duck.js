@@ -84,8 +84,10 @@ const SETUP = [
 		SELECT * FROM live_spans l WHERE NOT EXISTS (SELECT 1 FROM day_spans d WHERE d.trace_id = l.trace_id AND d.span_id = l.span_id)`,
 ];
 
+// The old `runs` is dropped first, so only one copy of it is in memory at a time.
 const MAKE_RUNS = `
-	CREATE OR REPLACE TABLE runs AS
+	DROP TABLE IF EXISTS runs;
+	CREATE TABLE runs AS
 		WITH items AS (
 			SELECT trace_id, count(*) AS items, count(*) FILTER (WHERE status_code = 2) AS failed_items
 			FROM spans WHERE parent_span_id IS NOT NULL GROUP BY trace_id
