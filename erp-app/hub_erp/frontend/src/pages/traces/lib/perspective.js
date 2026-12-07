@@ -2,12 +2,14 @@
 // Perspective (https://perspective-dev.github.io, Apache-2.0) on the page's own DuckDB (docs/erp-app/traces-page.md): its
 // DuckDB server (`DuckDBHandler`) runs each view the user builds as SQL on a connection of its own to the page's engine, so
 // the bundle holds one DuckDB and the page's day-file loading stays as it is. This file narrows that server to the page:
-// it lists only `runs` and `items` (lib/duck.js), and its aggregate menu also has the median and the 95th percentile.
+// it lists only `runs` and `items` (lib/duck.js), with their columns named in words (lib/columns.js), and its aggregate
+// menu also has the median and the 95th percentile.
 import { DuckDBHandler } from "@perspective-dev/client/virtual_servers/duckdb";
 
-// The tables Perspective lists. The others (`day_spans`, `live_spans`, `spans`) are how the page holds what it loaded.
-export const RUNS = "memory.runs";
-export const ITEMS = "memory.items";
+import { ITEMS, RUNS, shownViews } from "./columns.js";
+
+// The tables Perspective lists. The others (`day_spans`, `live_spans`, `spans`, and `runs` and `items` themselves) are how
+// the page holds what it loaded.
 const LISTED = [RUNS, ITEMS];
 
 // Aggregates of a number column that DuckDB's server does not list. Perspective writes the name into its SQL, so each is a
@@ -28,12 +30,12 @@ class TracesHandler extends DuckDBHandler {
 	}
 }
 
-// A Perspective `Client` on the page's DuckDB (lib/duck.js `Duck`), and how to let it go. `glue` is Perspective's set-up wasm
+// A Perspective `Client` on the page's DuckDB (lib/duck.js `Duck`, its `runs` and `items` made), and how to let it go. `glue` is Perspective's set-up wasm
 // module: in the page the viewer's (`resolve_client()` after the viewer's `init_client`), in a test the Node build's. The
 // server runs on this thread and sends its SQL to DuckDB's worker, so no Perspective engine of its own is loaded.
 export async function connect(glue, duck) {
 	const conn = await duck.db.connect();
-	for (const statement of MACROS) await conn.query(statement);
+	for (const statement of [...MACROS, ...shownViews()]) await conn.query(statement);
 	// Perspective's DuckDB server asks for this order of empty values, so its sorts match its own engine's.
 	await conn.query("SET default_null_order = 'NULLS_FIRST_ON_ASC_LAST_ON_DESC'");
 

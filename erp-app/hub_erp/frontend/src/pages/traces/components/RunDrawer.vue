@@ -7,7 +7,7 @@ A call says what is never stored of it. It ends where the page ends: at the Desk
 <template>
 	<aside
 		class="fixed bottom-0 right-[var(--hub-page-right,0px)] top-12 z-20 flex w-[28rem] max-w-[calc(100vw-var(--hub-page-right,0px))] flex-col rounded-l-7 border-l border-outline-gray-2 bg-surface-base shadow-xl"
-		:aria-label="isCall ? __('API call') : __('Job run')"
+		:aria-label="kindLabels()[run.kind]"
 		data-run-drawer
 	>
 		<div class="flex items-start gap-2 border-b border-outline-gray-2 p-4">
@@ -16,7 +16,7 @@ A call says what is never stored of it. It ends where the page ends: at the Desk
 				<p class="mt-1 text-sm tabular-nums text-ink-gray-5">{{ longMoment(run.started) }}</p>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					<Badge :theme="run.failed ? 'red' : 'green'" :label="run.failed ? __('Failed') : __('OK')" />
-					<Badge theme="gray" :label="isCall ? __('API call') : __('Job run')" />
+					<Badge theme="gray" :label="kindLabels()[run.kind]" />
 					<Badge :theme="isCall ? 'blue' : 'gray'" :label="startedByLabel(run.started_by)" />
 				</div>
 			</div>
@@ -106,7 +106,7 @@ import { computed } from "vue";
 import { __ } from "../../../shared/i18n.js";
 import { CALL } from "../lib/duck.js";
 import { count, duration, longMoment, splitName } from "../lib/format.js";
-import { errorLogId, startedByLabel } from "../lib/runs.js";
+import { errorLogId, kindLabels, startedByLabel } from "../lib/runs.js";
 
 const props = defineProps({
 	// The run's row of the table (duck.js `runs`).

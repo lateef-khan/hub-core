@@ -1,10 +1,11 @@
 // License: MIT
 // The views the page starts with (docs/erp-app/traces-views.md), each a Perspective viewer config, the same
 // shape as a saved view's (lib/views.js). Five are fixed, over the columns of `runs` every company has. The others are made
-// from the loaded data: one for each field the items carry (`ITEM_FIELDS`), so the code names no company's field.
+// from the loaded data: one for each field the items carry (`ITEM_FIELDS`), so the code names no company's field. They
+// name the columns as lib/columns.js does.
 import { __ } from "../../../shared/i18n.js";
+import { ITEMS, RUNS, quoted, traceIdColumn } from "./columns.js";
 import { splitName } from "./format.js";
-import { ITEMS, RUNS } from "./perspective.js";
 
 // A field with more values than this is a free text, not something to count by: it gets no view.
 const MAX_VALUES = 20;
@@ -21,32 +22,41 @@ export const ITEM_FIELDS = `
 	SELECT item, field, count(*)::DOUBLE AS items, count(DISTINCT value)::DOUBLE AS "values"
 	FROM pairs GROUP BY ALL ORDER BY items DESC, item, field`;
 
+// The UTC day a moment is in, and the UTC week, which starts on Monday (ISO 8601, and DuckDB's `date_trunc`), each as
+// its first day's date in text: "2026-12-07". Every view groups by these, so a day or a week is the same everywhere on
+// the page. Text, not a date: a chart shows a date on a time axis, in the browser's own time, with marks of its own
+// choosing, so the bars of a week were marked with days that are not where the weeks start.
+export function daySql(moment) {
+	return `strftime(${moment}, '%Y-%m-%d')`;
+}
+
+export function weekSql(moment) {
+	return `strftime(date_trunc('week', ${moment}), '%Y-%m-%d')`;
+}
+
 // The fixed views, over `runs`.
 export function fixedViews() {
 	const count = __("Runs and calls");
-	const failed = __("Failed");
+	const failures = __("Failures");
 	const duration = __("Duration (s)");
 	const wait = __("Wait (s)");
-	// The UTC day or week a run started on, as a date: Perspective shows a date as it is, and a moment in the browser's own
-	// time.
+	const kind = __("Kind");
+	const start = __("Start time");
 	const week = __("Week");
 	const day = __("Day");
-	// The run's figures, in seconds: each fixed view takes the ones it shows. Failed is a number (1 or 0), so its sum is
-	// shown as a count, which a true or false column's is not.
+	// Failures is a number (1 or 0), so its sum is shown as a count, which a true or false column's is not.
 	const figures = {
-		[count]: '"trace_id"',
-		[failed]: 'CASE WHEN "failed" THEN 1 ELSE 0 END',
-		[duration]: '"duration_us" / 1000000',
-		[wait]: '"wait_us" / 1000000',
+		[count]: quoted(traceIdColumn()),
+		[failures]: `CASE WHEN ${quoted(__("Failed"))} THEN 1 ELSE 0 END`,
 	};
-	const summed = { [count]: "count", [failed]: "sum", [duration]: "p95", [wait]: "p95" };
+	const summed = { [count]: "count", [failures]: "sum", [duration]: "p95", [wait]: "p95" };
 	const grid = { plugin: "Datagrid", table: RUNS, expressions: figures };
 
 	return [
 		{
 			id: "summary",
 			name: __("Summary"),
-			config: { ...grid, group_by: ["kind"], columns: [count, failed, duration, wait], aggregates: summed },
+			config: { ...grid, group_by: [kind], columns: [count, failures, duration, wait], aggregates: summed },
 		},
 		{
 			id: "runs-a-week",
@@ -54,9 +64,9 @@ export function fixedViews() {
 			config: {
 				plugin: "Y Bar",
 				table: RUNS,
-				expressions: { [count]: figures[count], [week]: `CAST(date_trunc('week', "start_time") AS DATE)` },
+				expressions: { [count]: figures[count], [week]: weekSql(quoted(start)) },
 				group_by: [week],
-				split_by: ["kind"],
+				split_by: [kind],
 				columns: [count],
 				aggregates: { [count]: "count" },
 			},
@@ -66,8 +76,8 @@ export function fixedViews() {
 			name: __("By operation"),
 			config: {
 				...grid,
-				group_by: ["operation"],
-				columns: [count, failed, duration, wait],
+				group_by: [__("Operation")],
+				columns: [count, failures, duration, wait],
 				aggregates: summed,
 				sort: [[count, "desc"]],
 			},
@@ -78,28 +88,41 @@ export function fixedViews() {
 			config: {
 				plugin: "Y Bar",
 				table: RUNS,
-				expressions: { [count]: figures[count], [day]: `CAST("start_time" AS DATE)` },
+				expressions: { [count]: figures[count], [day]: daySql(quoted(start)) },
 				group_by: [day],
-				split_by: ["kind"],
+				split_by: [kind],
 				columns: [count],
 				aggregates: { [count]: "count" },
-				filter: [["failed", "==", true]],
+				filter: [[__("Failed"), "==", true]],
 			},
 		},
 		{
 			id: "run-list",
 			name: __("Run list"),
 			config: {
-				...grid,
-				columns: ["start_time", "kind", "operation", "failed", "error_type", duration, wait, "items", "started_by", "http_status", "trace_id"],
-				sort: [["start_time", "desc"]],
+				plugin: "Datagrid",
+				table: RUNS,
+				columns: [
+					start,
+					kind,
+					__("Operation"),
+					__("Failed"),
+					__("Error type"),
+					duration,
+					wait,
+					__("Items"),
+					__("Started by"),
+					__("HTTP status"),
+					traceIdColumn(),
+				],
+				sort: [[start, "desc"]],
 			},
 		},
 	];
 }
 
 // One view for each field of `fields` (rows of `ITEM_FIELDS`) worth counting by: the items of its item name a day, split by
-// the field's value. A field gets none when it has one value, more than `MAX_VALUES`, or a value of its own on each item
+// the field's value, in words. A field gets none when it has one value, more than `MAX_VALUES`, or a value of its own on each item
 // (an id).
 export function itemViews(fields) {
 	const count = __("Items");
@@ -116,12 +139,16 @@ export function itemViews(fields) {
 				config: {
 					plugin: "Y Bar",
 					table: ITEMS,
-					expressions: { [count]: '"span_id"', [day]: `CAST("start_time" AS DATE)`, [label]: `"attributes" ->> ${jsonPath(field)}` },
+					expressions: {
+						[count]: quoted(__("Item")),
+						[day]: daySql(quoted(__("Start time"))),
+						[label]: wordsSql(`(${quoted(__("Attributes"))} ->> ${jsonPath(field)})`),
+					},
 					group_by: [day],
 					split_by: [label],
 					columns: [count],
 					aggregates: { [count]: "count" },
-					filter: [["item", "==", item]],
+					filter: [[__("Item"), "==", item]],
 				},
 			};
 		});
@@ -144,8 +171,13 @@ function words(text) {
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+// A value as a person reads it, in SQL: `no_reply_needed` is "No reply needed".
+function wordsSql(value) {
+	return `upper(left(${value}, 1)) || replace(substr(${value}, 2), '_', ' ')`;
+}
+
 // A JSON path to one key, as an SQL literal: the key may hold dots.
 function jsonPath(key) {
-	const quoted = JSON.stringify(key);
-	return `'$.${quoted.replaceAll("'", "''")}'`;
+	const json = JSON.stringify(key);
+	return `'$.${json.replaceAll("'", "''")}'`;
 }
