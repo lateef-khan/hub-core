@@ -1,4 +1,4 @@
-# The Hub's AgentOS: Agno's server (https://docs.agno.com/) with no agent, its data in Postgres. Read
+# The Hub's AgentOS: Agno's server (https://docs.agno.com/) with the company's agents, its data in Postgres. Read
 # README.md. The release workflow pushes it as ghcr.io/lateef-khan/hub-agno:<version>.
 #
 # Build (from the repository root):
@@ -12,7 +12,7 @@ ARG VERSION=dev
 # source links the package to this repository, so the release workflow's own token may push it.
 LABEL org.opencontainers.image.source="https://github.com/lateef-khan/hub-core" \
       org.opencontainers.image.title="hub-agno" \
-      org.opencontainers.image.description="Agno's AgentOS with no agent, telemetry off and a required key, for the Hub." \
+      org.opencontainers.image.description="Agno's AgentOS with the company's agents, telemetry off and a required key, for the Hub." \
       org.opencontainers.image.version="${VERSION}"
 
 COPY requirements.txt /tmp/requirements.txt
@@ -21,12 +21,16 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     && rm /tmp/requirements.txt
 
 # The app passes telemetry=False too: Agno sends telemetry unless both are off (https://docs.agno.com/telemetry.md).
+# PYTHONPATH: the company's agent files and tests import hub_agno from any command.
 ENV AGNO_TELEMETRY=false \
+    PYTHONPATH=/srv/agno \
     PYTHONUNBUFFERED=1
 
 RUN useradd --system --create-home --uid 10001 agno
 WORKDIR /srv/agno
 COPY app/ app/
+COPY hub_agno.py .
+# The company's agno/agents/ is mounted read-only at /srv/agno/agents. Without it the AgentOS has no agent.
 USER agno
 
 EXPOSE 7777

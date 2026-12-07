@@ -73,16 +73,31 @@ HUB_API_KEY="$(secret_of OPENWEBUI_DESK_ERP_API_KEY)"
 HUB_API_SECRET="$(secret_of OPENWEBUI_DESK_ERP_API_SECRET)"
 
 # The AI agents that sign in to the ERP as themselves: each agent of open-webui/agents.yaml that uses a
-# server whose agent_headers names ERPNEXT_AGENT_AUTH. The hub program reads the file and prints one
-# "<agent> <variable>" line each (`just open-webui agent-keys`); a failed read stops here, so no agent
-# user is turned off by mistake. Without the open-webui app there are none. Each agent's key line
+# server whose agent_headers names ERPNEXT_AGENT_AUTH, and each agent of agno/agents/ that uses
+# erp_tools. Each app prints one "<agent> <variable>" line per agent (`just open-webui agent-keys`, `just
+# agno agent-keys`); a failed read stops here, so no agent user is turned off by mistake. An app that is
+# not in the stack has none. An agent in both apps, while it moves from one to the other, is one agent:
+# one ERP user and one key, which both apps send. Each agent's key line
 # (<variable>="token <key>:<secret>" in secrets/<env>.env) goes in under its own name, quotes off;
 # hub_erp keeps a known pair and makes a new one when it is not the user's. AI_AGENT_ROTATE (set by
 # `just erpnext agent-key-rotate`) names the one agent that gets a new pair even so; blank, none does.
 agent_auth=ERPNEXT_AGENT_AUTH
 export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
+open_webui_agents="" agno_agents=""
 if [ -f ../open-webui/agents.yaml ]; then
-    AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth")"
+    open_webui_agents="$(cd ../open-webui && just agent-keys "$env" "$agent_auth")"
+fi
+if [ -f ../agno/agents/__init__.py ]; then
+    agno_agents="$(cd ../agno && just agent-keys "$env" "$agent_auth")"
+fi
+AI_AGENTS="$(printf '%s\n%s\n' "$open_webui_agents" "$agno_agents" | awk 'NF == 2' | sort -u)"
+# Each app refuses two of its own agents with one key name. Across the apps, mail-drafter and mail_drafter
+# would be two ERP users with one key line.
+clash="$(awk '{ print $2 }' <<<"$AI_AGENTS" | sort | uniq -d | head -1)"
+if [ -n "$clash" ]; then
+    agent_of() { awk -v variable="$clash" '$2 == variable { print $1 }' <<<"$1"; }
+    echo "The agent $(agent_of "$open_webui_agents") of open-webui/agents.yaml and the agent $(agent_of "$agno_agents") of agno/agents/ give the same key name $clash. Give both the same id, or one another id." >&2
+    exit 1
 fi
 agent_keys=()
 while read -r _agent variable; do
@@ -166,13 +181,13 @@ while read -r agent key secret; do
     echo "AI agent $agent (hub-ai-$agent@erp.invalid): wrote its new key to $variable in secrets/$env.env."
 done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
 
-# The key line of an agent no longer in agents.yaml goes: site setup has just turned its user off, so
-# the key no longer works. Only the ERPNEXT_AGENT_AUTH_<AGENT> lines this script writes; never another key.
+# The key line of an agent no longer in agents.yaml or agno/agents/ goes: site setup has just turned its
+# user off, so the key no longer works. Only the ERPNEXT_AGENT_AUTH_<AGENT> lines this script writes; never another key.
 current=" $(awk '{ print $2 }' <<<"$AI_AGENTS" | tr '\n' ' ') "
 for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
     case "$current" in *" $variable "*) continue ;; esac
     "$hub/secrets/unset.sh" "$env" "$variable"
-    echo "AI agent key $variable: its agent is no longer in agents.yaml and its user is off; took its line out of secrets/$env.env."
+    echo "AI agent key $variable: its agent is no longer in agents.yaml or agno/agents/ and its user is off; took its line out of secrets/$env.env."
 done
 
 # Email-link sign-in: the outgoing Email Account and the System Settings. Password sign-in stays on

@@ -40,7 +40,7 @@ the Version row of an edit, the ToDo and the notification of an assignment (`ass
 the framework's own "add comment" call (after a check that the agent may read the record).
 
 A side record that is checked needs the agent's own right, given to its role like any other
-([First rights](../ai-agent-users.md#first-rights)):
+([First rights](first-rights.md)):
 
 - **File**: an attachment (`upload_file`, or a File the agent makes) needs Create on File. `All` gave it before.
 - **Comment**: a Comment the agent makes as a record needs Create on Comment, as before.

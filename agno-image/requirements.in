@@ -1,7 +1,8 @@
-# What the Hub's AgentOS needs with no agent: Agno's server, the Postgres driver of its PostgresDb, and the
-# OTLP/HTTP exporter of its traces (at the version of the opentelemetry-sdk that agno[os] brings).
+# What the Hub's AgentOS needs: Agno's server, with the MCP client of hub_agno.erp_tools and the OpenAI client
+# of hub_agno.company_model; the Postgres driver of its PostgresDb; and the OTLP/HTTP exporter of its traces (at
+# the version of the opentelemetry-sdk that agno[os] brings).
 # Pin each one with ==. Then rebuild requirements.txt (the whole tree, pinned):
 #   uv pip compile --python-version 3.13 --python-platform x86_64-manylinux_2_28 requirements.in -o requirements.txt
-agno[os]==3.3.0
+agno[os,mcp,openai]==3.3.0
 psycopg[binary]==3.3.9
 opentelemetry-exporter-otlp-proto-http==1.46.1

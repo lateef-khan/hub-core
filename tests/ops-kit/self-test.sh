@@ -9,8 +9,9 @@
 #      every Docker name carries STACK_NAME; `just chatwoot setup` makes the inboxes of
 #      chatwoot/inboxes.tsv (none for the empty starter), and makes the bot only for a turned-on
 #      feature, connected to that feature's inboxes (a fake Chatwoot); `just erpnext setup` takes out
-#      the key line of an AI agent no longer in agents.yaml and no other line, and `just erpnext
-#      agent-key-rotate` writes one agent's new key (a fake docker);
+#      the key line of an AI agent no longer in agents.yaml and no other line, keeps an agent of both
+#      agents.yaml and agno/agents/ as one agent with one key, refuses two ids with one key name across
+#      the two, and `just erpnext agent-key-rotate` writes one agent's new key (a fake docker);
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
 #      `just images-release` builds, labels and pushes a release, for Hub Core's apps and for a
@@ -29,7 +30,9 @@
 #      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
 #      (a fake curl), with the backup alert only on a stack with Postgres;
 #  10. Agno runs Hub Core's image at the pin, only with its key, on the shared database network and on the
-#      edge network as `agno`, with no port on the host, its database in postgres/databases.tsv.
+#      edge network as `agno`, with no port on the host, its database in postgres/databases.tsv, and the
+#      company's agno/agents/ read-only; its start passes in exactly the ERP key of each agent
+#      `agent-keys` lists and stops on a missing one, and `agent-keys` runs on no network (a fake docker).
 #
 # The template is this checkout's, uncommitted edits included, published as two releases (v0.0.1,
 # then v0.0.2 with a changed hub file and a changed starter file) in a git repo of its own. Needs
@@ -671,11 +674,14 @@ echo "$*" >> "$FAKE_DOCKER_LOG"
 case " $* " in
     *" ps --quiet backend "*) echo backend-id ;;
     *" setup agent-keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGENT_KEYS" ;;
+    *" python -m app.agent_keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "${FAKE_AGNO_AGENT_KEYS:-}" ;;
     *" backend bash -c "*)
         case "${*: -1}" in
             *encryption_key*) echo "$ENCRYPTION_KEY" ;;
             *list-apps*) printf '%s\n' erpnext crm payments webshop erpnext_s3_integration hub_erp ;;
-            *site_setup.run.run*) echo "rotate=${AI_AGENT_ROTATE:-}" >> "$FAKE_DOCKER_LOG"; printf '%s' "${FAKE_SITE_SETUP:-}" ;;
+            *site_setup.run.run*)
+                echo "rotate=${AI_AGENT_ROTATE:-}" "agents=$(tr '\n' ',' <<<"$AI_AGENTS")" >> "$FAKE_DOCKER_LOG"
+                printf '%s' "${FAKE_SITE_SETUP:-}" ;;
         esac ;;
 esac
 FAKE
@@ -692,13 +698,34 @@ grep -v '^ERPNEXT_AGENT_AUTH_OLD_AGENT=' secrets/dev.env > "$work/dev.env.after-
 erp setup dev
 cmp -s secrets/dev.env "$work/dev.env.after-setup" \
     || fail "setup must take out the gone agent's line and nothing else: $(diff "$work/dev.env.after-setup" secrets/dev.env)"
-grep -q '^rotate=$' "$erp_log" || fail "a plain setup must ask for no new key: $(cat "$erp_log")"
+grep -q '^rotate= ' "$erp_log" || fail "a plain setup must ask for no new key: $(cat "$erp_log")"
 : > "$erp_log"
 FAKE_SITE_SETUP='AI_AGENT_PAIR mail-drafter n-key n-secret' erp agent-key-rotate dev mail-drafter
-grep -q '^rotate=mail-drafter$' "$erp_log" || fail "agent-key-rotate must ask site setup for mail-drafter's new key: $(cat "$erp_log")"
+grep -q '^rotate=mail-drafter ' "$erp_log" || fail "agent-key-rotate must ask site setup for mail-drafter's new key: $(cat "$erp_log")"
 grep -qx 'ERPNEXT_AGENT_AUTH_MAIL_DRAFTER="token n-key:n-secret"' secrets/dev.env || fail "agent-key-rotate did not write the new key"
 ! grep -q -e 'n-secret' -e 'm-secret' -e 'o-secret' "$work/erp.out" || fail "a key reached the output: $(cat "$work/erp.out")"
-for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTHORITY; do
+
+# An agent in both apps (open-webui/agents.yaml and agno/agents/) is one ERP user with one key; the Agno-only
+# agent gets its own.
+: > "$erp_log"
+FAKE_AGNO_AGENT_KEYS=$'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER' \
+    FAKE_SITE_SETUP='AI_AGENT_PAIR order-reader r-key r-secret' erp setup dev
+grep -qx 'rotate= agents=mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER,order-reader ERPNEXT_AGENT_AUTH_ORDER_READER,' "$erp_log" \
+    || fail "site setup must get each agent once: $(cat "$erp_log")"
+[ "$(grep -c '^ERPNEXT_AGENT_AUTH_' secrets/dev.env)" = 2 ] || fail "one key line per agent: $(grep '^ERPNEXT_AGENT_AUTH_' secrets/dev.env)"
+grep -qx 'ERPNEXT_AGENT_AUTH_MAIL_DRAFTER="token n-key:n-secret"' secrets/dev.env || fail "the shared agent's key must stay as it is"
+grep -qx 'ERPNEXT_AGENT_AUTH_ORDER_READER="token r-key:r-secret"' secrets/dev.env || fail "setup did not write the Agno agent's key"
+
+# Two ids, one in each app, with one key name would be two ERP users with one key line: setup stops first.
+: > "$erp_log"
+if output="$(PATH="$erp_bin:$PATH" FAKE_DOCKER_LOG="$erp_log" FAKE_AGENT_KEYS='mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' \
+    FAKE_AGNO_AGENT_KEYS='mail_drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' just erpnext setup dev 2>&1)"; then
+    fail "setup took mail-drafter and mail_drafter with one key name"
+fi
+[[ "$output" == *"The agent mail-drafter of open-webui/agents.yaml and the agent mail_drafter of agno/agents/ give the same key name ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"* ]] \
+    || fail "the refusal must name both agents and the key: $output"
+! grep -q 'site_setup.run.run' "$erp_log" || fail "setup ran site setup with two ids for one key"
+for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_ORDER_READER ERPNEXT_AGENT_AUTHORITY; do
     hub/secrets/unset.sh dev "$key"
 done
 rm -f -- brand/logos/logo.png */.secrets.env
@@ -1252,6 +1279,37 @@ expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-db","acm
 # `just postgres setup` makes Agno's role and database from its row, at the default dev URL.
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \
     || fail "postgres/databases.tsv has no row for Agno: $(cat postgres/databases.tsv)"
+# The start passes in exactly the ERP key of each agent `agent-keys` lists (a fake docker plays the image),
+# and stops on a missing one and names it.
+agno_bin="$work/agno-bin"
+mkdir -p "$agno_bin"
+cat > "$agno_bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case " $* " in
+    *" python -m app.agent_keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGNO_AGENT_KEYS" ;;
+esac
+FAKE
+chmod +x "$agno_bin/docker"
+agno_keys() { PATH="$agno_bin:$PATH" FAKE_DOCKER_LOG="$work/agno.log" FAKE_AGNO_AGENT_KEYS="$1" just agno _agent-keys-file dev 2>&1; }
+hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_MAIL_DRAFTER '"token m-key:m-secret"'
+hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_OTHER '"token o-key:o-secret"'
+if output="$(agno_keys $'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER')"; then
+    fail "the start went on without order-reader's ERP key"
+fi
+[[ "$output" == *"The agent order-reader signs in to the ERP with ERPNEXT_AGENT_AUTH_ORDER_READER, which is not set in secrets/dev.env"* ]] \
+    || fail "the refusal does not name ERPNEXT_AGENT_AUTH_ORDER_READER: $output"
+agno_keys 'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' >/dev/null || fail "the agent key file with mail-drafter's key"
+grep -q -- '--profile tools run --rm -T tools python -m app.agent_keys ERPNEXT_AGENT_AUTH' "$work/agno.log" \
+    || fail "agent-keys must run the image's app.agent_keys in the tools service: $(cat "$work/agno.log")"
+printf '\n_agno-agents:\n    {{dev}} --profile tools config --format json | jq -c %s\n' \
+    "'[(.services.agno.environment | .ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, .ERPNEXT_AGENT_AUTH_OTHER), (.services.agno, .services.tools | .volumes[0] | [(.source | endswith(\"/agno/agents\")), .target, .read_only]), .services.tools.network_mode]'" >> agno/justfile
+expected='["token m-key:m-secret",null,[true,"/srv/agno/agents",true],[true,"/srv/agno/agents",true],"none"]'
+[ "$(just agno _agno-agents)" = "$expected" ] || fail "Agno's agents mount and ERP keys: $(just agno _agno-agents)"
+for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_OTHER; do
+    hub/secrets/unset.sh dev "$key"
+done
+rm -f -- agno/.agent-keys.secrets.env */.secrets.env
 
 step "A stack with only the tunnel and monitoring"
 small="$work/small"

@@ -37,6 +37,7 @@ _skip_if_exists:
   - erpnext/apps.json
   - erpnext/image/Dockerfile
   - erpnext/image/.dockerignore
+  - agno/agents/__init__.py
 
 stack_name:
   type: str

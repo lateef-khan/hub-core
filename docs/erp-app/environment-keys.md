@@ -8,7 +8,7 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | `HUB_ERP_ENV` | `email.apply_email` | `dev` or `prod`: which `secrets/<env>.env` the settings came from. Dev may leave the SMTP keys empty |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SENDER` | `email.apply_email` | The mail server. Prod needs all five. Dev with `SMTP_HOST` empty makes no Email Account |
 | `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair`, `site_setup.run` | The API pair the Hub holds now, if any |
-| `AI_AGENTS` | `site_setup.run` (AI agents) | The AI agents that sign in to the ERP, one `<agent> <variable>` line each, from `just open-webui agent-keys` (see [AI agent users](ai-agent-users.md#setup)). Empty: no agents, and every agent user is turned off. Not set: the step is skipped |
+| `AI_AGENTS` | `site_setup.run` (AI agents) | The AI agents that sign in to the ERP, one `<agent> <variable>` line each, from `just open-webui agent-keys` and `just agno agent-keys` (see [AI agent users](ai-agent-users.md#setup)). Empty: no agents, and every agent user is turned off. Not set: the step is skipped |
 | `ERPNEXT_AGENT_AUTH_<AGENT>` | `site_setup.run` (AI agents) | Each agent's key line, `token <key>:<secret>`, passed under its own full name, quotes off. Empty: setup makes a new pair |
 | `AI_AGENT_ROTATE` | `site_setup.run` (AI agents) | One agent of `AI_AGENTS` that gets a new pair even when its key line is its user's (`just erpnext agent-key-rotate`). An agent the list lacks stops setup before any change. Blank: none |
 | `BRAND_NAME`, `BRAND_LOGO_FILE` | `site_setup.run` (brand) | The company's name and the logo's file name, from the company's `brand/brand.env`. Both needed |
