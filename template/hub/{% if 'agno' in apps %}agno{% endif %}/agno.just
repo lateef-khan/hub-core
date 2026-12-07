@@ -1,5 +1,6 @@
-# Agno's AgentOS: Hub Core's hub-agno image, with no agent yet. agno/justfile imports this file:
-# `just agno <recipe>`. hub/README.md, "Agno", says how to turn it on.
+# Agno's AgentOS: Hub Core's hub-agno image, with the company's agents of agno/agents/. agno/justfile
+# imports this file: `just agno <recipe>`. hub/README.md, "Agno", says how to turn it on and how to write
+# an agent.
 #
 # Local dev and production use different compose projects, so `down` can never touch the production
 # data. It keeps its data in the shared Postgres server (postgres/databases.tsv), so `up` starts that
@@ -13,7 +14,7 @@ dev := "../hub/secrets/export.sh dev AGNO_ .secrets.env && docker compose --proj
 prod := "../hub/secrets/export.sh prod AGNO_ .secrets.env && docker compose --project-directory . --file ../hub/agno/compose.yaml --file ../hub/agno/compose.prod.yaml" + override + " --env-file .secrets.env"
 
 # Local dev: start the shared database server, then the AgentOS.
-up: (_key "dev") _edge
+up: (_key "dev") _edge (_agent-keys-file "dev")
     cd ../postgres && just up
     {{dev}} up --detach --wait --wait-timeout 300
 
@@ -33,12 +34,12 @@ logs:
 
 # Production: start the AgentOS. Needs `just postgres prod-up` first. Logged in to ghcr.io with Hub
 # Core's key only (hub/registry/with-registry.sh), because the hub-agno image is private.
-prod-up: (_key "prod") _edge _db
+prod-up: (_key "prod") _edge _db (_agent-keys-file "prod")
     ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} up --detach --wait --wait-timeout 300'
 
 # Production: pull the image again and restart, logged in to ghcr.io with Hub Core's key only. Then
 # delete the server's older hub-agno images past image_keep, except an image a container uses.
-prod-update: (_key "prod") _edge _db
+prod-update: (_key "prod") _edge _db (_agent-keys-file "prod")
     ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} up --detach --wait --wait-timeout 300 --pull always'
     ../hub/registry/prune-images.sh ghcr.io/lateef-khan/hub-agno "$HUB_IMAGE_KEEP"
 
@@ -53,6 +54,68 @@ prod-status:
 # Production: follow the logs.
 prod-logs:
     {{prod}} logs --follow --tail=100
+
+# The agents of agno/agents/ that send their own key: one "<agent> <NAME>_<AGENT>" line for each agent
+# with a toolkit that sends its own key of NAME, or of any name when NAME is empty (the image's `python -m
+# app.agent_keys`, the same lines as `just open-webui agent-keys`). It only imports the agents, on no
+# network, so it needs no database, no AgentOS key and no ERP. `just erpnext setup` calls it with
+# ERPNEXT_AGENT_AUTH to make each agent's ERP user (erp_tools), and `up`, `prod-up` and `prod-update` call
+# it to pass each agent's keys in. Only the lines go to stdout.
+# List the agents that send their own key.
+agent-keys env="dev" name="":
+    @just _tools {{env}} tools python -m app.agent_keys {{name}}
+
+# Import every agent of agno/agents/ and build the AgentOS app, on no network, with the settings of
+# secrets/<env>.env. A bad import or a bad argument fails it, so run it after each `copier update`: it
+# tries the new Agno version before a deploy.
+# Check that the agents import and the AgentOS builds.
+check env="dev":
+    @just _tools {{env}} tools python -m app.check
+
+# Run agno/tests/test_*.py with Python's unittest, in the image with the agents, on no network.
+# Run the company's agent tests.
+test env="dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -d tests ]; then
+        echo "agno/tests/ is missing: no test to run."
+        exit 0
+    fi
+    just _tools {{env}} -v ./tests:/srv/agno/tests:ro tools python -m unittest discover --start-directory tests
+
+# `docker compose run --rm -T <args>` with the tools service (hub/agno/compose.yaml). In production it is
+# logged in to ghcr.io with Hub Core's key only, because the hub-agno image is private and may not be on
+# the server yet.
+_tools env +args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} --profile tools run --rm -T {{args}}'
+    else
+        bash -c '{{dev}} --profile tools run --rm -T {{args}}'
+    fi
+
+# Write .agent-keys.secrets.env, which compose passes into the AgentOS: the line in secrets/<env>.env of
+# each key `agent-keys` lists, and no other. A missing one stops the start and names it.
+_agent-keys-file env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    agents=""
+    if [ -f agents/__init__.py ]; then
+        agents="$(just agent-keys {{env}})"
+    fi
+    lines=""
+    while read -r agent variable; do
+        [ -n "${variable:-}" ] || continue
+        line="$(grep -m1 "^$variable=" ../secrets/{{env}}.env || true)"
+        if [ -z "${line#*=}" ]; then
+            echo "The agent $agent sends its own key $variable, which is not set in secrets/{{env}}.env. Its service's setup writes it first (the ERP's: just erpnext setup {{env}})." >&2
+            exit 1
+        fi
+        lines+="$line"$'\n'
+    done <<<"$agents"
+    umask 077
+    printf '%s' "$lines" > .agent-keys.secrets.env
 
 # Agno has no auth without its key, so a start refuses without it.
 _key env:

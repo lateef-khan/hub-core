@@ -1,20 +1,39 @@
 # Agno's AgentOS (https://docs.agno.com/), for local dev: Hub Core's hub-agno image (agno-image/ in Hub
-# Core), with no agent yet. Every setting comes from .secrets.env, which each recipe writes from the
-# AGNO_ keys of secrets/<env>.env with the prefix taken off (AGNO_OS_SECURITY_KEY becomes
-# OS_SECURITY_KEY). It keeps its sessions, runs and traces in its own database on the shared Postgres
-# server (postgres/databases.tsv), which `just agno up` starts.
+# Core), with the company's agents of agno/agents/. Every setting comes from .secrets.env, which each
+# recipe writes from the AGNO_ keys of secrets/<env>.env with the prefix taken off (AGNO_OS_SECURITY_KEY
+# becomes OS_SECURITY_KEY). It keeps its sessions, runs and traces in its own database on the shared
+# Postgres server (postgres/databases.tsv), which `just agno up` starts.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-agno
 
+# The image with the company's agents, read-only. The agents read the company's settings as the
+# container's environment: the whole of .secrets.env, so AGNO_<NAME> reaches them as <NAME>.
+x-agents: &agents
+  image: ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run compose through the app's justfile}
+  env_file:
+    - .secrets.env
+  volumes:
+    - ./agents:/srv/agno/agents:ro
+
 services:
   agno:
-    image: ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run compose through the app's justfile}
+    <<: *agents
+    # Each agent's own keys (the ERP key of an agent that uses erp_tools), exactly the ones
+    # `just agno agent-keys` lists:
+    # `up`, `prod-up` and `prod-update` write the file, and the AgentOS stops at start without one.
+    env_file:
+      - .secrets.env
+      - path: .agent-keys.secrets.env
+        required: false
     environment:
       # Every caller sends it as `Authorization: Bearer <key>`. Agno has no auth without it, so the image
       # stops at start without it, and `just agno up` and `prod-up` refuse first and name the key. Not
       # ${NAME:?}: that would stop `down`, `status` and `logs` too.
       OS_SECURITY_KEY: ${OS_SECURITY_KEY:-}
       AGNO_DATABASE_URL: ${DATABASE_URL:-postgres://agno:agno@postgres:5432/agno}
+      # The ERP's MCP endpoint that erp_tools() reaches. Empty: the image's default, the stack's ERP at
+      # http://erpnext:8080/api/v2/mcp.
+      ERP_MCP_URL: ${ERP_MCP_URL:-}
       # Traces go where the company says, as for the other apps: Grafana Cloud's OTLP gateway, the
       # monitoring app's OTLP receiver (http://alloy-otlp:4318), or any OTLP/HTTP collector. Empty
       # OTEL_ENDPOINT turns them off.
@@ -34,6 +53,13 @@ services:
       edge:
         aliases: [agno]
     restart: unless-stopped
+
+  # `just agno agent-keys`, `check` and `test`: the image with the company's agents, on no network.
+  tools:
+    <<: *agents
+    profiles: [tools]
+    network_mode: none
+    restart: "no"
 
 # Shared by every app. The recipes create them; no `down` deletes them.
 networks:

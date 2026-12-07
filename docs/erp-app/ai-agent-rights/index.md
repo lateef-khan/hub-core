@@ -3,6 +3,7 @@
 What an AI agent's key may do in the ERP, what to do when it leaks, and how an admin changes a right. Setup is in
 [AI agent users](../ai-agent-users.md).
 
+- [First rights](first-rights.md): what a new agent role may read
 - [Only the agent's own roles count](own-roles.md): Hub Core's guard that gives an agent user nothing through
   the framework's automatic roles or shares, what it does not cover, and which side records need a right of the agent's own
 
@@ -10,7 +11,7 @@ What an AI agent's key may do in the ERP, what to do when it leaks, and how an a
 
 | Owner | What | Changed how |
 | --- | --- | --- |
-| `agents.yaml` (company repo) | Which agents exist, which of them sign in to the ERP, and which MCP tool names each agent's connection offers | A file edit, then `just erpnext setup` and `just open-webui setup` |
+| `agents.yaml`, `agno/agents/` (company repo) | Which agents exist, which sign in to the ERP, their MCP tools | A file edit, `just erpnext setup`, the app's `setup` or `up` |
 | The ERP (an admin, live) | What each agent's role may do: its rows in Role Permissions Manager, the agent user's User Permissions, and the user's Enabled box (the kill switch) | Role Permissions Manager, User Permission list, User form |
 | Hub Core | Making each agent's user, role and key when missing, and the key lines in `secrets/<env>.env` | A Hub Core release |
 
@@ -42,7 +43,7 @@ In this order:
 2. **Reset the password**, if the key could have leaked before Hub Core's guard ([Only the agent's own roles
    count](own-roles.md)) was on the site: a key then could set the agent user's password, which a new key does not
    change. On the User form, set a new random password, and keep it nowhere. The agent needs no password.
-3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then `just open-webui setup <env>`
+3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then restart the agent's apps
    ([Setup](../ai-agent-users.md#setup)).
 4. Tick Enabled when the agent should work again. Setup never turns it back on.
 

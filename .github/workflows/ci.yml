@@ -105,6 +105,21 @@ jobs:
       - name: Format and lint the Agno app
         run: pipx run ruff format --check agno-image && pipx run ruff check agno-image
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
+      - name: Python venv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # The loader of the company's agents and hub_agno, with the image's own packages (agno-image/README.md).
+      - name: Agno app unit tests
+        working-directory: agno-image
+        run: pip install -r requirements.txt pytest==8.4.2 && python -m pytest -q -p no:cacheprovider test
+
   erp-app:
     needs: changes
     if: needs.changes.outputs.erp-app == 'true'

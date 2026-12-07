@@ -471,8 +471,8 @@ open-webui. While the receiver is off, an app that still points at it loses its 
 
 ## Agno
 
-The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin. It
-has no agent yet. It is off until the company picks it. It keeps its data in its own database and role
+The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin, with
+the company's agents of `agno/agents/`. It is off until the company picks it. It keeps its data in its own database and role
 on the shared Postgres server. It has no port on the host and no tunnel route: only the stack's
 containers reach it, on the edge network at `http://agno:7777`, with `Authorization: Bearer
 <AGNO_OS_SECURITY_KEY>`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
@@ -512,6 +512,37 @@ key and its prod database URL. A stack that runs already:
    just server run postgres prod-up
    just server run agno prod-up
    ```
+
+### Write an agent
+
+An agent is a Python file in `agno/agents/`, in plain Agno code
+(<https://docs.agno.com/agents/building-agents>). `agno/agents/__init__.py` lists the agents in `AGENTS`,
+and the teams and workflows in `TEAMS` and `WORKFLOWS`; its docstring has an example. The AgentOS imports
+the folder, read-only, at each start. What the image adds, `hub_agno`, and the rules it checks are in Hub
+Core's `agno-image/README.md`:
+
+- `company_model()` is the company's model, any OpenAI-compatible server. Set `AGNO_MODEL_BASE_URL`,
+  `AGNO_MODEL_API_KEY` and `AGNO_MODEL_ID` in `secrets/<env>.env`.
+- `erp_tools(["list_documents", "get_document"])` gives the agent those tools of the ERP. The agent reads
+  the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). It needs an `id` of lower-case
+  letters, digits, `-` and `_`. The agent file never names the ERP's address or key: they reach the stack's
+  ERP, or `AGNO_ERP_MCP_URL` when it is set.
+- A secret of the company's own, `AGNO_<NAME>` in `secrets/<env>.env`, reaches the agents as the
+  environment variable `<NAME>`.
+
+An agent can use only the packages of the image. Then:
+
+1. `just agno check <env>` imports every agent and builds the app, on no network. Run it after each change
+   and after each `copier update`, so a new Agno version is tried before a deploy.
+2. `just agno test <env>` runs `agno/tests/test_*.py` (Python's `unittest`) in the image.
+3. For an agent with `erp_tools`: `just erpnext setup <env>` makes its ERP user and writes its key,
+   `ERPNEXT_AGENT_AUTH_<AGENT>`. `just agno agent-keys <env>` lists those agents.
+4. `just agno up` (or `prod-up`) passes in each listed agent's key, and stops and names a missing one.
+
+To move an agent from Open WebUI, give it the same id as in `open-webui/agents.yaml`: it keeps its ERP user,
+role, rights and key. It may stay in both apps while it moves, as one agent with one key; take it out of
+`agents.yaml` when the move is done. After `just erpnext agent-key-rotate`, restart each app the agent is
+in: `just open-webui setup <env>` and `just agno up` (or `prod-up`).
 
 ## Local Hub Core
 
