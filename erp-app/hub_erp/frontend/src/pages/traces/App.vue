@@ -111,6 +111,8 @@ const cacheBytes = ref(null);
 
 const selected = ref(null);
 const selectedSpans = ref([]);
+// The trace id of the newest row clicked: an answer for an older click is dropped.
+let opening = null;
 
 // The views: the starter views (the fixed ones, then one for each item field the loaded data has), the saved ones, and the
 // one open, if any.
@@ -271,7 +273,7 @@ async function draw() {
 
 		// The view left open can be an item view, so the first view waits for them.
 		starters.value = [...fixedViews(), ...itemViews(await db.rows(ITEM_FIELDS))];
-		if (!explore.value || left) return;
+		if (!explore.value || left || shown) return;
 		shown = true;
 		const first = [...viewList.value, ...starters.value].find((view) => view.id === lastOpen);
 		if (first) openView.value = first;
@@ -343,14 +345,20 @@ function setRange(choice) {
 
 // Opens a run or a call in the drawer, by its trace id (a click on its row in Perspective).
 async function open(traceId) {
-	const { run, spans } = await duck.value.run(traceId);
-	if (!run) return;
+	opening = traceId;
+	try {
+		const { run, spans } = await duck.value.run(traceId);
+		if (opening !== traceId || !run) return;
 
-	selected.value = run;
-	selectedSpans.value = spans;
+		selected.value = run;
+		selectedSpans.value = spans;
+	} catch (error) {
+		if (opening === traceId) failure.value = error?.message || String(error);
+	}
 }
 
 function close() {
+	opening = null;
 	selected.value = null;
 	selectedSpans.value = [];
 }

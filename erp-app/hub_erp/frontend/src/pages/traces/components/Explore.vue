@@ -52,6 +52,15 @@ let left = false;
 // Starts once the element is drawn; `show`, `save` and `redraw` wait for it.
 let begin;
 const started = new Promise((resolve) => (begin = resolve)).then(start);
+// `show`, `save` and `redraw` run one after the other, so each one works on the viewer on screen and a redraw keeps the
+// view shown last.
+let queue = started;
+
+function inTurn(work) {
+	const turn = queue.then(() => (left ? undefined : work()));
+	queue = turn.catch(() => {});
+	return turn;
+}
 
 defineExpose({ show, save, redraw });
 
@@ -88,26 +97,26 @@ async function newViewer() {
 }
 
 // Shows a view (a starter view's or a saved view's `{ name, config }`), its name on its tab.
-async function show({ name, config }) {
-	await started;
-	if (left) return;
-	await viewer.restore({ ...EMPTY, ...config, title: name });
+function show({ name, config }) {
+	return inTurn(() => viewer.restore({ ...EMPTY, ...config, title: name }));
 }
 
 // What Perspective shows, to save as a view: its own config, but the theme, the open panel and the tab's name.
-async function save() {
-	await started;
-	const { settings, theme, title, ...config } = await viewer.save();
-	return config;
+function save() {
+	return inTurn(async () => {
+		const { settings, theme, title, ...config } = await viewer.save();
+		return config;
+	});
 }
 
 // The loaded data changed (`runs` and `items` were made again): Perspective asks DuckDB again for what it shows. A viewer
 // keeps its view while its config is the same, so a new viewer takes its place, hidden until it is drawn, and the old one
 // lets its view go (DuckDB drops the view's copy).
-async function redraw() {
-	await started;
-	if (left) return;
+function redraw() {
+	return inTurn(swap);
+}
 
+async function swap() {
 	const config = await viewer.save();
 	const old = viewer;
 	const fresh = await newViewer();
