@@ -4,7 +4,7 @@
 	hub_erp_tracking_providers = {"EasyPost": "hub_erp.shipping.tracking.providers.easypost.EasyPost"}
 
 A provider is a `TrackingProvider` subclass, built with no arguments. Tracking Settings offers the listed names and holds
-each one's key. The providers are asked in the order of its Tracking Services table, and only those with a row.
+each one's key (and its Secret Key, for a provider that needs one). The providers are asked in the order of its Tracking Services table, and only those with a row.
 For a tracking number, the first one that is set up and tracks its carrier answers, so a company with two providers can
 send each carrier to one of them; with none, the answer is the carrier's link only.
 """
@@ -35,6 +35,11 @@ def provider_class(name: str) -> type[TrackingProvider] | None:
 
 	# An app that lists a name another app also lists comes later, and the last one wins, as the framework's hooks do.
 	return frappe.get_attr(paths[-1]) if paths else None
+
+
+def needing_secret() -> set[str]:
+	"""The listed names whose provider logs in with a Secret Key too, so Tracking Settings asks for one."""
+	return {name for name in listed() if (found := provider_class(name)) and found.needs_secret}
 
 
 def providers() -> list[TrackingProvider]:

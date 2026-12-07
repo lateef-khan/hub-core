@@ -42,7 +42,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
 #                         (tax_service/registry.py); hub_erp's own is named below
 #   hub_erp_tracking_providers  the services that give a parcel's live status, a name and the dotted path of a
-#                         `TrackingProvider` class (shipping/tracking/registry.py); hub_erp's own is named below
+#                         `TrackingProvider` class (shipping/tracking/registry.py); hub_erp's own are named below
 #   hub_erp_role_choices  the functions that return the company's role choices, which replace Hub Core's rows by key: the
 #                         roles each Hub Core screen or action uses (access/choices.py)
 #   hub_erp_address_services  the address services Geolocation Settings offers, for suggestions and geocoding, a name
@@ -842,10 +842,13 @@ hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avala
 
 # Tracking (shipping/tracking/, docs/erp-app/tracking/index.md): the live status of a parcel for the Tracking card on the Delivery
 # Note and for an AI agent (`hub_erp.shipping.tracking.api.track`). Tracking Settings offers the listed providers, and its Tracking
-# Services table holds each one's key and the order they are asked in. EasyPost answers when the table has a row with its
-# key; without one, the answer is the carrier's link only. Another app adds a provider by listing its class under the same key in
-# its own hooks.py.
-hub_erp_tracking_providers = {"EasyPost": "hub_erp.shipping.tracking.providers.easypost.EasyPost"}
+# Services table holds each one's keys and the order they are asked in. EasyPost (USPS, UPS, FedEx, DHL) and FedEx (FedEx only)
+# answer when the table has a row with their keys; without one, the answer is the carrier's link only. Another app adds a provider
+# by listing its class under the same key in its own hooks.py.
+hub_erp_tracking_providers = {
+	"EasyPost": "hub_erp.shipping.tracking.providers.easypost.EasyPost",
+	"FedEx": "hub_erp.shipping.tracking.providers.fedex.FedEx",
+}
 
 # Retry on the framework's Integration Request (integration_request/): each service that is tried again names the function that
 # retries one of its requests. Hub Core's partner send and cancel (shipping/partner_send.py) send or cancel the note again

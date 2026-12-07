@@ -1,0 +1,9 @@
+{
+ "transactionId": "624deea6-b709-470c-8c39-4b5511281492",
+ "errors": [
+  {
+   "code": "NOT.AUTHORIZED.ERROR",
+   "message": "The given client credentials were not valid. Please modify your request and try again."
+  }
+ ]
+}

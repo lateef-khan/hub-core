@@ -77,7 +77,7 @@ class Table(list):
 
 
 class Setting(dict):
-	"""A row of that table: `service` and the stored key `api_key`."""
+	"""A row of that table: `service` and the stored keys `api_key` and `secret_key`."""
 
 	__getattr__ = dict.get
 
@@ -85,8 +85,8 @@ class Setting(dict):
 		return self[fieldname]
 
 
-def row(service, key=""):
-	return Setting(service=service, api_key=key)
+def row(service, key="", secret=""):
+	return Setting(service=service, api_key=key, secret_key=secret)
 
 
 @pytest.fixture
@@ -311,6 +311,15 @@ def test_a_row_with_no_key_is_passed_over_for_the_next(site):
 	site.table[:] = [row("Company"), row("Stand", "a")]
 
 	assert api.track("123456789012")["provider"] == "Stand"
+
+
+def test_a_row_with_no_secret_key_for_a_provider_that_logs_in_with_one_is_passed_over(site, monkeypatch):
+	monkeypatch.setattr(Company, "needs_secret", True)
+	site.table[:] = [row("Company", "b"), row("Stand", "a")]
+	assert api.track("123456789012")["provider"] == "Stand"
+
+	site.table[:] = [row("Company", "b", "s"), row("Stand", "a")]
+	assert api.track("123456789012")["provider"] == "Company"
 
 
 def test_a_row_of_a_provider_no_app_lists_any_more_is_passed_over(site):
