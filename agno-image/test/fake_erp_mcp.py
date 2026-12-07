@@ -1,4 +1,4 @@
-"""A fake of the ERP's MCP endpoint for test/test.sh, at http://erpnext:8080/api/v2/mcp, with two tools.
+"""A fake of the ERP's MCP endpoint for test/test.sh, at http://fake-erp:8080/api/v2/mcp, with two tools.
 
 It prints the Authorization header of each request, so the test sees which key the agent sent.
 """

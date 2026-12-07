@@ -525,7 +525,8 @@ Core's `agno-image/README.md`:
   `AGNO_MODEL_API_KEY` and `AGNO_MODEL_ID` in `secrets/<env>.env`.
 - `erp_tools(["list_documents", "get_document"])` gives the agent those tools of the ERP. The agent reads
   the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). It needs an `id` of lower-case
-  letters, digits, `-` and `_`.
+  letters, digits, `-` and `_`. The agent file never names the ERP's address or key: they reach the stack's
+  ERP, or `AGNO_ERP_MCP_URL` when it is set.
 - A secret of the company's own, `AGNO_<NAME>` in `secrets/<env>.env`, reaches the agents as the
   environment variable `<NAME>`.
 

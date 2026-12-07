@@ -7,7 +7,7 @@ only control: the framework's automatic roles (`All`, `Desk User`) and records s
 do when a key leaks are in [AI agent rights](ai-agent-rights/index.md).
 
 The agents reach the ERP through the framework's own MCP endpoint, `POST /api/v2/mcp` (from Open WebUI and
-Agno: `http://erpnext:8080/api/v2/mcp`). The framework version 16 has it built in; System Settings > Enable MCP turns it on and off.
+Agno: `http://erpnext:8080/api/v2/mcp`; Agno's `AGNO_ERP_MCP_URL` may move it). The framework version 16 has it built in; System Settings > Enable MCP turns it on and off.
 
 ## What each agent gets
 

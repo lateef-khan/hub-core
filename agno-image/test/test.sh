@@ -139,10 +139,10 @@ fi
 pass "no ERP key, no start"
 
 step "A run of the agent answers, and the ERP gets that agent's key"
-# The fakes run in the image, which has their packages. The ERP's is at the address hub_agno uses.
+# The fakes run in the image, which has their packages. ERP_MCP_URL points erp_tools at the fake ERP.
 docker run -d --name "$name-model" --network "$name" --network-alias fake-model \
     -v "$test_dir:/test:ro" --entrypoint python "$image" -u /test/fake_model.py >/dev/null
-docker run -d --name "$name-erp" --network "$name" --network-alias erpnext \
+docker run -d --name "$name-erp" --network "$name" --network-alias fake-erp \
     -v "$test_dir:/test:ro" --entrypoint python "$image" -u /test/fake_erp_mcp.py >/dev/null
 for fake in "$name-model 8000" "$name-erp 8080"; do
     read -r container port <<<"$fake"
@@ -152,7 +152,7 @@ for fake in "$name-model 8000" "$name-erp 8080"; do
     done
 done
 docker run -d --name "$name-agents" --network "$name" "${agents_mount[@]}" "${model_env[@]}" \
-    -e "OS_SECURITY_KEY=$key" -e "AGNO_DATABASE_URL=$database_url" \
+    -e "OS_SECURITY_KEY=$key" -e "AGNO_DATABASE_URL=$database_url" -e ERP_MCP_URL=http://fake-erp:8080/api/v2/mcp \
     -e "ERPNEXT_AGENT_AUTH_TEST_AGENT=token t-key:t-secret" "$image" >/dev/null
 for _ in $(seq 60); do
     if [ "$(get_from "$name-agents" /health 2>/dev/null | head -1)" = 200 ]; then break; fi

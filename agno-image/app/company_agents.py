@@ -1,5 +1,5 @@
 """The company's agents: the package at /srv/agno/agents (the company's agno/agents/, mounted read-only), its lists
-AGENTS, TEAMS and WORKFLOWS, and the ERP key of each agent that uses hub_agno.erp_tools. Read agno-image/README.md.
+AGENTS, TEAMS and WORKFLOWS, and the rule that each agent sends only its own key. Read agno-image/README.md.
 """
 
 import importlib.util
@@ -16,13 +16,12 @@ from agno.os import AgentOS
 from agno.team import Team
 from agno.workflow import Workflow
 
-from hub_agno import ErpTools
+from hub_agno import AgentKeyTools
 
 AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
 
-# The key name and the id rule of Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md): one ERP user per
-# agent, so an agent that moves between the two keeps its user, role and key.
-ERP_KEY = "ERPNEXT_AGENT_AUTH"
+# The key variable and the id rule of Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md), so an agent that
+# moves between the two keeps its user and key at the service.
 AGENT_ID = re.compile(r"[a-z0-9_-]+")
 
 
@@ -32,26 +31,35 @@ class CompanyAgents:
 	teams: list[Team]
 	workflows: list[Workflow]
 	# Each one tied to its agent (agent_id), in the order of AGENTS and then TEAMS.
-	erp_tools: list[ErpTools]
+	keyed_tools: list[AgentKeyTools]
 
-	@property
-	def erp_keys(self) -> dict[str, str]:
-		"""Return the variable of the ERP key of each agent that uses erp_tools, by agent id."""
-		return {toolkit.agent_id: key_variable(toolkit.agent_id) for toolkit in self.erp_tools}
+	def agent_keys(self, key_name: str | None = None) -> list[tuple[str, str]]:
+		"""Return (agent id, key variable) once for each agent's own key, of key_name or of every key name."""
+		pairs = [
+			(toolkit.agent_id, key_variable(toolkit.key_name, toolkit.agent_id))
+			for toolkit in self.keyed_tools
+			if key_name in (None, toolkit.key_name)
+		]
+
+		return list(dict.fromkeys(pairs))
 
 
-def key_variable(agent_id: str) -> str:
-	return f"{ERP_KEY}_{agent_id.upper().replace('-', '_')}"
+def key_variable(key_name: str, agent_id: str) -> str:
+	return f"{key_name}_{agent_id.upper().replace('-', '_')}"
 
 
 def load(directory: Path) -> CompanyAgents:
-	"""Import the company's agents package and tie each ERP toolkit to its agent. No package: no agent."""
+	"""Import the company's agents package and tie each keyed toolkit to its agent. No package: no agent."""
 	init = directory / "__init__.py"
 
 	if not init.is_file():
 		return CompanyAgents([], [], [], [])
 
-	# Imported as `agents`, so an agent file may import its neighbours (`from agents.tools import ...`).
+	# Imported as `agents`, so an agent file may import its neighbours (`from agents.tools import ...`). Fresh each
+	# time: a cached agent file would bring back agents already tied by an earlier load.
+	for name in [name for name in sys.modules if name == "agents" or name.startswith("agents.")]:
+		del sys.modules[name]
+
 	spec = importlib.util.spec_from_file_location("agents", init, submodule_search_locations=[str(directory)])
 	package = importlib.util.module_from_spec(spec)
 	sys.modules["agents"] = package
@@ -61,9 +69,9 @@ def load(directory: Path) -> CompanyAgents:
 		agents=listed(package, "AGENTS", Agent),
 		teams=listed(package, "TEAMS", Team),
 		workflows=listed(package, "WORKFLOWS", Workflow),
-		erp_tools=[],
+		keyed_tools=[],
 	)
-	tie_erp_tools(company)
+	tie_keyed_tools(company)
 
 	return company
 
@@ -94,13 +102,13 @@ def every_agent(agents: list[Agent], teams: list[Team]) -> Iterator[Agent]:
 			yield agent
 
 
-def tie_erp_tools(company: CompanyAgents) -> None:
-	"""Tie each ERP toolkit to the agent that uses it. Refuse what would let one agent sign in as another."""
+def tie_keyed_tools(company: CompanyAgents) -> None:
+	"""Tie each keyed toolkit to the agent that uses it. Refuse what would let one agent send another's key."""
 	agent_of_variable: dict[str, Agent] = {}
 
 	for agent in every_agent(company.agents, company.teams):
 		toolkits = (
-			[tool for tool in agent.tools if isinstance(tool, ErpTools)]
+			[tool for tool in agent.tools if isinstance(tool, AgentKeyTools)]
 			if isinstance(agent.tools, list)
 			else []
 		)
@@ -110,53 +118,52 @@ def tie_erp_tools(company: CompanyAgents) -> None:
 
 		if not agent.id or not AGENT_ID.fullmatch(agent.id):
 			raise SystemExit(
-				f"The agent {agent.id or agent.name!r} uses erp_tools, so it needs an id of lower-case letters, digits,"
-				" - and _ only: the id names its ERP user and its key."
-			)
-
-		variable = key_variable(agent.id)
-		other = agent_of_variable.setdefault(variable, agent)
-
-		if other is not agent:
-			raise SystemExit(
-				f"The agents {other.id!r} and {agent.id!r} both use erp_tools and give the same key name {variable}."
-				" Give one of them another id."
+				f"The agent {agent.id or agent.name!r} sends its own key ({toolkits[0].name} tools), so it needs an id"
+				" of lower-case letters, digits, - and _ only: the id names its key."
 			)
 
 		for toolkit in toolkits:
+			variable = key_variable(toolkit.key_name, agent.id)
+			other = agent_of_variable.setdefault(variable, agent)
+
+			if other is not agent:
+				raise SystemExit(
+					f"The agents {other.id!r} and {agent.id!r} give the same key name {variable}."
+					" Give one of them another id."
+				)
+
 			if toolkit.agent_id not in (None, agent.id):
 				raise SystemExit(
-					f"One erp_tools(...) is in the tools of two agents, {toolkit.agent_id!r} and {agent.id!r}."
+					f"One {toolkit.name} toolkit is in the tools of two agents, {toolkit.agent_id!r} and {agent.id!r}."
 					" Give each agent its own: it sends its one agent's key."
 				)
 
 			if toolkit.agent_id is None:
 				toolkit.agent_id = agent.id
-				company.erp_tools.append(toolkit)
+				company.keyed_tools.append(toolkit)
 
 
-def give_erp_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
-	"""Give each ERP toolkit its agent's key, or stop and name each key that is not set."""
+def give_agent_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
+	"""Give each keyed toolkit its agent's key, or stop and name each key that is not set."""
 	missing = [
 		f"{variable} (the agent {agent_id})"
-		for agent_id, variable in company.erp_keys.items()
+		for agent_id, variable in company.agent_keys()
 		if not environ.get(variable, "").strip()
 	]
 
 	if missing:
 		raise SystemExit(
-			f"Not set: {', '.join(missing)}. Each agent that uses erp_tools signs in to the ERP with its own key,"
-			" which the ERP's setup writes (`just erpnext setup`)."
+			f"Not set: {', '.join(missing)}. Each agent sends its own key, which the setup of its service writes."
 		)
 
-	for toolkit in company.erp_tools:
-		toolkit.key = environ[key_variable(toolkit.agent_id)].strip()
+	for toolkit in company.keyed_tools:
+		toolkit.key = environ[key_variable(toolkit.key_name, toolkit.agent_id)].strip()
 
 
 def build_agent_os(company: CompanyAgents, db: BaseDb | None) -> AgentOS:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off.
 
-	Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such an ERP toolkit
+	Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a keyed toolkit
 	has no agent Hub Core tied it to, so no key: the build stops.
 	"""
 	agent_os = AgentOS(
@@ -168,11 +175,14 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None) -> AgentOS:
 		workflows=company.workflows,
 		telemetry=False,
 	)
+	loose = [
+		tool.name for tool in agent_os.mcp_tools if isinstance(tool, AgentKeyTools) and tool.agent_id is None
+	]
 
-	if any(isinstance(tool, ErpTools) and tool.agent_id is None for tool in agent_os.mcp_tools):
+	if loose:
 		raise SystemExit(
-			"An erp_tools(...) is on a team, or on an agent that is neither in AGENTS nor in a team of TEAMS."
-			" Put it on such an agent: it signs in to the ERP as that agent."
+			f"The {loose[0]} tools are on a team, or on an agent that is neither in AGENTS nor in a team of TEAMS."
+			" Put them on such an agent: they send that agent's own key."
 		)
 
 	return agent_os

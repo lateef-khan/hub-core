@@ -20,6 +20,7 @@ Agno, turns its telemetry off, and refuses to start without a key.
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | Optional. The collector's Basic sign-in (Grafana Cloud: the instance id and a token). The same names as Open WebUI and the hub program |
 | `OTEL_SERVICE_NAME` | Optional. The service name on the traces |
 | `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_ID` | Required when an agent file calls `company_model()`, which stops the import and names a missing one |
+| `ERP_MCP_URL` | Optional. The ERP's MCP endpoint for `erp_tools()`. Empty: `http://erpnext:8080/api/v2/mcp`, the stack's ERP |
 | `ERPNEXT_AGENT_AUTH_<AGENT>` | Required for each agent that uses `erp_tools`: its ERP key, `token <key>:<secret>` |
 | Any other | The company's agents read the container's environment as they like |
 
@@ -39,25 +40,28 @@ The image has Agno with its `os`, `mcp` and `openai` extras, so an agent can use
 
 - `company_model()`: an `OpenAILike` model from `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_ID`, any
   OpenAI-compatible server. An agent may use any other Agno model class the image has.
-- `erp_tools([...])`: the ERP's MCP tools at `http://erpnext:8080/api/v2/mcp`, cut to the named tools. The
-  agent file never names a key: each toolkit sends the `Authorization` header of the one agent that uses
-  it, from that agent's id. Agno sends it on the handshake and on each run.
+- `erp_tools([...])`: the ERP's MCP tools, cut to the named tools, at `ERP_MCP_URL`. It is the only code
+  that names the ERP: its address and its key name, `ERPNEXT_AGENT_AUTH`.
 
-The agents of `AGENTS` and the members of `TEAMS` (and of their teams) may use `erp_tools`. For each one,
-the loader takes the key name from the agent's id, as Open WebUI's `agents.yaml` does
-([docs/rust/setup/agent-headers.md](../docs/rust/setup/agent-headers.md)): `ERPNEXT_AGENT_AUTH_<AGENT>`, the
-id in upper case with `-` as `_`. It stops, naming what is wrong, when:
+An agent file never names an address or a key, so a key can only go to its own service. `erp_tools` is an
+`AgentKeyTools`: MCP tools that send the `Authorization` header of the one agent that uses them, on the
+handshake and on each run. The loader knows only that rule, not the ERP. For each such toolkit of an agent
+of `AGENTS` or a member of `TEAMS` (and of their teams), it takes the key variable from the toolkit's key
+name and the agent's id, as Open WebUI's `agents.yaml` does
+([docs/rust/setup/agent-headers.md](../docs/rust/setup/agent-headers.md)): `<NAME>_<AGENT>`, the id in upper
+case with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what is wrong, when:
 
 - such an agent has no id, or an id with anything but lower-case letters, digits, `-` and `_`;
-- two such agents give one key name (`mail-drafter` and `mail_drafter`);
-- one `erp_tools(...)` is in the tools of two agents;
-- an `erp_tools(...)` is on a team, or on an agent that only a workflow names: it has no agent to sign in as;
+- two such agents give one key variable (`mail-drafter` and `mail_drafter`);
+- one toolkit is in the tools of two agents;
+- a toolkit is on a team, or on an agent that only a workflow names: it has no agent to send the key of;
 - at start, an agent's key is not set.
 
-An import reads no ERP key, so two commands need no database, no AgentOS key, no ERP and no network:
+An import reads no key, so two commands need no database, no AgentOS key, no ERP and no network:
 
-- `python -m app.agent_keys [NAME]` prints `<agent> ERPNEXT_AGENT_AUTH_<AGENT>` for each agent that uses
-  `erp_tools`, and nothing for a `NAME` other than `ERPNEXT_AGENT_AUTH`. Only these lines go to stdout.
+- `python -m app.agent_keys [NAME]` prints `<agent> <NAME>_<AGENT>` for each agent with a toolkit of key
+  name `NAME`, or of any key name without `NAME`: the same lines as `hub-agents agent-keys [NAME]`. Only
+  these lines go to stdout.
 - `python -m app.check` imports every agent and builds the app.
 
 ## Build and test
@@ -73,7 +77,7 @@ it needs no internet and no real key. With no agents folder, it checks that the 
 empty list with it, that the `agno_*` tables are in the database, and that a span reaches a fake collector
 at `/v1/traces` with the Basic sign-in. Then it mounts `test/agents/`, one agent with `company_model()` and
 `erp_tools(["get_document"])`, with a fake model (`test/fake_model.py`) and a fake ERP
-(`test/fake_erp_mcp.py`). It checks that `app.agent_keys` lists the agent and `app.check` passes, both on
+(`test/fake_erp_mcp.py`) at `ERP_MCP_URL`. It checks that `app.agent_keys` lists the agent and `app.check` passes, both on
 no network; that a missing ERP key stops the start and names it; and that a run answers with the ERP
 tool's answer, the model is offered only `get_document`, and every ERP call sends the agent's key. The
 release workflow runs it before it pushes; CI on a pull request does not build the image.

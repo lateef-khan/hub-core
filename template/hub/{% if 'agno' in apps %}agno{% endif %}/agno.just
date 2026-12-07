@@ -55,12 +55,13 @@ prod-status:
 prod-logs:
     {{prod}} logs --follow --tail=100
 
-# The agents of agno/agents/ that sign in to the ERP as themselves: one "<agent> ERPNEXT_AGENT_AUTH_<AGENT>"
-# line for each agent that uses erp_tools, or none when NAME is another name (the image's `python -m
-# app.agent_keys`). It only imports the agents, on no network, so it needs no database, no AgentOS key and
-# no ERP. `just erpnext setup` calls it with ERPNEXT_AGENT_AUTH to make each agent's ERP user, and `up`,
-# `prod-up` and `prod-update` call it to pass each agent's key in. Only the lines go to stdout.
-# List the agents that sign in to the ERP as themselves.
+# The agents of agno/agents/ that send their own key: one "<agent> <NAME>_<AGENT>" line for each agent
+# with a toolkit that sends its own key of NAME, or of any name when NAME is empty (the image's `python -m
+# app.agent_keys`, the same lines as `just open-webui agent-keys`). It only imports the agents, on no
+# network, so it needs no database, no AgentOS key and no ERP. `just erpnext setup` calls it with
+# ERPNEXT_AGENT_AUTH to make each agent's ERP user (erp_tools), and `up`, `prod-up` and `prod-update` call
+# it to pass each agent's keys in. Only the lines go to stdout.
+# List the agents that send their own key.
 agent-keys env="dev" name="":
     @just _tools {{env}} tools python -m app.agent_keys {{name}}
 
@@ -94,21 +95,21 @@ _tools env +args:
         bash -c '{{dev}} --profile tools run --rm -T {{args}}'
     fi
 
-# Write .agent-keys.secrets.env, which compose passes into the AgentOS: the key line in secrets/<env>.env
-# of each agent `agent-keys` lists, and no other. A missing one stops the start and names it.
+# Write .agent-keys.secrets.env, which compose passes into the AgentOS: the line in secrets/<env>.env of
+# each key `agent-keys` lists, and no other. A missing one stops the start and names it.
 _agent-keys-file env:
     #!/usr/bin/env bash
     set -euo pipefail
     agents=""
     if [ -f agents/__init__.py ]; then
-        agents="$(just agent-keys {{env}} ERPNEXT_AGENT_AUTH)"
+        agents="$(just agent-keys {{env}})"
     fi
     lines=""
     while read -r agent variable; do
         [ -n "${variable:-}" ] || continue
         line="$(grep -m1 "^$variable=" ../secrets/{{env}}.env || true)"
         if [ -z "${line#*=}" ]; then
-            echo "The agent $agent signs in to the ERP with $variable, which is not set in secrets/{{env}}.env. Run first: just erpnext setup {{env}}" >&2
+            echo "The agent $agent sends its own key $variable, which is not set in secrets/{{env}}.env. Its service's setup writes it first (the ERP's: just erpnext setup {{env}})." >&2
             exit 1
         fi
         lines+="$line"$'\n'

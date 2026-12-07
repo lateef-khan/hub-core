@@ -1287,7 +1287,7 @@ cat > "$agno_bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 echo "$*" >> "$FAKE_DOCKER_LOG"
 case " $* " in
-    *" python -m app.agent_keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGNO_AGENT_KEYS" ;;
+    *" python -m app.agent_keys "*) printf '%s\n' "$FAKE_AGNO_AGENT_KEYS" ;;
 esac
 FAKE
 chmod +x "$agno_bin/docker"
@@ -1297,18 +1297,20 @@ hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_OTHER '"token o-key:o-secret"'
 if output="$(agno_keys $'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER')"; then
     fail "the start went on without order-reader's ERP key"
 fi
-[[ "$output" == *"The agent order-reader signs in to the ERP with ERPNEXT_AGENT_AUTH_ORDER_READER, which is not set in secrets/dev.env"* ]] \
+[[ "$output" == *"The agent order-reader sends its own key ERPNEXT_AGENT_AUTH_ORDER_READER, which is not set in secrets/dev.env"* ]] \
     || fail "the refusal does not name ERPNEXT_AGENT_AUTH_ORDER_READER: $output"
 agno_keys 'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' >/dev/null || fail "the agent key file with mail-drafter's key"
-grep -q -- '--profile tools run --rm -T tools python -m app.agent_keys ERPNEXT_AGENT_AUTH' "$work/agno.log" \
+grep -q -- '--profile tools run --rm -T tools python -m app.agent_keys' "$work/agno.log" \
     || fail "agent-keys must run the image's app.agent_keys in the tools service: $(cat "$work/agno.log")"
+hub/secrets/set.sh dev AGNO_ERP_MCP_URL http://erp.example.test/api/v2/mcp
 printf '\n_agno-agents:\n    {{dev}} --profile tools config --format json | jq -c %s\n' \
-    "'[(.services.agno.environment | .ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, .ERPNEXT_AGENT_AUTH_OTHER), (.services.agno, .services.tools | .volumes[0] | [(.source | endswith(\"/agno/agents\")), .target, .read_only]), .services.tools.network_mode]'" >> agno/justfile
-expected='["token m-key:m-secret",null,[true,"/srv/agno/agents",true],[true,"/srv/agno/agents",true],"none"]'
+    "'[(.services.agno.environment | .ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, .ERPNEXT_AGENT_AUTH_OTHER, .ERP_MCP_URL), (.services.agno, .services.tools | .volumes[0] | [(.source | endswith(\"/agno/agents\")), .target, .read_only]), .services.tools.network_mode]'" >> agno/justfile
+expected='["token m-key:m-secret",null,"http://erp.example.test/api/v2/mcp",[true,"/srv/agno/agents",true],[true,"/srv/agno/agents",true],"none"]'
 [ "$(just agno _agno-agents)" = "$expected" ] || fail "Agno's agents mount and ERP keys: $(just agno _agno-agents)"
 for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_OTHER; do
     hub/secrets/unset.sh dev "$key"
 done
+hub/secrets/set.sh dev AGNO_ERP_MCP_URL ""
 rm -f -- agno/.agent-keys.secrets.env */.secrets.env
 
 step "A stack with only the tunnel and monitoring"
