@@ -15,11 +15,12 @@ Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): the chats, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
 | `hub-open-webui` (image) | The Hub's Open WebUI on GHCR: the stock Open WebUI image plus LiteLLM for the doc router, so a new container downloads nothing; built from [open-webui-image/](open-webui-image/README.md) |
+| `hub-agno` (image) | The Hub's AgentOS on GHCR: Agno's server with no agent, telemetry off and a required key; no compose file runs it yet; built from [agno-image/](agno-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
 files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
-`hub_erp` framework app for its ERP image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres` and `hub-open-webui`. So does the ops kit, the server tooling
+`hub_erp` framework app for its ERP image), `hub-terminal`, `hub-ms365-mail`, `hub-postgres`, `hub-open-webui` and `hub-agno`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`. It builds each image, runs that image's checks, and
 pushes it only when they pass; it also keeps only the last 10 versions of each `hub-*` image on GHCR.

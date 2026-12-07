@@ -1,0 +1,9 @@
+# Ruff's settings for the app, the same as the ERP app's (erp-app/hub_erp/pyproject.toml). The image installs
+# requirements.txt, not this file.
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"
