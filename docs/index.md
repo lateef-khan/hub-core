@@ -16,7 +16,7 @@ Start here, then open only the area and the page you need.
 
 ## Areas
 
-- [Agno](agno/index.md): Agno's AgentOS server next to Open WebUI; today its image, `agno-image/`, with no agent
+- [Agno](agno/index.md): Agno's AgentOS server next to Open WebUI; today its image, `agno-image/`, and the company stack's optional `agno` app, with no agent
 - [The ERP app](erp-app/index.md): `hub_erp`, the framework app that makes the ERP the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
 - [Open WebUI files](open-webui/index.md): the filters and tools Hub Core gives every company's Open WebUI, the doc router and the doc head format it reads
 - [Rust](rust/index.md): the `hub-agents` program and its features (chat, phone, knowledge search, the call log, staff sign-in, setup), their settings and how each works

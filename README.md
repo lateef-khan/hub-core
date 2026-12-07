@@ -15,7 +15,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): the chats, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
 | `hub-open-webui` (image) | The Hub's Open WebUI on GHCR: the stock Open WebUI image plus LiteLLM for the doc router, so a new container downloads nothing; built from [open-webui-image/](open-webui-image/README.md) |
-| `hub-agno` (image) | The Hub's AgentOS on GHCR: Agno's server with no agent, telemetry off and a required key; no compose file runs it yet; built from [agno-image/](agno-image/README.md) |
+| `hub-agno` (image) | The Hub's AgentOS on GHCR: Agno's server with no agent, telemetry off and a required key; the company stack's optional `agno` app runs it; built from [agno-image/](agno-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
@@ -75,12 +75,13 @@ release pushes, with the same `read:packages` token. See
 
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
 `template/`): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
-the ERP, Open WebUI and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
+the ERP, Open WebUI, Agno and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
 branding, the ERP's site setup, the ssh deploy to the company server, the registry logins, the one
 build script of each of the Chatwoot and the ERP images (`hub/<app>/build.sh`), the server
 monitoring (`monitoring`, see `template/hub/README.md`), and two CI checks.
 Chatwoot and the ERP stay stock images plus these files, built by the company's CI; Postgres and Open WebUI run
-Hub Core's own `hub-postgres` image (`postgres-image/`) and `hub-open-webui` image (`open-webui-image/`).
+Hub Core's own `hub-postgres` image (`postgres-image/`) and `hub-open-webui` image (`open-webui-image/`), and Agno
+runs `hub-agno` (`agno-image/`).
 
 A company starts it once, from the root of its own repo, at a release tag:
 

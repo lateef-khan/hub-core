@@ -1,0 +1,4 @@
+# Agno's AgentOS: `just agno <recipe>`. The recipes are Hub Core's (hub/agno/agno.just).
+
+set allow-duplicate-recipes
+import '../hub/agno/agno.just'

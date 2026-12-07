@@ -24,6 +24,7 @@ touches them again.
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
+| `agno/agno.just`, `compose*.yaml`: Agno's AgentOS | `agno/compose.override.yaml` |
 | `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
 | `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
@@ -453,7 +454,7 @@ A stack with the `monitoring` app can send them through Alloy instead, so they c
    metrics, not logs. The Grafana Cloud token in `MONITORING_OTEL_PASSWORD` must also be allowed to
    write traces (`traces:write`).
 2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://alloy-otlp:4318`, with
-   `OPENWEBUI_OTEL_USERNAME` and `OPENWEBUI_OTEL_PASSWORD` empty.
+   `OPENWEBUI_OTEL_USERNAME` and `OPENWEBUI_OTEL_PASSWORD` empty. Agno's keys are `AGNO_OTEL_*`, the same way.
 3. Ship and restart both apps:
 
    ```sh
@@ -465,6 +466,50 @@ A stack with the `monitoring` app can send them through Alloy instead, so they c
 To go back, set `OPENWEBUI_OTEL_ENDPOINT` (and its sign-in) back and `MONITORING_OTLP_RECEIVER`
 empty, run `just server secrets`, then `prod-down` and `prod-up` for monitoring and `prod-up` for
 open-webui. While the receiver is off, an app that still points at it loses its traces.
+
+## Agno
+
+The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin. It
+has no agent yet. It is off until the company picks it. It keeps its data in its own database and role
+on the shared Postgres server. It has no port on the host and no tunnel route: only the stack's
+containers reach it, on the edge network at `http://agno:7777`, with `Authorization: Bearer
+<AGNO_OS_SECURITY_KEY>`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
+`OPENWEBUI_OTEL_ENDPOINT`. What the image does is in Hub Core's `agno-image/README.md`.
+
+### Turn it on
+
+A new stack picks `agno`, with `postgres`, when copier asks for the apps; `just secrets init` makes its
+key and its prod database URL. A stack that runs already:
+
+1. Add it to both answers, keeping the other apps, at the current pin. Put it after `postgres` in
+   `stack_apps`:
+
+   ```sh
+   copier update --defaults --vcs-ref=:current: \
+     --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "agno", "cloudflared"]' \
+     --data stack_apps="postgres chatwoot erpnext open-webui agno cloudflared"
+   ```
+
+2. Copier writes `hub/agno/` and the starter `agno/`. It never rewrites the company's own files, so add
+   these yourself: the line `mod agno` in the root `justfile`, and this row (tab-separated) in
+   `postgres/databases.tsv`:
+
+   ```text
+   AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno
+   ```
+
+3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. Set
+   `AGNO_OS_SECURITY_KEY` in both to the output of `openssl rand -hex 32`. Without it, `just agno up` and `prod-up`
+   refuse and name it. In `secrets/prod.env`, set `AGNO_DATABASE_URL` to
+   `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
+4. Ship and start it. `prod-up` of Postgres makes the role and the database:
+
+   ```sh
+   just server secrets
+   just server sync v2026.12.1
+   just server run postgres prod-up
+   just server run agno prod-up
+   ```
 
 ## Local Hub Core
 
