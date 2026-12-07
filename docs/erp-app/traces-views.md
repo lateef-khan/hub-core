@@ -7,7 +7,7 @@ browser. The page opens on Summary the first time, and on the view left open aft
 
 ## Starter views
 
-Five fixed views (`fixedViews`), over `runs`, one row per job run or API call. Durations and waits are in seconds. Days
+Five fixed views (`fixedViews`), over `shown_runs` (the `runs` table, its columns named in words), one row per job run or API call. Durations and waits are in seconds. Days
 and weeks are UTC days, as the day files are. A week starts on Monday (ISO 8601, and DuckDB's own `date_trunc`), and
 every view names a day or a week by its first day's date, such as `2026-11-30` (`daySql`, `weekSql`). The name is text,
 not a date: a chart puts a date on a time axis, in the browser's own time, with marks of its own, which did not fall
@@ -15,7 +15,8 @@ where the weeks start.
 
 Perspective names each column in words, in the user's language (`lib/columns.js`): "Duration (s)", "Started by",
 "Trace ID". A value the page already names is in words too: a kind is "Job run" or "API call", and who started a run
-is "Scheduler", "API key", and so on. A run's `span_id` is left out. A saved view holds the names it was saved with.
+is "Scheduler", "API key", and so on. A run's `span_id` is left out. A saved view keeps each column by its key, the name its table gives it
+(`operation`, `start_time`), and opens with the names of the user's language now.
 
 | View | What it shows |
 | --- | --- |
@@ -27,8 +28,8 @@ is "Scheduler", "API key", and so on. A run's `span_id` is left out. A saved vie
 
 ## Item views
 
-An item is any span with a parent ([Traces](traces.md#recording-items)). Perspective reads them in `items`, one row
-per item of the loaded runs.
+An item is any span with a parent ([Traces](traces.md#recording-items)). Perspective reads them in `shown_items` (the
+`items` view, its columns named in words), one row per item of the loaded runs.
 
 Hub Core names no item and no field. After each load the page finds them in the loaded items (`ITEM_FIELDS`): each
 item name, and each key of the items' `attributes`, with how many items have it and how many values it has. A key gets
