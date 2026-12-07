@@ -12,7 +12,7 @@ no step to run by hand. It changes three things, and a second run saves nothing:
   generator later keeps its choice. An existing site gets it on its next `bench migrate`. The ship
   queue's "Print pick sheets" calls the framework's `download_multi_pdf` with no print format, so the framework takes
   the engine from this setting, and a format made for Chrome is cut off under wkhtmltopdf. Chromium
-  itself is set up as "PDFs and Chromium" in [install.md](install.md) says.
+  itself is set up as [PDFs and Chromium](pdfs-and-chromium.md) says.
 - **No "About" in CRM's menu.** Only when the `crm` app is installed: in FCRM Settings, the
   `dropdown_items` row with `name1` = `about` and `is_standard` set (CRM v1.87.0, `crm/hooks.py`
   `standard_dropdown_items`) gets its `hidden` box checked. Other rows are left as they are. With no
