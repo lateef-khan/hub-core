@@ -463,6 +463,8 @@ A stack with the `monitoring` app can send them through Alloy instead, so they c
    just server run open-webui prod-up
    ```
 
+   If you set Agno's keys too, also run `just server run agno prod-up`.
+
 To go back, set `OPENWEBUI_OTEL_ENDPOINT` (and its sign-in) back and `MONITORING_OTLP_RECEIVER`
 empty, run `just server secrets`, then `prod-down` and `prod-up` for monitoring and `prod-up` for
 open-webui. While the receiver is off, an app that still points at it loses its traces.
