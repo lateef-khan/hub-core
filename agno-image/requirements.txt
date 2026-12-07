@@ -23,6 +23,9 @@ certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+    #   requests
+charset-normalizer==3.5.3
+    # via requests
 click==8.5.1
     # via uvicorn
 croniter==7.0.0
@@ -31,6 +34,8 @@ docstring-parser==0.18.0
     # via agno
 fastapi==0.165.2
     # via agno
+googleapis-common-protos==1.76.0
+    # via opentelemetry-exporter-otlp-proto-http
 greenlet==3.5.6
     # via sqlalchemy
 h11==0.16.0
@@ -54,6 +59,7 @@ idna==3.21
     # via
     #   anyio
     #   httpx
+    #   requests
 jsonschema==4.26.0
     # via agno
 jsonschema-specifications==2025.9.1
@@ -75,15 +81,31 @@ opentelemetry-api==1.46.1
     #   fastapi
     #   openinference-instrumentation
     #   openinference-instrumentation-agno
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-instrumentation
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
+opentelemetry-exporter-http-transport==0.67b1
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-common==0.67b1
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.46.1
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.46.1
+    # via -r requirements.in
 opentelemetry-instrumentation==0.67b1
     # via openinference-instrumentation-agno
+opentelemetry-proto==1.46.1
+    # via
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-http
 opentelemetry-sdk==1.46.1
     # via
     #   agno
     #   openinference-instrumentation
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-http
 opentelemetry-semantic-conventions==0.67b1
     # via
     #   openinference-instrumentation-agno
@@ -95,6 +117,10 @@ packaging==26.4
     #   opentelemetry-instrumentation
 prompt-toolkit==3.0.53
     # via questionary
+protobuf==7.36.2
+    # via
+    #   googleapis-common-protos
+    #   opentelemetry-proto
 psycopg==3.3.9
     # via -r requirements.in
 psycopg-binary==3.3.9
@@ -129,6 +155,10 @@ referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
+requests==2.34.2
+    # via
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
 rich==15.0.0
     # via
     #   agno
@@ -153,6 +183,7 @@ typing-extensions==4.16.0
     #   fastapi
     #   openinference-instrumentation-agno
     #   opentelemetry-api
+    #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
     #   pydantic
@@ -167,6 +198,8 @@ typing-inspection==0.4.5
     #   pydantic-settings
 tzdata==2026.6
     # via python-dateutil
+urllib3==2.8.0
+    # via requests
 uvicorn==0.55.0
     # via agno
 wcwidth==0.9.6

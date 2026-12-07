@@ -27,7 +27,9 @@
 #      exporter unless it is off, runs the apps' OTLP receiver on the edge network only when it is on,
 #      listens on loopback only, and `just monitoring grafana-load` loads the
 #      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
-#      (a fake curl), with the backup alert only on a stack with Postgres.
+#      (a fake curl), with the backup alert only on a stack with Postgres;
+#  10. Agno runs Hub Core's image at the pin, only with its key, on the shared database network and on the
+#      edge network as `agno`, with no port on the host, its database in postgres/databases.tsv.
 #
 # The template is this checkout's, uncommitted edits included, published as two releases (v0.0.1,
 # then v0.0.2 with a changed hub file and a changed starter file) in a git repo of its own. Needs
@@ -121,10 +123,10 @@ commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
+for module in secrets server postgres chatwoot erpnext open-webui agno cloudflared monitoring api worker; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
+for dir in secrets postgres chatwoot erpnext open-webui agno cloudflared monitoring api worker; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -145,7 +147,8 @@ step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
 for env in dev prod; do
-    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY ERPNEXT_HUB_CLIENT_SECRET OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY ERPNEXT_HUB_CLIENT_SECRET OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY \
+        AGNO_OS_SECURITY_KEY; do
         grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
     done
     [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
@@ -179,7 +182,7 @@ for key in OPENWEBUI_PUBLIC_URL OPENWEBUI_S3_ENDPOINT_URL OPENWEBUI_S3_REGION_NA
 done
 # Each app's own justfile gets a recipe that runs its real compose commands: the company's
 # extension point, and the company-owned change that the upgrade below must keep.
-for app in postgres chatwoot erpnext; do
+for app in postgres chatwoot erpnext agno; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
 # Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
@@ -195,7 +198,7 @@ if just monitoring _compose-check 2>/dev/null; then fail "compose started monito
 hub/secrets/set.sh prod MONITORING_OTEL_ENDPOINT https://otlp-2.example.test/otlp
 hub/secrets/set.sh prod MONITORING_OTEL_USERNAME 654321
 hub/secrets/set.sh prod MONITORING_OTEL_PASSWORD monitoring-token
-for app in postgres chatwoot erpnext open-webui cloudflared api worker monitoring; do
+for app in postgres chatwoot erpnext open-webui agno cloudflared api worker monitoring; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
 # A stack with no GoTo account, no desk keys and no hub API key yet still starts Open WebUI and the
@@ -1230,6 +1233,26 @@ echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerf
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
 git checkout --quiet -- chatwoot/Dockerfile
 
+step "Agno runs with its key, on the inside networks only"
+# Agno has no auth without its key, so its start refuses before any docker command and names the key.
+# `down` still works, so a stack can stop it.
+agno_key="$(grep -m1 '^AGNO_OS_SECURITY_KEY=' secrets/prod.env | cut -d= -f2-)"
+hub/secrets/set.sh prod AGNO_OS_SECURITY_KEY ""
+if output="$(just agno prod-up 2>&1)"; then fail "prod-up started Agno without its key"; fi
+[[ "$output" == *"set AGNO_OS_SECURITY_KEY in secrets/prod.env"* ]] || fail "the refusal does not name AGNO_OS_SECURITY_KEY: $output"
+just agno _compose-check || fail "docker compose config for agno without its key"
+hub/secrets/set.sh prod AGNO_OS_SECURITY_KEY "$agno_key"
+hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://alloy-otlp:4318
+printf '\n_agno:\n    {{prod}} config --format json | jq -c %s\n' \
+    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [(.OS_SECURITY_KEY | length), .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
+agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
+# The image is at the pin, v0.0.2 since the bump above. The key is the 64 hex digits `just secrets init` made.
+expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-db","acme-edge"],["agno"],[],{"max-file":"3","max-size":"10m"},[64,"'"$agno_url"'","http://alloy-otlp:4318"]]'
+[ "$(just agno _agno)" = "$expected" ] || fail "Agno's production compose settings: $(just agno _agno)"
+# `just postgres setup` makes Agno's role and database from its row, at the default dev URL.
+grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \
+    || fail "postgres/databases.tsv has no row for Agno: $(cat postgres/databases.tsv)"
+
 step "A stack with only the tunnel and monitoring"
 small="$work/small"
 mkdir "$small"
@@ -1246,10 +1269,11 @@ copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data '
 cd "$small"
 [ "$(just --evaluate HUB_IMAGE_REGISTRY)" = registry.example.test:5000/small ] || fail "the small stack's HUB_IMAGE_REGISTRY"
 [ "$(just --evaluate HUB_IMAGE_KEEP)" = 5 ] || fail "the small stack's HUB_IMAGE_KEEP"
-for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext; do
+for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext hub/agno agno; do
     [ ! -e "$path" ] || fail "the small stack got $path, of an app it did not pick"
 done
 ! grep -q '^CHATWOOT_' hub/secrets/hub.example.env || fail "the small stack's example has Chatwoot's keys"
+! grep -q '^AGNO_' hub/secrets/hub.example.env || fail "the small stack's example has Agno's keys"
 just --list >/dev/null
 just --list cloudflared >/dev/null
 # A stack with no Postgres has no backup to watch, so it gets every alert but that one.

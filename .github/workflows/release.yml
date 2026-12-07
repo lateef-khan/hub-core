@@ -410,8 +410,8 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-open-webui:${GITHUB_REF_NAME#v}" || true
 
   # The Hub's AgentOS (agno-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-agno:<version>.
-  # Agno's server with no agent, telemetry off and a required key. No compose file runs it yet. Before the
-  # push, test/test.sh runs it with a throwaway Postgres on an internal network.
+  # Agno's server with no agent, telemetry off and a required key. The company stack's optional `agno` app
+  # runs it. Before the push, test/test.sh runs it with a throwaway Postgres on an internal network.
   agno-image:
     runs-on: [self-hosted, hubcore-lab]
 

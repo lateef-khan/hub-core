@@ -10,4 +10,8 @@ What Hub Core has today:
   database. The release pushes it as `ghcr.io/lateef-khan/hub-agno:<version>`. Its settings, its test and
   how to bump Agno are in [agno-image/README.md](../../agno-image/README.md).
 
-No company stack runs the image yet, and it has no agent. A company's own agents come in a later step.
+- The `agno` app of the company stack: off until a company picks it. It runs the image with its own
+  database on the shared Postgres server, reachable only by the stack's containers at `http://agno:7777`.
+  How to turn it on is in `template/hub/README.md`, "Agno".
+
+It has no agent yet. A company's own agents come in a later step.
