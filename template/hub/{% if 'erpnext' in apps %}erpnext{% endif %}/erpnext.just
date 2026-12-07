@@ -62,7 +62,7 @@ setup env="dev":
 # Give one AI agent of agents.yaml or agno/agents/ a new ERP key: setup makes its user a new pair and writes its line.
 agent-key-rotate env agent:
     AI_AGENT_ROTATE={{quote(agent)}} just setup {{env}}
-    @echo "Next: just open-webui setup {{env}}, so the agent's connection sends its new key."
+    @echo "Next: restart each app the agent is in (just open-webui setup {{env}}; just agno up, or just agno prod-up in prod), so each sends its new key."
 
 # The S3 app copies them to the bucket on its own schedule; this one stays on the server.
 # Production: back up the database and the files now.
