@@ -98,7 +98,8 @@ Review the change, commit it, cut a release tag, and deploy it ([Cut a release](
 
 Two checks keep it that way, in CI (`just hub-check` runs both):
 
-- `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
+- `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin, or a hub-erp
+  image at any tag but `${HUB_ERP_VERSION}`.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
 
 ### Taking the conventions for the first time
