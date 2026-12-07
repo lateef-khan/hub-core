@@ -135,6 +135,18 @@ A call with a real reason to stay direct carries `data-call-ok: <reason>` in a c
 comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages.md`,
 "Getting data".
 
+### Moving the ERP image to `HUB_ERP_VERSION`
+
+The `hub_erp` app now has its own version, `HUB_ERP_VERSION` (`hub/just/hub-files.just`). For now it is the
+Hub Core pin, so the image does not change. An upgrade does not change `erpnext/image/Dockerfile`, so change
+it by hand: replace `ARG HUB_CORE_VERSION=unset` with `ARG HUB_ERP_VERSION=unset`, and take the image as
+`ghcr.io/lateef-khan/hub-erp:${HUB_ERP_VERSION}`. You can also delete `--no-deps` from the `pip install` of
+`apps/hub_erp` and delete the `pip install` line under it that names the packages: pip then reads them from
+`hub_erp`'s own `pyproject.toml`.
+
+The old `hub-erp:${HUB_CORE_VERSION}` still builds in this release, and `hub/ci/check-version.sh` passes it
+with a warning. A later release fails it.
+
 ### Moving from `BRAND_PRIMARY_COLOR`
 
 Older versions wrote `BRAND_PRIMARY_COLOR=oklch(...)` in `brand/brand.env`. Nothing reads it now, and an

@@ -26,7 +26,7 @@ copies it from a files-only image at build time.
 Hub Core ships this app as a files-only image, `ghcr.io/lateef-khan/hub-erp:<version>`. The company's ERP image copies it in. Build with the version, then install the company app, which brings `hub_erp` with it:
 
 ```sh
-docker build --build-arg HUB_CORE_VERSION=<version> .
+docker build --build-arg HUB_ERP_VERSION=<version> .
 bench --site <site> install-app <company app>
 ```
 

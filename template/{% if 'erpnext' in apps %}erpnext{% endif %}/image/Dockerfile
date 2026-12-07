@@ -1,19 +1,19 @@
 # The company's ERP image: frappe_docker's image (the framework and the apps in ../apps.json), plus the
 # Solufy S3 app, Hub Core's hub_erp app, the company's own framework app, and the frame header. Hub
 # Core's build script (hub/erpnext/build.sh) passes in `frappe` (the base image it builds first),
-# HUB_CORE_VERSION (_commit in ../../.copier-answers.yml), and the `hub-erpnext` context
+# HUB_ERP_VERSION (the hub_erp release, hub/just/hub-files.just), and the `hub-erpnext` context
 # (hub/erpnext/).
 #
 # Hub Core ships its hub_erp app as a files-only image, ghcr.io/lateef-khan/hub-erp:<version>. It is
 # not a base image: the image below still starts from the frappe_docker build. Pulling it needs a
 # login, which the recipes do (hub/registry/with-registry.sh).
 
-ARG HUB_CORE_VERSION=unset
+ARG HUB_ERP_VERSION=unset
 # registry (default) or local: HUB_CORE_LOCAL=1 reads ../../hub-core/erp-app instead, with no login.
 ARG HUB_ERP_SOURCE=registry
 
 # Both sources give the same files: /hub_erp.
-FROM ghcr.io/lateef-khan/hub-erp:${HUB_CORE_VERSION} AS hub-erp-registry
+FROM ghcr.io/lateef-khan/hub-erp:${HUB_ERP_VERSION} AS hub-erp-registry
 
 FROM scratch AS hub-erp-local
 COPY --from=hub-core hub_erp /hub_erp
@@ -32,7 +32,7 @@ RUN apt-get update \
 USER frappe
 
 # The framework makes Chrome PDFs with the image's Chromium (frappe_docker's INSTALL_CHROMIUM, on by default). The
-# compose configurator points chromium_path at it (Hub Core's docs/erp-app/install.md, "PDFs and Chromium"). If a build
+# compose configurator points chromium_path at it (Hub Core's docs/erp-app/pdfs-and-chromium.md). If a build
 # argument took it out, or it cannot start, a PDF would come out with no pages, so stop the build here.
 RUN chromium-headless-shell --version
 
@@ -48,11 +48,8 @@ RUN mkdir apps/erpnext_s3_integration \
 # Hub Core's ERP side of the front door and the site setup. `just erpnext setup` and the migrate
 # service install it on the site.
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
-RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
-# hub_erp's Python packages that the framework lacks: Avalara's SDK, for the tax service's Avalara provider, pybreaker, the
-# circuit breaker of the address services, and DuckDB, for the nightly traces ship (hub_erp/traces/parquet.py).
-# The same versions as hub_erp's pyproject.toml.
-RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1" "pybreaker==1.4.1" "duckdb==2.0.1"
+# pip also installs the Python packages that hub_erp's pyproject.toml lists and the framework lacks.
+RUN ./env/bin/pip install --no-cache-dir -e apps/hub_erp
 
 # The company's own app, which names hub_erp in required_apps and sets its hub_erp_* hooks (hub_erp's
 # README, "The company app's hooks"). Add it to site_apps in ../justfile, and to `bench build` below.
