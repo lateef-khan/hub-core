@@ -1,5 +1,9 @@
+// @vitest-environment node
+// DuckDB loads its parquet and json add-ons in Node's own environment, not under jsdom.
 // The page's questions, asked of DuckDB's Node build (the same engine version as the browser's) over a few runs and calls.
+import { cpSync, mkdtempSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -18,8 +22,19 @@ const RANGE = { from: "2026-12-02", to: "2026-12-04" };
 let duck;
 let mixed;
 
+// The parquet and json add-ons the page ships (assets.mjs), where the Node build looks for them, so a test needs no network.
+const ADD_ONS = mkdtempSync(path.join(os.tmpdir(), "traces-duckdb-"));
+cpSync(path.join(import.meta.dirname, "..", "duckdb-ext", "v1.5.4"), path.join(ADD_ONS, "extensions.duckdb.org", "v1.5.4"), { recursive: true });
+
 // A page's DuckDB with these rows in its day files' table.
 async function duckWith(rows) {
+	const { db, conn } = await nodeDuck();
+	const opened = await openDuck(db, conn);
+	if (rows.length) await conn.query(`INSERT INTO day_spans (${SPAN_COLUMNS}) VALUES ${rows.join(", ")}`);
+	return opened;
+}
+
+async function nodeDuck() {
 	const duckdb = require("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs");
 	const db = await duckdb.createDuckDB(
 		{
@@ -31,9 +46,56 @@ async function duckWith(rows) {
 	);
 	await db.instantiate();
 	const conn = db.connect();
-	const opened = await openDuck(db, conn);
-	await conn.query(`INSERT INTO day_spans (trace_id, span_id, parent_span_id, name, kind, start_time, end_time, status_code, operation, error_type, attributes) VALUES ${rows.join(", ")}`);
-	return opened;
+	await conn.query(`SET extension_directory = '${ADD_ONS}'`);
+	return { db, conn };
+}
+
+// A day file (Parquet) of these rows, as the nightly job writes one. The Node build writes to the disk.
+let dayFiles = 0;
+let writer;
+async function dayFile(rows) {
+	if (!writer) {
+		writer = await nodeDuck();
+		await openDuck(writer.db, writer.conn);
+	}
+	const { conn } = writer;
+	await conn.query("DELETE FROM day_spans");
+	await conn.query(`INSERT INTO day_spans (${SPAN_COLUMNS}) VALUES ${rows.join(", ")}`);
+	dayFiles += 1;
+	const file = path.join(ADD_ONS, `day-${dayFiles}.parquet`);
+	await conn.query(`COPY day_spans TO '${file}' (FORMAT parquet)`);
+	return readFileSync(file);
+}
+
+// An OTLP JSON request of one API call, as `get_live_events` gives it.
+function liveCall(trace, start) {
+	const nanos = (at) => String(BigInt(Date.parse(`${at.replace(" ", "T")}Z`)) * 1_000_000n);
+	const end = new Date(Date.parse(`${start.replace(" ", "T")}Z`) + 1000).toISOString();
+	const attribute = (key, value) => ({ key, value: { stringValue: value } });
+	return {
+		resourceSpans: [
+			{
+				resource: { attributes: [attribute("service.name", "acme")] },
+				scopeSpans: [
+					{
+						scope: { name: "hub_core" },
+						spans: [
+							{
+								traceId: trace,
+								spanId: trace,
+								name: `POST /api/method/${ORDERS}`,
+								kind: 2,
+								startTimeUnixNano: nanos(start),
+								endTimeUnixNano: nanos(end.slice(0, 19)),
+								attributes: [attribute("code.function.name", ORDERS), attribute("http.response.status_code", "200")],
+								status: { code: 0 },
+							},
+						],
+					},
+				],
+			},
+		],
+	};
 }
 
 beforeAll(async () => {
@@ -70,6 +132,43 @@ beforeAll(async () => {
 });
 
 const ORDERS = "acme_custom.api.orders";
+
+// Each test starts its own DuckDB, about a second, so a busy run of the whole suite gets more than the 5 s default.
+describe("the spans the page holds", { timeout: 20_000 }, () => {
+	const counted = async (held) => {
+		const { runs, job_runs, calls } = await held.totals({ range: RANGE });
+		return { runs, job_runs, calls };
+	};
+
+	it("adds a chunk's day files at once, and leaves out a file it cannot read", async () => {
+		const held = await duckWith([]);
+		const refused = await held.addDayFiles([
+			{ day: "2026-12-02", bytes: await dayFile([run("t1", JOB, "2026-12-02 10:00:00"), item("t1", "i1", REPLY, "2026-12-02 10:00:01", {})]) },
+			{ day: "2026-12-03", bytes: new TextEncoder().encode("not a Parquet file") },
+			{ day: "2026-12-04", bytes: await dayFile([call("c1", "2026-12-04 10:00:00", { auth: "token", status: 200 })]) },
+		]);
+
+		expect(refused).toEqual(["2026-12-03"]);
+		expect(await counted(held)).toEqual({ runs: 2, job_runs: 1, calls: 1 });
+	});
+
+	it("counts the runs again each time the spans change", async () => {
+		const held = await duckWith([]);
+		expect(await counted(held)).toEqual({ runs: 0, job_runs: 0, calls: 0 });
+
+		await held.addDayFiles([{ day: "2026-12-02", bytes: await dayFile([run("t1", JOB, "2026-12-02 10:00:00")]) }]);
+		expect(await counted(held)).toEqual({ runs: 1, job_runs: 1, calls: 0 });
+
+		await held.setLive([liveCall("c9", "2026-12-03 10:00:00")]);
+		expect(await counted(held)).toEqual({ runs: 2, job_runs: 1, calls: 1 });
+
+		await held.setLive([]);
+		expect(await counted(held)).toEqual({ runs: 1, job_runs: 1, calls: 0 });
+
+		await held.clear();
+		expect(await counted(held)).toEqual({ runs: 0, job_runs: 0, calls: 0 });
+	});
+});
 
 describe("job runs and API calls together", () => {
 	const ids = async (filters) => (await mixed.runs({ range: RANGE, ...filters })).map((row) => row.trace_id).sort();
@@ -225,6 +324,8 @@ function call(trace, start, { auth, status, method = "POST", failed = false, ope
 		},
 	});
 }
+
+const SPAN_COLUMNS = "trace_id, span_id, parent_span_id, name, kind, start_time, end_time, status_code, operation, error_type, attributes";
 
 function span({ trace, id = trace, parent = null, name = null, kind = null, start, attributes = {}, status = 0, operation, errorType = null }) {
 	const text = (value) => (value === null ? "NULL" : `'${value}'`);

@@ -48,6 +48,11 @@ DuckDB again, so the numbers, the chart and the table show what is loaded so far
 chunks and a Stop button. After Stop, the page stays "so far" and says how many days are loaded, with Load again.
 A day file that cannot be downloaded is left out, and the page says how many are missing, with Try again.
 
+A chunk's day files go into DuckDB in one insert (`lib/duck.js`, `addDayFiles`): on a year, 7.8 s against 36.6 s for
+one insert a file. The runs and calls are a table, `runs`, made again from the spans before the first question after
+they change, so once a chunk: about 3 s on a year. A question then takes 25 to 250 ms, against 1 to 2 s on a view,
+which would hold DuckDB's one worker and keep the next chunk waiting. On a year the table takes about 600 MB of memory.
+
 ## The browser's cache
 
 The page keeps each day file it downloads in the browser's private file system (OPFS), one folder per site, one file
