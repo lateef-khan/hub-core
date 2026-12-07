@@ -7,8 +7,16 @@ browser. The page opens on Summary the first time, and on the view left open aft
 
 ## Starter views
 
-Five fixed views (`fixedViews`), over `runs`, one row per job run or API call. Durations and waits are in seconds. Days
-and weeks are UTC days, as the day files are.
+Five fixed views (`fixedViews`), over `shown_runs` (the `runs` table, its columns named in words), one row per job run or API call. Durations and waits are in seconds. Days
+and weeks are UTC days, as the day files are. A week starts on Monday (ISO 8601, and DuckDB's own `date_trunc`), and
+every view names a day or a week by its first day's date, such as `2026-11-30` (`daySql`, `weekSql`). The name is text,
+not a date: a chart puts a date on a time axis, in the browser's own time, with marks of its own, which did not fall
+where the weeks start.
+
+Perspective names each column in words, in the user's language (`lib/columns.js`): "Duration (s)", "Started by",
+"Trace ID". A value the page already names is in words too: a kind is "Job run" or "API call", and who started a run
+is "Scheduler", "API key", and so on. A run's `span_id` is left out. A saved view keeps each column by its key, the name its table gives it
+(`operation`, `start_time`), and opens with the names of the user's language now.
 
 | View | What it shows |
 | --- | --- |
@@ -20,22 +28,22 @@ and weeks are UTC days, as the day files are.
 
 ## Item views
 
-An item is any span with a parent ([Traces](traces.md#recording-items)). Perspective reads them in `items`, one row
-per item of the loaded runs.
+An item is any span with a parent ([Traces](traces.md#recording-items)). Perspective reads them in `shown_items` (the
+`items` view, its columns named in words), one row per item of the loaded runs.
 
 Hub Core names no item and no field. After each load the page finds them in the loaded items (`ITEM_FIELDS`): each
 item name, and each key of the items' `attributes`, with how many items have it and how many values it has. A key gets
 a view (`itemViews`) when it has 2 to 20 values, and fewer values than items (a key with a value of its own on each
-item is an id). The view shows the items of that name a day, split by the key's value. There are at most 12, the keys
-most items have first.
+item is an id). The view shows the items of that name a day, split by the key's value in words (`no_reply_needed` is
+"No reply needed"). There are at most 12, the keys most items have first.
 
 A view's name is made from the item name and the key, in words: the item `acme_custom.mail.draft_reply` with the key
 `acme.mail.outcome` is "Draft reply by mail outcome". A key of three parts or more starts with whose it is, which is
 left out. A company names its keys, lets them through its allow-list ([Traces](traces.md#the-allow-list)), and the
 views show on the next load.
 
-An item's `attributes` are JSON text. A new column in Perspective reads a key with `->>`, such as
-`"attributes" ->> '$."acme.mail.outcome"'`.
+An item's attributes are JSON text. A new column in Perspective reads a key with `->>`, such as
+`"Attributes" ->> '$."acme.mail.outcome"'`.
 
 ## Saved views
 

@@ -14,8 +14,12 @@
 	border-color: var(--outline-gray-2, #e2e2e2);
 }
 
+/* The Desk's own font (`--font-stack`), the one the rest of the page has; where there is none, the framework's UI kit's.
+   Set here, not inherited, so the page does not take a font from what holds it. `--hub-ui-font` is it for a part that names its
+   own font, such as Perspective's (pages/traces/perspective.css). */
 .hub-ui {
-	font-family: inherit;
+	--hub-ui-font: var(--font-stack, InterVar, ui-sans-serif, system-ui, sans-serif);
+	font-family: var(--hub-ui-font);
 	line-height: 1.5;
 	-webkit-text-size-adjust: 100%;
 }

@@ -2,7 +2,7 @@
 <!-- Perspective's viewer (`<perspective-viewer>`, with its grid and charts) on the page's DuckDB (lib/perspective.js): the
 user picks the table, the groups, the filters, the new columns and the chart. The page shows a view in it (`show`), keeps
 what it shows (`save`), and has it ask DuckDB again when the loaded data changed (`redraw`). A click on a row that has a
-`trace_id` (a run of the Run list, say) asks the page to open that run. -->
+trace id (a run of the Run list, say) asks the page to open that run. -->
 <template>
 	<div ref="box" class="hub-explore relative h-full overflow-hidden rounded-lg border border-outline-gray-2" data-explore />
 </template>
@@ -15,6 +15,7 @@ import "@perspective-dev/viewer-charts";
 import "@perspective-dev/viewer/themes/pro-light.css";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
+import { traceIdColumn } from "../lib/columns.js";
 import { connect } from "../lib/perspective.js";
 import "../perspective.css";
 
@@ -136,7 +137,7 @@ async function swap() {
 }
 
 function clicked(event) {
-	const traceId = event.detail?.row?.trace_id;
+	const traceId = event.detail?.row?.[traceIdColumn()];
 	if (typeof traceId === "string" && traceId) emit("open-run", traceId);
 }
 </script>

@@ -1,7 +1,8 @@
 /* License: MIT
- * Perspective's look on the Traces page (components/Explore.vue): its own Pro Light theme, with its colours and font set to
+ * Perspective's look on the Traces page (components/Explore.vue): its own Pro Light theme, with its colours set to
  * the framework's UI kit tokens (and the Hub Core theme's, public/css/hub_desk_theme.css, when it is set), through the CSS
- * theme variables Perspective reads. Light and dark follow the Desk's `data-theme`, as the tokens do. Perspective itself
+ * theme variables Perspective reads, and its font to the page's (`--hub-ui-font`, src/shared/style.css) in its grid, its
+ * settings panel and its charts. Light and dark follow the Desk's `data-theme`, as the tokens do. Perspective itself
  * is not changed.
  *
  * The colours are set on `.hub-ui perspective-viewer` (and its parts with their own `theme`), one class above Pro Light's
@@ -11,8 +12,10 @@
 .hub-ui perspective-viewer,
 .hub-ui perspective-viewer [theme] {
 	color-scheme: light;
-	font-family: inherit;
-	--psp-interface-monospace--font-family: inherit;
+	font-family: var(--hub-ui-font);
+	--psp-interface-monospace--font-family: var(--hub-ui-font);
+	--psp-button--font-family: var(--hub-ui-font);
+	--psp-charts--font-family: var(--hub-ui-font);
 
 	--psp--color: var(--ink-gray-8);
 	--psp--background-color: var(--surface-base);

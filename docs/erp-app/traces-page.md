@@ -12,10 +12,11 @@ and queries them in the browser with DuckDB-WASM. It is a UI-kit page ([The UI-k
   time, and on the user's last choice after that (kept in the browser).
 - **Perspective** ([perspective-dev](https://perspective-dev.github.io), Apache-2.0) fills the rest of the page: a grid
   or a chart, and its own settings panel to pick the table, the groups, splits, filters, sorts, new columns (DuckDB SQL)
-  and the chart. Its aggregate menu also has the median and the 95th percentile (`p95`). It shows two tables: `runs`,
-  one row per job run or API call (the root span of a trace; a call's is of kind SERVER), and `items`, one row per item.
+  and the chart. Its aggregate menu also has the median and the 95th percentile (`p95`). It lists two tables: `memory.shown_runs`,
+  one row per job run or API call (the root span of a trace; a call's is of kind SERVER), and `memory.shown_items`, one
+  row per item. They are the tables `runs` and `items`, with their columns named in words ([The views](traces-views.md#starter-views)).
   It opens on a view: see [The views of the Traces page](traces-views.md).
-- **The run or call, in a drawer** at the side, on a click on a row with a `trace_id`, such as the Run list's.
+- **The run or call, in a drawer** at the side, on a click on a row with a Trace ID, such as the Run list's.
   Perspective stays in view; Escape closes it. The drawer ends where the page ends, at the [Ask AI panel](ask-ai/index.md) when
   it is open. The page keeps the drawer's room free when it is at least 60rem wide; when it is narrower (as with the panel
   open), the drawer covers the page's right side, so the page keeps a usable width. It shows the error type (the message is never recorded,
@@ -27,13 +28,14 @@ and queries them in the browser with DuckDB-WASM. It is a UI-kit page ([The UI-k
 ## Perspective on the page's DuckDB
 
 Perspective runs on the page's own DuckDB (`lib/perspective.js`). Its DuckDB server
-(`DuckDBHandler`) turns each view into SQL on a connection of its own, and lists only `runs` and `items`. Only Perspective's
+(`DuckDBHandler`) turns each view into SQL on a connection of its own, and lists only `memory.shown_runs` and `memory.shown_items`: `runs` and `items` as views with their columns named in words (`lib/columns.js`). Only Perspective's
 viewer is loaded, not its engine. Perspective keeps the result of the view on screen as a DuckDB temporary table, and
 drops it when the view changes. The Run list on a year holds about 340 MB that way while it is open.
 
 When the loaded data changes, a new viewer takes the old one's place with the same view, so Perspective asks DuckDB
-again. Its colors and font follow the UI kit's tokens, light and dark, through Perspective's CSS variables
-(`perspective.css`).
+again. Its colors follow the UI kit's tokens, light and dark, through Perspective's CSS variables
+(`perspective.css`). Its grid, settings panel and charts have the page's font, the Desk's own (`--font-stack`), or the
+UI kit's where there is none (`--hub-ui-font`, `src/shared/style.css`).
 
 ## One set of runs
 

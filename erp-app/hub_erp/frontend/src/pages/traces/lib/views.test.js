@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { RUNS } from "./columns.js";
 import { browserViews } from "./views.js";
 
 function memoryStorage() {
@@ -96,5 +97,50 @@ describe("the views kept in this browser", () => {
 
 		await views.rememberOpen(null);
 		expect(await views.lastOpen()).toBeNull();
+	});
+
+	it("opens a view saved in English after the language changes to German", async () => {
+		const storage = memoryStorage();
+		const english = {
+			name: "Slow failures",
+			config: {
+				plugin: "Datagrid",
+				table: RUNS,
+				group_by: ["Operation"],
+				split_by: ["Kind"],
+				columns: ["Duration (s)", "Slow", null],
+				filter: [["Failed", "==", true]],
+				sort: [["Start time", "desc"]],
+				expressions: { Slow: `CASE WHEN "Duration (s)" > 2 AND "Error type" <> 'Operation' THEN 1 ELSE 0 END` },
+				aggregates: { "Duration (s)": "p95", Slow: "sum" },
+				columns_config: { "Duration (s)": { fixed: 1 } },
+			},
+		};
+		const saved = await browserViews(storage, "erp.example.com", "jane@example.com").save(english);
+		const german = {
+			Operation: "Vorgang",
+			Kind: "Art",
+			"Duration (s)": "Dauer (s)",
+			Failed: "Fehlgeschlagen",
+			"Start time": "Beginn",
+			"Error type": "Fehlerart",
+		};
+		globalThis.__ = (text) => german[text] ?? text;
+		try {
+			expect((await browserViews(storage, "erp.example.com", "jane@example.com").load(saved.id)).config).toEqual({
+				plugin: "Datagrid",
+				table: RUNS,
+				group_by: ["Vorgang"],
+				split_by: ["Art"],
+				columns: ["Dauer (s)", "Slow", null],
+				filter: [["Fehlgeschlagen", "==", true]],
+				sort: [["Beginn", "desc"]],
+				expressions: { Slow: `CASE WHEN "Dauer (s)" > 2 AND "Fehlerart" <> 'Operation' THEN 1 ELSE 0 END` },
+				aggregates: { "Dauer (s)": "p95", Slow: "sum" },
+				columns_config: { "Dauer (s)": { fixed: 1 } },
+			});
+		} finally {
+			delete globalThis.__;
+		}
 	});
 });

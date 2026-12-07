@@ -5,8 +5,10 @@
 // change.
 //
 // A view: `{ id, name, config, updated }`. `config` is what Perspective's `viewer.save()` gave: the table, the plugin, the
-// columns, groups, filters, sorts and new columns. `lastOpen` may also name a starter view (lib/starter_views.js).
+// columns, groups, filters, sorts and new columns. It is kept with each column by its key and given back with each column
+// in words, in the user's language now (lib/columns.js). `lastOpen` may also name a starter view (lib/starter_views.js).
 import { __ } from "../../../shared/i18n.js";
+import { savedConfig, shownConfig } from "./columns.js";
 
 // The views of version 1 were the Items card's, which the page no longer has: they are not read.
 const VERSION = 2;
@@ -19,7 +21,12 @@ export function browserViews(storage, site, user) {
 	const read = () => {
 		try {
 			const kept = JSON.parse(storage.getItem(key) || "null");
-			return kept?.version === VERSION && Array.isArray(kept.views) ? kept.views.map(checked).filter(Boolean) : [];
+			return kept?.version === VERSION && Array.isArray(kept.views)
+				? kept.views
+						.map(checked)
+						.filter(Boolean)
+						.map((view) => ({ ...view, config: shownConfig(view.config) }))
+				: [];
 		} catch {
 			return [];
 		}
@@ -45,11 +52,13 @@ export function browserViews(storage, site, user) {
 			const kept = checked({ ...view, id: view.id || newId(), updated: Date.now() });
 			if (!kept) throw new Error(__("A view needs a name and what Perspective shows."));
 
-			write(key, JSON.stringify({ version: VERSION, views: [...read().filter((other) => other.id !== kept.id), kept] }));
+			const views = [...read().filter((other) => other.id !== kept.id), kept];
+			write(key, JSON.stringify({ version: VERSION, views: views.map((view) => ({ ...view, config: savedConfig(view.config) })) }));
 			return kept;
 		},
 		async remove(id) {
-			write(key, JSON.stringify({ version: VERSION, views: read().filter((view) => view.id !== id) }));
+			const views = read().filter((view) => view.id !== id);
+			write(key, JSON.stringify({ version: VERSION, views: views.map((view) => ({ ...view, config: savedConfig(view.config) })) }));
 		},
 		// The view the page had open when it was left, so it opens it again.
 		async lastOpen() {
