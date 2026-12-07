@@ -11,6 +11,10 @@
     "@ag-ui/client": "1.0.5",
     "@copilotkit/vue": "1.91.0",
     "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "@perspective-dev/client": "5.12.0",
+    "@perspective-dev/viewer": "5.12.0",
+    "@perspective-dev/viewer-charts": "5.12.0",
+    "@perspective-dev/viewer-datagrid": "5.12.0",
     "@tanstack/vue-table": "9.3.1",
     "@tanstack/vue-virtual": "3.13.47",
     "frappe-ui": "1.0.2",
@@ -28,5 +32,10 @@
     "tailwindcss": "3.4.17",
     "vite": "^7",
     "vitest": "^3"
+  },
+  "overrides": {
+    "@perspective-dev/client": {
+      "@duckdb/duckdb-wasm": "$@duckdb/duckdb-wasm"
+    }
   }
 }

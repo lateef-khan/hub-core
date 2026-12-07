@@ -31,7 +31,7 @@ function fakeDuck(refused = []) {
 	};
 }
 
-function load(duck, from, to, signal, requests = []) {
+function load(duck, from, to, signal, requests = [], onChange = () => {}) {
 	return loadRange({
 		// `get_day_links`: at most `CHUNK_DAYS` days a call, every day with a file.
 		ask: async (from_date, to_date) => {
@@ -51,7 +51,7 @@ function load(duck, from, to, signal, requests = []) {
 		from,
 		to,
 		signal,
-		onChange: () => {},
+		onChange,
 	});
 }
 
@@ -77,6 +77,14 @@ describe("loadRange", () => {
 
 		expect(duck.inserts).toEqual([92, 8]);
 		expect(duck.days).toHaveLength(100);
+	});
+
+	it("asks the page to draw after the runs not shipped yet and after each chunk but the last, which the page draws itself", async () => {
+		const drawn = [];
+
+		await load(fakeDuck(), "2026-01-01", "2026-04-10", new AbortController().signal, [], (progress) => drawn.push(`${progress.chunk} of ${progress.chunks}`));
+
+		expect(drawn).toEqual(["0 of 2", "1 of 2"]);
 	});
 
 	it("keeps a day's runs not shipped yet when DuckDB refuses that day's file", async () => {

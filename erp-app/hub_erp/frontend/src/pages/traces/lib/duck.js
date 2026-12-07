@@ -1,17 +1,16 @@
 // License: MIT
-// DuckDB-WASM in the browser: holds the spans the page loaded, and answers the page's questions in SQL
-// (docs/erp-app/traces-reading.md, "The page"). Two tables of one row per span, with the day files' columns
+// DuckDB-WASM in the browser: holds the spans the page loaded, in the table and view Perspective reads (lib/perspective.js,
+// docs/erp-app/traces-page.md, "One set of runs"). Two tables of one row per span, with the day files' columns
 // (traces/parquet.py): `day_spans` from the day files, `live_spans` from `get_live_events`. The view `spans` joins them
-// and drops a live span a day file already has (same trace and span id); `runs` is one row per job run or API call, the
-// root spans. A root span of OpenTelemetry's SERVER kind (2) is an API call; any other root is a job run (CONSUMER, or
-// INTERNAL in a file written before calls were kept). `runs` is a table, made again from `spans` before the first
-// question after the spans change: on a year it takes about 3 s, and each question is then 10 to 80 times faster than on
-// a view, which DuckDB would make again for every question.
+// and drops a live span a day file already has (same trace and span id). `runs` is one row per job run or API call of the
+// range, the root spans; `items` is one row per item of those runs, the spans with a parent. A root span of
+// OpenTelemetry's SERVER kind (2) is an API call; any other root is a job run (CONSUMER, or INTERNAL in a file written
+// before calls were kept). `runs` is a table, made again from `spans` by `freshRuns` after the spans change: on a year it
+// takes about 3 s, and each question is then 10 to 80 times faster than on a view, which DuckDB would make again for every
+// question. `items` is a view on `runs` and `spans` (see `makeRuns`).
 //
 // The engine and its parquet and json add-ons are served by the ERP itself (`base`, built by assets.mjs): no third-party call.
 import * as duckdb from "@duckdb/duckdb-wasm";
-
-import { COLORED, NAME, NO_VALUE, OTHER, RESULT } from "./breakdown.js";
 
 // The columns of a day file, in its order (traces/parquet.py `FLATTEN`).
 const COLUMNS = `
@@ -64,17 +63,6 @@ export const JOB = "job";
 export const CALL = "call";
 const SERVER = 2;
 
-// Who started a run or a call (the Started by filter): the values of the `runs` table's `started_by` each one keeps. A job
-// run is started by the scheduler or enqueued; a call says how its caller signed in (traces/calls.py).
-export const STARTED_BY = {
-	scheduler: ["scheduler"],
-	enqueued: ["enqueued"],
-	api_key: ["token", "basic"],
-	oauth: ["bearer"],
-	guest: ["guest"],
-	session: ["session"],
-};
-
 const SETUP = [
 	`CREATE TABLE day_spans (${COLUMNS})`,
 	`CREATE TABLE live_spans (${COLUMNS})`,
@@ -84,17 +72,21 @@ const SETUP = [
 		SELECT * FROM live_spans l WHERE NOT EXISTS (SELECT 1 FROM day_spans d WHERE d.trace_id = l.trace_id AND d.span_id = l.span_id)`,
 ];
 
-// The old `runs` is dropped first, so only one copy of it is in memory at a time.
-const MAKE_RUNS = `
+// The old `runs` is dropped first, so only one copy is in memory at a time. `range` (`{ from, to }`, UTC days, both in) keeps
+// the runs and calls that start in it: the runs not shipped yet can be of a day after it. `items` is a view, not a copy: on a
+// year it would hold about 290 MB more, and an item view asks it in about a second. An item's `attributes` are JSON text,
+// which Perspective shows as it is and reads with `->>` (lib/starter_views.js).
+const makeRuns = (range) => `
+	DROP VIEW IF EXISTS items;
 	DROP TABLE IF EXISTS runs;
 	CREATE TABLE runs AS
-		WITH items AS (
+		WITH counted AS (
 			SELECT trace_id, count(*) AS items, count(*) FILTER (WHERE status_code = 2) AS failed_items
 			FROM spans WHERE parent_span_id IS NOT NULL GROUP BY trace_id
 		), roots AS (
 			SELECT *, coalesce(kind = ${SERVER}, false) AS is_call,
 				TRY_CAST(attributes['http.response.status_code'] AS INTEGER) AS http_status
-			FROM spans WHERE parent_span_id IS NULL
+			FROM spans WHERE parent_span_id IS NULL ${range ? `AND ${inRange(range)}` : ""}
 		)
 		SELECT s.trace_id, s.span_id, s.operation, s.start_time, s.end_time, s.status_code = 2 AS failed, s.error_type,
 			s.service_name, s.service_version, s.service_namespace, s.deployment_environment_name,
@@ -111,11 +103,21 @@ const MAKE_RUNS = `
 			TRY_CAST(s.attributes['http.response.body.size'] AS BIGINT) AS body_size,
 			s.is_call AND s.http_status BETWEEN 400 AND 499 AS refused,
 			s.attributes['hub_core.request_id'] AS request_id,
-			coalesce(i.items, 0) AS items, coalesce(i.failed_items, 0) AS failed_items
-		FROM roots s LEFT JOIN items i USING (trace_id)`;
+			coalesce(c.items, 0)::INTEGER AS items, coalesce(c.failed_items, 0)::INTEGER AS failed_items
+		FROM roots s LEFT JOIN counted c USING (trace_id);
+	CREATE VIEW items AS
+		SELECT trace_id, span_id, operation, name AS item, start_time, end_time,
+			(epoch_ns(end_time) - epoch_ns(start_time)) / 1000 AS duration_us, status_code = 2 AS failed, error_type,
+			CAST(to_json(attributes) AS VARCHAR) AS attributes
+		FROM spans WHERE parent_span_id IS NOT NULL AND trace_id IN (SELECT trace_id FROM runs)`;
 
-// The columns the run table can sort on, and their SQL.
-const SORTS = { started: "start_time", operation: "operation", duration: "duration_us", wait: "wait_us", items: "items" };
+// What the run drawer shows of a run or a call (components/RunDrawer.vue): moments in milliseconds, numbers as numbers.
+const DRAWER_ROW = `
+	SELECT trace_id, span_id, kind, operation, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended, failed,
+		error_type, duration_us::DOUBLE AS duration_us, wait_us::DOUBLE AS wait_us, scheduled, started_by, http_method, http_route,
+		http_status, body_size::DOUBLE AS body_size, refused, request_id, items::DOUBLE AS items,
+		failed_items::DOUBLE AS failed_items, service_name, service_version, service_namespace, deployment_environment_name
+	FROM runs`;
 
 // Starts DuckDB from the files under `base` (an absolute path, such as /assets/hub_erp/frontend/traces/duckdb/).
 export async function startDuck(base) {
@@ -144,7 +146,9 @@ class Duck {
 		this.db = db;
 		this.conn = conn;
 		this.files = 0;
-		// The making of `runs` from the spans as they are, or null when the spans changed since.
+		// The range `runs` keeps (`clear`), or null for every run.
+		this.range = null;
+		// The making of `runs` (and `items` on it) from the spans as they are, or null when the spans changed since.
 		this.runsMade = null;
 	}
 
@@ -153,8 +157,9 @@ class Duck {
 		return this.db.terminate();
 	}
 
-	// Forgets every span, for a new range.
-	async clear() {
+	// Forgets every span, for a new range (`{ from, to }`, UTC days, both in): `runs` keeps only the runs and calls that start in it.
+	async clear(range = null) {
+		this.range = range;
 		await this.change("DELETE FROM day_spans");
 		await this.change("DELETE FROM live_spans");
 	}
@@ -207,113 +212,15 @@ class Duck {
 		}
 	}
 
-	// The values each filter can take, from the runs of the range.
-	async options(range) {
-		const where = whereOf({ range });
-		const values = async (column) =>
-			(await this.rows(`SELECT DISTINCT ${column} AS v FROM runs ${where} AND ${column} IS NOT NULL ORDER BY 1`)).map((row) => row.v);
-		const itemOperations = await this.rows(`
-			SELECT DISTINCT operation AS v FROM spans
-			WHERE parent_span_id IS NOT NULL AND operation IS NOT NULL AND trace_id IN (SELECT trace_id FROM runs ${where}) ORDER BY 1`);
-		return {
-			operations: await values("operation"),
-			errorTypes: await values("error_type"),
-			services: await values("service_name"),
-			itemOperations: itemOperations.map((row) => row.v),
-		};
-	}
-
-	// What the items of one operation (a root span's `code.function.name`, the `operation` column) carry, in the filtered runs: each
-	// item name with its count, and each
-	// key of their attributes, per item name, with how many items have it, how many values it has and its 3 most common.
-	async itemFields(filters, operation) {
-		const items = itemsOf(filters, { operation });
-		const kinds = await this.rows(`SELECT name AS item, count(*)::DOUBLE AS items FROM (${items}) GROUP BY 1 ORDER BY 2 DESC, 1`);
-		const fields = await this.rows(`
-			WITH pairs AS (
-				SELECT name, unnest(map_keys(attributes)) AS k, unnest(map_values(attributes)) AS v FROM (${items})
-			), counted AS (
-				SELECT name, k, v, count(*) AS n FROM pairs GROUP BY ALL
-			)
-			SELECT name AS item, k AS field, sum(n)::DOUBLE AS items, count(*)::DOUBLE AS "values",
-				list(v ORDER BY n DESC, v)[1:3] AS samples
-			FROM counted GROUP BY ALL ORDER BY item, items DESC, field`);
-		return { kinds, fields: fields.map((row) => ({ ...row, samples: [...(row.samples ?? [])] })) };
-	}
-
-	// The filtered runs' items of one operation (of the item name `item`, or all) a day (or a week) by the value of `field`, on the item's own
-	// day: the 8 values most items have (`COLORED`), then Other for the rest and (no value) for the items without it. A period with no
-	// item has a row with no bucket. Also gives how many values the field has, and the values with a bucket of their own.
-	async itemsPerPeriod(filters, grain, { operation, item, field }) {
-		const items = `SELECT date_trunc(${text(grain)}, start_time)::DATE AS period, ${valueOf(field)} AS v FROM (${itemsOf(filters, { operation, item })})`;
-		const [{ values }] = await this.rows(`SELECT count(DISTINCT v)::DOUBLE AS "values" FROM (${items})`);
-		const top = (
-			await this.rows(`SELECT v FROM (${items}) WHERE v IS NOT NULL GROUP BY v ORDER BY count(*) DESC, v LIMIT ${COLORED}`)
-		).map((row) => row.v);
-		const bucket = `CASE WHEN v IS NULL THEN ${text(NO_VALUE)} WHEN v IN (${top.map(text).join(", ") || "NULL"}) THEN v ELSE ${text(OTHER)} END`;
-		const rows = await this.rows(`
-			WITH periods AS (${periodsOf(filters.range, grain)}), counted AS (
-				SELECT period, ${bucket} AS bucket, count(*)::DOUBLE AS n FROM (${items}) GROUP BY ALL
-			)
-			SELECT strftime(p.period, '%Y-%m-%d') AS period, c.bucket, c.n
-			FROM periods p LEFT JOIN counted c USING (period) ORDER BY p.period, c.bucket`);
-		return { rows, values, top };
-	}
-
-	// The numbers of the cards, over the filtered runs and calls: `runs` counts both, `job_runs` and `calls` each kind.
-	async totals(filters) {
-		const [row] = await this.rows(`
-			SELECT count(*)::DOUBLE AS runs, count(*) FILTER (WHERE kind = '${JOB}')::DOUBLE AS job_runs,
-				count(*) FILTER (WHERE kind = '${CALL}')::DOUBLE AS calls,
-				count(*) FILTER (WHERE failed)::DOUBLE AS failed, count(*) FILTER (WHERE failed AND kind = '${JOB}')::DOUBLE AS failed_runs,
-				count(*) FILTER (WHERE failed AND kind = '${CALL}')::DOUBLE AS failed_calls, count(*) FILTER (WHERE refused)::DOUBLE AS refused,
-				count(DISTINCT operation)::DOUBLE AS operations,
-				count(DISTINCT operation) FILTER (WHERE kind = '${JOB}')::DOUBLE AS job_operations,
-				count(DISTINCT operation) FILTER (WHERE kind = '${CALL}')::DOUBLE AS call_operations,
-				count(DISTINCT operation) FILTER (WHERE failed)::DOUBLE AS failing_operations,
-				quantile_cont(duration_us, 0.95)::DOUBLE AS duration_p95, max(duration_us)::DOUBLE AS duration_max,
-				quantile_cont(wait_us, 0.95)::DOUBLE AS wait_p95, max(wait_us)::DOUBLE AS wait_max
-			FROM runs ${whereOf(filters)}`);
-		return row;
-	}
-
-	// One row a day (or a week, `grain`) of the range, with the days that have no run: the job runs and the calls that did
-	// not fail, the failed ones of both, and the p95 duration.
-	async perPeriod(filters, grain) {
-		return this.rows(`
-			WITH periods AS (${periodsOf(filters.range, grain)}), counted AS (
-				SELECT date_trunc(${text(grain)}, start_time)::DATE AS period,
-					count(*) FILTER (WHERE NOT failed AND kind = '${JOB}')::DOUBLE AS jobs,
-					count(*) FILTER (WHERE NOT failed AND kind = '${CALL}')::DOUBLE AS calls, count(*) FILTER (WHERE failed)::DOUBLE AS failed,
-					(quantile_cont(duration_us, 0.95) / 1e6)::DOUBLE AS duration_p95
-				FROM runs ${whereOf(filters)} GROUP BY 1
-			)
-			SELECT strftime(p.period, '%Y-%m-%d') AS period, coalesce(c.jobs, 0) AS jobs, coalesce(c.calls, 0) AS calls,
-				coalesce(c.failed, 0) AS failed,
-				coalesce(c.duration_p95, 0) AS duration_p95
-			FROM periods p LEFT JOIN counted c USING (period) ORDER BY p.period`);
-	}
-
-	// A page of the filtered runs, newest first unless `sort` says other.
-	async runs(filters, { sort = { id: "started", desc: true }, offset = 0, limit = 100 } = {}) {
-		const column = SORTS[sort.id] ?? SORTS.started;
-		return this.rows(`
-			SELECT trace_id, span_id, kind, operation, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended, failed,
-				error_type, duration_us::DOUBLE AS duration_us, wait_us::DOUBLE AS wait_us, scheduled, started_by, http_method, http_route,
-				http_status, body_size::DOUBLE AS body_size, refused, request_id, items::DOUBLE AS items,
-				failed_items::DOUBLE AS failed_items, service_name, service_version, service_namespace, deployment_environment_name
-			FROM runs ${whereOf(filters)}
-			ORDER BY ${column} ${sort.desc ? "DESC" : "ASC"} NULLS LAST, trace_id
-			LIMIT ${Number(limit)} OFFSET ${Number(offset)}`);
-	}
-
-	// Every span of one run, oldest first, with its attributes.
+	// One run or call, for the drawer: its row of `runs` (null when it is not there), and every span of it, oldest first, with
+	// its attributes.
 	async run(traceId) {
-		const rows = await this.rows(`
+		const [run = null] = await this.rows(`${DRAWER_ROW} WHERE trace_id = ${text(traceId)}`);
+		const spans = await this.rows(`
 			SELECT span_id, parent_span_id, name, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended,
 				status_code::INTEGER AS status_code, error_type, CAST(to_json(attributes) AS VARCHAR) AS attributes
 			FROM spans WHERE trace_id = ${text(traceId)} ORDER BY parent_span_id NULLS FIRST, start_time, span_id`);
-		return rows.map((row) => ({ ...row, attributes: JSON.parse(row.attributes || "{}") }));
+		return { run, spans: spans.map((row) => ({ ...row, attributes: JSON.parse(row.attributes || "{}") })) };
 	}
 
 	async rows(sql) {
@@ -331,10 +238,11 @@ class Duck {
 		}
 	}
 
-	// Makes `runs` again when the spans changed since it was made. The questions asked at once share one making.
+	// Makes `runs` and `items` again when the spans changed since they were made. The questions asked at once share one
+	// making. Perspective reads the two on a connection of its own, so the page calls this before it draws again.
 	async freshRuns() {
 		if (!this.runsMade) {
-			const made = (async () => this.conn.query(MAKE_RUNS))();
+			const made = (async () => this.conn.query(makeRuns(this.range)))();
 			this.runsMade = made;
 			made.catch(() => {
 				if (this.runsMade === made) this.runsMade = null;
@@ -344,68 +252,9 @@ class Duck {
 	}
 }
 
-// The WHERE of the runs and calls the filters keep. `range` is `{ from, to }` (UTC days, both in); every other filter is
-// optional. `kind` is `JOB`, `CALL` or "all"; `startedBy` a key of `STARTED_BY` or "all". `itemMatch` (`{ operation, item,
-// field, bucket, top }`, from a click on the Items card's legend) keeps the runs with an item of that operation in that
-// bucket: a value, Other (a value not in `top`) or (no value).
-export function whereOf({ range, kind, operations, result, errorTypes, startedBy, services, itemMatch } = {}) {
-	const terms = [];
-	if (range) {
-		terms.push(`start_time >= TIMESTAMP ${text(range.from)}`, `start_time < TIMESTAMP ${text(range.to)} + INTERVAL 1 DAY`);
-	}
-	if (kind === JOB || kind === CALL) terms.push(`kind = ${text(kind)}`);
-	if (operations?.length) terms.push(`operation IN (${operations.map(text).join(", ")})`);
-	if (errorTypes?.length) terms.push(`error_type IN (${errorTypes.map(text).join(", ")})`);
-	if (services?.length) terms.push(`service_name IN (${services.map(text).join(", ")})`);
-	if (result === "ok") terms.push("NOT failed");
-	if (result === "failed") terms.push("failed");
-	if (STARTED_BY[startedBy]) terms.push(`started_by IN (${STARTED_BY[startedBy].map(text).join(", ")})`);
-	if (itemMatch) {
-		terms.push(`trace_id IN (SELECT trace_id FROM spans WHERE ${itemTerms(itemMatch)} AND ${inBucket(itemMatch)})`);
-	}
-
-	return `WHERE ${terms.length ? terms.join(" AND ") : "true"}`;
-}
-
-// The items of one operation in the runs the filters keep (`itemMatch` aside), of the item name `item` or all, that start
-// in the range.
-function itemsOf({ itemMatch, ...filters }, { operation, item = null }) {
-	const { from, to } = filters.range;
-	return `
-		SELECT * FROM spans
-		WHERE ${itemTerms({ operation, item })}
-			AND start_time >= TIMESTAMP ${text(from)} AND start_time < TIMESTAMP ${text(to)} + INTERVAL 1 DAY
-			AND trace_id IN (SELECT trace_id FROM runs ${whereOf(filters)})`;
-}
-
-// An item is any span with a parent: of the operation (a root span's `code.function.name`, which every span of the run
-// has as `operation`), and of the item name `item` when given.
-function itemTerms({ operation, item }) {
-	return [
-		"parent_span_id IS NOT NULL",
-		...(operation ? [`operation = ${text(operation)}`] : []),
-		...(item ? [`name = ${text(item)}`] : []),
-	].join(" AND ");
-}
-
-// The value of an item's field (lib/breakdown.js): its result, its item name, or a key of its attributes.
-function valueOf(field) {
-	if (field === RESULT) return "CASE WHEN status_code = 2 THEN 'failed' ELSE 'ok' END";
-	if (field === NAME) return "name";
-	return `attributes[${text(field)}]`;
-}
-
-function inBucket({ field, bucket, top = [] }) {
-	const value = valueOf(field);
-	if (bucket === NO_VALUE) return `${value} IS NULL`;
-	if (bucket === OTHER) return top.length ? `${value} NOT IN (${top.map(text).join(", ")})` : `${value} IS NOT NULL`;
-	return `${value} = ${text(bucket)}`;
-}
-
-// Every day (or week) of the range, as `period`, so a period with no run still has its row.
-function periodsOf({ from, to }, grain) {
-	const step = grain === "week" ? "7 DAY" : "1 DAY";
-	return `SELECT unnest(generate_series(date_trunc(${text(grain)}, DATE ${text(from)}), DATE ${text(to)}, INTERVAL ${step}))::DATE AS period`;
+// The runs and calls that start in the range: `{ from, to }`, UTC days, both in.
+function inRange({ from, to }) {
+	return `start_time >= TIMESTAMP ${text(from)} AND start_time < TIMESTAMP ${text(to)} + INTERVAL 1 DAY`;
 }
 
 // Day files written by an older nightly job can lack a column: each column is matched by its name, and is empty where a

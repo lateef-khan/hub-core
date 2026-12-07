@@ -5,7 +5,7 @@ import { CALL } from "./duck.js";
 
 const UUID_HEX = /^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/;
 
-// A `started_by` of the runs view (lib/duck.js) as the page says it.
+// A `started_by` of the `runs` table (lib/duck.js) as the page says it.
 export function startedByLabel(value) {
 	const labels = {
 		scheduler: __("Scheduler"),
@@ -17,19 +17,6 @@ export function startedByLabel(value) {
 		session: __("Desk session"),
 	};
 	return labels[value] ?? "—";
-}
-
-// The Started by filter's choices (lib/duck.js `STARTED_BY`).
-export function startedByChoices() {
-	return [
-		{ value: "all", label: __("Started by: any") },
-		{ value: "scheduler", label: __("Started by: scheduler") },
-		{ value: "enqueued", label: __("Started by: enqueued") },
-		{ value: "api_key", label: __("Started by: API key") },
-		{ value: "oauth", label: __("Started by: OAuth") },
-		{ value: "guest", label: __("Started by: guest") },
-		{ value: "session", label: __("Started by: Desk session") },
-	];
 }
 
 // The `trace_id` an Error Log of this run or call has: the framework's monitor uuid. A job run's trace id is that uuid
