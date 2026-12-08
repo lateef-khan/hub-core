@@ -1,4 +1,3 @@
-# License: MIT
 """Brings a site to the state the company app's hooks, `secrets/<env>.env` and `brand/` describe. Safe
 to run again.
 
@@ -64,8 +63,6 @@ from hub_erp.traces.bucket import RETENTION_DAYS, apply_traces_retention
 PAIR_MARKER = "HUB_API_PAIR"
 AI_AGENT_MARKER = "AI_AGENT_PAIR"
 RUN_NOTE_MARKER = "RUN_NOTE_KEY"
-# The company app's own steps: dotted paths of functions that take the environment and return a line
-# for the log, or None. They run after hub_erp's steps, in install order, then in the app's own order.
 STEPS_KEY = "hub_erp_setup_steps"
 
 
@@ -83,8 +80,6 @@ def run() -> None:
 def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user and of each AI
 	agent's user; a user that kept its pair has none."""
-	# Read and check every setting before the first change, so a typo in secrets/<env>.env or in the
-	# company app's hooks costs nothing.
 	company = load_company_settings()
 	brand = load_brand(environ)
 	external_apps = load_external_apps()
@@ -96,15 +91,12 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
 
-	# `bench execute` runs no before_request or before_job hook, so this runs its install here.
 	strip_object_acl()
 
 	if complete_setup_wizard(company):
 		_say(f"Setup wizard: done for {company.company_name}.")
 	else:
 		_say("Setup wizard: the site finished it already.")
-	# The seeds that hang under what the wizard makes (the root Customer Group, the root Supplier Group, the
-	# Item Group "Services") run here once, not in `after_install`, which runs before the wizard on a new site.
 	_say(f"Service: wrote {_names(seed_service())}.")
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
 	_say(f"Purchasing: set the defaults of {_names(apply_purchasing())}.")
@@ -132,7 +124,6 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 		if line:
 			_say(line)
 
-	# The new pairs must be on disk before the setup script writes them to secrets/<env>.env.
 	frappe.db.commit()
 	return NewPairs(pair, agent_pairs)
 

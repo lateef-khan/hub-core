@@ -1,4 +1,3 @@
-# License: MIT
 """The run note: which person an AI agent works for in one Ask AI run (docs/erp-app/ai-agent-rights/run-note.md).
 
 It is a JWT with the claim names of OAuth token exchange (RFC 8693): `sub` is the person, `act.sub` the agent. Only the
@@ -22,20 +21,12 @@ from hub_erp.ai_agents.identity import agent_of
 from hub_erp.ai_agents.types.run_note_error import RunNoteError
 
 HEADER = "X-Hub-Run-Note"
-# A run made for a person in a chat. `job` and `approved` are kept for runs that work alone and for an approved write.
 PERSON = "person"
-# Long enough for most runs; short enough that a copied note soon stops working. nginx's 120 seconds and the
-# Ask AI route's ANSWER_SECONDS cut only a quiet answer, so a run can stream for longer. Its ERP calls after
-# this lifetime get 401: the run can read nothing more, which fails closed and shows no data.
 LIFETIME_SECONDS = 300
 ALGORITHM = "EdDSA"
-# The AgentOS's id (agno-image/app/company_agents.py): Agno refuses a note made for another AgentOS.
 AUDIENCE = "hub-agno"
-# Agno's scope for a run through its AG-UI route. Agno has no narrower scope there: the note names its one agent, and
-# the ERP refuses it on the calls of any other agent.
 SCOPES = ["agents:run"]
 REQUEST_KEY = "hub_erp_run_note"
-# The note's key is the site's encryption key run through HMAC with this label, so it opens nothing else.
 KEY_LABEL = b"hub_erp.ai_agents.run_note"
 
 

@@ -1,4 +1,3 @@
-# License: MIT
 """In an Ask AI run the agent works for a person, and a read or a list holds only what both may read
 (docs/erp-app/ai-agent-rights/run-note.md). The framework is mocked: the agent's own rows and the person's own answer are
 set here. `test_live_own_rights.py` checks the same on a site."""
@@ -26,8 +25,6 @@ class Site:
 	def __init__(self, monkeypatch, *, person: str | None, person_reads_doctype: bool = True):
 		self.person_reads = {"NOTE-1"}
 		local = SimpleNamespace()
-		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
-		# `run_note.run_person` reads the same request.
 		frappe = mock.MagicMock(local=local, session=SimpleNamespace(user=AGENT_USER))
 		monkeypatch.setattr(own_rights, "frappe", frappe)
 		monkeypatch.setattr(run_note, "frappe", frappe)

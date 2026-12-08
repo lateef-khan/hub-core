@@ -30,7 +30,6 @@ async def app(scope, receive, send) -> None:
 
 	headers = dict(scope["headers"])
 	print("Authorization:", headers.get(b"authorization", b"").decode(), flush=True)
-	# Read the whole body to see which call it is, then hand it to the MCP app as it came.
 	messages = [await receive()]
 
 	while messages[-1].get("more_body"):

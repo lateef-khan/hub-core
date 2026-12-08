@@ -1,4 +1,3 @@
-# License: MIT
 """The run note of an Ask AI run: the ERP signs it for a person and one agent, Agno can check it with the public key
 alone, and the ERP refuses one that was changed, ran out, or names another agent
 (docs/erp-app/ai-agent-rights/run-note.md)."""
@@ -46,7 +45,6 @@ def test_a_note_names_the_person_as_sub_and_the_agent_as_act_as_rfc_8693_does():
 
 
 def test_agno_checks_a_note_with_the_public_key_line_and_finds_its_audience_and_run_scope():
-	# What Agno's JWT check does with JWT_VERIFICATION_KEY: PyJWT, EdDSA, audience the AgentOS id.
 	claims = jwt.decode(a_note(), run_note.public_key_line(KEY), algorithms=["EdDSA"], audience="hub-agno")
 
 	assert (claims["sub"], claims["scopes"]) == (PERSON, ["agents:run"])
@@ -95,7 +93,6 @@ def test_a_note_whose_person_was_changed_is_refused():
 
 
 def test_a_note_signed_with_the_public_key_as_a_shared_secret_is_refused():
-	# Built by hand: PyJWT itself will not sign with an asymmetric key as an HMAC secret.
 	head = base64url(b'{"alg":"HS256","typ":"JWT"}')
 	body = base64url(
 		b'{"sub":"mallory@example.com","act":{"sub":"helper"},"kind":"person","aud":"hub-agno","exp":9999999999}'
@@ -124,7 +121,6 @@ class Request:
 
 	def __init__(self, monkeypatch, user: str, note: str | None):
 		self.local = SimpleNamespace()
-		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
 		frappe = mock.MagicMock()
 		monkeypatch.setattr(run_note, "frappe", frappe)
 		frappe.session = SimpleNamespace(user=user)

@@ -1,4 +1,3 @@
-# License: MIT
 """The Ask AI route: a person signed in to the Desk asks the site's Ask AI agent in Agno, and the route, not the browser,
 says who the person is and which run it is (docs/erp-app/ask-ai/agno.md). Agno is a fake here (httpx's MockTransport)."""
 
@@ -18,7 +17,6 @@ from hub_erp.ask_ai import api
 KEY = Ed25519PrivateKey.from_private_bytes(b"k" * 32)
 PERSON = "alice@example.com"
 AGNO = "http://agno:7777"
-# What CopilotKit's HttpAgent posts: its own run id, and a user id and a tool the route must not pass on.
 BROWSER_RUN = {
 	"threadId": "thread-1",
 	"runId": "browser-run",
@@ -48,7 +46,6 @@ class Site:
 	):
 		self.sent: list[httpx.Request] = []
 		self.agno = agno or (lambda request: httpx.Response(200, stream=httpx.ByteStream(AGNO_STREAM)))
-		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
 		frappe = mock.MagicMock()
 		monkeypatch.setattr(api, "frappe", frappe)
 		frappe.session = SimpleNamespace(user=user)

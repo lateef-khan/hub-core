@@ -22,7 +22,6 @@ def main(names: list[str], out: TextIO) -> None:
 
 
 if __name__ == "__main__":
-	# Agno logs to standard output in a container, and an agent file may print: only the lines go there.
 	lines = os.fdopen(os.dup(sys.stdout.fileno()), "w")
 	os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
 	main(sys.argv[1:], lines)

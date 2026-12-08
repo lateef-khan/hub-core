@@ -1,19 +1,7 @@
-# The ERP, self-hosted, as the front door, for local development. Settings and secrets come from
-# .secrets.env, which each recipe writes from the ERPNEXT_* keys in secrets/<env>.env. A setting
-# with a local default is written ${NAME:-default} below, so a near-empty dev.env works.
-#
-# The ERP runs on MariaDB, not on the shared PostgreSQL server, so its database server is part of
-# this project. Nothing local survives `just erpnext down`.
-#
-# The image is built by hub/erpnext/build.sh from frappe_docker's Containerfile with the apps in the
-# company's erpnext/apps.json, then the company's erpnext/image/Dockerfile on top. Apps live in the
-# image, never in a running container: a container is replaced on every update.
-
 name: ${STACK_NAME:?run compose through the app's justfile}-erpnext
 
 x-erpnext: &erpnext
   image: ${HUB_APP_IMAGE:?run compose through the app's justfile}
-  # Built by hub/erpnext/build.sh. Compose never builds or pulls it.
   pull_policy: never
   volumes:
     - sites:/home/frappe/frappe-bench/sites
@@ -26,15 +14,6 @@ x-after-migrate: &after-migrate
   restart: unless-stopped
 
 services:
-  # Writes the database and redis addresses into sites/common_site_config.json, then exits. It also
-  # points the realtime server's sign-in call at the backend (webserver_host and webserver_port, which
-  # the framework version 16.54 reads), unless the file already has them. The call then goes straight to gunicorn with
-  # the site name the socket joined, for any site on the bench, and not through the visitor's public
-  # address (hub-nginx-entrypoint.sh has the why). Last, it points the framework's PDF maker (chromium_path) at
-  # the image's own Chromium, unless the file already has a chromium_path. Without it the framework downloads a
-  # Chromium that cannot start in this image, and a Chrome PDF comes out with no pages (Hub Core's
-  # docs/erp-app/pdfs-and-chromium.md). It runs on every `up`, so every company gets all of it on its
-  # next update.
   configurator:
     <<: *erpnext
     entrypoint: ["bash", "-c"]
@@ -56,15 +35,9 @@ services:
         if [ -x "$$HUB_CHROMIUM_PATH" ] && [ -z "$$(jq -r '.chromium_path // empty' sites/common_site_config.json)" ]; then
         bench set-config -g chromium_path "$$HUB_CHROMIUM_PATH"; fi;
     restart: "no"
-    # Server monitoring does not report a run-once container as down after it has finished.
     labels:
       hub-core.run-once: "true"
 
-  # Upgrades the site's schema after an image update, then exits. Before `just erpnext setup` has
-  # made the site there is nothing to migrate. First it installs hub_erp and the shop (webshop, which
-  # brings payments) on a site made before the image had them: the company's app needs hub_erp
-  # (required_apps), hub_erp needs webshop, and `bench migrate` installs no new app. install-app does
-  # nothing for an app the site has.
   migrate:
     <<: *erpnext
     entrypoint: ["bash", "-c"]
@@ -81,18 +54,9 @@ services:
       redis-queue:
         condition: service_started
     restart: "no"
-    # Server monitoring does not report a run-once container as down after it has finished.
     labels:
       hub-core.run-once: "true"
 
-  # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
-  # default is 127.0.0.1, but the frontend is another container. Without it the framework sees plain HTTP and
-  # leaves Secure off the session cookie. Any address is fine: the backend's port is not published, and
-  # only two containers can reach it. The frontend reaches it on this project's own network. Agno reaches
-  # it on the ask-ai network, which only the backend and Agno join, so the Ask AI route reaches Agno as
-  # http://agno:7777 (hub_erp/ask_ai/api.py). That is accepted because Agno runs Hub Core's image and the
-  # company's own agents, which the company trusts as it trusts the ERP. The backend is not on the edge
-  # network, so no other app and not the tunnel can reach it.
   backend:
     <<: [*erpnext, *after-migrate]
     environment:
@@ -101,12 +65,8 @@ services:
       default:
       ask-ai:
 
-  # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the
-  # host name, so the tunnel's hostname needs no site of its own.
   frontend:
     <<: [*erpnext, *after-migrate]
-    # Writes the frame header (only the ERP itself may frame the ERP) and makes the realtime Origin match
-    # the visitor's Host, then starts frappe_docker's nginx-entrypoint.sh.
     command: ["hub-nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
@@ -119,7 +79,6 @@ services:
       CLIENT_MAX_BODY_SIZE: 50m
     ports:
       - "127.0.0.1:${HOST_PORT:-53002}:8080"
-    # The tunnel reaches the frontend on the shared network as http://erpnext:8080.
     networks:
       default:
       edge:
@@ -137,7 +96,6 @@ services:
     <<: [*erpnext, *after-migrate]
     command: ["bench", "worker", "--queue", "long,default,short"]
 
-  # Runs the scheduled jobs: reorder, emails, and the S3 app's backup sync.
   scheduler:
     <<: [*erpnext, *after-migrate]
     command: ["bench", "schedule"]
@@ -148,8 +106,6 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
       - --skip-character-set-client-handshake
-      # MariaDB's own cache is 128 MB, so a read of a big table that no index serves (the Serial No list,
-      # reports) goes to disk each time. A change takes effect when the database restarts.
       - --innodb-buffer-pool-size=${DB_BUFFER_POOL_SIZE:-1G}
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?ERPNEXT_DB_ROOT_PASSWORD must be set in secrets/<env>.env}
@@ -161,31 +117,25 @@ services:
       - db:/var/lib/mysql
     restart: unless-stopped
 
-  # Memory only: the cache.
   redis-cache:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
 
-  # Job queues and live updates. compose.prod.yaml keeps it on disk.
   redis-queue:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction"]
     restart: unless-stopped
 
-# `just erpnext down` deletes them.
 volumes:
   sites:
   logs:
   db:
 
-# The recipes create them; no `down` deletes them.
 networks:
-  # Shared by every app and the tunnel.
   edge:
     external: true
     name: ${STACK_NAME}-edge
-  # Shared by the backend and Agno only.
   ask-ai:
     external: true
     name: ${STACK_NAME}-ask-ai

@@ -8,7 +8,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.company_agents import AGENTS_DIR, build_agent_os, load
 
-# The build needs a key to check run notes with. A throwaway one: this command only builds.
 throwaway_key = (
 	Ed25519PrivateKey.generate()
 	.public_key()

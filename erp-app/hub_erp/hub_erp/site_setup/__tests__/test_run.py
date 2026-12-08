@@ -1,5 +1,3 @@
-# License: MIT
-
 from unittest import mock
 
 import pytest
@@ -33,7 +31,6 @@ COMPANY = WizardSettings(
 	time_zone="America/Chicago",
 	language_code="en",
 )
-# hub_erp's own steps, in the order they run.
 STEPS = (
 	"strip_object_acl",
 	"complete_setup_wizard",
@@ -56,7 +53,6 @@ STEPS = (
 	"apply_s3_settings",
 	"apply_traces_retention",
 )
-# The settings each step reads, read before the first step.
 READS = (
 	"load_company_settings",
 	"load_agents",
@@ -147,7 +143,6 @@ def test_without_a_bucket_the_s3_step_is_skipped(steps):
 
 def test_without_the_s3_app_the_s3_step_is_skipped_and_its_keys_are_not_read(steps, capsys):
 	steps.s3_app_installed.return_value = False
-	# An S3 key missing would stop setup, if the keys were read.
 	run.setup_site({**DEV, "S3_BUCKET": "acme-erp"})
 	assert "apply_s3_settings" not in _step_names(steps)
 	assert "S3: erpnext_s3_integration is not installed" in capsys.readouterr().err
@@ -291,8 +286,6 @@ def test_run_shows_the_traceback_of_a_failed_step_and_exits_1(steps, capsys):
 
 
 def test_on_a_new_site_the_dealer_group_is_set_after_the_wizard_and_before_the_company_steps(steps):
-	# The install hook ran before the wizard, so the root Customer Group did not exist. It exists only once
-	# the wizard has run.
 	site = mock.Mock(wizard_done=False, setting=None)
 
 	def wizard(_settings):

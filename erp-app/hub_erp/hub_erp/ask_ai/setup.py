@@ -1,4 +1,3 @@
-# License: MIT
 """The "Ask AI" step of site setup: where the chat finds its agent (docs/erp-app/ask-ai/agno.md).
 
 The setup script passes the stack's Agno address (`AGNO_URL`, empty without the `agno` app) and the agent the company
@@ -21,7 +20,6 @@ def apply_ask_ai(environ: Mapping[str, str]) -> str:
 	agent = environ.get(AGENT_ENV, "").strip()
 
 	if not url or not agent:
-		# The framework takes a key away when its value is the text "None".
 		update_site_config(URL_KEY, "None")
 		update_site_config(AGENT_KEY, "None")
 		return "Ask AI: not connected (no Agno app, or no ASK_AI agent in agno/agents/)."

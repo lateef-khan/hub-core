@@ -23,10 +23,7 @@ from hub_agno import AgentKeyTools
 
 AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
 
-# The key variable and the id rule of Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md), so an agent that
-# moves between the two keeps its user and key at the service.
 AGENT_ID = re.compile(r"[a-z0-9_-]+")
-# The ERP's run note names this AgentOS as its audience (hub_erp/ai_agents/run_note.py), and signs with Ed25519.
 AGENT_OS_ID = "hub-agno"
 RUN_NOTE_ALGORITHM = "EdDSA"
 
@@ -36,9 +33,7 @@ class CompanyAgents:
 	agents: list[Agent]
 	teams: list[Team]
 	workflows: list[Workflow]
-	# Each one tied to its agent (agent_id), in the order of AGENTS and then TEAMS.
 	keyed_tools: list[AgentKeyTools]
-	# The agent of AGENTS that the ERP's Ask AI chat talks to, or None.
 	ask_ai: Agent | None = None
 
 	def agent_keys(self, key_name: str | None = None) -> list[tuple[str, str]]:
@@ -63,8 +58,6 @@ def load(directory: Path) -> CompanyAgents:
 	if not init.is_file():
 		return CompanyAgents([], [], [], [])
 
-	# Imported as `agents`, so an agent file may import its neighbours (`from agents.tools import ...`). Fresh each
-	# time: a cached agent file would bring back agents already tied by an earlier load.
 	for name in [name for name in sys.modules if name == "agents" or name.startswith("agents.")]:
 		del sys.modules[name]
 

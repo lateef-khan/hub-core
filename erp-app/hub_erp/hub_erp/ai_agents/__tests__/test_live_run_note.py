@@ -1,4 +1,3 @@
-# License: MIT
 """Checks, on a real ERP site, that an AI agent's call with a run note (docs/erp-app/ai-agent-rights/run-note.md) reads and
 lists only what both the agent and the note's person may read, and that a bad note is refused.
 
@@ -36,7 +35,6 @@ ROLE = "Hub AI run-note"
 PERSON = "arn-person@example.com"
 NO_CUSTOMERS = "arn-no-customers@example.com"
 PERSON_ROLE = "ARN Person"
-# The agent may read both; the person only the first (a User Permission).
 THEIRS = "ARN Customer Theirs"
 NOT_THEIRS = "ARN Customer Not Theirs"
 

@@ -11,11 +11,8 @@ from contextvars import ContextVar
 from agno.models.openai.like import OpenAILike
 from agno.tools.mcp import MCPTools
 
-# The ERP container on the stack's edge network, as Open WebUI reaches it (docs/erp-app/ai-agent-users.md).
 ERP_MCP_URL = "http://erpnext:8080/api/v2/mcp"
-# `just erpnext setup` writes each agent's key as ERPNEXT_AGENT_AUTH_<AGENT>.
 ERP_KEY_NAME = "ERPNEXT_AGENT_AUTH"
-# The ERP's run note of the request a run serves (app/run_note.py): who the agent works for. Empty: no note.
 RUN_NOTE: ContextVar[str] = ContextVar("hub_run_note", default="")
 RUN_NOTE_HEADER = "X-Hub-Run-Note"
 

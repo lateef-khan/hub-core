@@ -1,4 +1,3 @@
-# License: MIT
 """The "Ask AI" step of site setup: the site's Agno address and Ask AI agent come from the setup script, or are taken
 away, so the chat says "Not connected yet" (docs/erp-app/ask-ai/agno.md)."""
 

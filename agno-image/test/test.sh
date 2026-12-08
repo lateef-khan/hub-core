@@ -1,25 +1,11 @@
 #!/usr/bin/env bash
-# Runs the built image with a throwaway Postgres on an internal Docker network (no internet, no real key)
-# and checks what the AgentOS with no agent does: it refuses to start without the ERP's public key and names
-# it, it answers /health, a protected route takes only a note the ERP's key signed, it makes its agno_* tables
-# in the database, and it sends its traces to an OTLP/HTTP collector with a Basic sign-in. Then, with the test
-# agents/ folder mounted as a company's agno/agents/ is, and a fake model and a fake ERP: agent-keys and
-# ask-ai name the agent with no network, the check builds the app with no network, a missing ERP key stops the
-# start and names it, and an AG-UI run of the Ask AI agent answers with the ERP tool's answer, whose call sent
-# that agent's key and the run's note.
-# Needs docker.
-#
-#   agno-image/test/test.sh <image>
 set -euo pipefail
 
 image="${1:?usage: test.sh <image>}"
 name="hub-agno-test-$$"
 test_dir="$(cd "$(dirname "$0")" && pwd)"
-# The test's own stand-in for the ERP's run note key (hub_erp/ai_agents/run_note.py), and a second key that
-# is not the ERP's. Each is the 32-byte seed of an Ed25519 key, in hex.
 erp_seed="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 other_seed="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-# pgvector/pgvector:pg16 is the base of hub-postgres (postgres-image/Dockerfile).
 postgres_image=pgvector/pgvector:pg16
 database_url="postgres://agno:agno@$name-db:5432/agno"
 
@@ -33,13 +19,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "OK: $*"; }
 step() { echo "== $*"; }
 
-# GET a path of the AgentOS from inside its container (the network has no way out to the host), with the
-# key when one is given. Prints the status code on the first line, then the body.
 get() {
     get_from "$name" "$@"
 }
 
-# The same, from the container named first.
 get_from() {
     local container="$1"
     shift
@@ -55,8 +38,6 @@ print(answer.read().decode())
 ' "$@"
 }
 
-# A run note as the ERP makes it: Alice asks the agent test-agent. Signed with the seed given first; the JSON
-# given second changes claims. Made in the container named third, which has PyJWT.
 note() {
     docker exec "$3" python -c '
 import json, sys, time
@@ -69,7 +50,6 @@ print(jwt.encode(claims, Ed25519PrivateKey.from_private_bytes(bytes.fromhex(sys.
 ' "$1" "$2"
 }
 
-# The ERP's public key as one OpenSSH line, the form site setup writes as JWT_VERIFICATION_KEY.
 erp_public_key="$(docker run --rm --network none --entrypoint python "$image" -c '
 import sys
 from cryptography.hazmat.primitives import serialization
@@ -122,7 +102,6 @@ tables="$(docker exec "$name-db" psql -U agno -d agno -tAc "select count(*) from
 pass "$tables agno_* tables"
 
 step "It sends its traces to the OTLP endpoint, with the Basic sign-in"
-# A fake collector: it prints the path and the Authorization header of each POST, and answers 200.
 docker run -d --name "$name-otlp" --network "$name" --entrypoint python "$image" -u -c '
 import http.server
 class Collector(http.server.BaseHTTPRequestHandler):
@@ -133,7 +112,6 @@ class Collector(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 http.server.HTTPServer(("0.0.0.0", 4318), Collector).serve_forever()
 ' >/dev/null
-# A span made in a process that loads the app with the OTEL settings, as the container does at start.
 docker exec -w /srv/agno -e "OTEL_EXPORTER_OTLP_ENDPOINT=http://$name-otlp:4318" \
     -e OTEL_BASIC_AUTH_USERNAME=Aladdin -e "OTEL_BASIC_AUTH_PASSWORD=open sesame" "$name" python -c '
 from opentelemetry import trace
@@ -141,14 +119,12 @@ import app.main
 trace.get_tracer("test").start_span("probe").end()
 trace.get_tracer_provider().force_flush()
 '
-# "Aladdin:open sesame" is the example of RFC 7617, section 2.
 expected="/v1/traces Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
 [ "$(docker logs "$name-otlp" 2>/dev/null | head -1)" = "$expected" ] \
     || fail "the collector did not get the trace with the sign-in: $(docker logs "$name-otlp" 2>&1 | tail -20)"
 pass "the trace reached /v1/traces with the Basic sign-in"
 
 step "agent-keys lists the agent that uses erp_tools, with no network, database or key"
-# The settings of the company's model, which hub_agno.company_model reads when the agent file is imported.
 model_env=(-e MODEL_BASE_URL=http://fake-model:8000/v1 -e MODEL_API_KEY=model-key -e MODEL_ID=fake)
 agents_mount=(-v "$test_dir/agents:/srv/agno/agents:ro")
 keys="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.agent_keys ERPNEXT_AGENT_AUTH)"
@@ -175,7 +151,6 @@ fi
 pass "no ERP key, no start"
 
 step "An AG-UI run of the Ask AI agent answers, and its ERP call sends that agent's key and the run's note"
-# The fakes run in the image, which has their packages. ERP_MCP_URL points erp_tools at the fake ERP.
 docker run -d --name "$name-model" --network "$name" --network-alias fake-model \
     -v "$test_dir:/test:ro" --entrypoint python "$image" -u /test/fake_model.py >/dev/null
 docker run -d --name "$name-erp" --network "$name" --network-alias fake-erp \
@@ -197,7 +172,6 @@ for _ in $(seq 60); do
 done
 [ "$(get_from "$name-agents" /health | head -1)" = 200 ] \
     || fail "the AgentOS with the test agent does not answer /health: $(docker logs "$name-agents" 2>&1 | tail -20)"
-# The AG-UI run the ERP's Ask AI route posts. Prints the status, the run events in order, then the answer.
 ag_ui_run() {
     docker exec "$name-agents" python -c '
 import json, sys, urllib.error, urllib.request

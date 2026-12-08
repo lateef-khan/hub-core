@@ -1,4 +1,3 @@
-# License: MIT
 from pydantic import BaseModel, ConfigDict, Field
 
 

@@ -1,20 +1,7 @@
-# The ops kit: the server tooling every company runs next to its Hub (the app justfiles, the compose
-# files for Postgres, Chatwoot, the ERP and the Cloudflare tunnel, the secrets scripts, the brand
-# reader, the server deploy recipes, the server monitoring, and the CI checks). See template/hub/README.md.
-#
-# A company takes it once, at a release tag, from the root of its own repo:
-#   copier copy --vcs-ref v0.10.0 gh:lateef-khan/hub-core .
-# and moves to a newer release with `just hub-core-bump <version>`, which runs `copier update`.
-#
-# Two kinds of files come out. Everything under hub/ is Hub Core's: copier rewrites it on every
-# update, and the company never edits it (hub/ci/check-drift.sh fails when it does). The starter
-# files listed in _skip_if_exists are the company's: copier writes each one only when it is missing.
-
 _min_copier_version: "9.4.0"
 _subdirectory: template
 _answers_file: .copier-answers.yml
 
-# Company-owned: written once, then never touched again by copier.
 _skip_if_exists:
   - justfile
   - .gitignore

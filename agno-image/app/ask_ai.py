@@ -19,7 +19,6 @@ def main(out: TextIO) -> None:
 
 
 if __name__ == "__main__":
-	# Agno logs to standard output in a container, and an agent file may print: only the id goes there.
 	line = os.fdopen(os.dup(sys.stdout.fileno()), "w")
 	os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
 	main(line)

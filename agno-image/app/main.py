@@ -69,6 +69,5 @@ if otlp_endpoint:
 company = load(AGENTS_DIR)
 give_agent_keys(company, os.environ)
 
-# Agno reads JWT_VERIFICATION_KEY from the environment as well; passing it here makes the build fail without it.
 agent_os = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url)), [erp_key])
 app = keep_run_note(agent_os.get_app())

@@ -1,4 +1,3 @@
-# License: MIT
 """An AI agent user may do only what its own roles allow (docs/erp-app/ai-agent-rights/own-roles.md).
 
 The framework gives every System User the automatic roles `All` and `Desk User` at run time (`frappe.permissions.get_roles`).
@@ -38,19 +37,14 @@ from frappe.utils import cint
 from hub_erp.ai_agents.identity import agent_of
 from hub_erp.ai_agents.run_note import run_person
 
-# The rows each agent user's own roles have on each DocType, kept for one request only: an admin's change in Role
-# Permissions Manager applies on the next call.
 REQUEST_KEY = "hub_erp_agent_own_rows"
 PARENTS_KEY = "hub_erp_child_table_parents"
 TABLE_FIELDS = ("Table", "Table MultiSelect")
 NO_ROW = "1=0"
-# The rights a person's run note narrows. A write follows the agent's own roles alone.
 READS = ("read", "select")
 _MARK = "_hub_erp_no_shares_for_agents"
 
 
-# The framework has no server-side scope on an API key (https://github.com/frappe/frappe/issues/44586). If the framework ships
-# one, revisit this guard.
 def has_permission(doc, ptype=None, user=None) -> bool:
 	"""False when the user is an agent user and none of its own roles gives `ptype` on `doc`."""
 	user = user or frappe.session.user
@@ -64,7 +58,6 @@ def has_permission(doc, ptype=None, user=None) -> bool:
 
 	person = run_person(user)
 	if person and ptype in READS:
-		# The person is not an agent user, so this hook answers at once for them: no loop.
 		return bool(frappe.has_permission(doc.doctype, ptype, doc, user=person))
 
 	return True
@@ -114,7 +107,6 @@ def _own_condition(doctype: str, user: str) -> str:
 
 def _person_condition(doctype: str, person: str) -> str:
 	"""The rows of `doctype` the person may list: their owner rules, User Permissions, shares and other apps' hooks."""
-	# The framework's builder raises, and adds a message to the answer, when the person may not read the DocType at all.
 	rights = get_role_permissions(doctype, user=person)
 	if not rights.get("read") and not rights.get("select") and not share.get_shared(doctype, person):
 		return NO_ROW
@@ -175,6 +167,4 @@ def _reads(rows: list, is_owner: bool) -> bool:
 
 
 def _gives(rows: list, ptype: str, is_owner: bool) -> bool:
-	# The framework's own reading of the rows (`get_role_permissions`, `get_doc_permissions`): a right on an `if_owner` row
-	# holds only on the user's own records, except create, which it gives as it is.
 	return any(row.get(ptype) and (not row.get("if_owner") or is_owner or ptype == "create") for row in rows)

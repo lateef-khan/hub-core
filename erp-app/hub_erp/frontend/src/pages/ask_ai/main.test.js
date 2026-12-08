@@ -1,6 +1,3 @@
-// The chat of the Ask AI side panel, mounted as the Desk script mounts it (`hub_erp.ask_ai.mount(host)`): CopilotKit's chat in the
-// host's shadow root. On a site that is not connected it answers in the browser; on a connected one it streams the answer of the
-// ERP's Ask AI route (hub_erp/ask_ai/api.py), a fake here.
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,7 +40,6 @@ async function send(root, text) {
 	await flushPromises();
 }
 
-// The AG-UI events the route streams back. The run id is the server's, not the one the browser sent.
 function agnoAnswer(text) {
 	const events = [
 		{ type: "RUN_STARTED", threadId: "t", runId: "server-run" },
@@ -78,7 +74,6 @@ describe("the Ask AI chat on a connected site", () => {
 	});
 
 	it("shows the route's own message when the route refuses the question", async () => {
-		// The framework's error answer: `_server_messages` is a JSON list of JSON messages.
 		const refusal = {
 			exc_type: "ServiceUnavailableError",
 			_server_messages: JSON.stringify([JSON.stringify({ message: "Ask AI could not reach the assistant." })]),
