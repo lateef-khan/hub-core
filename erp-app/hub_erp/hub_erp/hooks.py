@@ -640,7 +640,7 @@ override_whitelisted_methods = {
 	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
-	# A Delivery Note made by hand from an order in the ship queue is refused: it ships through its pick sheet (shipping/manual_note.py).
+	# A Delivery Note made by hand from an order in Ready or Picking is refused: it ships through its pick sheet (shipping/manual_note.py).
 	"erpnext.selling.doctype.sales_order.sales_order.make_delivery_note": "hub_erp.shipping.manual_note.make_delivery_note",
 	"webshop.webshop.shopping_cart.cart.place_order": "hub_erp.shop.guest.checkout.place_order",
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",

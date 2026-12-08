@@ -53,31 +53,23 @@ def stop_patches():
 	mock.patch.stopall()
 
 
-@pytest.mark.parametrize("stage", ["Back ordered", "Ready", "Picking", "With partner", "Ready for pickup"])
-def test_an_order_in_the_ship_queue_gets_no_note_made_by_hand(erpnext_mapper, stage):
-	site(stage=stage)
-	with pytest.raises(Refused):
-		module.make_delivery_note("SO-1")
-	erpnext_mapper.assert_not_called()
-
-
 def test_a_ready_order_is_told_to_print_its_pick_sheet(erpnext_mapper):
 	frappe = site(stage="Ready")
 	with pytest.raises(Refused):
 		module.make_delivery_note("SO-1")
-	message = frappe.throw.call_args.args[0]
-	assert message == (
-		"SO-1 is in the ship queue (Ready), so it ships through its pick sheet: in Ready, tick it and use Actions > "
-		"Print pick sheets."
+	erpnext_mapper.assert_not_called()
+	assert frappe.throw.call_args.args[0] == (
+		"SO-1 is in Ready, so it ships through its pick sheet: tick it in Ready and use Actions > Print pick sheets."
 	)
 
 
-def test_an_order_with_an_open_draft_is_told_which_one(erpnext_mapper):
+def test_a_picking_order_is_told_its_open_pick_sheet(erpnext_mapper):
 	frappe = site(stage="Picking", drafts=["SO-1-1", "SO-1-1", "MAT-DN-7"])
 	with pytest.raises(Refused):
 		module.make_delivery_note("SO-1")
+	erpnext_mapper.assert_not_called()
 	assert frappe.throw.call_args.args[0] == (
-		"SO-1 is in the ship queue, so it ships through its pick sheet. Open for it now: MAT-DN-7, SO-1-1."
+		"SO-1 is in Picking, so it ships through its pick sheet. Open for it now: MAT-DN-7, SO-1-1."
 	)
 
 
@@ -85,9 +77,15 @@ def test_an_order_with_an_open_draft_is_told_which_one(erpnext_mapper):
 	("case", "stage", "reservation"),
 	[
 		("an order not in the queue (a service only)", "", 1),
+		("a back ordered order", "Back ordered", 1),
+		("an order on hold", "On hold", 1),
+		("an order awaiting payment", "Awaiting payment", 1),
+		("an order with a partner", "With partner", 1),
+		("an order ready for pickup", "Ready for pickup", 1),
 		("a shipped order", "Shipped", 1),
 		("a collected order", "Collected", 1),
 		("a site that does not reserve stock", "Ready", 0),
+		("a site that does not reserve stock, picking", "Picking", 0),
 	],
 )
 def test_the_erp_makes_the_note_as_before_for(erpnext_mapper, case, stage, reservation):
@@ -105,7 +103,8 @@ def test_a_person_who_may_not_read_the_order_learns_nothing_of_it(erpnext_mapper
 
 
 @pytest.mark.parametrize(
-	("stage", "reservation", "flag"), [("Ready", 1, True), ("Shipped", 1, False), ("Ready", 0, False)]
+	("stage", "reservation", "flag"),
+	[("Ready", 1, True), ("Picking", 1, True), ("Back ordered", 1, False), ("Shipped", 1, False), ("Ready", 0, False)],
 )
 def test_the_form_is_told_whether_the_order_ships_through_its_pick_sheet(stage, reservation, flag):
 	site(reservation=reservation)

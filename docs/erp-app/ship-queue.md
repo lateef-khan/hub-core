@@ -87,12 +87,13 @@ The ERP version 16 refuses a Pick List for an order that has reserved stock (`cr
 A pick sheet has the order's number, so its form and the Delivery Note list call it **Pick sheet**, not "Draft"
 (`public/js/delivery_note_list.js`). Any other draft note still says Draft.
 
-**A note made by hand.** An order in the ship queue ships through its pick sheet, which carries the queue's checks. A
-plain draft made from the order (the ERP's Create > Delivery Note, the claim order's **Ship items**, a note's Get Items
+**A note made by hand.** An order in Ready or Picking ships through its pick sheet, which carries the queue's checks.
+A plain draft made from the order (the ERP's Create > Delivery Note, the claim order's **Ship items**, a note's Get Items
 From > Sales Order) would skip them and put the order in Picking, where no scan opens it. So, while Stock Reservation is
-on, the server refuses such a note for an order in any stage but Shipped or Collected, and says what to do instead: print
-the pick sheet from Ready, or the open sheet's number (`shipping/manual_note.py`, which stands in for the ERP's
-`make_delivery_note`). The claim order's Ship items is hidden then. Hub Core's own steps (Print pick sheets, a partner send,
+on, the server refuses such a note for an order in Ready or Picking, and says what to do instead: in Ready, tick it and
+print its pick sheet; in Picking, the open pick sheet's number (`shipping/manual_note.py`, which stands in for the ERP's
+`make_delivery_note`). The claim order's Ship items is hidden then. An order in any other stage gets its note by hand as
+before. Hub Core's own steps (Print pick sheets, a partner send,
 the shipped step) make their notes as before, so an order still ships in more than one note: a part shipment, a second
 fulfillment point, a later shipment. With Stock Reservation off no order reaches Ready, so a note by hand is allowed. The
 ERP's own bulk action in the Sales Order list, Actions > Delivery Note, calls the mapper directly and is not checked.
