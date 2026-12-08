@@ -58,6 +58,21 @@ def test_the_switch_follows_the_running_jobs_row(site):
 	assert switch.uses_agno() is False
 
 
+def test_a_job_the_scheduler_starts_is_named_by_its_own_method_in_the_switch_and_the_note(site):
+	site.frappe.local.job = SimpleNamespace(
+		method="frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_scheduled_job",
+		kwargs={"job_type": JOB, "job_id": "site::scheduled_job::mail.run", "scheduled_job_type": "mail.run"},
+	)
+	site.frappe.db.get_value = lambda doctype, name, field: (
+		JOB if (doctype, name, field) == ("Scheduled Job Type", "mail.run", "method") else None
+	)
+	site.rows = [SimpleNamespace(job=JOB, service="Agno")]
+	note = run_note.make_running_job_note("helper", ["workflows:echo:run"], 60)
+
+	assert switch.uses_agno() is True
+	assert jwt.decode(note, options={"verify_signature": False})["sub"] == f"job:{JOB}"
+
+
 def test_a_job_with_no_row_is_an_error_that_names_the_job(site):
 	in_job(site)
 

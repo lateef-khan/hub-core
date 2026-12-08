@@ -35,6 +35,9 @@ Each run gets its own [run note](../erp-app/ai-agent-rights/run-note.md), of kin
 | `scopes` | Run this one agent or workflow (`agents:<id>:run` or `workflows:<id>:run`), and read and delete sessions, to poll the run and delete it after |
 | `exp` | The run's time limit and 60 seconds more |
 
+- `<the job's method>` is the method of the job that runs now (`running_job()` in `ai_agents/run_note.py`, which the
+  switch uses too). The scheduler runs all its jobs through one wrapper of the framework, so for a job of
+  `scheduler_events` it is the method of the job's Scheduled Job Type: the method the hook names.
 - Only a job the queue worker runs can make one: the note is made from `frappe.local.job`, which only the framework's
   `execute_job` sets. A web request has none, so a page cannot make a job note.
 - Agno checks it as the run's sign-in, and passes it on with each of the agent's ERP calls. The ERP checks it again,
@@ -48,7 +51,7 @@ TO BE DELETED when Open WebUI goes away. While a company moves its jobs from Ope
 
 | Field | What it is |
 | --- | --- |
-| Job | The job's method, as the queue runs it: the dotted path of its function |
+| Job | The job's method: the dotted path of its function. For a job of `scheduler_events`, the method its hook names |
 | Service | `Open WebUI` (the default) or `Agno` |
 
 `uses_agno()` reads the row of the job that runs now. A job with no row is an error: the company's setup makes the row
@@ -60,7 +63,9 @@ no deploy. Only the service is a setting: the agent and workflow ids are in the 
 - Site setup writes the site config key `hub_agno_url` (`http://agno:7777`) when the stack has the company's
   `agno/agents/` ([environment keys](../erp-app/environment-keys.md)). With no address, a call is an `AiJobError`.
 - The ERP's long queue worker is on the stack's private `ask-ai` network with Agno, as the backend is. The short queue
-  worker is not, so a job that calls Agno runs on the `long` queue.
+  worker is not, so a job that calls Agno runs on the `long` queue. A job of `scheduler_events` gets the `long` queue
+  only from a `*_long` event (`hourly_long`, `daily_long`, `cron_long`, and so on): the others go to the default
+  queue, which the short queue worker also takes.
 - No new secret: the note is signed with the site's key, and Agno checks it with the public key it already has.
 
 ## Time limits

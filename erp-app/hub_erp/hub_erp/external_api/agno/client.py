@@ -26,6 +26,7 @@ from hub_erp.external_api.agno.types.agno_error import AgnoError
 from hub_erp.external_api.types.agent_reply import AgentReply
 
 POLL_SECONDS = 2.0
+CANCEL_SECONDS = 20.0
 STARTED = ("PENDING", "RUNNING")
 SESSION_SCOPES = ["sessions:read", "sessions:delete"]
 
@@ -82,27 +83,43 @@ class _AgnoRuns:
 		deadline = time.monotonic() + self.answer_seconds
 
 		while True:
-			run = self._call(lambda: self.client.get_session_run(session_id, run_id, headers=self.headers))
+			run = self._get_run(session_id, run_id)
 
 			if run.status == "PAUSED":
-				self._cancel(cancel, run_id)
+				self._cancel(cancel, session_id, run_id)
 				raise AgnoError("the run waits for a person's yes, which a background run cannot give")
 
 			if run.status not in STARTED:
 				return run
 
 			if time.monotonic() >= deadline:
-				self._cancel(cancel, run_id)
+				self._cancel(cancel, session_id, run_id)
 				raise AgnoError(f"no answer from Agno in {self.answer_seconds:g} s")
 
 			time.sleep(POLL_SECONDS)
 
-	def _cancel(self, cancel: Callable[[str], Awaitable], run_id: str) -> None:
-		"""Ask Agno to stop the run. An agent stops at its next model turn; a code step runs to its end."""
+	def _get_run(self, session_id: str, run_id: str):
+		return self._call(lambda: self.client.get_session_run(session_id, run_id, headers=self.headers))
+
+	def _cancel(self, cancel: Callable[[str], Awaitable], session_id: str, run_id: str) -> None:
+		"""Ask Agno to stop the run, and wait up to CANCEL_SECONDS for its end. An agent stops at its next model turn;
+		a code step runs to its end and then saves its run and session again, so the session is deleted only after
+		that. A crashed AgentOS keeps the run RUNNING, so the wait ends at CANCEL_SECONDS."""
 		try:
 			self._call(lambda: cancel(run_id))
 		except AgnoError:
 			pass
+
+		deadline = time.monotonic() + CANCEL_SECONDS
+
+		while time.monotonic() < deadline:
+			try:
+				if self._get_run(session_id, run_id).status not in STARTED:
+					return
+			except AgnoError:
+				return
+
+			time.sleep(POLL_SECONDS)
 
 	def _forget(self, session_id: str) -> None:
 		try:

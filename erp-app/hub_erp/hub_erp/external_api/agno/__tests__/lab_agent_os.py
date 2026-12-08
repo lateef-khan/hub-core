@@ -7,6 +7,7 @@ The agent `helper` asks a fake OpenAI-compatible model, which calls the tool `or
 Agno's default of skipping a failed step, `fails` fails its run, `slow` takes SLOW_SECONDS, `waits` waits for a yes.
 """
 
+import asyncio
 import http.server
 import json
 import socket
@@ -83,8 +84,8 @@ def refuse(step_input: StepInput) -> StepOutput:
 	raise RuntimeError("the mail server said no")
 
 
-def wait(step_input: StepInput) -> StepOutput:
-	time.sleep(SLOW_SECONDS)
+async def wait(step_input: StepInput) -> StepOutput:
+	await asyncio.sleep(SLOW_SECONDS)
 	return StepOutput(content={"waited": True})
 
 

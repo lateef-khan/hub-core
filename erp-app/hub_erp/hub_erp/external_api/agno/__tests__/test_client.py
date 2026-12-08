@@ -4,13 +4,15 @@ lab found on the same Agno version: a failed step that Agno's defaults skip ends
 a pause for a yes, and a second call in one process that broke Agno's shared connection pool."""
 
 import json
+import time
+from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel
 
 from hub_erp.external_api.agno import client
-from hub_erp.external_api.agno.__tests__.lab_agent_os import ANSWER, LabAgentOS, free_port
+from hub_erp.external_api.agno.__tests__.lab_agent_os import ANSWER, SLOW_SECONDS, LabAgentOS, free_port
 from hub_erp.external_api.agno.client import AgnoAgent, AgnoWorkflow
 from hub_erp.external_api.agno.types.agno_error import AgnoError
 from hub_erp.external_api.types.external_api_error import ExternalApiError
@@ -75,9 +77,50 @@ def test_a_failed_run_fails_the_call_with_its_reason(lab):
 		workflow(lab, "fails").run("{}")
 
 
-def test_a_run_past_the_time_limit_is_cancelled_and_fails_the_call(lab):
+def keep_sessions(monkeypatch) -> list[str]:
+	sessions = []
+	real_run = AgnoWorkflow._run
+
+	def run_and_keep_session(self, start, cancel):
+		return real_run(self, lambda session_id: sessions.append(session_id) or start(session_id), cancel)
+
+	monkeypatch.setattr(AgnoWorkflow, "_run", run_and_keep_session)
+	return sessions
+
+
+def assert_gone(flow: AgnoWorkflow, session_id: str) -> None:
+	with pytest.raises(AgnoError, match="HTTP 404"):
+		flow._call(lambda: flow.client.get_session(session_id, headers=flow.headers))
+
+
+def test_a_run_past_the_time_limit_is_cancelled_fails_the_call_and_is_gone_after_its_step_ends(
+	lab, monkeypatch
+):
+	sessions = keep_sessions(monkeypatch)
+	flow = workflow(lab, "slow", answer_seconds=1)
+
 	with pytest.raises(AgnoError, match="no answer from Agno in 1 s"):
-		workflow(lab, "slow", answer_seconds=1).run("{}")
+		flow.run("{}")
+
+	time.sleep(SLOW_SECONDS)
+
+	assert_gone(flow, sessions[0])
+
+
+def test_a_run_that_stays_running_after_the_cancel_is_deleted_at_the_end_of_the_wait(lab, monkeypatch):
+	monkeypatch.setattr(client, "CANCEL_SECONDS", 0.5)
+	monkeypatch.setattr(
+		AgnoWorkflow, "_get_run", lambda self, session_id, run_id: SimpleNamespace(status="RUNNING")
+	)
+	sessions = keep_sessions(monkeypatch)
+	flow = workflow(lab, "echo", answer_seconds=0.5)
+	started = time.monotonic()
+
+	with pytest.raises(AgnoError, match="no answer from Agno in 0.5 s"):
+		flow.run("{}")
+
+	assert time.monotonic() - started < 3
+	assert_gone(flow, sessions[0])
 
 
 def test_a_run_that_waits_for_a_persons_yes_fails_the_call(lab):
@@ -86,18 +129,11 @@ def test_a_run_that_waits_for_a_persons_yes_fails_the_call(lab):
 
 
 def test_the_run_is_gone_from_agno_after_the_answer(lab, monkeypatch):
-	sessions = []
-	real_run = AgnoWorkflow._run
-
-	def run_and_keep_session(self, start, cancel):
-		return real_run(self, lambda session_id: sessions.append(session_id) or start(session_id), cancel)
-
-	monkeypatch.setattr(AgnoWorkflow, "_run", run_and_keep_session)
+	sessions = keep_sessions(monkeypatch)
 	flow = workflow(lab, "echo")
 	flow.run("{}")
 
-	with pytest.raises(AgnoError, match="HTTP 404"):
-		flow._call(lambda: flow.client.get_session(sessions[0], headers=flow.headers))
+	assert_gone(flow, sessions[0])
 
 
 def test_a_note_another_key_signed_is_refused(lab):

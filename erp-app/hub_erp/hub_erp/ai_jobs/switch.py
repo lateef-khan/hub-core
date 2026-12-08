@@ -10,6 +10,7 @@ in one click, with no deploy (docs/agno/erp-jobs.md).
 
 import frappe
 
+from hub_erp.ai_agents.run_note import running_job
 from hub_erp.ai_jobs.types.ai_job_error import AiJobError
 
 SETTINGS = "AI Job Settings"
@@ -19,13 +20,13 @@ AGNO = "Agno"
 def uses_agno() -> bool:
 	"""Whether the background job that runs now sends its AI calls to Agno, as its row in AI Job Settings says. A job
 	with no row is an error: the company's setup makes the row."""
-	job = getattr(frappe.local, "job", None)
+	job = running_job()
 
 	if not job:
 		raise AiJobError("The Open WebUI or Agno switch works only inside a background job.")
 
 	for row in frappe.get_cached_doc(SETTINGS).ai_jobs:
-		if row.job == job.method:
+		if row.job == job:
 			return row.service == AGNO
 
-	raise AiJobError(f"AI Job Settings has no row for the job {job.method}. The company's setup makes it.")
+	raise AiJobError(f"AI Job Settings has no row for the job {job}. The company's setup makes it.")

@@ -10,7 +10,7 @@
  ],
  "fields": [
   {
-   "description": "The background job, by its method as the queue runs it: the dotted path of its function, such as acme_custom.mail.run.run.",
+   "description": "The background job, by its method: the dotted path of its function, such as acme_custom.mail.run.run. For a job of scheduler_events, the method its hook names.",
    "fieldname": "job",
    "fieldtype": "Data",
    "in_list_view": 1,

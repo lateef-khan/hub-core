@@ -22,7 +22,8 @@ reply = AgnoWorkflow(url, note, "mail-drafter").run(EmailInput(...))
 3. Poll the run every 2 seconds (`GET /sessions/<session>/runs/<run>`) until it ends.
 4. At `answer_seconds` (240 for an agent, 300 for a workflow): cancel it, and fail.
 5. `PAUSED` (a step or a tool waits for a person's yes): cancel it, and fail.
-6. Delete the session, always, so the question and the answer do not stay in Agno's database.
+6. After a cancel, poll on for up to 20 seconds (`CANCEL_SECONDS`), until the run is no longer `PENDING` or `RUNNING`.
+7. Delete the session, always, so the question and the answer do not stay in Agno's database.
 
 Each HTTP call has `call_seconds` (30).
 
@@ -35,6 +36,7 @@ Each HTTP call has `call_seconds` (30).
 | A crash of the AgentOS leaves a run `RUNNING` for ever | The time limit ends the wait |
 | With its defaults, a failed step runs 4 times, is skipped, and the run ends `COMPLETED` | A step with `success: false`, also inside a Condition, a Router, a Loop or a Parallel, fails the call. The loader refuses such a step too ([agno-image/README.md](../../agno-image/README.md#workflows)) |
 | A cancel stops an agent at its next model turn, not a code step | Nothing more can be done: a workflow the ERP calls has no step whose late run harms anything |
+| A cancelled run that ends later saves its run and session again, after a delete made at the cancel | After a cancel, the client waits for the run's end before it deletes the session. A run that stays `RUNNING` (a crashed AgentOS) is deleted at the end of the wait. The wait fits in the note's 60 spare seconds |
 
 `RemoteAgent` does not fit: it sends only its own `Authorization` header.
 
@@ -62,5 +64,6 @@ module that `hooks.py` loads does not import the client.
 
 `external_api/agno/__tests__/test_client.py` runs the client against a real AgentOS of the pinned Agno on `127.0.0.1`,
 with a fake model and SQLite (`lab_agent_os.py`): an agent's answer in a shape, a workflow's answer, two calls in a row,
-a skipped step, a failed run, the time limit, a pause, the session deleted, a bad note, a note for another workflow, an
+a skipped step, a failed run, the time limit with the session gone after the late step ends, a run that stays
+`RUNNING` after its cancel, a pause, the session deleted, a bad note, a note for another workflow, an
 unknown id and an AgentOS that is down.

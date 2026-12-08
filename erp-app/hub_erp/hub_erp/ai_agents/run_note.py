@@ -31,6 +31,7 @@ ALGORITHM = "EdDSA"
 AUDIENCE = "hub-agno"
 SCOPES = ["agents:run"]
 REQUEST_KEY = "hub_erp_run_note"
+SCHEDULED_JOB = "frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_scheduled_job"
 KEY_LABEL = b"hub_erp.ai_agents.run_note"
 
 
@@ -123,14 +124,26 @@ def make_person_note(person: str, agent: str, thread: str) -> str:
 def make_running_job_note(agent: str, scopes: list[str], seconds: int) -> str:
 	"""Return a job note for the background job that runs now. Only a job the queue worker runs has `frappe.local.job`,
 	so a web request cannot make one."""
-	job = getattr(frappe.local, "job", None)
+	job = running_job()
 
 	if not job:
 		raise RunNoteError("A job note is made only inside a background job.")
 
-	return make_job_note(
-		site_key(), job=job.method, agent=agent, scopes=scopes, seconds=seconds, now=time.time()
-	)
+	return make_job_note(site_key(), job=job, agent=agent, scopes=scopes, seconds=seconds, now=time.time())
+
+
+def running_job() -> str | None:
+	"""Return the method of the background job that runs now, or None outside a job. The scheduler runs each of its
+	jobs through one wrapper of the framework, so a scheduled job is named by its Scheduled Job Type's method."""
+	job = getattr(frappe.local, "job", None)
+
+	if not job:
+		return None
+
+	if job.method == SCHEDULED_JOB:
+		return frappe.db.get_value("Scheduled Job Type", job.kwargs["scheduled_job_type"], "method")
+
+	return job.method
 
 
 def check_request() -> None:
