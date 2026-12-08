@@ -6,7 +6,8 @@ it next to Open WebUI, one step at a time.
 
 What Hub Core has today:
 
-- The image, `agno-image/`: AgentOS with telemetry off, a required key, its data in a Postgres database.
+- The image, `agno-image/`: AgentOS with telemetry off, signed in only by a run note the ERP signed, its
+  data in a Postgres database.
   It serves the company's agents, and none when the company has none. The release pushes it as
   `ghcr.io/lateef-khan/hub-agno:<version>`. Its settings, `hub_agno`, the rules it checks at start, its
   test and how to bump Agno are in [agno-image/README.md](../../agno-image/README.md).
@@ -26,3 +27,7 @@ What Hub Core has today:
   `ERPNEXT_AGENT_AUTH_<AGENT>` key as an agent of Open WebUI's `agents.yaml`. An agent may be in both apps
   at once while it moves from one to the other: it stays one ERP user with one key. See
   [AI agent users](../erp-app/ai-agent-users.md).
+
+- The ERP's Ask AI chat talks to the one agent the company names as `ASK_AI`, through the ERP, with read
+  tools only, and that agent reads only what the person who asks may read. See
+  [Ask AI: the agent in Agno](../erp-app/ask-ai/agno.md).

@@ -2,7 +2,7 @@
 sends its own key of that name, or of any name when there is no NAME. The same lines as `hub-agents agent-keys
 [NAME]` prints for Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md).
 
-It only imports the agents: no database, no AgentOS key and no network. `just erpnext setup` reads the lines of
+It only imports the agents: no database, no ERP key and no network. `just erpnext setup` reads the lines of
 ERPNEXT_AGENT_AUTH to make each agent's ERP user.
 """
 
@@ -22,7 +22,6 @@ def main(names: list[str], out: TextIO) -> None:
 
 
 if __name__ == "__main__":
-	# Agno logs to standard output in a container, and an agent file may print: only the lines go there.
 	lines = os.fdopen(os.dup(sys.stdout.fileno()), "w")
 	os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
 	main(sys.argv[1:], lines)

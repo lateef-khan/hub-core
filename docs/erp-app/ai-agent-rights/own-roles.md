@@ -19,6 +19,9 @@ For an agent user (`hub-ai-<agent>@erp.invalid`, `ai_agents/identity.py`):
   the framework's share lookup (`frappe.share.get_shared`) find none for an agent user. A record shared with the agent
   user, or with everyone, is not given to it, and the key cannot set the agent user's password.
 
+In an Ask AI run the agent's call carries a run note, and a read or a list then also needs the note's person's right
+([The run note](run-note.md)).
+
 A hook can only refuse what the framework would allow; it never grants. People, Administrator, the Hub's API user and
 every other user that is not an agent user are not touched, and their checks read nothing more. An admin's change
 in Role Permissions Manager applies on the next call.

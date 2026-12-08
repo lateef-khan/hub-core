@@ -6,14 +6,15 @@ when it starts (app/company_agents.py). Read agno-image/README.md.
 """
 
 import os
+from contextvars import ContextVar
 
 from agno.models.openai.like import OpenAILike
 from agno.tools.mcp import MCPTools
 
-# The ERP container on the stack's edge network, as Open WebUI reaches it (docs/erp-app/ai-agent-users.md).
 ERP_MCP_URL = "http://erpnext:8080/api/v2/mcp"
-# `just erpnext setup` writes each agent's key as ERPNEXT_AGENT_AUTH_<AGENT>.
 ERP_KEY_NAME = "ERPNEXT_AGENT_AUTH"
+RUN_NOTE: ContextVar[str] = ContextVar("hub_run_note", default="")
+RUN_NOTE_HEADER = "X-Hub-Run-Note"
 
 
 def required_setting(name: str, what: str) -> str:
@@ -42,10 +43,13 @@ class AgentKeyTools(MCPTools):
 
 	A service that reads each agent as its own user gives each agent its own key, <key_name>_<AGENT>. The key comes
 	from the agent's id, never from the agent file: app/company_agents.py sets agent_id when it loads the agents, and
-	key when the AgentOS starts.
+	key when the AgentOS starts. A service that checks the ERP's run note (`sends_run_note`) also gets the note of the
+	request the run serves.
 	"""
 
-	def __init__(self, name: str, url: str, key_name: str, tools: list[str]) -> None:
+	def __init__(
+		self, name: str, url: str, key_name: str, tools: list[str], *, sends_run_note: bool = False
+	) -> None:
 		super().__init__(
 			name=name,
 			url=url,
@@ -54,12 +58,19 @@ class AgentKeyTools(MCPTools):
 			header_provider=self.authorization,
 		)
 		self.key_name = key_name
+		self.sends_run_note = sends_run_note
 		self.agent_id: str | None = None
 		self.key = ""
 
 	def authorization(self) -> dict[str, str]:
-		"""Return the agent's Authorization header. Agno sends it on the handshake and on each run."""
-		return {"Authorization": self.key} if self.key else {}
+		"""Return the agent's Authorization header, and the run note when there is one. Agno asks on the handshake and
+		once for each run, in the request the run serves."""
+		headers = {"Authorization": self.key} if self.key else {}
+
+		if self.sends_run_note and RUN_NOTE.get():
+			headers[RUN_NOTE_HEADER] = RUN_NOTE.get()
+
+		return headers
 
 
 def erp_tools(tools: list[str]) -> AgentKeyTools:
@@ -69,4 +80,4 @@ def erp_tools(tools: list[str]) -> AgentKeyTools:
 	"""
 	url = os.environ.get("ERP_MCP_URL", "").strip() or ERP_MCP_URL
 
-	return AgentKeyTools(name="erp", url=url, key_name=ERP_KEY_NAME, tools=tools)
+	return AgentKeyTools(name="erp", url=url, key_name=ERP_KEY_NAME, tools=tools, sends_run_note=True)

@@ -500,6 +500,7 @@ extend_bootinfo = [
 	"hub_erp.layout_menu.groups.extend_boot",
 	"hub_erp.search.boot.extend_boot",
 	"hub_erp.ask_first.questions.extend_boot",
+	"hub_erp.ask_ai.api.extend_boot",
 ]
 
 layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}
@@ -570,6 +571,7 @@ before_job = [
 
 has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
 permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
+auth_hooks = ["hub_erp.ai_agents.run_note.check_request"]
 
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 

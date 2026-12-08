@@ -1,5 +1,6 @@
 """The company's agents: the package at /srv/agno/agents (the company's agno/agents/, mounted read-only), its lists
-AGENTS, TEAMS and WORKFLOWS, and the rule that each agent sends only its own key. Read agno-image/README.md.
+AGENTS, TEAMS and WORKFLOWS, its Ask AI agent ASK_AI, and the rule that each agent sends only its own key. Read
+agno-image/README.md.
 """
 
 import importlib.util
@@ -13,6 +14,8 @@ from typing import Any
 from agno.agent import Agent
 from agno.db.base import BaseDb
 from agno.os import AgentOS
+from agno.os.authz import Authorization
+from agno.os.interfaces.agui import AGUI
 from agno.team import Team
 from agno.workflow import Workflow
 
@@ -20,9 +23,9 @@ from hub_agno import AgentKeyTools
 
 AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
 
-# The key variable and the id rule of Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md), so an agent that
-# moves between the two keeps its user and key at the service.
 AGENT_ID = re.compile(r"[a-z0-9_-]+")
+AGENT_OS_ID = "hub-agno"
+RUN_NOTE_ALGORITHM = "EdDSA"
 
 
 @dataclass
@@ -30,8 +33,8 @@ class CompanyAgents:
 	agents: list[Agent]
 	teams: list[Team]
 	workflows: list[Workflow]
-	# Each one tied to its agent (agent_id), in the order of AGENTS and then TEAMS.
 	keyed_tools: list[AgentKeyTools]
+	ask_ai: Agent | None = None
 
 	def agent_keys(self, key_name: str | None = None) -> list[tuple[str, str]]:
 		"""Return (agent id, key variable) once for each agent's own key, of key_name or of every key name."""
@@ -55,8 +58,6 @@ def load(directory: Path) -> CompanyAgents:
 	if not init.is_file():
 		return CompanyAgents([], [], [], [])
 
-	# Imported as `agents`, so an agent file may import its neighbours (`from agents.tools import ...`). Fresh each
-	# time: a cached agent file would bring back agents already tied by an earlier load.
 	for name in [name for name in sys.modules if name == "agents" or name.startswith("agents.")]:
 		del sys.modules[name]
 
@@ -70,6 +71,7 @@ def load(directory: Path) -> CompanyAgents:
 		teams=listed(package, "TEAMS", Team),
 		workflows=listed(package, "WORKFLOWS", Workflow),
 		keyed_tools=[],
+		ask_ai=ask_ai_agent(package),
 	)
 	tie_keyed_tools(company)
 
@@ -83,6 +85,25 @@ def listed(package: Any, name: str, kind: type) -> list:
 		raise SystemExit(f"{name} in agents/__init__.py must be a list of {kind.__name__} (Agno's).")
 
 	return items
+
+
+def ask_ai_agent(package: Any) -> Agent | None:
+	"""Return ASK_AI, which must be one of AGENTS with an id the ERP can name, or None when the company names none."""
+	agent = getattr(package, "ASK_AI", None)
+
+	if agent is None:
+		return None
+
+	if not isinstance(agent, Agent) or not any(agent is listed for listed in getattr(package, "AGENTS", [])):
+		raise SystemExit("ASK_AI in agents/__init__.py must be one of AGENTS (an Agno Agent).")
+
+	if not agent.id or not AGENT_ID.fullmatch(agent.id):
+		raise SystemExit(
+			f"The Ask AI agent {agent.id or agent.name!r} needs an id of lower-case letters, digits, - and _ only: the"
+			" ERP names it in the address of its chat."
+		)
+
+	return agent
 
 
 def every_agent(agents: list[Agent], teams: list[Team]) -> Iterator[Agent]:
@@ -160,19 +181,28 @@ def give_agent_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
 		toolkit.key = environ[key_variable(toolkit.key_name, toolkit.agent_id)].strip()
 
 
-def build_agent_os(company: CompanyAgents, db: BaseDb | None) -> AgentOS:
-	"""Return the Hub's AgentOS with the company's agents, telemetry off.
+def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys: list[str]) -> AgentOS:
+	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by the ERP's run note.
 
-	Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a keyed toolkit
-	has no agent Hub Core tied it to, so no key: the build stops.
+	Agno's own JWT check verifies every call but the public ones with `verification_keys`, the ERP's public key: only
+	the ERP signs, so a caller that holds no ERP key cannot run an agent. The Ask AI agent gets Agno's AG-UI route at
+	/ask/<id>/agui. Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a
+	keyed toolkit has no agent Hub Core tied it to, so no key: the build stops.
 	"""
 	agent_os = AgentOS(
-		id="hub-agno",
+		id=AGENT_OS_ID,
 		name="Hub AgentOS",
 		db=db,
 		agents=company.agents,
 		teams=company.teams,
 		workflows=company.workflows,
+		interfaces=[AGUI(agent=company.ask_ai, prefix=f"/ask/{company.ask_ai.id}")] if company.ask_ai else [],
+		authorization=Authorization(
+			verification_keys=verification_keys,
+			algorithm=RUN_NOTE_ALGORITHM,
+			verify_audience=True,
+			audience=AGENT_OS_ID,
+		),
 		telemetry=False,
 	)
 	loose = [

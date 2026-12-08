@@ -1,26 +1,40 @@
 <script setup>
-// CopilotKit's own chat (`CopilotChat`, from @copilotkit/vue's v2 entry) with the offline agent. The panel around it (the
-// title, the page it is about, the history and close buttons) is the Desk script's (public/js/ask_ai.js).
 import { CopilotChat, CopilotKitProvider } from "@copilotkit/vue/v2";
 
 import { __ } from "../../shared/i18n.js";
+import { AskAiAgent } from "./ask_ai_agent.js";
 import { OfflineAgent } from "./offline_agent.js";
 
-const agents = { default: new OfflineAgent(__("Not connected yet. Nothing was sent: the assistant is not set up on this site.")) };
+const connected = Boolean(window.frappe?.boot?.hub_ask_ai_connected);
 
-const labels = {
-	welcomeMessageText: __("Not connected yet"),
+const agent = connected
+	? new AskAiAgent(window.frappe?.csrf_token ?? "")
+	: new OfflineAgent(__("Not connected yet. Nothing was sent: the assistant is not set up on this site."));
+
+const agents = { default: agent };
+
+const shared = {
 	chatInputPlaceholder: __("Ask about this page..."),
-	chatDisclaimerText: __("The assistant is not set up yet. What you type stays in this browser tab."),
 	chatInputToolbarSendButtonLabel: __("Send"),
 	assistantMessageToolbarCopyMessageLabel: __("Copy"),
 	userMessageToolbarCopyMessageLabel: __("Copy"),
 	chatScrollToBottomLabel: __("Scroll to bottom"),
 };
+
+const labels = connected
+	? {
+			...shared,
+			welcomeMessageText: __("Ask the assistant"),
+			chatDisclaimerText: __("The assistant can read only what you may read. Check its answers."),
+		}
+	: {
+			...shared,
+			welcomeMessageText: __("Not connected yet"),
+			chatDisclaimerText: __("The assistant is not set up yet. What you type stays in this browser tab."),
+		};
 </script>
 
 <template>
-	<!-- The inspector is CopilotKit's developer tool, and the only part of it in the browser that sends usage data: it is off. -->
 	<CopilotKitProvider :self-managed-agents="agents" :enable-inspector="false">
 		<CopilotChat :labels="labels" />
 	</CopilotKitProvider>

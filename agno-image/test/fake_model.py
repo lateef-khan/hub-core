@@ -1,7 +1,8 @@
 """A fake OpenAI-compatible model for test/test.sh, at http://fake-model:8000/v1.
 
 Its first answer calls the ERP tool get_document; once the tool's answer is in the chat, it answers with it. It
-prints the names of the tools each request offers, so the test sees that erp_tools offers only the named ones.
+prints the names of the tools each request offers, so the test sees that erp_tools offers only the named ones. A
+request that asks for a stream, as an AG-UI run does, gets the same answer as one chunk.
 """
 
 import http.server
@@ -37,7 +38,27 @@ class Model(http.server.BaseHTTPRequestHandler):
 	def do_POST(self) -> None:
 		request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
 		print("Tools:", " ".join(tool["function"]["name"] for tool in request.get("tools", [])), flush=True)
-		body = json.dumps(answer(request)).encode()
+		reply = answer(request)
+
+		if request.get("stream"):
+			self.send_response(200)
+			self.send_header("Content-Type", "text/event-stream")
+			self.end_headers()
+			[choice] = reply["choices"]
+			delta = {"role": "assistant", "content": choice["message"]["content"]}
+
+			if "tool_calls" in choice["message"]:
+				delta["tool_calls"] = [{"index": 0, **call} for call in choice["message"]["tool_calls"]]
+
+			chunk = {
+				**reply,
+				"object": "chat.completion.chunk",
+				"choices": [{"index": 0, "delta": delta, "finish_reason": choice["finish_reason"]}],
+			}
+			self.wfile.write(f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode())
+			return
+
+		body = json.dumps(reply).encode()
 		self.send_response(200)
 		self.send_header("Content-Type", "application/json")
 		self.send_header("Content-Length", str(len(body)))
