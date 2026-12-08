@@ -1,5 +1,5 @@
 # License: MIT
-"""The day files of job spans in the site's bucket, and the bucket's rule that deletes them (docs/erp-app/traces.md).
+"""The day files of spans in the site's bucket, and the bucket's rule that deletes them (docs/erp-app/traces-shipping.md).
 
 The bucket is the one the S3 app (`erpnext_s3_integration`) has in S3 Integration Settings (s3/bucket.py). The calls go
 through the boto3 client of the S3 app's own `S3Client`.
@@ -14,9 +14,8 @@ import frappe
 from hub_erp.s3.bucket import s3_app_installed
 
 PREFIX = "traces/"
-# The column set of the files. A new one gets a new folder, so a reader knows what it reads. v2 renamed `job` to
-# `operation`.
-LAYOUT = "v2"
+# The column set of the files (parquet.py). A new one gets a new folder, so a reader knows what it reads.
+LAYOUT = "v3"
 CONTENT_TYPE = "application/vnd.apache.parquet"
 # How long the bucket keeps a day file.
 RETENTION_DAYS = 400
@@ -32,7 +31,7 @@ class UploadMismatch(Exception):
 
 
 def day_key(site: str, day: date) -> str:
-	"""`traces/v2/<site>/<YYYY>/<YYYY-MM-DD>.parquet`: one file per site and day."""
+	"""`traces/v3/<site>/<YYYY>/<YYYY-MM-DD>.parquet`: one file per site and day."""
 	return f"{PREFIX}{LAYOUT}/{site}/{day:%Y}/{day.isoformat()}.parquet"
 
 

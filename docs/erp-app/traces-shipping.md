@@ -12,21 +12,36 @@ never edits the framework's live log: it rotates it, as logrotate does, ships th
 2. **Ship.** For each closed file, the job takes this site's job lines and kept API calls
    ([API calls](traces-calls.md)), one UTC day at a time. Any other request line is never shipped. The converter (`traces/convert.py`) turns them into OTLP JSON spans, and DuckDB flattens them into one
    zstd Parquet file, one row per span (`traces/parquet.py`).
-3. **Upload.** The file goes to `traces/v2/<site>/<YYYY>/<YYYY-MM-DD>.parquet` in the bucket of S3 Integration
+3. **Upload.** The file goes to `traces/v3/<site>/<YYYY>/<YYYY-MM-DD>.parquet` in the bucket of S3 Integration
    Settings ([S3](s3.md)), through the S3 app's own client. The day's file already in the bucket is merged in, one row
-   per span, so a day in two closed files, or shipped twice, gives one file. A day's file can grow on a later night.
+   per span, so a day in two closed files, or shipped twice, gives one file. A span sent twice in one batch is kept
+   once too, on every write. A day's file can grow on a later night.
 4. **Check, then delete.** The job reads the size the bucket holds. When every day of a closed file matches, the site
    records the file as shipped, in a side file next to it (`<closed file>.sites.json`). A closed file holds the
    lines of every site of the bench, so it is deleted once every site with a job line or an API method call (not a
    404) in it has shipped it. This does not use any one site's `hub_erp_recorded_methods`, since another site's list
    can keep a call this one does not. A site that is no longer on the bench does not hold it.
 
-The columns keep OpenTelemetry's own names in snake_case: `trace_id`, `span_id`, `parent_span_id`, `name`, `kind`,
-`start_time`, `end_time`, `status_code`, `service_name`, `service_namespace`, `service_version`,
-`deployment_environment_name`, `scope_name`, `scope_version`, and the full `resource_attributes` and `attributes`
-as maps of text. Three are lifted for fast filters: `operation` (`code.function.name` of the root span, the job's or the API call's method), `site`
-and `error_type`. An item's row carries the `operation` and `site` of its run. The layout folder changes when the
-columns do: `v2` renamed `job` to `operation`.
+## The columns
+
+A day file holds OpenTelemetry's own data model only, so any span is stored the same way, the ERP's or another
+system's. No column needs a key only Hub Core writes. The columns keep OpenTelemetry's names in snake_case:
+
+| Column | Holds |
+| --- | --- |
+| `trace_id`, `span_id`, `parent_span_id` | The ids, in hex. A root span has no parent id |
+| `name`, `kind`, `status_code` | The span's name, its kind (1 Internal, 2 Server, 3 Client, 4 Producer, 5 Consumer) and status (0 unset, 1 OK, 2 error) |
+| `start_time`, `end_time` | UTC, in nanoseconds |
+| `service_name`, `service_namespace`, `service_version`, `deployment_environment_name` | Lifted from the resource, for fast filters |
+| `scope_name`, `scope_version` | The instrumentation scope. The ERP's own spans have `hub_erp.traces` |
+| `error_type` | `error.type`, else the `exception.type` of the span's first `exception` event |
+| `resource_attributes`, `attributes` | Every key, as a map of text. A text, number or yes/no is its text. An array or a map is JSON text, such as `["paid",2]`, three levels deep; deeper it keeps its OTLP JSON |
+| `events` | A list of each event's `time`, `name` and `attributes` (a map, as above) |
+| `links` | A list of each link's `trace_id` and `span_id` |
+
+A job's or a call's method is `attributes['code.function.name']`, and the site is the folder. The ERP's own spans
+have no events, so `events` holds nothing the [allow-list](traces.md#the-allow-list) does not keep. The layout
+folder (`v3`) changes when the columns do.
 
 ## Retention and size caps
 

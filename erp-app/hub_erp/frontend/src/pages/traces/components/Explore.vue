@@ -2,7 +2,7 @@
 <!-- Perspective's viewer (`<perspective-viewer>`, with its grid and charts) on the page's DuckDB (lib/perspective.js): the
 user picks the table, the groups, the filters, the new columns and the chart. The page shows a view in it (`show`), keeps
 what it shows (`save`), and has it ask DuckDB again when the loaded data changed (`redraw`). A click on a row that has a
-trace id (a run of the Run list, say) asks the page to open that run. -->
+trace id (a row of the Trace list, say) asks the page to open that trace. -->
 <template>
 	<div ref="box" class="hub-explore relative h-full overflow-hidden rounded-lg border border-outline-gray-2" data-explore />
 </template>
@@ -20,7 +20,7 @@ import { connect } from "../lib/perspective.js";
 import "../perspective.css";
 
 const props = defineProps({
-	// The page's DuckDB (lib/duck.js), its `runs` and `items` made.
+	// The page's DuckDB (lib/duck.js), its tables made.
 	duck: { type: Object, required: true },
 	// The path Perspective's files are served from (assets.mjs), such as /assets/hub_erp/frontend/traces/perspective/.
 	assets: { type: String, required: true },
@@ -109,7 +109,7 @@ function save() {
 	});
 }
 
-// The loaded data changed (`runs` and `items` were made again): Perspective asks DuckDB again for what it shows. A viewer
+// The loaded data changed (the tables were made again): Perspective asks DuckDB again for what it shows. A viewer
 // keeps its view while its config is the same, so a new viewer takes its place, hidden until it is drawn, and the old one
 // lets its view go (DuckDB drops the view's copy).
 function redraw() {

@@ -1,8 +1,7 @@
 <!-- License: MIT -->
-<!-- The Traces page (docs/erp-app/traces-page.md): the job runs and API calls of a date range, from the site's day files
-and the ones not shipped yet, as one set, shown in Perspective (components/Explore.vue). On top: the date range, the Views
-menu, the browser's cache and Refresh. A run or a call opens in a drawer at the side. A wide range shows what is loaded and
-keeps loading. -->
+<!-- The Traces page (docs/erp-app/traces-page.md): the traces of a date range, from the site's day files and the spans
+not shipped yet, as one set, shown in Perspective (components/Explore.vue). On top: the date range, the Views menu, the
+browser's cache and Refresh. A trace opens in a drawer at the side. A wide range shows what is loaded and keeps loading. -->
 <template>
 	<!-- The page keeps the drawer's room free only when it is wide enough to keep a usable width beside it (it is not when the
 	Ask AI panel is open beside it); when it is narrower, the drawer covers its right side. -->
@@ -21,11 +20,11 @@ keeps loading. -->
 			</div>
 
 			<Alert v-if="failure" theme="red" :title="failure" />
-			<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the runs and calls of the last 2 days, not shipped yet, are here.')" />
+			<Alert v-if="noBucket" theme="amber" :title="__('This site has no bucket, so only the traces of the last 2 days, not shipped yet, are here.')" />
 			<Alert
 				v-if="failedDays.length"
 				theme="red"
-				:title="__('{0} day files could not be downloaded, so their runs and calls are missing.', [failedDays.length])"
+				:title="__('{0} day files could not be downloaded, so their traces are missing.', [failedDays.length])"
 				:primary-action="{ label: __('Try again'), onClick: load }"
 			/>
 			<Alert
@@ -34,7 +33,7 @@ keeps loading. -->
 				:title="__('Loading stopped: {0} of {1} days are loaded.', [progress.days, progress.totalDays])"
 				:primary-action="{ label: __('Load again'), onClick: load }"
 			/>
-			<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest runs and calls not shipped yet came. The newest are missing until tonight\'s ship.')" />
+			<Alert v-if="truncated" theme="amber" :title="__('Cut at 20 MB: only the oldest traces not shipped yet came. The newest are missing until tonight\'s ship.')" />
 
 			<div v-if="partial && loading && progress.chunks > 1" class="rounded-lg border border-outline-gray-2 p-3" data-load-strip>
 				<div class="flex items-center gap-2 text-sm">
@@ -91,7 +90,7 @@ import { startDuck } from "./lib/duck.js";
 import { megabytes } from "./lib/format.js";
 import { loadRange } from "./lib/load.js";
 import { firstRange, presetRange, rememberRange, utcDay } from "./lib/range.js";
-import { ITEM_FIELDS, fixedViews, itemViews } from "./lib/starter_views.js";
+import { ERP_ROWS, ITEM_FIELDS, erpViews, fixedViews, itemViews } from "./lib/starter_views.js";
 import { browserViews } from "./lib/views.js";
 
 defineProps({ route: { type: Array, default: () => [] } });
@@ -114,8 +113,8 @@ const selectedSpans = ref([]);
 // The trace id of the newest row clicked: an answer for an older click is dropped.
 let opening = null;
 
-// The views: the starter views (the fixed ones, then one for each item field the loaded data has), the saved ones, and the
-// one open, if any.
+// The views: the starter views (the fixed ones, the ERP's when ERP rows are loaded, then one for each child span field the
+// loaded data has), the saved ones, and the one open, if any.
 const views = browserViews(host.storage, host.site, host.user);
 const starters = ref(fixedViews());
 const viewList = ref([]);
@@ -172,7 +171,7 @@ onBeforeUnmount(() => {
 	duck.value?.close();
 });
 
-// Loads the range again, from the start: the day files (most from the browser's cache) and the runs not shipped yet.
+// Loads the range again, from the start: the day files (most from the browser's cache) and the spans not shipped yet.
 async function load() {
 	if (!duck.value) return;
 
@@ -257,7 +256,8 @@ function refresh() {
 	return drawing;
 }
 
-// Makes `runs` and `items` again, the item views from the fields found, and has Perspective ask DuckDB again.
+// Makes the tables again, the ERP's views when ERP rows are loaded, the item views from the fields found, and has
+// Perspective ask DuckDB again.
 async function draw() {
 	const db = duck.value;
 	if (!db || left) return;
@@ -267,12 +267,12 @@ async function draw() {
 		if (shown) {
 			await db.freshRuns();
 			await explore.value?.redraw();
-			starters.value = [...fixedViews(), ...itemViews(await db.rows(ITEM_FIELDS))];
+			starters.value = await starterViews(db);
 			return;
 		}
 
 		// The view left open can be an item view, so the first view waits for them.
-		starters.value = [...fixedViews(), ...itemViews(await db.rows(ITEM_FIELDS))];
+		starters.value = await starterViews(db);
 		if (!explore.value || left || shown) return;
 		shown = true;
 		const first = [...viewList.value, ...starters.value].find((view) => view.id === lastOpen);
@@ -281,6 +281,11 @@ async function draw() {
 	} catch (error) {
 		failure.value = error?.message || String(error);
 	}
+}
+
+async function starterViews(db) {
+	const [found] = await db.rows(ERP_ROWS);
+	return [...fixedViews(), ...(found?.erp ? erpViews() : []), ...itemViews(await db.rows(ITEM_FIELDS))];
 }
 
 // Opens a view in Perspective: a starter view or a saved one. It shows the date range loaded.
@@ -343,7 +348,7 @@ function setRange(choice) {
 	load();
 }
 
-// Opens a run or a call in the drawer, by its trace id (a click on its row in Perspective).
+// Opens a trace in the drawer, by its trace id (a click on its row in Perspective).
 async function open(traceId) {
 	opening = traceId;
 	try {

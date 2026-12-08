@@ -46,7 +46,7 @@ class FakeS3:
 
 
 def _key(day, site=SITE):
-	return f"traces/v2/{site}/{day[:4]}/{day}.parquet"
+	return f"traces/v3/{site}/{day[:4]}/{day}.parquet"
 
 
 class FakePage:

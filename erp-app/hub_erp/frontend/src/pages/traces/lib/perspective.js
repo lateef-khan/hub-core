@@ -2,15 +2,15 @@
 // Perspective (https://perspective-dev.github.io, Apache-2.0) on the page's own DuckDB (docs/erp-app/traces-page.md): its
 // DuckDB server (`DuckDBHandler`) runs each view the user builds as SQL on a connection of its own to the page's engine, so
 // the bundle holds one DuckDB and the page's day-file loading stays as it is. This file narrows that server to the page:
-// it lists only `runs` and `items` (lib/duck.js), with their columns named in words (lib/columns.js), and its aggregate
-// menu also has the median and the 95th percentile.
+// it lists only `runs`, `items` and `range_spans` (lib/duck.js), with their columns named in words (lib/columns.js), and its
+// aggregate menu also has the median and the 95th percentile.
 import { DuckDBHandler } from "@perspective-dev/client/virtual_servers/duckdb";
 
-import { ITEMS, RUNS, shownViews } from "./columns.js";
+import { ITEMS, RUNS, SPANS, shownViews } from "./columns.js";
 
-// The tables Perspective lists. The others (`day_spans`, `live_spans`, `spans`, and `runs` and `items` themselves) are how
-// the page holds what it loaded.
-const LISTED = [RUNS, ITEMS];
+// The tables Perspective lists. The others (`day_spans`, `live_spans`, `spans`, `entries`, and `runs`, `items` and
+// `range_spans` themselves) are how the page holds what it loaded.
+const LISTED = [RUNS, ITEMS, SPANS];
 
 // Aggregates of a number column that DuckDB's server does not list. Perspective writes the name into its SQL, so each is a
 // DuckDB function: `median` is DuckDB's own, `p95` the macro below.
@@ -30,7 +30,7 @@ class TracesHandler extends DuckDBHandler {
 	}
 }
 
-// A Perspective `Client` on the page's DuckDB (lib/duck.js `Duck`, its `runs` and `items` made), and how to let it go. `glue` is Perspective's set-up wasm
+// A Perspective `Client` on the page's DuckDB (lib/duck.js `Duck`, its views made), and how to let it go. `glue` is Perspective's set-up wasm
 // module: in the page the viewer's (`resolve_client()` after the viewer's `init_client`), in a test the Node build's. The
 // server runs on this thread and sends its SQL to DuckDB's worker, so no Perspective engine of its own is loaded.
 export async function connect(glue, duck) {
