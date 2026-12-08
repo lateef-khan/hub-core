@@ -34,6 +34,7 @@ OTHER_AGENT = "run-note-other"
 ROLE = "Hub AI run-note"
 PERSON = "arn-person@example.com"
 NO_CUSTOMERS = "arn-no-customers@example.com"
+SHARED_ONLY = "arn-shared-only@example.com"
 PERSON_ROLE = "ARN Person"
 THEIRS = "ARN Customer Theirs"
 NOT_THEIRS = "ARN Customer Not Theirs"
@@ -50,7 +51,7 @@ class TestRunNoteLive(FrappeAPITestCase):
 		if not frappe.db.exists("Role", PERSON_ROLE):
 			frappe.get_doc({"doctype": "Role", "role_name": PERSON_ROLE, "desk_access": 1}).insert()
 		grant("Customer", PERSON_ROLE, 0, ["read"])
-		for email, roles in ((PERSON, [{"role": PERSON_ROLE}]), (NO_CUSTOMERS, [])):
+		for email, roles in ((PERSON, [{"role": PERSON_ROLE}]), (NO_CUSTOMERS, []), (SHARED_ONLY, [])):
 			frappe.get_doc(
 				{
 					"doctype": "User",
@@ -65,6 +66,7 @@ class TestRunNoteLive(FrappeAPITestCase):
 		frappe.get_doc(
 			{"doctype": "User Permission", "user": PERSON, "allow": "Customer", "for_value": THEIRS}
 		).insert()
+		frappe.share.add("Customer", THEIRS, SHARED_ONLY, read=1)
 		frappe.db.commit()
 
 	@classmethod
@@ -72,9 +74,10 @@ class TestRunNoteLive(FrappeAPITestCase):
 		frappe.db.rollback()
 		frappe.set_user("Administrator")
 		frappe.db.delete("User Permission", {"user": PERSON})
+		frappe.db.delete("DocShare", {"user": SHARED_ONLY})
 		for name in (THEIRS, NOT_THEIRS):
 			frappe.delete_doc_if_exists("Customer", name, force=True)
-		for user in (f"hub-ai-{AGENT}@erp.invalid", PERSON, NO_CUSTOMERS):
+		for user in (f"hub-ai-{AGENT}@erp.invalid", PERSON, NO_CUSTOMERS, SHARED_ONLY):
 			frappe.delete_doc_if_exists("User", user, force=True)
 		for role in (ROLE, PERSON_ROLE):
 			frappe.db.delete("Custom DocPerm", {"role": role})
@@ -104,6 +107,9 @@ class TestRunNoteLive(FrappeAPITestCase):
 
 	def test_a_person_who_may_read_no_customer_gets_an_empty_list(self):
 		self.assertEqual(self.customers(make_person_note(NO_CUSTOMERS, AGENT, "thread-1")), [])
+
+	def test_a_person_with_no_customer_role_lists_only_the_customer_shared_with_them(self):
+		self.assertEqual(self.customers(make_person_note(SHARED_ONLY, AGENT, "thread-1")), [THEIRS])
 
 	def test_with_a_persons_note_a_record_the_person_may_not_read_is_refused(self):
 		note = make_person_note(PERSON, AGENT, "thread-1")

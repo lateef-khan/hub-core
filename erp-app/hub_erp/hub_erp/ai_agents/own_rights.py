@@ -77,7 +77,7 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 			parent
 			for parent in _parents(doctype)
 			if _reads(_own_rows(parent, user), is_owner=False)
-			and (not person or frappe.has_permission(parent, "read", user=person))
+			and (not person or _person_role_reads(parent, person))
 		]
 		if not parents:
 			return NO_ROW
@@ -106,12 +106,21 @@ def _own_condition(doctype: str, user: str) -> str:
 
 
 def _person_condition(doctype: str, person: str) -> str:
-	"""The rows of `doctype` the person may list: their owner rules, User Permissions, shares and other apps' hooks."""
-	rights = get_role_permissions(doctype, user=person)
-	if not rights.get("read") and not rights.get("select") and not share.get_shared(doctype, person):
+	"""The rows of `doctype` the person may list: with a role that reads it, their owner rules, User Permissions and
+	other apps' hooks; with none, only the records shared with them."""
+	if _person_role_reads(doctype, person):
+		return build_match_conditions(doctype, user=person)
+
+	shared = share.get_shared(doctype, person)
+	if not shared:
 		return NO_ROW
 
-	return build_match_conditions(doctype, user=person)
+	return f"`tab{doctype}`.`name` in ({', '.join(frappe.db.escape(name) for name in shared)})"
+
+
+def _person_role_reads(doctype: str, person: str) -> bool:
+	rights = get_role_permissions(doctype, user=person)
+	return bool(rights.get("read") or rights.get("select"))
 
 
 def install() -> None:

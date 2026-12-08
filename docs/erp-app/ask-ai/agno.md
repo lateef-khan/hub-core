@@ -5,7 +5,9 @@ Agno, which has no port on the host: the ERP's Ask AI route is between them.
 
 The ERP's backend reaches Agno on the stack's `ask-ai` Docker network (`<stack>-ask-ai`), which only the backend and Agno
 join. The backend is not on the shared edge network, so no other app and not the tunnel can reach its port. The ERP's and
-Agno's recipes create the network, and no `down` deletes it.
+Agno's recipes create the network, and no `down` deletes it. Gunicorn trusts every caller's forwarded headers
+(`FORWARDED_ALLOW_IPS: "*"`). Only two reach its port: the frontend, on the project's own network, and Agno, on
+`ask-ai`. That is accepted because Agno runs Hub Core's image and the company's own agents.
 
 ## Turn it on
 

@@ -39,9 +39,10 @@ The model never sees the note.
 
 - **One record**: a read (`read`, `select`) holds only when the person may read the record too
   (`frappe.has_permission(..., user=person)`), User Permissions and shares included.
-- **A list**: the agent's conditions and the person's conditions (`build_match_conditions(doctype, user=person)`) both
-  hold. A DocType the person may not read, and that is shared with them in no record, lists no row. A child table lists
-  only rows of parents both may read.
+- **A list**: the agent's conditions and the person's conditions both hold. When a role of the person reads the DocType,
+  the person's conditions are `build_match_conditions(doctype, user=person)`. When none does, they are the names of the
+  records shared with the person, and no row when none is shared. A child table lists only rows of parent DocTypes that
+  a role of both reads.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
 A call with no note acts with the agent's own rights, as before: a job, or a call from Open WebUI.
@@ -52,5 +53,6 @@ A call with no note acts with the agent's own rights, as before: a job, or a cal
   made with the public key, and the auth hook.
 - `ai_agents/__tests__/test_own_rights_person.py`: the guard with a person, for one record and for a list.
 - `ai_agents/__tests__/test_live_run_note.py`, on a test site: with a person's note the agent's key lists and reads only
-  the person's customers; with none it lists its own; a note for another agent, by another key or out of time gets 401.
+  the person's customers, and a person with no Customer role lists only the one Customer shared with them; with none
+  it lists its own; a note for another agent, by another key or out of time gets 401.
   `bench --site erp run-tests --module hub_erp.ai_agents.__tests__.test_live_run_note`.

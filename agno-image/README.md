@@ -113,8 +113,17 @@ cd agno-image && python -m pytest test
 ## Bump Agno
 
 1. Read Agno's release notes (<https://github.com/agno-agi/agno/releases>) for the versions in between.
-2. Change the `agno[...]` pin in `requirements.in`, then rebuild `requirements.txt` with the command at
-   the top of `requirements.in`.
+2. Change the `agno[...]` pin in `requirements.in`. Pin each package there with `==`. Then rebuild
+   `requirements.txt`, the whole tree pinned, in `agno-image/`:
+
+   ```sh
+   uv pip compile --python-version 3.13 --python-platform x86_64-manylinux_2_28 requirements.in -o requirements.txt
+   ```
+
+   `requirements.in` lists what the AgentOS needs: Agno's server with the extras `os`, `mcp` (the MCP client of
+   `erp_tools`), `openai` (the client of `company_model`) and `agui` (the Ask AI agent's AG-UI interface); the
+   Postgres driver of its `PostgresDb`; and the OTLP/HTTP exporter of its traces, at the version of the
+   `opentelemetry-sdk` that `agno[os]` brings.
 3. Build the image and run `test/test.sh`.
 4. Company agent files call Agno directly. In the release notes, list each Agno change that breaks one
    (Agno's v3 removed `MultiMCPTools`, for example). Each company runs `just agno check` after it takes the

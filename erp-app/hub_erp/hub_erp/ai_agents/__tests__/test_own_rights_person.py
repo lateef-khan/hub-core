@@ -22,10 +22,18 @@ class Row(dict):
 class Site:
 	"""The agent's own role reads every Note; the person reads only the Notes `person_reads` names."""
 
-	def __init__(self, monkeypatch, *, person: str | None, person_reads_doctype: bool = True):
+	def __init__(
+		self,
+		monkeypatch,
+		*,
+		person: str | None,
+		person_reads_doctype: bool = True,
+		shared: tuple[str, ...] = (),
+	):
 		self.person_reads = {"NOTE-1"}
 		local = SimpleNamespace()
 		frappe = mock.MagicMock(local=local, session=SimpleNamespace(user=AGENT_USER))
+		frappe.db.escape = lambda value: f"'{value}'"
 		monkeypatch.setattr(own_rights, "frappe", frappe)
 		monkeypatch.setattr(run_note, "frappe", frappe)
 		monkeypatch.setattr(own_rights, "get_roles", lambda user, with_standard=True: ["Hub AI helper"])
@@ -41,7 +49,9 @@ class Site:
 			"get_role_permissions",
 			lambda doctype, user=None: {"read": 1} if person_reads_doctype else {},
 		)
-		monkeypatch.setattr(own_rights, "share", SimpleNamespace(get_shared=lambda doctype, user=None: []))
+		monkeypatch.setattr(
+			own_rights, "share", SimpleNamespace(get_shared=lambda doctype, user=None: list(shared))
+		)
 		monkeypatch.setattr(own_rights, "build_match_conditions", lambda doctype, user=None: PERSON_ROWS)
 		if person:
 			setattr(local, run_note.REQUEST_KEY, (AGENT_USER, person))
@@ -85,3 +95,11 @@ def test_alone_a_list_holds_what_its_own_role_reads(monkeypatch):
 	Site(monkeypatch, person=None)
 
 	assert own_rights.permission_query_conditions(AGENT_USER, NOTE) == ""
+
+
+def test_with_a_person_who_has_only_shares_a_list_holds_only_the_shared_rows(monkeypatch):
+	Site(monkeypatch, person=PERSON, person_reads_doctype=False, shared=("NOTE-1", "NOTE-3"))
+
+	assert (
+		own_rights.permission_query_conditions(AGENT_USER, NOTE) == "`tabNote`.`name` in ('NOTE-1', 'NOTE-3')"
+	)
