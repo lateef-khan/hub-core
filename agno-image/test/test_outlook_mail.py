@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Iterator
 
 import pytest
+from fake_mail_mcp import FakeMailServer
 
 from hub_agno import (
 	CallError,
@@ -18,7 +19,6 @@ from hub_agno import (
 	outlook_mail_tools,
 	set_categories,
 )
-from fake_mail_mcp import FakeMailServer
 
 MAILBOX = "service@example.com"
 

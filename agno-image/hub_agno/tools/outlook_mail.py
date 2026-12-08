@@ -81,7 +81,7 @@ class Mailbox:
 
 			try:
 				self.client = await self.stack.enter_async_context(client)
-			except Exception as error:
+			except Exception as error:  # noqa: BLE001 - any failure to open the session is the server not reached
 				raise CallError(f"the mail server could not be reached ({type(error).__name__})") from None
 
 		text = await call_tool(self.client, tool, {"userId": self.address, **arguments})

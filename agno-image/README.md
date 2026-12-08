@@ -90,10 +90,10 @@ A workflow step that writes to the mailbox in code, with no agent, uses `Mailbox
 ```python
 mail = Mailbox("service@example.com")
 try:
-    await set_categories(mail, message_id, ["AI Drafted"])
-    await move_message(mail, message_id, await folder_id(mail, "Completed"))
+	await set_categories(mail, message_id, ["AI Drafted"])
+	await move_message(mail, message_id, await folder_id(mail, "Completed"))
 finally:
-    await mail.aclose()
+	await mail.aclose()
 ```
 
 - `call(tool, arguments, shape)` adds the mailbox as `userId` and reads the tool's JSON answer as the
