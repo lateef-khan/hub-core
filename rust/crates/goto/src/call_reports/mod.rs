@@ -59,9 +59,6 @@ impl<'a> CallReports<'a> {
             if let Some(scope) = filters.scope {
                 query.append_pair("conversationScope", scope.as_wire());
             }
-            for outcome in filters.caller_outcomes.iter().filter_map(|o| o.as_wire()) {
-                query.append_pair("conversationCallerOutcome", outcome);
-            }
             if let Some(marker) = page_marker {
                 query.append_pair("pageMarker", marker);
             }

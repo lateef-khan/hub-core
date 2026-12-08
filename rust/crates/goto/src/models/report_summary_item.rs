@@ -20,8 +20,6 @@ pub struct ReportSummaryItem {
     #[serde_as(as = "DefaultOnError")]
     #[serde(default)]
     pub caller_outcome: Option<CallerOutcome>,
-    /// Such as `DIRECT`.
-    pub call_initiator: Option<String>,
     /// Inbound from outside, its type is the company number called; outbound, the staff line.
     #[serde_as(as = "DefaultOnError")]
     #[serde(default)]

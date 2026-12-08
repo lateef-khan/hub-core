@@ -19,21 +19,3 @@ pub enum CallerOutcome {
     #[serde(other)]
     Other,
 }
-
-impl CallerOutcome {
-    /// The value GoTo takes in `conversationCallerOutcome`; `None` for one it never sends.
-    pub fn as_wire(self) -> Option<&'static str> {
-        Some(match self {
-            Self::Normal => "NORMAL",
-            Self::Missed => "MISSED",
-            Self::Voicemail => "VOICEMAIL",
-            Self::LeftQueue => "LEFT_QUEUE",
-            Self::LeftParkingSpot => "LEFT_PARKING_SPOT",
-            Self::LeftOnHold => "LEFT_ON_HOLD",
-            Self::LeftDialPlan => "LEFT_DIAL_PLAN",
-            Self::Truncated => "TRUNCATED",
-            Self::Unknown => "UNKNOWN",
-            Self::Other => return None,
-        })
-    }
-}

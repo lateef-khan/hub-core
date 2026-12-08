@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use calls::Clock;
-use chrono::{DateTime, Months, TimeDelta, Timelike, Utc};
+use chrono::{DateTime, Months, NaiveDate, NaiveTime, TimeDelta, Timelike, Utc};
 use chrono_tz::Tz;
 use goto::models::ConversationScope;
 use goto::{GoToClient, SummaryFilters};
@@ -24,7 +24,7 @@ use crate::tools::{
     QueueStatsRow,
 };
 use crate::utils::call_groups::call_groups;
-use crate::utils::local_days::{day_range, moment};
+use crate::utils::local_days::{day_range, local_moment, moment};
 use crate::utils::masked_number::masked_number;
 use crate::utils::numbers::rounded;
 use crate::utils::windows::windows;
@@ -322,10 +322,7 @@ impl Stats {
                 .and_then(|millis| u32::try_from(millis).ok())
                 .map(|millis| rounded(f64::from(millis) / 1000.0, 1)),
             talk_seconds: call.talk_seconds,
-            outside_number_masked: call
-                .outside_number
-                .as_deref()
-                .map(|number| masked_number(Some(number))),
+            outside_number_masked: masked_number(call.outside_number.as_deref()),
         }
     }
 
@@ -413,10 +410,7 @@ impl Stats {
         end: DateTime<Utc>,
         scope: Option<ConversationScope>,
     ) -> Result<CallList, goto::Error> {
-        let filters = SummaryFilters {
-            scope,
-            ..SummaryFilters::default()
-        };
+        let filters = SummaryFilters { scope };
         let mut list = CallList::default();
         for (from, to) in windows(start, end) {
             list.windows += 1;
@@ -477,7 +471,7 @@ impl Stats {
         if start < oldest {
             return Err(StatsError::Ask(format!(
                 "GoTo keeps calls for {HISTORY_MONTHS} months, so from must be on or after {}.",
-                oldest.with_timezone(&self.zone).format("%Y-%m-%d")
+                first_whole_day(oldest, self.zone).format("%Y-%m-%d")
             )));
         }
         Ok(())
@@ -511,6 +505,16 @@ impl Stats {
 pub fn history_start(now: DateTime<Utc>) -> DateTime<Utc> {
     now.checked_sub_months(Months::new(HISTORY_MONTHS))
         .unwrap_or(now)
+}
+
+/// The first local day that starts on or after `oldest`.
+fn first_whole_day(oldest: DateTime<Utc>, zone: Tz) -> NaiveDate {
+    let day = oldest.with_timezone(&zone).date_naive();
+    if local_moment(day.and_time(NaiveTime::MIN), zone) >= oldest {
+        day
+    } else {
+        day.succ_opt().unwrap_or(day)
+    }
 }
 
 fn ids(calls: &[&SummaryCall]) -> Vec<String> {

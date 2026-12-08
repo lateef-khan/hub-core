@@ -8,7 +8,7 @@ use super::{CallGroupBy, DirectionFilter};
 pub struct CallStatsAsk {
     /// The first day, such as `2026-09-01`, in the company's time zone.
     pub from: String,
-    /// The last day, included, such as `2026-09-30`. At most 92 days after `from`.
+    /// The last day, included, such as `2026-09-30`. At most 92 days in total, both days included.
     pub to: String,
     #[serde(default)]
     pub group_by: CallGroupBy,

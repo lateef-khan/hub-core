@@ -217,7 +217,6 @@ async fn each_call_of_the_list_is_read_with_its_times_outcome_line_and_staff() {
     assert_eq!(inbound.call_ended, Some(at("2026-09-30T15:09:10.933Z")));
     assert_eq!(inbound.direction, Some(CallDirection::Inbound));
     assert_eq!(inbound.caller_outcome, Some(CallerOutcome::LeftDialPlan));
-    assert_eq!(inbound.call_initiator.as_deref(), Some("DIRECT"));
     let caller = inbound.caller.as_ref().unwrap();
     assert_eq!(caller.number.as_deref(), Some("+12015550100"));
     assert!(matches!(&caller.kind, ParticipantType::PhoneNumber(line)
@@ -239,13 +238,12 @@ async fn each_call_of_the_list_is_read_with_its_times_outcome_line_and_staff() {
 }
 
 #[tokio::test]
-async fn the_list_is_narrowed_by_scope_and_by_caller_outcome() {
+async fn the_list_is_narrowed_by_scope() {
     let server = MockServer::start().await;
     mount_token(&server).await;
     Mock::given(method("GET"))
         .and(path("/call-events-report/v1/report-summaries"))
         .and(query_param("conversationScope", "EXTERNAL"))
-        .and(query_param("conversationCallerOutcome", "MISSED"))
         .respond_with(json_reply(200, fixture("report_summaries_page2")))
         .expect(1)
         .mount(&server)
@@ -258,7 +256,6 @@ async fn the_list_is_narrowed_by_scope_and_by_caller_outcome() {
             at("2026-09-30T15:05:00Z"),
             &SummaryFilters {
                 scope: Some(ConversationScope::External),
-                caller_outcomes: vec![CallerOutcome::Missed],
             },
             None,
         )

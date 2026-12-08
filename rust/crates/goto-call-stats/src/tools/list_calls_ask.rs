@@ -9,7 +9,7 @@ pub struct ListCallsAsk {
     /// A date (`2026-09-30`, from the start of that day) or a local time (`2026-09-30T14:00`).
     pub from: String,
     /// A date (`2026-09-30`, to the end of that day) or a local time, not included. At most 7
-    /// days after `from`.
+    /// days in total; a date `to` counts its whole day.
     pub to: String,
     #[serde(default)]
     pub direction: DirectionFilter,

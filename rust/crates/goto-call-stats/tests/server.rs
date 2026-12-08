@@ -415,3 +415,19 @@ async fn a_range_longer_than_92_days_is_refused_with_what_to_do() {
         "The range may be at most 92 days. Ask for it in parts."
     );
 }
+
+#[tokio::test]
+async fn a_range_before_the_history_names_the_first_whole_day_left() {
+    let server = goto().await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "call_stats", "arguments": { "from": "2025-09-01", "to": "2025-09-02" } },
+    });
+
+    let (_, answer) = post(app(&server, chrono_tz::UTC), Some(TOKEN), body).await;
+
+    assert_eq!(
+        answer["error"]["message"],
+        "GoTo keeps calls for 13 months, so from must be on or after 2025-09-02."
+    );
+}

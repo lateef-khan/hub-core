@@ -22,5 +22,5 @@ pub struct ListedCall {
     pub wait_seconds: Option<f64>,
     pub talk_seconds: Option<u32>,
     /// Only the last 4 digits of the party outside, such as `•••0142`, or `hidden`.
-    pub outside_number_masked: Option<String>,
+    pub outside_number_masked: String,
 }
