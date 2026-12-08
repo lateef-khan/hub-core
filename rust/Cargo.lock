@@ -1293,6 +1293,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hub-mcp"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "rmcp",
+ "secrecy",
+ "subtle",
+]
+
+[[package]]
 name = "hub-settings"
 version = "0.0.0"
 dependencies = [
@@ -1737,6 +1747,7 @@ dependencies = [
  "async-openai",
  "axum",
  "hub-host",
+ "hub-mcp",
  "hub-settings",
  "qdrant-client",
  "regex",
@@ -1745,7 +1756,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
- "subtle",
  "thiserror 2.0.21",
  "tokio",
  "tower",
