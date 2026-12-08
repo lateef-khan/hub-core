@@ -1,7 +1,10 @@
 mod support;
 
 use chrono::{DateTime, Utc};
-use goto::models::ReportSummary;
+use goto::SummaryFilters;
+use goto::models::{
+    CallDirection, CallerOutcome, ConversationScope, ParticipantType, ReportSummary,
+};
 use support::{ACCOUNT_KEY, client, fixture, fixture_json, json_reply, mount_token};
 use wiremock::matchers::{method, path, path_regex, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -189,4 +192,107 @@ async fn an_item_that_cannot_be_read_is_skipped_and_the_rest_of_the_page_kept() 
         ]
     );
     assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
+}
+
+#[tokio::test]
+async fn each_call_of_the_list_is_read_with_its_times_outcome_line_and_staff() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    mount_window(&server, None, "report_summaries_page1").await;
+
+    let page = client(&server)
+        .call_reports()
+        .summary_items_page(
+            at("2026-09-30T15:00:00Z"),
+            at("2026-09-30T15:05:00Z"),
+            &SummaryFilters::default(),
+            None,
+        )
+        .await
+        .unwrap();
+
+    let inbound = &page.items[0];
+    assert_eq!(inbound.call_created, Some(at("2026-09-30T15:04:30.185Z")));
+    assert_eq!(inbound.call_answered, Some(at("2026-09-30T15:04:30.484Z")));
+    assert_eq!(inbound.call_ended, Some(at("2026-09-30T15:09:10.933Z")));
+    assert_eq!(inbound.direction, Some(CallDirection::Inbound));
+    assert_eq!(inbound.caller_outcome, Some(CallerOutcome::LeftDialPlan));
+    assert_eq!(inbound.call_initiator.as_deref(), Some("DIRECT"));
+    let caller = inbound.caller.as_ref().unwrap();
+    assert_eq!(caller.number.as_deref(), Some("+12015550100"));
+    assert!(matches!(&caller.kind, ParticipantType::PhoneNumber(line)
+        if line.number.as_deref() == Some("+12025550132")));
+    let staff = &inbound.participants[0];
+    assert_eq!(staff.name.as_deref(), Some("Test Person 8625"));
+    assert_eq!(staff.number.as_deref(), Some("8625"));
+    assert!(matches!(&staff.kind, ParticipantType::Line(line)
+        if line.user_key.as_deref() == Some("2029402004371069196")));
+
+    let outbound = &page.items[2];
+    assert_eq!(outbound.direction, Some(CallDirection::Outbound));
+    assert_eq!(outbound.caller_outcome, Some(CallerOutcome::Normal));
+    assert_eq!(
+        outbound.participants[0].number.as_deref(),
+        Some("+12015550102")
+    );
+    assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
+}
+
+#[tokio::test]
+async fn the_list_is_narrowed_by_scope_and_by_caller_outcome() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/call-events-report/v1/report-summaries"))
+        .and(query_param("conversationScope", "EXTERNAL"))
+        .and(query_param("conversationCallerOutcome", "MISSED"))
+        .respond_with(json_reply(200, fixture("report_summaries_page2")))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let page = client(&server)
+        .call_reports()
+        .summary_items_page(
+            at("2026-09-30T15:00:00Z"),
+            at("2026-09-30T15:05:00Z"),
+            &SummaryFilters {
+                scope: Some(ConversationScope::External),
+                caller_outcomes: vec![CallerOutcome::Missed],
+            },
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(page.items.len(), 3);
+    assert_eq!(page.next_page_marker, None);
+}
+
+#[tokio::test]
+async fn a_report_keeps_every_queue_with_how_long_the_caller_waited() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/call-events-report/v1/reports/[^/]+$"))
+        .respond_with(json_reply(200, fixture("report_queue_abandon")))
+        .mount(&server)
+        .await;
+
+    let report = client(&server)
+        .call_reports()
+        .get("queued")
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(report.queues.len(), 1);
+    let queue = &report.queues[0];
+    assert_eq!(
+        queue.queue_id.as_deref(),
+        Some("2fe22a57-512f-4631-8924-a9118f64be56")
+    );
+    assert_eq!(queue.queue_name.as_deref(), Some("Sales"));
+    assert_eq!(queue.left_queue_reason.as_deref(), Some("ABANDON"));
+    assert_eq!(queue.caller_wait_duration, Some(47032));
 }

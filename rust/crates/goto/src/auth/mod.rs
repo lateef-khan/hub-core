@@ -18,12 +18,16 @@ const DEFAULT_LIFETIME_SECONDS: u64 = 3600;
 struct AccessToken {
     value: SecretString,
     expires_at: Instant,
+    /// The scopes GoTo granted, or `None` when the answer did not say.
+    scopes: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
 struct TokenAnswer {
     access_token: Option<String>,
     expires_in: Option<u64>,
+    /// The granted scopes, separated by spaces. Not a secret.
+    scope: Option<String>,
 }
 
 /// Swaps the Personal Access Token for an access token and keeps it until shortly before it
@@ -53,17 +57,26 @@ impl Auth {
     /// A token good for at least another minute. Callers that arrive during a swap wait for it
     /// and share its result, so the PAT is never swapped twice at once.
     pub(crate) async fn token(&self) -> Result<SecretString, Error> {
+        Ok(self.current().await?.value)
+    }
+
+    /// The scopes of a token good for at least another minute, or `None` when GoTo's answer
+    /// did not list them.
+    pub(crate) async fn scopes(&self) -> Result<Option<Vec<String>>, Error> {
+        Ok(self.current().await?.scopes)
+    }
+
+    async fn current(&self) -> Result<AccessToken, Error> {
         let mut kept = self.kept.lock().await;
         if let Some(token) = kept.as_ref()
             && token.expires_at > Instant::now() + EXPIRY_MARGIN
         {
-            return Ok(token.value.clone());
+            return Ok(token.clone());
         }
         let fresh = self.swap().await?;
-        let value = fresh.value.clone();
-        *kept = Some(fresh);
+        *kept = Some(fresh.clone());
         drop(kept);
-        Ok(value)
+        Ok(fresh)
     }
 
     /// Drops the kept token, so the next call swaps the PAT again.
@@ -118,6 +131,9 @@ impl Auth {
         Ok(AccessToken {
             value: SecretString::from(value),
             expires_at: Instant::now() + Duration::from_secs(lifetime),
+            scopes: answer
+                .scope
+                .map(|scope| scope.split_whitespace().map(str::to_owned).collect()),
         })
     }
 }

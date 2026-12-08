@@ -1,8 +1,12 @@
+mod summary_filters;
+
 use chrono::{DateTime, Utc};
 
 use crate::client::{Host, MAX_PAGES};
-use crate::models::{CallReport, ReportSummary, ReportSummaryPage};
+use crate::models::{CallReport, ReportSummary, ReportSummaryItemPage, ReportSummaryPage};
 use crate::{Error, GoToClient};
+
+pub use summary_filters::SummaryFilters;
 
 /// The most calls one page of the call list holds.
 const PAGE_SIZE: &str = "1000";
@@ -26,6 +30,22 @@ impl<'a> CallReports<'a> {
         to: DateTime<Utc>,
         page_marker: Option<&str>,
     ) -> Result<ReportSummaryPage, Error> {
+        let page = self
+            .summary_items_page(from, to, &SummaryFilters::default(), page_marker)
+            .await?;
+        Ok(ReportSummaryPage::from_items(page))
+    }
+
+    /// One page of the calls that ended between `from` and `to`, each as GoTo sends it. GoTo
+    /// allows at most 31 days, and answers 403 when a later page's filters differ from the
+    /// first page's.
+    pub async fn summary_items_page(
+        &self,
+        from: DateTime<Utc>,
+        to: DateTime<Utc>,
+        filters: &SummaryFilters,
+        page_marker: Option<&str>,
+    ) -> Result<ReportSummaryItemPage, Error> {
         let mut url = self
             .client
             .url(Host::Api, &["call-events-report", "v1", "report-summaries"]);
@@ -36,11 +56,19 @@ impl<'a> CallReports<'a> {
                 .append_pair("startTime", &wire_time(from))
                 .append_pair("endTime", &wire_time(to))
                 .append_pair("pageSize", PAGE_SIZE);
+            if let Some(scope) = filters.scope {
+                query.append_pair("conversationScope", scope.as_wire());
+            }
+            for outcome in filters.caller_outcomes.iter().filter_map(|o| o.as_wire()) {
+                query.append_pair("conversationCallerOutcome", outcome);
+            }
             if let Some(marker) = page_marker {
                 query.append_pair("pageMarker", marker);
             }
         }
-        Ok(ReportSummaryPage::from_page(self.client.get(url).await?))
+        Ok(ReportSummaryItemPage::from_page(
+            self.client.get(url).await?,
+        ))
     }
 
     /// Every call that ended between `from` and `to`, all pages.

@@ -147,3 +147,19 @@ async fn concurrent_callers_share_one_swap() {
         .count();
     assert_eq!(swaps, 1);
 }
+
+#[tokio::test]
+async fn the_scopes_the_token_answer_lists_are_kept() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+
+    let scopes = client(&server).granted_scopes().await.unwrap();
+
+    assert_eq!(
+        scopes.unwrap(),
+        [
+            "call-events.v1.notifications.manage",
+            "call-events.v1.events.read"
+        ]
+    );
+}
