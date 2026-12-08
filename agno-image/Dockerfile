@@ -29,7 +29,7 @@ ENV AGNO_TELEMETRY=false \
 RUN useradd --system --create-home --uid 10001 agno
 WORKDIR /srv/agno
 COPY app/ app/
-COPY hub_agno.py .
+COPY hub_agno/ hub_agno/
 # The company's agno/agents/ is mounted read-only at /srv/agno/agents. Without it the AgentOS has no agent.
 USER agno
 

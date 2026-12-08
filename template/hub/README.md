@@ -535,6 +535,13 @@ Core's `agno-image/README.md`:
   the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). It needs an `id` of lower-case
   letters, digits, `-` and `_`. The agent file never names the ERP's address or key: they reach the stack's
   ERP, or `AGNO_ERP_MCP_URL` when it is set.
+- `outlook_mail_tools(["list-shared-mailbox-folder-messages"])` gives the agent those tools of Hub Core's
+  Microsoft 365 mail server for Outlook, and `Mailbox` lets a workflow step write to the mailbox in code. Copy
+  `OPENWEBUI_MS365_MAIL_API_KEY` into `AGNO_MS365_MAIL_API_KEY`, and put the mail server on the `agno`
+  container's network in the company's compose override (Hub Core's `agno-image/README.md`, "The Outlook
+  mail server").
+- The company's own tools go in `agno/agents/tools/`, as plain Agno toolkits. An agent lists them next to
+  Hub Core's built-in ones.
 - A secret of the company's own, `AGNO_<NAME>` in `secrets/<env>.env`, reaches the agents as the
   environment variable `<NAME>`.
 

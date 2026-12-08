@@ -12,6 +12,11 @@ the image reads.
   `postgres/`. Dev: empty for `postgres://agno:agno@postgres:5432/agno`.
 - `AGNO_ERP_MCP_URL`: Optional. The ERP's MCP endpoint that `erp_tools()` reaches. Empty:
   `http://erpnext:8080/api/v2/mcp`, the stack's own ERP.
+- `AGNO_MAIL_MCP_URL`: Optional. The Outlook mail server's MCP endpoint that `outlook_mail_tools()` and
+  `Mailbox` reach. Empty: `http://ms365-mail:8000/mcp`, the stack's own mail server.
+- `AGNO_MS365_MAIL_API_KEY`: You fill, when an agent or a workflow step uses the Outlook mail server. Copy
+  the value of `OPENWEBUI_MS365_MAIL_API_KEY`: the mail server takes that one key. Empty: a mail call fails and
+  names the key.
 - `AGNO_MODEL_BASE_URL`, `AGNO_MODEL_API_KEY`, `AGNO_MODEL_ID`: The company's model, for `company_model()` in
   `agno/agents/`: an OpenAI-compatible server's base URL, its key, and the model's name there. An agent file
   that calls `company_model()` stops without them.
