@@ -24,8 +24,9 @@ from hub_erp.ask_ai.types.run_input import RunInput
 URL_KEY = "hub_agno_url"
 AGENT_KEY = "hub_ask_ai_agent"
 CONNECT_SECONDS = 10
-# nginx in front of the ERP cuts a quiet answer at 120 seconds (PROXY_READ_TIMEOUT in hub/erpnext/compose.yaml).
-ANSWER_SECONDS = 120
+# nginx in front of the ERP cuts a quiet answer at 120 seconds (PROXY_READ_TIMEOUT in hub/erpnext/compose.yaml) and
+# sends no end. The route stops waiting first, so the chat gets AG-UI's RUN_ERROR and can say why.
+ANSWER_SECONDS = 110
 
 
 def connected() -> bool:

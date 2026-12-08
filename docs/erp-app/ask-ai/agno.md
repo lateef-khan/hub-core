@@ -33,9 +33,9 @@ With no `agno` app or no `ASK_AI`, both keys leave the site config and the chat 
 
 - Before the stream starts (Agno refuses, or cannot be reached), the route answers with the framework's error (503), and
   the chat shows its message.
-- When the answer stops (no byte for 120 seconds, the limit of nginx in front of the ERP), the route ends the stream with
-  AG-UI's `RUN_ERROR`, and the chat shows why. CopilotKit's chat shows nothing for a failed run, so `ask_ai_agent.js`
-  turns both into the assistant's answer.
+- When the answer stops (no byte from Agno for 110 seconds), the route ends the stream with AG-UI's `RUN_ERROR`, and the
+  chat shows why. nginx in front of the ERP cuts a quiet answer at 120 seconds with no end, so the route stops first.
+- CopilotKit's chat shows nothing for a failed run, so `ask_ai_agent.js` turns both into the assistant's answer.
 
 ## Why Agno's own check
 
@@ -52,7 +52,17 @@ Limits:
 
 ## The stream and the server
 
-Each open chat run holds one gunicorn thread of the ERP's backend until the answer ends.
+Checked on a test site with the stack's nginx and gunicorn (2 workers of 4 threads, `gthread`, the image's defaults):
+
+- The answer streams through both: parts 2 seconds apart reach the browser 2 seconds apart.
+- Each open chat holds one gunicorn thread, and its database connection, until the answer ends. Each run also makes 5
+  short MCP calls back to the ERP, and each needs a thread too. Threads belong to a worker, so a call can wait in a full
+  worker while the other has a free thread. Six chats at once ran as fast as one (20 seconds). With seven or eight, tool
+  calls waited, and the same answers took 30 to 72 seconds. Other pages stayed fast.
+- gunicorn's `--timeout 120` does not stop a long stream: with `gthread` it watches the worker, not one request.
+- A site config change reaches the running ERP within 60 seconds (the framework keeps it in memory that long).
+
+More open chats than that need more gunicorn threads (`GUNICORN_THREADS`, `GUNICORN_WORKERS` on the backend).
 
 ## Tests
 
