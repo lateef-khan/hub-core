@@ -71,5 +71,6 @@ no deploy. Only the service is a setting: the agent and workflow ids are in the 
 ## Time limits
 
 `answer_seconds` limits the run: the client cancels it then. The job's own `frappe.enqueue(..., timeout=...)` must be
-longer than all its runs together. A cancel stops an agent at its next model turn, but not a code step, so a workflow
+longer than all its runs together. After a cancel, a run can take its `answer_seconds`, plus the client's cancel wait
+(`CANCEL_SECONDS`, 20 s), plus one delete call (`call_seconds`, 30 s), so the job's timeout must cover that too. A cancel stops an agent at its next model turn, but not a code step, so a workflow
 the ERP calls has no step whose late run harms anything.
