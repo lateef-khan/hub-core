@@ -414,33 +414,40 @@ impl Stats {
         let mut list = CallList::default();
         for (from, to) in windows(start, end) {
             list.windows += 1;
-            let mut marker: Option<String> = None;
-            let mut pages = 0;
-            loop {
-                if pages == MAX_PAGES {
-                    list.cut_windows += 1;
-                    break;
-                }
-                pages += 1;
-                self.limiter.until_ready().await;
-                let page = self
-                    .goto
-                    .call_reports()
-                    .summary_items_page(from, to, &filters, marker.as_deref())
-                    .await?;
-                for item in &page.items {
-                    match SummaryCall::from_item(item) {
-                        Some(call) => list.calls.push(call),
-                        None => list.unreadable += 1,
-                    }
-                }
-                marker = page.next_page_marker;
-                if marker.is_none() {
-                    break;
-                }
-            }
+            self.read_window(from, to, &filters, &mut list).await?;
         }
         Ok(list)
+    }
+
+    /// Reads the pages of one window into `list`, at most `MAX_PAGES` of them.
+    async fn read_window(
+        &self,
+        from: DateTime<Utc>,
+        to: DateTime<Utc>,
+        filters: &SummaryFilters,
+        list: &mut CallList,
+    ) -> Result<(), goto::Error> {
+        let mut marker: Option<String> = None;
+        for _ in 0..MAX_PAGES {
+            self.limiter.until_ready().await;
+            let page = self
+                .goto
+                .call_reports()
+                .summary_items_page(from, to, filters, marker.as_deref())
+                .await?;
+            for item in &page.items {
+                match SummaryCall::from_item(item) {
+                    Some(call) => list.calls.push(call),
+                    None => list.unreadable += 1,
+                }
+            }
+            marker = page.next_page_marker;
+            if marker.is_none() {
+                return Ok(());
+            }
+        }
+        list.cut_windows += 1;
+        Ok(())
     }
 
     async fn directory_or_note(&self, notes: &mut Vec<String>) -> Option<Arc<PhoneDirectory>> {
