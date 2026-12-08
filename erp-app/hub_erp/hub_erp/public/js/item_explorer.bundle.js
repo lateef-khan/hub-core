@@ -1,7 +1,3 @@
-// License: MIT
-// The Item Explorer's grid: a Vue app (TanStack Table, Virtual and Query) that the Desk page `item-explorer` mounts, and that
-// the item picker of a case and of a Warranty Claim mounts in a dialog (`pick`).
-// Vue is the framework's own copy, found by the bundle build (see package.json).
 import { createApp, reactive, watch } from "vue";
 import { VueQueryPlugin } from "@tanstack/vue-query";
 import { keyOf, read } from "./data/index.js";
@@ -24,49 +20,30 @@ import { drawingControl, showDrawingHint, viewToOpen } from "./item_explorer/dra
 const API = "hub_erp.item_explorer.api";
 const DRAWING_API = "hub_erp.exploded_view.api";
 const PICKER_API = "hub_erp.service.send_items";
-// The page's user settings (Desk keeps them per user, by this name): the picker keeps the view the user chose here.
 const SETTINGS = "item-explorer";
-// The delay between the last change of the picks and the call that prices them.
 const QUOTE_DELAY_MS = 300;
-// What the Make menu of the Picked tray's bar opens, on the page.
 const MAKE_DOCTYPES = ["Sales Order", "Material Request", "Purchase Order"];
 
-// `host` is an element the page made for the grid: Vue empties what it mounts on, and Desk's filter row is in the
-// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`, `refreshButton` (the page's Refresh button, which spins while the grid loads), and `make` (the page: the tray's bar
-// has the Make menu).
 function mount(host, options) {
-	// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source, available,
-	// alternatives}`.
 	const picked = () => [...store.picks.values()].map((pick) => ({ ...pick }));
-	// The page's filter controls write `store.filters`; the grid reads it.
 	const store = reactive({
 		filters: options.filters || {},
 		pageSize: pageSizeFor(options.pageSize),
-		// The text typed under the column headings, `{column: text}`; the grid writes it, and sends it with `filters`.
 		columnFilters: {},
 		maxPageLength: 0,
 		refreshes: 0,
-		// True while the grid loads rows; the page's Refresh button spins by it.
 		busy: false,
-		// The parts the user ticked, by item code (see picks.js), and whether the Picked tray's sheet is open, and how tall.
 		picks: new Map(),
 		sheetOpen: false,
 		sheetHeight: SHEET_START_PX,
-		// The Make menu of the tray's bar: what it opens, and what a choice calls (the doctype).
 		makeTargets: options.make ? MAKE_DOCTYPES : [],
 		onMake: (doctype) => make_order(doctype, picked()),
-		// The Drawing pane (drawing_link.js): the rows it asks the grid to highlight, whether the grid found one, and what the
-		// grid calls with the rows the user ticked.
 		focus: null,
 		focusFound: null,
-		// The picker's quote for the picked items (picker.js `quoteOf`), or null.
 		quote: null,
 		onPick: null,
-		// What the grid calls when the user clicks the drawing icon of a row (the row): the page chooses the row's BOM and opens
-		// its drawing.
 		onOpenDrawing: null,
 	});
-	// The page's one store (data/store.js): the grid's rows are kept with every other answer of the page.
 	const queryClient = vueClient();
 	const app = createApp(ItemExplorer, { store, columns: toColumns(options.columns) });
 	app.use(VueQueryPlugin, { queryClient });
@@ -75,9 +52,7 @@ function mount(host, options) {
 	return {
 		store,
 		picked,
-		// Calls `callback` when what `getter(store)` returns changes. Returns the function that stops it.
 		watch: (getter, callback) => watch(() => getter(store), callback),
-		// Forget the grid's kept rows and read the first page again (the stock changed).
 		refresh: () => {
 			store.refreshes++;
 			return Promise.all([PAGE_METHOD, CHILDREN_METHOD].map((method) => queryClient.resetQueries({ queryKey: keyOf("Item", method) })));
@@ -89,12 +64,6 @@ function mount(host, options) {
 	};
 }
 
-// The explorer in a dialog, opened on the default BOM of `serial_no`'s model (`send_items.picker_filters`), with the Drawing
-// pane beside the grid when the BOM has a drawing: the user picks "List" or "List + Drawing", and the choice is remembered. The
-// tray says for each picked item whether it is covered and what the customer pays, and the dialog's last line the totals
-// (`send_items.quote`, for `serial_no` and `customer`, and `quote_args`: the case's `issue` or the claim's Issue Date as
-// `on_date`, so a line is covered as the unit's coverage on the claim's day covers its Item). The primary button calls `onDone(picks, dialog)`, with the picks as
-// `grid.picked()` gives them, once at least one is picked with a quantity above 0.
 function pick({ title, serial_no, customer, quote_args, primary_label, onDone }) {
 	let grid = null;
 	let pane = null;
@@ -104,12 +73,8 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 	let viewsToken = 0;
 	let paneToken = 0;
 	let quoteToken = 0;
-	// The view the box holds. A change to another one is the user's choice, and is remembered; the view the picker opens with
-	// is not.
 	let shown = VIEW_LIST;
-	// The user clicked a row's drawing icon: the drawing of that row's BOM opens when its views come.
 	let wantDrawing = false;
-	// The user closed the dialog before the first answers came.
 	let closed = false;
 	const stops = [];
 	const settings = () => frappe.model.user_settings[SETTINGS] || {};
@@ -157,7 +122,6 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		if (wanted) openPane(name);
 		else closePane();
 	};
-	// The views of the chosen BOM: the controls show only when it has a drawing.
 	const bomChanged = () => {
 		const bom = dialog.get_value("bom") || "";
 		if (!grid || bom === grid.store.filters.bom) return;
@@ -185,8 +149,6 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 			() => {}
 		);
 	};
-	// The boxes are hidden by their wrappers: a Select made with `hidden` and shown later by its `hidden` property had no
-	// options in the framework version 16.
 	const showViewControls = () => {
 		dialog.fields_dict.view.$wrapper.toggle(views.length > 0);
 		dialog.fields_dict.drawing.$wrapper.toggle(views.length > 1);
@@ -240,7 +202,6 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 	});
 	dialog.$wrapper.addClass("ip-dialog");
 	showBomChoices(dialog.fields_dict.bom, frappe.utils.escape_html);
-	// Desk puts the cursor in the first box, which for a Link opens its list over the grid.
 	dialog.focus_on_first_input = () => {};
 	showViewControls();
 	dialog.onhide = () => {
@@ -266,7 +227,6 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 			columns,
 			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", item_filters: [["Item", "disabled", "=", 0]] },
 		});
-		// The drawing icon of a machine row, as on the page: the row's BOM is chosen and its drawing opens beside the grid.
 		grid.store.onOpenDrawing = (row) => {
 			if (!row.bom) return;
 			if (row.bom === (dialog.get_value("bom") || "") && views.length) return dialog.set_value("view", VIEW_DRAWING);

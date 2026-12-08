@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The listener on `document`, as a scanner drives it: its keys come a few milliseconds apart, a person's 100 ms or more.
 const SCANNER_GAP = 10;
 const PERSON_GAP = 150;
 
@@ -11,7 +10,6 @@ function load() {
 		addEventListener: (type, listener) => (listeners[type] = listener),
 		querySelector: vi.fn(() => null),
 	};
-	// Each call waits until the test answers it (`answers[n].resolve` or `.reject`).
 	const answers = [];
 	const server = vi.fn(() => new Promise((resolve, reject) => answers.push({ resolve, reject })));
 	const show_alert = vi.fn();
@@ -25,7 +23,6 @@ function load() {
 	return { document, server, answers, data: hub_erp.data, show_alert, set_route, get_route, keydown: listeners.keydown };
 }
 
-// Types `text` and Enter into `target`, `gap` milliseconds apart. Returns the Enter key event.
 function type(keydown, text, { gap = SCANNER_GAP, target = { tagName: "BODY" }, modifiers = {}, repeat = false } = {}) {
 	let time = 1000;
 	for (const key of text) {

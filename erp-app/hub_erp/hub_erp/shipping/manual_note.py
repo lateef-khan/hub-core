@@ -1,4 +1,3 @@
-# License: MIT
 """A Delivery Note made from a Sales Order by hand: the ERP's Create > Delivery Note, the Warranty Claim order's Ship
 items, and a note's Get Items From > Sales Order. Each one calls the ERP's mapper `make_delivery_note` by its name, so
 `override_whitelisted_methods` (hooks.py) sends them here.
@@ -22,7 +21,6 @@ from hub_erp.shipping.orders import SALES_ORDER, STAGE_FIELD, draft_rows
 from hub_erp.shipping.shipped import RESERVATION_FIELD, STOCK_SETTINGS
 from hub_erp.shipping.stage import NOT_IN_QUEUE, PICKING, READY
 
-# The flag the order's form reads to hide Ship items (`public/js/sales_order.js`).
 ONLOAD_FLAG = "ships_by_pick_sheet"
 
 

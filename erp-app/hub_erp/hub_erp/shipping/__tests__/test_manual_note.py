@@ -1,5 +1,3 @@
-# License: MIT
-
 import sys
 from unittest import mock
 

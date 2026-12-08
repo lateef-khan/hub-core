@@ -1,13 +1,5 @@
-// License: MIT
-// The Sales Order form (hooks.py `doctype_js`): an order that bills a Warranty Claim shows the Case path bar (case_path.js) and, while
-// items are still to go out and it is not Awaiting payment, the button "Ship items", the Delivery Note that the ERP's own Create > Delivery Note opens.
-// An order that ships through its pick sheet has no Ship items: the server refuses a note made by hand for it
-// (shipping/manual_note.py, which sets `ships_by_pick_sheet`).
-// A new Set Fulfillment Point on the order moves every line to it, as the ERP's Set Source Warehouse does for line warehouses
-// (shipping/fulfillment_points.py fills a line that has none on save).
 frappe.provide("hub_erp.service");
 
-// Whether the order has an item that is not delivered yet and is not sent out by the supplier, as the ERP's own button asks.
 hub_erp.service.has_items_to_ship = (doc) =>
 	(doc.items || []).some((item) => !item.delivered_by_supplier && flt(item.qty) > flt(item.delivered_qty));
 

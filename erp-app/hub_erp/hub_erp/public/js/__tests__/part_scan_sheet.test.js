@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { scanInto, set_route, show_alert } from "./part_scan_fake.js";
 
-// What `scan_part` answers (shipping/scan.py) for text that is no part but the number of an open pick sheet.
 const NEXT_SHEET = { open_sheet: ["Form", "Delivery Note", "SHIP-2"] };
 
 function form({ dirty = false, save = () => Promise.resolve() } = {}) {
@@ -33,7 +32,6 @@ describe("a sheet number scanned into the Scan Part box", () => {
 		expect(alerts).toEqual([]);
 	});
 
-	// Scans live in the browser until the form is saved, so leaving would lose them.
 	it("saves the scans of the sheet it leaves first", async () => {
 		const frm = form({ dirty: true });
 		await scan(frm, NEXT_SHEET);
@@ -47,7 +45,6 @@ describe("a sheet number scanned into the Scan Part box", () => {
 		expect(set_route).not.toHaveBeenCalled();
 	});
 
-	// The Pick List plug turns Pick Manually on after a counted scan; opening a sheet counts nothing.
 	it("opens it from a Pick List too, and leaves Pick Manually as it was", async () => {
 		const pick = {
 			doctype: "Pick List",

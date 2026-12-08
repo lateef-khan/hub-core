@@ -1,7 +1,3 @@
-// License: MIT
-// The item picker's drawing (`hub_erp.item_explorer.pick` in hub_erp/public/js/item_explorer.bundle.js), with the grid mounted
-// and the server answering. A file of its own: the page's one store of answers (data/store.js) lives as long as the file, and
-// item_picker_dialog.test.js leaves calls there that never answer.
 import { flushPromises } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
 
@@ -10,15 +6,11 @@ vi.hoisted(() => {
 	globalThis.frappe = { provide: () => {} };
 });
 
-// See item_picker_dialog.test.js for why the bundle is a static import.
 import "../../../hub_erp/public/js/item_explorer.bundle.js";
 import { deskCalls } from "../shared/test-support.js";
 
-// A machine: a top row of the grid with no BOM chosen, as `api.get_page` sends it (see item_explorer_grid.test.js).
 const MACHINE = { key: "TM-100", kind: "machine", item_code: "TM-100", item_name: "Treadmill", has_children: 1, indent: 0 };
 
-// Desk's Dialog as far as the picker drives it once the server answers: a value per field, a change that runs the field's
-// `change` as Desk's controls do, and wrappers the grid mounts in.
 class Dialog {
 	constructor(options) {
 		Object.assign(this, options);
@@ -48,7 +40,6 @@ it("opens the drawing of a machine row's BOM when its drawing icon is clicked, a
 	vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
 	globalThis.$ = (await import("../../../node_modules/jquery/dist/jquery.js")).default;
 	globalThis.__ = (text) => text;
-	// A case whose serial's model has no default BOM: the grid lists the machines, and the treadmill has a drawing.
 	const answers = {
 		"hub_erp.service.send_items.picker_filters": { bom: "" },
 		"hub_erp.item_explorer.api.get_columns": [{ fieldname: "item_code", label: "Item", fieldtype: "Link" }],
@@ -69,7 +60,6 @@ it("opens the drawing of a machine row's BOM when its drawing icon is clicked, a
 		router: { slug: (doctype) => doctype.toLowerCase().replace(/ /g, "-") },
 		require,
 		boot: { lang: "en" },
-		// The drawing's own calls never answer: this test reads which drawing the picker opens.
 		...deskCalls((method) => (method in answers ? answers[method] : new Promise(() => {}))),
 	};
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The ERP's own list settings of Delivery Note (delivery_note_list.js of the ERP version 16.50), as far as they matter here.
 const ERPNEXT = {
 	add_fields: ["customer", "per_billed", "status"],
 	get_indicator: (doc) => (doc.per_billed === 0 ? ["To Bill", "orange", "per_billed,=,0|docstatus,=,1"] : undefined),
