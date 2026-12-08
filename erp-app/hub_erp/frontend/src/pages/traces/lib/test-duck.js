@@ -64,14 +64,17 @@ export const OTHER_JOB = "acme_custom.orders.jobs.push_orders";
 export const ORDERS = "acme_custom.api.orders";
 export const REPLY = "acme_custom.mail.draft_reply";
 
-// A run's own span: a day file names it by its operation (traces/parquet.py).
+// The ERP's own spans carry its scope (traces/convert.py `SCOPE`).
+const ERP = "hub_erp.traces";
+
+// An ERP job run's span: named by its method, which is also its `code.function.name`.
 export function run(trace, operation, start, options = {}) {
-	return span({ trace, operation, start, ...options });
+	return span({ trace, name: operation, start, ...options, attributes: { "code.function.name": operation, ...options.attributes } });
 }
 
-// An item span: its operation is its run's.
-export function item(trace, id, name, start, attributes, { failed = false, operation = JOB } = {}) {
-	return span({ trace, id, parent: trace, name, kind: 1, start, attributes, status: failed ? 2 : 0, operation });
+// A child span of an ERP run or call.
+export function item(trace, id, name, start, attributes, { failed = false } = {}) {
+	return span({ trace, id, parent: trace, name, kind: 1, start, attributes, status: failed ? 2 : 0 });
 }
 
 // An API call's span, as traces/convert.py writes it: SERVER kind, OpenTelemetry's HTTP attributes, and an error only
@@ -79,7 +82,6 @@ export function item(trace, id, name, start, attributes, { failed = false, opera
 export function call(trace, start, { auth, status, method = "POST", failed = false, operation = ORDERS, seconds = 1 }) {
 	return span({
 		trace,
-		operation,
 		name: `${method} /api/method/${operation}`,
 		kind: 2,
 		start,
@@ -97,30 +99,30 @@ export function call(trace, start, { auth, status, method = "POST", failed = fal
 	});
 }
 
-// An OTLP JSON request of one API call, as `get_live_events` gives it.
-export function liveCall(trace, start) {
-	const nanos = (at) => String(BigInt(Date.parse(`${at.replace(" ", "T")}Z`)) * 1_000_000n);
-	const end = new Date(Date.parse(`${start.replace(" ", "T")}Z`) + 1000).toISOString();
-	const attribute = (key, value) => ({ key, value: { stringValue: value } });
+const nanos = (at) => String(BigInt(Date.parse(`${at.replace(" ", "T")}Z`)) * 1_000_000n);
+
+// An OTLP JSON request of these spans (`{ trace, id, parent, name, kind, start, seconds, attributes, events, status }`,
+// `attributes` as OTLP `KeyValue`s), as `get_live_events` gives it or another system sends it.
+export function request(spans, { service = "acme", scope = ERP } = {}) {
 	return {
 		resourceSpans: [
 			{
-				resource: { attributes: [attribute("service.name", "acme")] },
+				resource: { attributes: [{ key: "service.name", value: { stringValue: service } }] },
 				scopeSpans: [
 					{
-						scope: { name: "hub_core" },
-						spans: [
-							{
-								traceId: trace,
-								spanId: trace,
-								name: `POST /api/method/${ORDERS}`,
-								kind: 2,
-								startTimeUnixNano: nanos(start),
-								endTimeUnixNano: nanos(end.slice(0, 19)),
-								attributes: [attribute("code.function.name", ORDERS), attribute("http.response.status_code", "200")],
-								status: { code: 0 },
-							},
-						],
+						scope: { name: scope },
+						spans: spans.map(({ trace, id = trace, parent, name, kind, start, seconds = 1, attributes = [], events = [], status = 0 }) => ({
+							traceId: trace,
+							spanId: id,
+							...(parent ? { parentSpanId: parent } : {}),
+							name,
+							kind,
+							startTimeUnixNano: nanos(start),
+							endTimeUnixNano: String(BigInt(nanos(start)) + BigInt(seconds) * 1_000_000_000n),
+							attributes,
+							events: events.map(({ at, ...event }) => ({ timeUnixNano: nanos(at), ...event })),
+							status: { code: status },
+						})),
 					},
 				],
 			},
@@ -128,11 +130,25 @@ export function liveCall(trace, start) {
 	};
 }
 
-const SPAN_COLUMNS = "trace_id, span_id, parent_span_id, name, kind, start_time, end_time, status_code, operation, error_type, attributes";
+// An OTLP JSON request of one API call, as `get_live_events` gives it.
+export function liveCall(trace, start) {
+	const attribute = (key, value) => ({ key, value: { stringValue: value } });
+	return request([
+		{
+			trace,
+			name: `POST /api/method/${ORDERS}`,
+			kind: 2,
+			start,
+			attributes: [attribute("code.function.name", ORDERS), attribute("http.response.status_code", "200")],
+		},
+	]);
+}
 
-// One span's row: it lasts `seconds`.
-export function span({ trace, id = trace, parent = null, name = null, kind = null, start, seconds = 1, attributes = {}, status = 0, operation, errorType = null }) {
+const SPAN_COLUMNS = "trace_id, span_id, parent_span_id, name, kind, start_time, end_time, status_code, service_name, scope_name, error_type, attributes";
+
+// One span's row: it lasts `seconds`. A span is the ERP's own unless `scope` says another.
+export function span({ trace, id = trace, parent = null, name, kind = null, start, seconds = 1, attributes = {}, status = 0, errorType = null, service = "acme", scope = ERP }) {
 	const text = (value) => (value === null ? "NULL" : `'${value}'`);
 	const map = Object.entries(attributes).map(([key, value]) => `${text(key)}: ${text(value)}`);
-	return `(${text(trace)}, ${text(id)}, ${text(parent)}, ${text(name ?? operation)}, ${kind ?? "NULL"}, TIMESTAMP ${text(start)}, TIMESTAMP ${text(start)} + INTERVAL ${seconds * 1000} MILLISECOND, ${status}, ${text(operation)}, ${text(errorType)}, CAST(MAP {${map.join(", ")}} AS MAP(VARCHAR, VARCHAR)))`;
+	return `(${text(trace)}, ${text(id)}, ${text(parent)}, ${text(name)}, ${kind ?? "NULL"}, TIMESTAMP ${text(start)}, TIMESTAMP ${text(start)} + INTERVAL ${seconds * 1000} MILLISECOND, ${status}, ${text(service)}, ${text(scope)}, ${text(errorType)}, CAST(MAP {${map.join(", ")}} AS MAP(VARCHAR, VARCHAR)))`;
 }

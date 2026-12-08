@@ -6,8 +6,8 @@ import * as perspective from "@perspective-dev/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { connect } from "./perspective.js";
-import { ITEM_FIELDS, daySql, fixedViews, itemViews, weekSql } from "./starter_views.js";
-import { JOB, ORDERS, OTHER_JOB, REPLY, call, duckWith, item, run } from "./test-duck.js";
+import { ERP_ROWS, ITEM_FIELDS, daySql, erpViews, fixedViews, itemViews, weekSql } from "./starter_views.js";
+import { JOB, ORDERS, OTHER_JOB, REPLY, call, duckWith, item, run, span } from "./test-duck.js";
 
 const PUSH = "acme_custom.orders.push_order";
 
@@ -17,6 +17,7 @@ let served;
 beforeAll(async () => {
 	// Three job runs, of 1, 3 and 2 s, that waited 0.2, 0.4 and 0.6 s; the one of 3 s failed. Three calls of 1 s; the
 	// second failed with a 503. The first run's replies were drafted twice and not needed once; the third's drafted once.
+	// All are the ERP's, of the service `acme`.
 	duck = await duckWith([
 		run("j1", JOB, "2026-12-02 09:00:00", { kind: 5, seconds: 1, attributes: { "hub_core.job.wait_us": "200000" } }),
 		item("j1", "r1", REPLY, "2026-12-02 09:00:00", { "acme.mail.outcome": "drafted", "acme.mail.message": "m-1" }),
@@ -52,27 +53,29 @@ function rounded(rows) {
 }
 
 const fixed = (id) => fixedViews().find((view) => view.id === id).config;
+const erp = (id) => erpViews().find((view) => view.id === id).config;
 
 describe("the fixed starter views", () => {
-	it("Summary: count, failed, the 95th percentile of the duration and of the wait, in all and by kind", async () => {
+	it("Summary: count, failed and the 95th percentile of the duration, in all, by service and by span kind", async () => {
 		expect(await rowsOf(fixed("summary"))).toEqual([
-			{ __ROW_PATH__: [], "Runs and calls": 6, Failures: 2, "Duration (s)": 2.75, "Wait (s)": 0.58 },
-			{ __ROW_PATH__: ["API call"], "Runs and calls": 3, Failures: 1, "Duration (s)": 1, "Wait (s)": null },
-			{ __ROW_PATH__: ["Job run"], "Runs and calls": 3, Failures: 1, "Duration (s)": 2.9, "Wait (s)": 0.58 },
+			{ __ROW_PATH__: [], Traces: 6, Failures: 2, "Duration (s)": 2.75 },
+			{ __ROW_PATH__: ["acme"], Traces: 6, Failures: 2, "Duration (s)": 2.75 },
+			{ __ROW_PATH__: ["acme", "Consumer"], Traces: 3, Failures: 1, "Duration (s)": 2.9 },
+			{ __ROW_PATH__: ["acme", "Server"], Traces: 3, Failures: 1, "Duration (s)": 1 },
 		]);
 	});
 
-	it("Runs a week: the runs and calls of each week, by kind", async () => {
-		expect(await rowsOf(fixed("runs-a-week"))).toEqual([
-			{ __ROW_PATH__: [], "API call|Runs and calls": 3, "Job run|Runs and calls": 3 },
-			{ __ROW_PATH__: ["2026-11-30"], "API call|Runs and calls": 3, "Job run|Runs and calls": 3 },
+	it("Traces a week: the traces of each week, by service", async () => {
+		expect(await rowsOf(fixed("traces-a-week"))).toEqual([
+			{ __ROW_PATH__: [], "acme|Traces": 6 },
+			{ __ROW_PATH__: ["2026-11-30"], "acme|Traces": 6 },
 		]);
 	});
 
-	it("By operation: the operations, the most runs first", async () => {
+	it("By operation: the operations, the most traces first", async () => {
 		const rows = await rowsOf(fixed("by-operation"));
 
-		expect(rows.map((row) => [row.__ROW_PATH__[0] ?? "all", row["Runs and calls"], row.Failures, row["Duration (s)"]])).toEqual([
+		expect(rows.map((row) => [row.__ROW_PATH__[0] ?? "all", row.Traces, row.Failures, row["Duration (s)"]])).toEqual([
 			["all", 6, 2, 2.75],
 			[ORDERS, 3, 1, 1],
 			[JOB, 2, 0, 1.95],
@@ -80,26 +83,104 @@ describe("the fixed starter views", () => {
 		]);
 	});
 
-	it("Failures a day: the failed runs and calls of each day, by kind", async () => {
+	it("Failures a day: the failed traces of each day, by service", async () => {
 		expect(await rowsOf(fixed("failures-a-day"))).toEqual([
-			{ __ROW_PATH__: [], "API call|Runs and calls": 1, "Job run|Runs and calls": 1 },
-			{ __ROW_PATH__: ["2026-12-03"], "API call|Runs and calls": 1, "Job run|Runs and calls": 1 },
+			{ __ROW_PATH__: [], "acme|Traces": 2 },
+			{ __ROW_PATH__: ["2026-12-03"], "acme|Traces": 2 },
 		]);
 	});
 
-	it("Run list: every run and call, newest first, with its trace id for the drawer", async () => {
-		const rows = await rowsOf(fixed("run-list"));
+	it("Trace list: every trace, newest first, with its trace id for the drawer", async () => {
+		const rows = await rowsOf(fixed("trace-list"));
 
 		expect(rows.map((row) => row["Trace ID"])).toEqual(["c3", "c2", "j3", "j2", "c1", "j1"]);
 		expect(rows[3]).toMatchObject({
-			Kind: "Job run",
+			Service: "acme",
+			Kind: "Consumer",
 			Operation: OTHER_JOB,
 			Failed: true,
 			"Duration (s)": 3,
-			"Wait (s)": 0.4,
-			Items: 0,
-			"Started by": "Enqueued",
+			"Child spans": 0,
 		});
+	});
+});
+
+describe("the ERP's views", () => {
+	it("are listed, as ERP rows are loaded", async () => {
+		expect(await duck.rows(ERP_ROWS)).toEqual([{ erp: true }]);
+	});
+
+	it("Summary by ERP kind: count, failed, the 95th percentile of the duration and of the jobs' wait", async () => {
+		expect(await rowsOf(erp("erp-summary"))).toEqual([
+			{ __ROW_PATH__: [], Traces: 6, Failures: 2, "Duration (s)": 2.75, "Wait (s)": 0.58 },
+			{ __ROW_PATH__: ["API call"], Traces: 3, Failures: 1, "Duration (s)": 1, "Wait (s)": null },
+			{ __ROW_PATH__: ["Job run"], Traces: 3, Failures: 1, "Duration (s)": 2.9, "Wait (s)": 0.58 },
+		]);
+	});
+
+	it("Job wait: the job runs of each operation, the longest wait first", async () => {
+		expect(await rowsOf(erp("job-wait"))).toEqual([
+			{ __ROW_PATH__: [], Traces: 3, "Wait (s)": 0.58 },
+			{ __ROW_PATH__: [JOB], Traces: 2, "Wait (s)": 0.58 },
+			{ __ROW_PATH__: [OTHER_JOB], Traces: 1, "Wait (s)": 0.4 },
+		]);
+	});
+
+	it("Started by: the runs and calls by who started them", async () => {
+		expect(await rowsOf(erp("started-by"))).toEqual([
+			{ __ROW_PATH__: [], Traces: 6, Failures: 2 },
+			{ __ROW_PATH__: ["API call"], Traces: 3, Failures: 1 },
+			{ __ROW_PATH__: ["API call", "API key"], Traces: 3, Failures: 1 },
+			{ __ROW_PATH__: ["Job run"], Traces: 3, Failures: 1 },
+			{ __ROW_PATH__: ["Job run", "Enqueued"], Traces: 3, Failures: 1 },
+		]);
+	});
+});
+
+describe("the views with spans of another system loaded", () => {
+	let both;
+	let bothServed;
+	let outside;
+
+	// One ERP job run of 2 s that waited 0.5 s, and one span of a shop's worker, of 1 s, whose parent is in another system.
+	beforeAll(async () => {
+		const shop = span({ trace: "o1", parent: "remote", name: "orders process", kind: 5, start: "2026-12-03 09:00:00", service: "order-worker", scope: "io.opentelemetry.rabbitmq" });
+		both = await duckWith([run("j1", JOB, "2026-12-03 10:00:00", { kind: 5, seconds: 2, attributes: { "hub_core.job.wait_us": "500000" } }), shop]);
+		outside = await duckWith([shop]);
+		await both.freshRuns();
+		bothServed = await connect(perspective.wasmModule, both);
+	});
+
+	afterAll(() => bothServed?.close());
+
+	const rowsOfBoth = async ({ table, plugin, ...config }) => {
+		const view = await (await bothServed.client.open_table(table)).view(config);
+		try {
+			return rounded(await view.to_json());
+		} finally {
+			await view.delete();
+		}
+	};
+
+	it("lists no ERP view when no ERP row is loaded", async () => {
+		expect(await outside.rows(ERP_ROWS)).toEqual([{ erp: false }]);
+	});
+
+	it("counts every trace in the Summary, by its service and span kind", async () => {
+		expect(await rowsOfBoth(fixed("summary"))).toEqual([
+			{ __ROW_PATH__: [], Traces: 2, Failures: 0, "Duration (s)": 1.95 },
+			{ __ROW_PATH__: ["acme"], Traces: 1, Failures: 0, "Duration (s)": 2 },
+			{ __ROW_PATH__: ["acme", "Consumer"], Traces: 1, Failures: 0, "Duration (s)": 2 },
+			{ __ROW_PATH__: ["order-worker"], Traces: 1, Failures: 0, "Duration (s)": 1 },
+			{ __ROW_PATH__: ["order-worker", "Consumer"], Traces: 1, Failures: 0, "Duration (s)": 1 },
+		]);
+	});
+
+	it("keeps the other system's span out of the ERP's views", async () => {
+		expect(await rowsOfBoth(erp("erp-summary"))).toEqual([
+			{ __ROW_PATH__: [], Traces: 1, Failures: 0, "Duration (s)": 2, "Wait (s)": 0.5 },
+			{ __ROW_PATH__: ["Job run"], Traces: 1, Failures: 0, "Duration (s)": 2, "Wait (s)": 0.5 },
+		]);
 	});
 });
 
@@ -130,9 +211,9 @@ describe("the item views", () => {
 		const [outcome] = itemViews(await duck.rows(ITEM_FIELDS));
 
 		expect(await rowsOf(outcome.config)).toEqual([
-			{ __ROW_PATH__: [], "Drafted|Items": 3, "No reply needed|Items": 1 },
-			{ __ROW_PATH__: ["2026-12-02"], "Drafted|Items": 2, "No reply needed|Items": 1 },
-			{ __ROW_PATH__: ["2026-12-03"], "Drafted|Items": 1, "No reply needed|Items": null },
+			{ __ROW_PATH__: [], "Drafted|Child spans": 3, "No reply needed|Child spans": 1 },
+			{ __ROW_PATH__: ["2026-12-02"], "Drafted|Child spans": 2, "No reply needed|Child spans": 1 },
+			{ __ROW_PATH__: ["2026-12-03"], "Drafted|Child spans": 1, "No reply needed|Child spans": null },
 		]);
 	});
 });
@@ -145,9 +226,9 @@ describe("an item view by a field named as a column of the items", () => {
 	beforeAll(async () => {
 		failures = await duckWith([
 			run("p1", OTHER_JOB, "2026-12-02 09:00:00", { kind: 5, status: 2 }),
-			item("p1", "o1", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true, operation: OTHER_JOB }),
-			item("p1", "o2", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true, operation: OTHER_JOB }),
-			item("p1", "o3", PUSH, "2026-12-02 09:00:00", { "error.type": "refused" }, { failed: true, operation: OTHER_JOB }),
+			item("p1", "o1", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true }),
+			item("p1", "o2", PUSH, "2026-12-02 09:00:00", { "error.type": "timed_out" }, { failed: true }),
+			item("p1", "o3", PUSH, "2026-12-02 09:00:00", { "error.type": "refused" }, { failed: true }),
 		]);
 		await failures.freshRuns();
 		failuresServed = await connect(perspective.wasmModule, failures);
@@ -162,8 +243,8 @@ describe("an item view by a field named as a column of the items", () => {
 		try {
 			expect(byError.name).toBe("Push order by error type");
 			expect(await view.to_json()).toEqual([
-				{ __ROW_PATH__: [], "Refused|Items": 1, "Timed out|Items": 2 },
-				{ __ROW_PATH__: ["2026-12-02"], "Refused|Items": 1, "Timed out|Items": 2 },
+				{ __ROW_PATH__: [], "Refused|Child spans": 1, "Timed out|Child spans": 2 },
+				{ __ROW_PATH__: ["2026-12-02"], "Refused|Child spans": 1, "Timed out|Child spans": 2 },
 			]);
 		} finally {
 			await view.delete();
@@ -200,15 +281,15 @@ describe("the weeks and days the views group by", () => {
 		]);
 	});
 
-	it("Runs a week puts a Sunday in the week before it and a Monday in its own", async () => {
-		const { table, plugin, ...config } = fixed("runs-a-week");
+	it("Traces a week puts a Sunday in the week before it and a Monday in its own", async () => {
+		const { table, plugin, ...config } = fixed("traces-a-week");
 		const view = await (await edgesServed.client.open_table(table)).view(config);
 		try {
 			expect(await view.to_json()).toEqual([
-				{ __ROW_PATH__: [], "Job run|Runs and calls": 4 },
-				{ __ROW_PATH__: ["2026-11-23"], "Job run|Runs and calls": 1 },
-				{ __ROW_PATH__: ["2026-11-30"], "Job run|Runs and calls": 2 },
-				{ __ROW_PATH__: ["2026-12-07"], "Job run|Runs and calls": 1 },
+				{ __ROW_PATH__: [], "acme|Traces": 4 },
+				{ __ROW_PATH__: ["2026-11-23"], "acme|Traces": 1 },
+				{ __ROW_PATH__: ["2026-11-30"], "acme|Traces": 2 },
+				{ __ROW_PATH__: ["2026-12-07"], "acme|Traces": 1 },
 			]);
 		} finally {
 			await view.delete();

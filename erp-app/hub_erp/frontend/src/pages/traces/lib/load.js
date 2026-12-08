@@ -1,6 +1,6 @@
 // License: MIT
 // Loads a range into DuckDB: the day files a chunk at a time (day_links.js), each from the browser's cache when its version
-// tag is the same (day_cache.js) and else downloaded, and the runs not shipped yet (live.js). `onChange(progress)` runs after
+// tag is the same (day_cache.js) and else downloaded, and the spans not shipped yet (live.js). `onChange(progress)` runs after
 // each step that changes the data while more is to come, so the page draws what is loaded so far. It does not run after the
 // last step: the page draws once when `loadRange` ends, as each drawing takes DuckDB's one worker for a while on a year.
 import { chunkCount, dayCount, walkDayLinks } from "./day_links.js";

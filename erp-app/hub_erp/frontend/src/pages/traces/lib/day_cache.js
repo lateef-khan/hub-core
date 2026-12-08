@@ -1,5 +1,5 @@
 // License: MIT
-// The browser's own copy of the day files it downloaded (docs/erp-app/traces-page.md, "The browser's cache"): kept in the
+// The browser's own copy of the day files it downloaded (docs/erp-app/traces-page-loading.md, "The browser's cache"): kept in the
 // browser's private file system (OPFS), one folder for each site, one file for each day, named by the day and the file's
 // version tag (`etag`). A day is downloaded again only when its tag changed. A site's files hold at most `cap` bytes: past
 // that, the files used longest ago go first.

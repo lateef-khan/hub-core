@@ -147,10 +147,10 @@ describe("the Traces page's app", () => {
 		app.destroy();
 	});
 
-	it("opens a run in the drawer when its row in Perspective is clicked", async () => {
+	it("opens a trace in the drawer when its row in Perspective is clicked", async () => {
 		host = document.createElement("div");
 		document.body.append(host);
-		const run = { trace_id: "t1", span_id: "s1", kind: "job", operation: JOB, started: Date.parse("2026-12-03T09:00:00Z"), ended: Date.parse("2026-12-03T09:00:02Z"), failed: false, started_by: "scheduler", items: 0 };
+		const run = { trace_id: "t1", span_id: "s1", kind: 5, erp_kind: "job", operation: JOB, name: JOB, started: Date.parse("2026-12-03T09:00:00Z"), ended: Date.parse("2026-12-03T09:00:02Z"), failed: false, started_by: "scheduler", items: 0 };
 		const duck = { ...fakeDuck(), run: vi.fn(async () => ({ run, spans: [] })) };
 
 		const app = mount(host, {

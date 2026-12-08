@@ -45,7 +45,7 @@ A call is OpenTelemetry's HTTP server span:
 | name | `{method} {route}`, such as `POST /api/method/acme_custom.api.orders` |
 | kind | SERVER (2). A job run is CONSUMER (5); a file written before calls were kept has INTERNAL (1) |
 | status | ERROR on a 5xx answer or when the framework recorded an error class; else unset. A 4xx is a refusal, not a failure |
-| `code.function.name` | The method called. It fills the `operation` column, as a job's method does |
+| `code.function.name` | The method called. The page's operation, as a job's method is |
 | `http.request.method`, `http.route`, `http.response.status_code`, `http.response.body.size` | From the line |
 | `error.type` | The error's class, or the status code as text for a 5xx with none |
 | `hub_core.site`, `hub_core.request.auth` | The site, and how the caller signed in |
