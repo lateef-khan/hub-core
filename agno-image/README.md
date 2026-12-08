@@ -104,8 +104,9 @@ finally:
   any object with that `call` (`Mail`), so a test passes a fake.
 - A refused call, an answer of another shape, a server that does not answer and a missing key raise
   `CallError`. Its text names the tool or the key name, never the key.
-- `mcp_client(url, headers, seconds)` and `call_tool(client, tool, arguments)` call any MCP server's tool
-  from code the same way, such as the ERP's with an `erp_tools` toolkit's `url` and `authorization()`.
+- `mcp_client(url, headers, seconds)` and `call_tool(client, tool, arguments)` let a workflow step call a
+  `hub_agno` toolkit's own server with that toolkit's own key, the same way: for example, a mail drafter's
+  drawing step reads through its `erp_tools` toolkit's `url` and `authorization()`.
 
 ## Ask AI
 
