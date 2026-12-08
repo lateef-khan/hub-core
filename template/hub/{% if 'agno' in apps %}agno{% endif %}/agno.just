@@ -14,7 +14,7 @@ dev := "../hub/secrets/export.sh dev AGNO_ .secrets.env && docker compose --proj
 prod := "../hub/secrets/export.sh prod AGNO_ .secrets.env && docker compose --project-directory . --file ../hub/agno/compose.yaml --file ../hub/agno/compose.prod.yaml" + override + " --env-file .secrets.env"
 
 # Local dev: start the shared database server, then the AgentOS.
-up: (_key "dev") _edge (_agent-keys-file "dev")
+up: (_key "dev") _edge _ask-ai-network (_agent-keys-file "dev")
     cd ../postgres && just up
     {{dev}} up --detach --wait --wait-timeout 300
 
@@ -34,12 +34,12 @@ logs:
 
 # Production: start the AgentOS. Needs `just postgres prod-up` first. Logged in to ghcr.io with Hub
 # Core's key only (hub/registry/with-registry.sh), because the hub-agno image is private.
-prod-up: (_key "prod") _edge _db (_agent-keys-file "prod")
+prod-up: (_key "prod") _edge _ask-ai-network _db (_agent-keys-file "prod")
     ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} up --detach --wait --wait-timeout 300'
 
 # Production: pull the image again and restart, logged in to ghcr.io with Hub Core's key only. Then
 # delete the server's older hub-agno images past image_keep, except an image a container uses.
-prod-update: (_key "prod") _edge _db (_agent-keys-file "prod")
+prod-update: (_key "prod") _edge _ask-ai-network _db (_agent-keys-file "prod")
     ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} up --detach --wait --wait-timeout 300 --pull always'
     ../hub/registry/prune-images.sh ghcr.io/lateef-khan/hub-agno "$HUB_IMAGE_KEEP"
 

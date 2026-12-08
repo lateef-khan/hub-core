@@ -24,7 +24,9 @@ from hub_erp.ai_agents.types.run_note_error import RunNoteError
 HEADER = "X-Hub-Run-Note"
 # A run made for a person in a chat. `job` and `approved` are kept for runs that work alone and for an approved write.
 PERSON = "person"
-# Long enough for one run, which nginx cuts at 120 seconds; short enough that a copied note soon stops working.
+# Long enough for most runs; short enough that a copied note soon stops working. nginx's 120 seconds and the
+# Ask AI route's ANSWER_SECONDS cut only a quiet answer, so a run can stream for longer. Its ERP calls after
+# this lifetime get 401: the run can read nothing more, which fails closed and shows no data.
 LIFETIME_SECONDS = 300
 ALGORITHM = "EdDSA"
 # The AgentOS's id (agno-image/app/company_agents.py): Agno refuses a note made for another AgentOS.

@@ -31,8 +31,8 @@
 #      listens on loopback only, and `just monitoring grafana-load` loads the
 #      folder, contact points, the stack's alert rules and the dashboard through Grafana's HTTP API
 #      (a fake curl), with the backup alert only on a stack with Postgres;
-#  10. Agno runs Hub Core's image at the pin, only with its key, on the shared database network and on the
-#      edge network as `agno`, with no port on the host, its database in postgres/databases.tsv, and the
+#  10. Agno runs Hub Core's image at the pin, only with its key, on the shared database network, and on the
+#      edge network and the ask-ai network it shares only with the ERP's backend as `agno`, with no port on the host, its database in postgres/databases.tsv, and the
 #      company's agno/agents/ read-only; its start passes in exactly the ERP key of each agent
 #      `agent-keys` lists and stops on a missing one, and `agent-keys` runs on no network (a fake docker).
 #
@@ -441,6 +441,11 @@ printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.services.configurator.image, .services.backend.image, .services.scheduler.image, .services.backend.pull_policy] | join(\" \")'" >> erpnext/justfile
 [ "$(just erpnext _image)" = "ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local never" ] \
     || fail "the ERP image: $(just erpnext _image)"
+# The backend is on its own project's network and the ask-ai network it shares only with Agno, never on the edge network.
+printf '\n_backend-networks:\n    {{prod}} config --format json | jq -c %s\n' \
+    "'[.networks[.services.backend.networks | keys[]].name] | sort'" >> erpnext/justfile
+[ "$(just erpnext _backend-networks)" = '["acme-ask-ai","acme-erpnext-prod_default"]' ] \
+    || fail "the ERP backend's networks: $(just erpnext _backend-networks)"
 # The configurator points the framework's PDF maker at the image's Chromium (chromium_path in
 # sites/common_site_config.json) when the program is there and the key is empty, and leaves a value the
 # company set. The framework version 16 reads the key as `frappe.get_common_site_config().get("chromium_path")`
@@ -1290,10 +1295,10 @@ agno_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVycC1zaXRlLXB1YmxpYy1rZXktZm9yLX
 hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY "\"$agno_key\""
 hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://alloy-otlp:4318
 printf '\n_agno:\n    {{prod}} config --format json | jq -c %s\n' \
-    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
+    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, .services.agno.networks.\"ask-ai\".aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
 agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
 # The image is at the pin, v0.0.2 since the bump above. The key reaches it whole, without the quotes.
-expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-db","acme-edge"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://alloy-otlp:4318"]]'
+expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-ask-ai","acme-db","acme-edge"],["agno"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://alloy-otlp:4318"]]'
 [ "$(just agno _agno)" = "$expected" ] || fail "Agno's production compose settings: $(just agno _agno)"
 # `just postgres setup` makes Agno's role and database from its row, at the default dev URL.
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \

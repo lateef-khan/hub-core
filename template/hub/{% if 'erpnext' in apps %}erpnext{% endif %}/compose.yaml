@@ -87,17 +87,19 @@ services:
 
   # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
   # default is 127.0.0.1, but the frontend is another container. Without it the framework sees plain HTTP and
-  # leaves Secure off the session cookie. Any address is fine: nothing but the frontend can reach the
-  # backend's port, which is not published. It is on the shared network too, so the Ask AI route reaches
-  # the stack's Agno as http://agno:7777 (hub_erp/ask_ai/api.py). It has no alias there: nothing on the
-  # shared network calls it.
+  # leaves Secure off the session cookie. Any address is fine: the backend's port is not published, and
+  # only two containers can reach it. The frontend reaches it on this project's own network. Agno reaches
+  # it on the ask-ai network, which only the backend and Agno join, so the Ask AI route reaches Agno as
+  # http://agno:7777 (hub_erp/ask_ai/api.py). That is accepted because Agno runs Hub Core's image and the
+  # company's own agents, which the company trusts as it trusts the ERP. The backend is not on the edge
+  # network, so no other app and not the tunnel can reach it.
   backend:
     <<: [*erpnext, *after-migrate]
     environment:
       FORWARDED_ALLOW_IPS: "*"
     networks:
       default:
-      edge:
+      ask-ai:
 
   # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the
   # host name, so the tunnel's hostname needs no site of its own.
@@ -177,8 +179,13 @@ volumes:
   logs:
   db:
 
-# Shared by every app and the tunnel. The recipes create it; no `down` deletes it.
+# The recipes create them; no `down` deletes them.
 networks:
+  # Shared by every app and the tunnel.
   edge:
     external: true
     name: ${STACK_NAME}-edge
+  # Shared by the backend and Agno only.
+  ask-ai:
+    external: true
+    name: ${STACK_NAME}-ask-ai

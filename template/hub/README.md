@@ -36,7 +36,7 @@ touches them again.
 `copier update --defaults --vcs-ref=:current: --data <question>=<value>`, then commit. The
 `--vcs-ref=:current:` keeps `hub/` at the pin; without it copier moves to the newest tag:
 
-- `stack_name` (`STACK_NAME`): the prefix of every Docker name: `<stack>-edge`, `<stack>-db`,
+- `stack_name` (`STACK_NAME`): the prefix of every Docker name: `<stack>-edge`, `<stack>-ask-ai`, `<stack>-db`,
   `<stack>-postgres`, the compose projects `<stack>-chatwoot` and `<stack>-chatwoot-prod`, and the
   images. Never change it on a running server: the volumes carry it.
 - `stack_apps`: every app on the server, in start order, the company's own included.
@@ -474,7 +474,8 @@ open-webui. While the receiver is off, an app that still points at it loses its 
 The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin, with
 the company's agents of `agno/agents/`. It is off until the company picks it. It keeps its data in its own database and role
 on the shared Postgres server. It has no port on the host and no tunnel route: only the stack's
-containers reach it, on the edge network at `http://agno:7777`. It signs in only a run note the ERP
+containers reach it. The ERP's backend reaches it at `http://agno:7777` on the `<stack>-ask-ai` network, which only the
+two join, so nothing else on the edge network reaches the backend. It signs in only a run note the ERP
 signed, and checks it with the ERP's public key, `AGNO_JWT_VERIFICATION_KEY`, which `just erpnext setup`
 writes: the ERP's Ask AI chat is its caller, so `agno` needs `erpnext`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
 `OPENWEBUI_OTEL_ENDPOINT`. What the image does is in Hub Core's `agno-image/README.md`.

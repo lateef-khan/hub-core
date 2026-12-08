@@ -47,11 +47,15 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7777/health', timeout=5)"]
       interval: 10s
       retries: 30
-    # No port on the host and no tunnel route: only the stack's containers reach it, on the edge network
-    # as http://agno:7777. The ERP's Ask AI route is its caller. db reaches the shared Postgres server as postgres:5432.
+    # No port on the host and no tunnel route. The ERP's Ask AI route is its caller: the ERP's backend
+    # reaches it on the ask-ai network, which only the two join, as http://agno:7777. On the edge network
+    # it reaches the ERP's MCP endpoint and the traces receiver. db reaches the shared Postgres server as
+    # postgres:5432.
     networks:
       db:
       edge:
+        aliases: [agno]
+      ask-ai:
         aliases: [agno]
     restart: unless-stopped
 
@@ -67,6 +71,10 @@ networks:
   edge:
     external: true
     name: ${STACK_NAME}-edge
+  # Shared by the ERP's backend and Agno only.
+  ask-ai:
+    external: true
+    name: ${STACK_NAME}-ask-ai
   # Made by `just postgres up` or `prod-up`.
   db:
     external: true

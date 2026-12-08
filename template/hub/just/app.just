@@ -30,3 +30,8 @@ default:
 # The network the tunnel shares with every app. No recipe deletes it.
 _edge:
     @docker network inspect "$STACK_NAME-edge" >/dev/null 2>&1 || docker network create "$STACK_NAME-edge"
+
+# The network only the ERP's backend and Agno share, so the Ask AI route reaches Agno and nothing on
+# the edge network reaches the backend. The ERP's and Agno's recipes create it. No recipe deletes it.
+_ask-ai-network:
+    @docker network inspect "$STACK_NAME-ask-ai" >/dev/null 2>&1 || docker network create "$STACK_NAME-ask-ai"

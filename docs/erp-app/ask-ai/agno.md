@@ -3,6 +3,10 @@
 How the [Ask AI side panel](index.md) talks to the company's agent in [Agno](../../agno/index.md). The browser never reaches
 Agno, which has no port on the host: the ERP's Ask AI route is between them.
 
+The ERP's backend reaches Agno on the stack's `ask-ai` Docker network (`<stack>-ask-ai`), which only the backend and Agno
+join. The backend is not on the shared edge network, so no other app and not the tunnel can reach its port. The ERP's and
+Agno's recipes create the network, and no `down` deletes it.
+
 ## Turn it on
 
 1. The stack has the `agno` app. In `agno/agents/__init__.py` the company names one agent of `AGENTS` as the chat's:

@@ -17,7 +17,7 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 | `thread` | The chat thread |
 | `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
 | `scopes` | `["agents:run"]`, the scope Agno's AG-UI route needs |
-| `exp` | 5 minutes after it is made. A run longer than 2 minutes is cut by nginx anyway |
+| `exp` | 5 minutes after it is made. nginx (120 seconds) and the Ask AI route (110 seconds) cut only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
 
 ## Who signs and who checks
 
