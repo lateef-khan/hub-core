@@ -84,6 +84,19 @@ scan the parts and the tracking (below): the note submits by itself, the order m
 the reservation.
 The ERP version 16 refuses a Pick List for an order that has reserved stock (`create_pick_list` and the Pick List's
 `before_submit`), so the pick sheet is the draft Delivery Note.
+A pick sheet has the order's number, so its form and the Delivery Note list call it **Pick sheet**, not "Draft"
+(`public/js/delivery_note_list.js`). Any other draft note still says Draft.
+
+**A note made by hand.** An order in Ready or Picking ships through its pick sheet, which carries the queue's checks.
+A plain draft made from the order (the ERP's Create > Delivery Note, the claim order's **Ship items**, a note's Get Items
+From > Sales Order) would skip them and put the order in Picking, where no scan opens it. So, while Stock Reservation is
+on, the server refuses such a note for an order in Ready or Picking, and says what to do instead: in Ready, tick it and
+print its pick sheet; in Picking, the open pick sheet's number (`shipping/manual_note.py`, which stands in for the ERP's
+`make_delivery_note`). The claim order's Ship items is hidden then. An order in any other stage gets its note by hand as
+before. Hub Core's own steps (Print pick sheets, a partner send,
+the shipped step) make their notes as before, so an order still ships in more than one note: a part shipment, a second
+fulfillment point, a later shipment. With Stock Reservation off no order reaches Ready, so a note by hand is allowed. The
+ERP's own bulk action in the Sales Order list, Actions > Delivery Note, calls the mapper directly and is not checked.
 
 **Hand over** (a Pickup point). The buyer collects a Pickup point's order, so its stock leaves when the buyer takes the
 goods, not when the sheet is packed. Its pick sheet is a draft Delivery Note marked **Waits For Hand Over**
@@ -232,6 +245,9 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
   sheet; the part rules above come first, so a real wrong part is refused. Each scan is written at once (see
   **Save each scan**), so only a form with other changes is saved before the next one opens (if it cannot be saved,
   it stays). So after one order the packer scans the next sheet's number into the same box.
+
+The number of the sheet already on the screen, scanned anywhere or into its own Scan Part box, opens nothing: a short
+message says "... is already open", and the sheet is neither saved nor loaded again.
 
 **The sheet must print its number as a barcode.** Hub Core has no print format of its own for the Delivery Note pick sheet
 (above), so a site's print format on Delivery Note must print the document name as a barcode, for example
