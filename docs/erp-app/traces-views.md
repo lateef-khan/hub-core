@@ -7,8 +7,8 @@ browser. The page opens on Summary the first time, and on the view left open aft
 
 ## Starter views
 
-Five fixed views (`fixedViews`), over `shown_runs` (the `runs` view, its columns named in words), one row per entry
-span of a trace ([Spans of any system](traces-spans.md)). They read only OpenTelemetry's own fields, so they show any
+Five fixed views (`fixedViews`), over `shown_runs` (the `runs` view, its columns named in words), one row per trace,
+its first entry span ([Spans of any system](traces-spans.md)). They read only OpenTelemetry's own fields, so they show any
 system's traces. Durations and waits are in seconds. Days
 and weeks are UTC days, as the day files are. A week starts on Monday (ISO 8601, and DuckDB's own `date_trunc`), and
 every view names a day or a week by its first day's date, such as `2026-11-30` (`daySql`, `weekSql`). The name is text,
@@ -40,7 +40,8 @@ are loaded (`ERP_ROWS`), and they leave every other row out:
 
 ## Item views
 
-A child span is a span whose parent is loaded; the ERP's items are its child spans ([Traces](traces.md#recording-items)).
+A child span is any span of a trace but its first entry span ([Spans of any system](traces-spans.md)); the ERP's
+items are its child spans ([Traces](traces.md#recording-items)).
 Perspective reads them in `shown_items` (the `items` view, its columns named in words), one row per child span of the
 loaded traces. `shown_spans` lists every span that starts in the range, also one whose parent is not loaded, with its
 attributes, events and links as JSON text.

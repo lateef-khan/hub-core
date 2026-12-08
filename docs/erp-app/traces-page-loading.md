@@ -10,11 +10,11 @@ DuckDB again, so Perspective shows what is loaded so far, with a strip of the ch
 A day file that cannot be downloaded is left out, and the page says how many are missing, with Try again.
 
 A chunk's day files go into DuckDB in one insert (`lib/duck.js`, `addDayFiles`): on a year, 7.8 s against 36.6 s for
-one insert a file. The entry spans are a table, `entries`, made again from the spans before the first question after
+one insert a file. Each trace's first entry span is a row of a table, `entries`, made again from the spans before the first question after
 they change, so once a chunk: about 4 s on a year (1.5 million traces, 3 million spans), most of it the anti-join that
 finds the spans whose parent is not loaded. It joins the key columns only: over whole rows it ran out of memory. A
 question then takes 25 to 250 ms, against 1 to 2 s on a view, which would hold DuckDB's one worker and keep the next
-chunk waiting. On a year the table takes about 600 MB of memory. `runs` (the entry spans in the range), `items` and
+chunk waiting. On a year the table takes about 600 MB of memory. `runs` (the rows of `entries` in the range, one per trace), `items` and
 `range_spans` are views, not copies: `items` as a table would take about 290 MB more on a year, and an item view takes
 about 2 seconds.
 

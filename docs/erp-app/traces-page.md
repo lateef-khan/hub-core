@@ -32,9 +32,9 @@ conventions only, so a span of another system shows the same way as the ERP's ([
 ## Perspective on the page's DuckDB
 
 Perspective runs on the page's own DuckDB (`lib/perspective.js`). Its DuckDB server
-(`DuckDBHandler`) turns each view into SQL on a connection of its own, and lists only `memory.shown_runs` and `memory.shown_items`: `runs` and `items` as views with their columns named in words (`lib/columns.js`). Only Perspective's
+(`DuckDBHandler`) turns each view into SQL on a connection of its own, and lists only `memory.shown_runs`, `memory.shown_items` and `memory.shown_spans`: `runs`, `items` and `range_spans` as views with their columns named in words (`lib/columns.js`). Only Perspective's
 viewer is loaded, not its engine. Perspective keeps the result of the view on screen as a DuckDB temporary table, and
-drops it when the view changes. The Run list on a year holds about 340 MB that way while it is open.
+drops it when the view changes. The Trace list on a year holds about 340 MB that way while it is open.
 
 When the loaded data changes, a new viewer takes the old one's place with the same view, so Perspective asks DuckDB
 again. Its colors follow the UI kit's tokens, light and dark, through Perspective's CSS variables
