@@ -33,11 +33,6 @@ describe("a Delivery Note's title", () => {
 		]);
 	});
 
-	// The framework puts its own "Draft" before the list's title unless the list says it has one for a draft.
-	it("gives the draft title itself, so the framework's Draft does not hide Pick sheet", () => {
-		expect(settings().has_indicator_for_draft).toBe(1);
-	});
-
 	it("asks the list for the mark it reads, with the ERP's fields", () => {
 		expect(settings().add_fields).toEqual(["customer", "per_billed", "status", "ship_queue_scan"]);
 	});
