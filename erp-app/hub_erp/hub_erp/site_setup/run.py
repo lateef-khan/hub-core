@@ -34,11 +34,11 @@ from hub_erp.ai_agents.agent_users import (
 from hub_erp.ai_agents.first_rights import grant_first_rights, load_first_rights
 from hub_erp.ai_agents.run_note import public_key_line, site_key
 from hub_erp.ai_agents.shared_users import turn_off_shared_users
+from hub_erp.ask_ai.setup import apply_ask_ai
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
 from hub_erp.branding.brand_fields import problem_look_warning
 from hub_erp.branding.radix import looks_like_problem
-from hub_erp.ask_ai.setup import apply_ask_ai
 from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items

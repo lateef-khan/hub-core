@@ -179,6 +179,8 @@ def test_a_note_made_on_one_site_is_refused_on_a_site_with_another_encryption_ke
 	with mock.patch.object(run_note, "get_encryption_key", return_value="site-a-key"):
 		note = a_note(key=run_note.site_key())
 
-	with mock.patch.object(run_note, "get_encryption_key", return_value="site-b-key"):
-		with pytest.raises(RunNoteError):
-			run_note.read_note(run_note.site_key().public_key(), note, AGENT)
+	with (
+		mock.patch.object(run_note, "get_encryption_key", return_value="site-b-key"),
+		pytest.raises(RunNoteError),
+	):
+		run_note.read_note(run_note.site_key().public_key(), note, AGENT)
