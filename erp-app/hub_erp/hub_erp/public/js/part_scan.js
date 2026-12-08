@@ -20,7 +20,8 @@
 // many packages. A part that is not on the document, a part that is complete and a count past the line are refused; a
 // scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins). Text that is no
 // part but the number of another open pick sheet opens that sheet (shipping/scan.py `scan_part`), so after one order the
-// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box.
+// packer scans the next sheet's number into the same box; the sheet's own number only says it is already open. A sheet
+// opens with the cursor in that box.
 //
 // Each counted scan is written at once (shipping/scan.py `save_scan`): a light write of that one line, not a save of the
 // form, so a fast scanner does not stall the form and a closed tab loses nothing. The writes go one after the other, in
@@ -58,8 +59,15 @@
 	};
 
 	// Opens another open pick sheet (`route`, as shipping/scan.py `sheet_route` gives it). A form with changes is saved
-	// first; when that save fails the packer stays on this sheet.
+	// first; when that save fails the packer stays on this sheet. This sheet's own number opens nothing: no save and no
+	// reload, only a short message that it is already open.
 	hub_erp.part_scan.open_sheet = function (frm, route) {
+		const [, doctype, name] = route;
+		if (doctype === frm.doctype && name === frm.doc.name) {
+			frappe.show_alert({ message: __("{0} is already open.", [name]), indicator: "blue" });
+			return Promise.resolve();
+		}
+
 		const open = () => {
 			frappe.set_route(...route);
 		};

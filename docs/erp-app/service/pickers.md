@@ -91,7 +91,8 @@ opens the **Item Explorer in a dialog**: the grid with its filter boxes, the Pic
 Drawing pane beside the grid. A **View** box (**List** or **List + Drawing**) shows only when the BOM has a drawing; the dialog opens with
 the drawing unless the user last chose the list, and remembers the choice (the page's user settings, `item-explorer`, `picker_view`).
 More than one drawing adds a **Drawing** box. The dialog opens on the default BOM of the case's serial's model
-(`send_items.picker_filters`; with no BOM the grid lists every Item), and the BOM box changes it.
+(`send_items.picker_filters`; with no BOM the grid lists every Item), and the BOM box changes it. As on the page, a machine
+row's drawing icon chooses that machine's BOM and opens its drawing.
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: the ERP prices the lines, a covered line

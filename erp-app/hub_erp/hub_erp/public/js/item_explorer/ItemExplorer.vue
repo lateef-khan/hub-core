@@ -913,6 +913,11 @@ defineExpose({ query });
 .ip-dialog .modal-dialog {
 	max-width: min(1500px, 96vw);
 }
+/* The grid's sticky heading has z-index 2, the same as a dropdown list in a dialog (the framework's modal.scss), and it comes
+   later in the page, so it covered the BOM box's list. The grid and the drawing keep their layers to themselves. */
+.ip-dialog .item-explorer-split {
+	isolation: isolate;
+}
 .ip-dialog .item-explorer-drawing {
 	flex-basis: 46%;
 }

@@ -174,8 +174,12 @@ doc_events = {
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
-		# How many partner sends the order has, for its Partner menu (shipping/partner_send.py).
-		"onload": "hub_erp.shipping.partner_send.partner_notes_count",
+		# How many partner sends the order has, for its Partner menu (shipping/partner_send.py), and whether it ships through
+		# its pick sheet, which hides Ship items (shipping/manual_note.py).
+		"onload": [
+			"hub_erp.shipping.partner_send.partner_notes_count",
+			"hub_erp.shipping.manual_note.show_flow",
+		],
 	},
 	# Update Items saves each line before the order: a free line's stock quantity raised after an approved submit needs the
 	# Warranty Approver Role (service/warranty_gate.py). It changes and deletes a line before the order saves too, so a line
@@ -428,6 +432,7 @@ doctype_js = {
 }
 doctype_list_js = {
 	"Customer": "public/js/customer_list.js",
+	"Delivery Note": "public/js/delivery_note_list.js",
 	"Issue": "public/js/issue_list.js",
 	"Purchase Order": "public/js/purchase_order_list.js",
 	"Sales Order": "public/js/sales_order_list.js",
@@ -635,6 +640,8 @@ override_whitelisted_methods = {
 	"frappe.desk.search.search_widget": "hub_erp.search.router.search_widget",
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
+	# A Delivery Note made by hand from an order in the ship queue is refused: it ships through its pick sheet (shipping/manual_note.py).
+	"erpnext.selling.doctype.sales_order.sales_order.make_delivery_note": "hub_erp.shipping.manual_note.make_delivery_note",
 	"webshop.webshop.shopping_cart.cart.place_order": "hub_erp.shop.guest.checkout.place_order",
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
 	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",

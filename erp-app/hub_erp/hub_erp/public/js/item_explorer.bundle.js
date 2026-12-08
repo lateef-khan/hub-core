@@ -107,6 +107,8 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 	// The view the box holds. A change to another one is the user's choice, and is remembered; the view the picker opens with
 	// is not.
 	let shown = VIEW_LIST;
+	// The user clicked a row's drawing icon: the drawing of that row's BOM opens when its views come.
+	let wantDrawing = false;
 	// The user closed the dialog before the first answers came.
 	let closed = false;
 	const stops = [];
@@ -173,7 +175,8 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 				if (token !== viewsToken) return;
 				views = found;
 				showViewControls();
-				shown = startView(found, settings().picker_view);
+				shown = wantDrawing && found.length ? VIEW_DRAWING : startView(found, settings().picker_view);
+				wantDrawing = false;
 				Promise.all([
 					dialog.set_value("drawing", found.length ? found[0].view : ""),
 					dialog.set_value("view", shown),
@@ -263,6 +266,13 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 			columns,
 			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", item_filters: [["Item", "disabled", "=", 0]] },
 		});
+		// The drawing icon of a machine row, as on the page: the row's BOM is chosen and its drawing opens beside the grid.
+		grid.store.onOpenDrawing = (row) => {
+			if (!row.bom) return;
+			if (row.bom === (dialog.get_value("bom") || "") && views.length) return dialog.set_value("view", VIEW_DRAWING);
+			wantDrawing = true;
+			dialog.set_value("bom", row.bom);
+		};
 		stops.push(grid.watch((store) => JSON.stringify([...store.picks.values()].map((one) => [one.item_code, one.qty])), refreshQuote));
 		dialog.set_value("bom", found.bom).then(() => syncViews(found.bom));
 	});

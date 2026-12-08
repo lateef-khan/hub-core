@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { scanInto, set_route } from "./part_scan_fake.js";
+import { scanInto, set_route, show_alert } from "./part_scan_fake.js";
 
 // What `scan_part` answers (shipping/scan.py) for text that is no part but the number of an open pick sheet.
 const NEXT_SHEET = { open_sheet: ["Form", "Delivery Note", "SHIP-2"] };
@@ -8,7 +8,7 @@ function form({ dirty = false, save = () => Promise.resolve() } = {}) {
 	const items = [{ doctype: "Delivery Note Item", name: "BOLT-2", idx: 1, item_code: "BOLT", stock_qty: 2, scanned_qty: 1 }];
 	return {
 		doctype: "Delivery Note",
-		doc: { docstatus: 0, ship_queue_scan: 1, items },
+		doc: { name: "SHIP-1", docstatus: 0, ship_queue_scan: 1, items },
 		set_df_property: vi.fn(),
 		is_dirty: () => dirty,
 		save: vi.fn(save),
@@ -59,5 +59,20 @@ describe("a sheet number scanned into the Scan Part box", () => {
 		await scanInto("pick_list_scan.js", pick, "ship_queue_scan_part", [], { open_sheet: ["Form", "Pick List", "PICK-2"] });
 		expect(set_route).toHaveBeenCalledWith("Form", "Pick List", "PICK-2");
 		expect(pick.set_value).not.toHaveBeenCalled();
+	});
+});
+
+describe("the sheet's own number scanned into its Scan Part box", () => {
+	const THIS_SHEET = { open_sheet: ["Form", "Delivery Note", "SHIP-1"] };
+
+	it("says it is already open, and neither saves nor reloads the sheet", async () => {
+		const frm = form({ dirty: true });
+		show_alert.mockReset();
+		const { alerts } = await scan(frm, THIS_SHEET);
+		expect(show_alert).toHaveBeenCalledWith({ message: "SHIP-1 is already open.", indicator: "blue" });
+		expect(frm.save).not.toHaveBeenCalled();
+		expect(set_route).not.toHaveBeenCalled();
+		expect(frm.doc.items[0].scanned_qty).toBe(1);
+		expect(alerts).toEqual([]);
 	});
 });
