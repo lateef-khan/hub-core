@@ -19,7 +19,7 @@ async def call_tool(client: Client, tool: str, arguments: dict) -> str:
 	raises CallError with the tool's name."""
 	try:
 		result = await client.call_tool(tool, arguments, raise_on_error=False)
-	except Exception as error:  # noqa: BLE001 - see the docstring
+	except Exception as error:
 		raise CallError(
 			f"{tool}: the server could not be reached or refused the call ({type(error).__name__})"
 		) from None
