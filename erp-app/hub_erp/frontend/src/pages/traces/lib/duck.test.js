@@ -144,6 +144,21 @@ describe("spans another system sent", { timeout: 20_000 }, () => {
 		expect(await held.rows("SELECT span_id FROM range_spans ORDER BY span_id")).toEqual([{ span_id: "b7ad6b7169203331" }, { span_id: "c8be7c827a314442" }]);
 	});
 
+	it("gives a trace with two SERVER spans called from another system one row, the other spans its child spans", async () => {
+		const held = await duckWith([
+			span({ trace: REMOTE, id: "a1a1a1a1a1a1a1a1", parent: "00f067aa0ba902b7", name: "POST /orders", kind: 2, start: "2026-12-03 09:00:00", service: "orders" }),
+			span({ trace: REMOTE, id: "a2a2a2a2a2a2a2a2", parent: "a1a1a1a1a1a1a1a1", name: "orders insert", kind: 3, start: "2026-12-03 09:00:01", service: "orders" }),
+			span({ trace: REMOTE, id: "b1b1b1b1b1b1b1b1", parent: "11f067aa0ba902b7", name: "GET /orders", kind: 2, start: "2026-12-03 09:00:02", service: "orders" }),
+		]);
+
+		expect(await held.rows("SELECT span_id, items FROM runs")).toEqual([{ span_id: "a1a1a1a1a1a1a1a1", items: 2 }]);
+		expect(await held.rows("SELECT span_id, operation FROM items ORDER BY span_id")).toEqual([
+			{ span_id: "a2a2a2a2a2a2a2a2", operation: "POST /orders" },
+			{ span_id: "b1b1b1b1b1b1b1b1", operation: "POST /orders" },
+		]);
+		expect((await held.run(REMOTE)).run.span_id).toBe("a1a1a1a1a1a1a1a1");
+	});
+
 	it("gives a failed CONSUMER root its error type from its exception event, and no ERP kind, starter or Error Log", async () => {
 		const held = await duckWith([]);
 		await held.setLive([

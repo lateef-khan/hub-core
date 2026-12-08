@@ -6,7 +6,8 @@ another system shows the same way as the ERP's (`frontend/src/pages/traces/lib/d
 
 - **A trace's entry span** is a span with no parent, or whose parent is not among the loaded spans of its trace. So
   a trace whose root is in another system (its first span has a remote parent) still has a row. A trace can have more
-  than one; the drawer opens its first. A child span is any other span of the trace.
+  than one, but it has one row: its first entry span, its first root by start, else its first span whose parent is
+  not loaded. A child span is any other span of the trace, another entry span too.
 - **The operation** is the entry span's `code.function.name`, else its name, OpenTelemetry's operation name. It is
   never empty. An ERP row keeps its method.
 - **The kind** is OpenTelemetry's span kind in words: Server, Client, Producer, Consumer, Internal.

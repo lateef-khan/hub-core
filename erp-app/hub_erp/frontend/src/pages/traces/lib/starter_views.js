@@ -62,7 +62,7 @@ function runNames() {
 	return { ...names, figures, summed, grid: { plugin: "Datagrid", table: RUNS, expressions: figures } };
 }
 
-// The fixed views, over `runs`: one row per trace's entry span, whoever sent it.
+// The fixed views, over `runs`: one row per trace, its first entry span, whoever sent it.
 export function fixedViews() {
 	const { count, failures, duration, service, kind, start, week, day, figures, summed, grid } = runNames();
 

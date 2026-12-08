@@ -6,10 +6,10 @@
 // it: only OpenTelemetry's own data model and semantic conventions (docs/erp-app/traces-spans.md). A trace's entry span
 // is a span with no parent, or whose parent is not among the loaded spans of its trace, so a trace whose root is in
 // another system has one too.
-// `entries` is a table of every entry span, made again from `spans` by `freshRuns` after the spans change: on a year it
+// `entries` is a table of each trace's first entry span, made again from `spans` by `freshRuns` after the spans change: on a year it
 // takes about 4 s, and each question is then 10 to 80 times faster than on a view, which DuckDB would make again for
-// every question. `runs` is a view of the entry spans that start in the range, `items` one of the other spans of their
-// traces, the child spans, and `range_spans` one of every span that starts in the range (see `makeRuns`).
+// every question. `runs` is a view of the first entry spans that start in the range, one row per trace, `items` one of
+// the other spans of their traces, the child spans, and `range_spans` one of every span that starts in the range (see `makeRuns`).
 //
 // The ERP's own spans (scope `ERP_SCOPE`, which traces/convert.py always sets) also get the ERP's extras: whether a span
 // is a job run or an API call, its wait, who started it, and its request id. Every other row has them empty.
@@ -123,10 +123,10 @@ const SETUP = [
 // The old `entries` is dropped first, so only one copy is in memory at a time. `range` (`{ from, to }`, UTC days, both in)
 // keeps the entry spans and spans that start in it: the spans not shipped yet can be of a day after it. A span whose parent
 // is not loaded (an orphan) is found by an anti-join on the key columns only, so the spans' maps are not copied: on a year it
-// takes about 3.6 s, against 2.2 s with no anti-join. `entries` keeps every entry span: a child span is a span with a parent
-// that is not an orphan. `first` marks the trace's first root by its start, else its first orphan. `items` is a view, not a
-// copy: on a year it would hold about 290 MB more, and an item view asks it in about 2 seconds. Each child span gets the
-// operation of its trace's first entry span. A row's `attributes` are JSON text, which Perspective shows as it is and reads
+// takes about 3.6 s, against 2.2 s with no anti-join. `entries` keeps one row per trace, its first entry span: its first
+// root by its start, else its first orphan. Every other span of the trace, another entry span too, is a child span of it.
+// `items` is a view, not a copy: on a year it would hold about 290 MB more, and an item view asks it in about 2 seconds.
+// Each child span gets the operation of its trace's first entry span. A row's `attributes` are JSON text, which Perspective shows as it is and reads
 // with `->>` (lib/starter_views.js).
 function makeRuns(range) {
 	const inTheRange = range ? `WHERE ${inRange(range, "start_time")}` : "";
@@ -139,22 +139,21 @@ function makeRuns(range) {
 		WITH keyed AS (
 			SELECT trace_id, span_id, parent_span_id, status_code, start_time FROM spans
 		), orphans AS (
-			SELECT trace_id, span_id, status_code, start_time FROM keyed k
+			SELECT trace_id, span_id, start_time FROM keyed k
 			WHERE parent_span_id IS NOT NULL
 				AND NOT EXISTS (SELECT 1 FROM keyed p WHERE p.trace_id = k.trace_id AND p.span_id = k.parent_span_id)
 		), counted AS (
-			SELECT trace_id, count(parent_span_id) AS items, count(parent_span_id) FILTER (WHERE status_code = ${ERROR}) AS failed_items,
+			SELECT trace_id, count(*) AS spans, count(*) FILTER (WHERE status_code = ${ERROR}) AS failed_spans,
 				arg_min(span_id, start_time) FILTER (WHERE parent_span_id IS NULL) AS first_root
 			FROM keyed GROUP BY trace_id
-		), orphaned AS (
-			SELECT trace_id, count(*) AS items, count(*) FILTER (WHERE status_code = ${ERROR}) AS failed_items,
-				arg_min(span_id, start_time) AS first_orphan
-			FROM orphans GROUP BY trace_id
+		), firsts AS (
+			SELECT c.trace_id, coalesce(c.first_root, o.first_orphan) AS span_id, c.spans, c.failed_spans
+			FROM counted c LEFT JOIN (SELECT trace_id, arg_min(span_id, start_time) AS first_orphan FROM orphans GROUP BY trace_id) o
+				USING (trace_id)
 		), entry_spans AS (
-			SELECT *, coalesce(scope_name = ${text(ERP_SCOPE)}, false) AS erp,
-				TRY_CAST(attributes['http.response.status_code'] AS INTEGER) AS http_status
-			FROM (SELECT * FROM spans WHERE parent_span_id IS NULL
-				UNION ALL BY NAME SELECT s.* FROM spans s SEMI JOIN orphans o ON o.trace_id = s.trace_id AND o.span_id = s.span_id)
+			SELECT s.*, f.spans, f.failed_spans, coalesce(s.scope_name = ${text(ERP_SCOPE)}, false) AS erp,
+				TRY_CAST(s.attributes['http.response.status_code'] AS INTEGER) AS http_status
+			FROM spans s JOIN firsts f ON f.trace_id = s.trace_id AND f.span_id = s.span_id
 		)
 		SELECT s.trace_id, s.span_id, s.name, coalesce(s.attributes['code.function.name'], s.name) AS operation, s.kind,
 			s.start_time, s.end_time, s.status_code = ${ERROR} AS failed, s.error_type,
@@ -173,20 +172,18 @@ function makeRuns(range) {
 				ELSE 'enqueued'
 			END AS started_by,
 			CASE WHEN s.erp THEN s.attributes['hub_core.request_id'] END AS request_id,
-			s.parent_span_id, s.span_id = coalesce(c.first_root, o.first_orphan) AS first,
-			(coalesce(c.items, 0) - coalesce(o.items, 0))::INTEGER AS items,
-			(coalesce(c.failed_items, 0) - coalesce(o.failed_items, 0))::INTEGER AS failed_items,
+			(s.spans - 1)::INTEGER AS items,
+			(s.failed_spans - coalesce(s.status_code = ${ERROR}, false)::INTEGER)::INTEGER AS failed_items,
 			${range ? inRange(range, "s.start_time") : "true"} AS in_range
-		FROM entry_spans s LEFT JOIN counted c USING (trace_id) LEFT JOIN orphaned o USING (trace_id);
+		FROM entry_spans s;
 	CREATE VIEW runs AS SELECT * EXCLUDE (in_range) FROM entries WHERE in_range;
 	CREATE VIEW items AS
 		SELECT s.trace_id, s.span_id, r.operation, s.name AS item, s.start_time, s.end_time,
 			(epoch_ns(s.end_time) - epoch_ns(s.start_time)) / 1000 AS duration_us, s.status_code = ${ERROR} AS failed, s.error_type,
 			CAST(to_json(s.attributes) AS VARCHAR) AS attributes
 		FROM spans s
-		JOIN (SELECT trace_id, operation FROM runs WHERE first) r USING (trace_id)
-		WHERE s.parent_span_id IS NOT NULL
-			AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.parent_span_id IS NOT NULL AND e.trace_id = s.trace_id AND e.span_id = s.span_id);
+		JOIN (SELECT trace_id, span_id AS entry_span_id, operation FROM runs) r USING (trace_id)
+		WHERE s.span_id <> r.entry_span_id;
 	CREATE VIEW range_spans AS
 		SELECT trace_id, span_id, parent_span_id, name, coalesce(attributes['code.function.name'], name) AS operation, kind,
 			start_time, end_time, (epoch_ns(end_time) - epoch_ns(start_time)) / 1000 AS duration_us, status_code = ${ERROR} AS failed,
@@ -301,7 +298,7 @@ class Duck {
 	// One trace, for the drawer: the row of `runs` of its first entry span (null when it is not there), and every span of
 	// it, oldest first, with its attributes and events (each event's time in milliseconds).
 	async run(traceId) {
-		const [run = null] = await this.rows(`${DRAWER_ROW} WHERE trace_id = ${text(traceId)} ORDER BY start_time, span_id LIMIT 1`);
+		const [run = null] = await this.rows(`${DRAWER_ROW} WHERE trace_id = ${text(traceId)} `);
 		const spans = await this.rows(`
 			SELECT span_id, parent_span_id, name, epoch_ms(start_time)::DOUBLE AS started, epoch_ms(end_time)::DOUBLE AS ended,
 				status_code::INTEGER AS status_code, error_type, CAST(to_json(attributes) AS VARCHAR) AS attributes,

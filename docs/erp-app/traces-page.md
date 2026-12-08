@@ -14,8 +14,8 @@ conventions only, so a span of another system shows the same way as the ERP's ([
 - **Perspective** ([perspective-dev](https://perspective-dev.github.io), Apache-2.0) fills the rest of the page: a grid
   or a chart, and its own settings panel to pick the table, the groups, splits, filters, sorts, new columns (DuckDB SQL)
   and the chart. Its aggregate menu also has the median and the 95th percentile (`p95`). It lists three tables, with
-  their columns named in words ([The views](traces-views.md#starter-views)): `memory.shown_runs`, one row per entry span
-  of a trace (below), `memory.shown_items`, one row per child span of those traces, and `memory.shown_spans`, one row
+  their columns named in words ([The views](traces-views.md#starter-views)): `memory.shown_runs`, one row per trace, its
+  first entry span (below), `memory.shown_items`, one row per other span of those traces, and `memory.shown_spans`, one row
   per span that starts in the range, also one whose parent is not loaded. It opens on a view: see
   [The views of the Traces page](traces-views.md).
 - **The trace, in a drawer** at the side, on a click on a row with a Trace ID, such as the Trace list's.
