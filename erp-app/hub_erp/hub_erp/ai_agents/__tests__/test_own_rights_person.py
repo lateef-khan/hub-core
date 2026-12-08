@@ -4,6 +4,7 @@
 set here. `test_live_own_rights.py` checks the same on a site."""
 
 from types import SimpleNamespace
+from unittest import mock
 
 from hub_erp.ai_agents import own_rights, run_note
 
@@ -25,30 +26,25 @@ class Site:
 	def __init__(self, monkeypatch, *, person: str | None, person_reads_doctype: bool = True):
 		self.person_reads = {"NOTE-1"}
 		local = SimpleNamespace()
-		monkeypatch.setattr(own_rights.frappe, "local", local)
-		monkeypatch.setattr(own_rights.frappe, "session", SimpleNamespace(user=AGENT_USER))
+		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
+		# `run_note.run_person` reads the same request.
+		frappe = mock.MagicMock(local=local, session=SimpleNamespace(user=AGENT_USER))
+		monkeypatch.setattr(own_rights, "frappe", frappe)
+		monkeypatch.setattr(run_note, "frappe", frappe)
 		monkeypatch.setattr(own_rights, "get_roles", lambda user, with_standard=True: ["Hub AI helper"])
 		monkeypatch.setattr(own_rights, "cint", int)
-		monkeypatch.setattr(
-			own_rights.frappe,
-			"get_meta",
-			lambda doctype: SimpleNamespace(
-				istable=False, permissions=[Row(role="Hub AI helper", permlevel=0, read=1)]
-			),
+		frappe.get_meta = lambda doctype: SimpleNamespace(
+			istable=False, permissions=[Row(role="Hub AI helper", permlevel=0, read=1)]
 		)
-		monkeypatch.setattr(
-			own_rights.frappe,
-			"has_permission",
-			lambda doctype, ptype="read", doc=None, user=None: (
-				user == PERSON and doc.name in self.person_reads
-			),
+		frappe.has_permission = lambda doctype, ptype="read", doc=None, user=None: (
+			user == PERSON and doc.name in self.person_reads
 		)
 		monkeypatch.setattr(
 			own_rights,
 			"get_role_permissions",
 			lambda doctype, user=None: {"read": 1} if person_reads_doctype else {},
 		)
-		monkeypatch.setattr(own_rights.share, "get_shared", lambda doctype, user=None: [])
+		monkeypatch.setattr(own_rights, "share", SimpleNamespace(get_shared=lambda doctype, user=None: []))
 		monkeypatch.setattr(own_rights, "build_match_conditions", lambda doctype, user=None: PERSON_ROWS)
 		if person:
 			setattr(local, run_note.REQUEST_KEY, (AGENT_USER, person))

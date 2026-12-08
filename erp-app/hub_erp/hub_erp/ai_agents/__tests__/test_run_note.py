@@ -124,16 +124,13 @@ class Request:
 
 	def __init__(self, monkeypatch, user: str, note: str | None):
 		self.local = SimpleNamespace()
-		monkeypatch.setattr(run_note.frappe, "session", SimpleNamespace(user=user))
-		monkeypatch.setattr(run_note.frappe, "local", self.local)
-		monkeypatch.setattr(
-			run_note.frappe,
-			"get_request_header",
-			lambda name, default=None: note if name == run_note.HEADER else default,
-		)
-		monkeypatch.setattr(
-			run_note.frappe, "AuthenticationError", type("AuthenticationError", (Exception,), {})
-		)
+		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
+		frappe = mock.MagicMock()
+		monkeypatch.setattr(run_note, "frappe", frappe)
+		frappe.session = SimpleNamespace(user=user)
+		frappe.local = self.local
+		frappe.get_request_header = lambda name, default=None: note if name == run_note.HEADER else default
+		frappe.AuthenticationError = type("AuthenticationError", (Exception,), {})
 		monkeypatch.setattr(run_note, "site_key", lambda: KEY)
 
 

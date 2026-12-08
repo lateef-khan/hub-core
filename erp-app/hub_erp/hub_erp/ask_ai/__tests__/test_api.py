@@ -5,6 +5,7 @@ says who the person is and which run it is (docs/erp-app/ask-ai/agno.md). Agno i
 import functools
 import json
 from types import SimpleNamespace
+from unittest import mock
 
 import httpx
 import jwt
@@ -47,20 +48,20 @@ class Site:
 	):
 		self.sent: list[httpx.Request] = []
 		self.agno = agno or (lambda request: httpx.Response(200, stream=httpx.ByteStream(AGNO_STREAM)))
-		frappe = api.frappe
-		monkeypatch.setattr(frappe, "session", SimpleNamespace(user=user))
-		monkeypatch.setattr(frappe, "get_cached_value", lambda doctype, name, field: user_type)
-		monkeypatch.setattr(
-			frappe, "conf", conf if conf is not None else {"hub_agno_url": AGNO, "hub_ask_ai_agent": "helper"}
-		)
-		monkeypatch.setattr(frappe, "request", SimpleNamespace(get_data=lambda: json.dumps(body).encode()))
+		# A fake framework of the test's own: monkeypatch cannot put back an attribute it set on the shared MagicMock.
+		frappe = mock.MagicMock()
+		monkeypatch.setattr(api, "frappe", frappe)
+		frappe.session = SimpleNamespace(user=user)
+		frappe.get_cached_value = lambda doctype, name, field: user_type
+		frappe.conf = conf if conf is not None else {"hub_agno_url": AGNO, "hub_ask_ai_agent": "helper"}
+		frappe.request = SimpleNamespace(get_data=lambda: json.dumps(body).encode())
 		for name in ("PermissionError", "ServiceUnavailableError", "ValidationError"):
-			monkeypatch.setattr(frappe, name, getattr(Errors, name))
+			setattr(frappe, name, getattr(Errors, name))
 
 		def throw(message, exc=Exception, **_kwargs):
 			raise exc(message)
 
-		monkeypatch.setattr(frappe, "throw", throw)
+		frappe.throw = throw
 		monkeypatch.setattr(run_note, "site_key", lambda: KEY)
 		monkeypatch.setattr(
 			api.httpx, "Client", functools.partial(httpx.Client, transport=httpx.MockTransport(self.answer))
