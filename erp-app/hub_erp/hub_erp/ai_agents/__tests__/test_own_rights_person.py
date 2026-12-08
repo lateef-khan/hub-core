@@ -27,7 +27,7 @@ class Site:
 		monkeypatch,
 		*,
 		person: str | None,
-		person_reads_doctype: bool = True,
+		person_rights: dict | None = None,
 		shared: tuple[str, ...] = (),
 	):
 		self.person_reads = {"NOTE-1"}
@@ -47,7 +47,7 @@ class Site:
 		monkeypatch.setattr(
 			own_rights,
 			"get_role_permissions",
-			lambda doctype, user=None: {"read": 1} if person_reads_doctype else {},
+			lambda doctype, user=None: {"read": 1} if person_rights is None else person_rights,
 		)
 		monkeypatch.setattr(
 			own_rights, "share", SimpleNamespace(get_shared=lambda doctype, user=None: list(shared))
@@ -86,7 +86,7 @@ def test_with_a_person_a_list_holds_only_the_person_rows(monkeypatch):
 
 
 def test_with_a_person_who_may_not_read_the_doctype_a_list_holds_no_row(monkeypatch):
-	Site(monkeypatch, person=PERSON, person_reads_doctype=False)
+	Site(monkeypatch, person=PERSON, person_rights={})
 
 	assert own_rights.permission_query_conditions(AGENT_USER, NOTE) == own_rights.NO_ROW
 
@@ -98,8 +98,14 @@ def test_alone_a_list_holds_what_its_own_role_reads(monkeypatch):
 
 
 def test_with_a_person_who_has_only_shares_a_list_holds_only_the_shared_rows(monkeypatch):
-	Site(monkeypatch, person=PERSON, person_reads_doctype=False, shared=("NOTE-1", "NOTE-3"))
+	Site(monkeypatch, person=PERSON, person_rights={}, shared=("NOTE-1", "NOTE-3"))
 
 	assert (
 		own_rights.permission_query_conditions(AGENT_USER, NOTE) == "`tabNote`.`name` in ('NOTE-1', 'NOTE-3')"
 	)
+
+
+def test_with_a_person_who_may_only_select_the_doctype_a_list_holds_no_row(monkeypatch):
+	Site(monkeypatch, person=PERSON, person_rights={"select": 1})
+
+	assert own_rights.permission_query_conditions(AGENT_USER, NOTE) == own_rights.NO_ROW

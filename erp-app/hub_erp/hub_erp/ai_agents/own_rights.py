@@ -119,8 +119,7 @@ def _person_condition(doctype: str, person: str) -> str:
 
 
 def _person_role_reads(doctype: str, person: str) -> bool:
-	rights = get_role_permissions(doctype, user=person)
-	return bool(rights.get("read") or rights.get("select"))
+	return bool(get_role_permissions(doctype, user=person).get("read"))
 
 
 def install() -> None:

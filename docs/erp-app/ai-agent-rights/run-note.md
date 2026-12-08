@@ -41,7 +41,8 @@ The model never sees the note.
   (`frappe.has_permission(..., user=person)`), User Permissions and shares included.
 - **A list**: the agent's conditions and the person's conditions both hold. When a role of the person reads the DocType,
   the person's conditions are `build_match_conditions(doctype, user=person)`. When none does, they are the names of the
-  records shared with the person, and no row when none is shared. A child table lists only rows of parent DocTypes that
+  records shared with the person, and no row when none is shared. A role that gives only Select does not count:
+  Select lets a person pick a name in a link field, not read the record. A child table lists only rows of parent DocTypes that
   a role of both reads.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
