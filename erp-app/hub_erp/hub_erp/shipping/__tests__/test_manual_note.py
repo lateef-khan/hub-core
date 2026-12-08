@@ -104,7 +104,13 @@ def test_a_person_who_may_not_read_the_order_learns_nothing_of_it(erpnext_mapper
 
 @pytest.mark.parametrize(
 	("stage", "reservation", "flag"),
-	[("Ready", 1, True), ("Picking", 1, True), ("Back ordered", 1, False), ("Shipped", 1, False), ("Ready", 0, False)],
+	[
+		("Ready", 1, True),
+		("Picking", 1, True),
+		("Back ordered", 1, False),
+		("Shipped", 1, False),
+		("Ready", 0, False),
+	],
 )
 def test_the_form_is_told_whether_the_order_ships_through_its_pick_sheet(stage, reservation, flag):
 	site(reservation=reservation)
