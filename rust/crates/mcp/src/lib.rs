@@ -15,6 +15,17 @@ use rmcp::transport::streamable_http_server::{
 
 pub use http_options::HttpOptions;
 
+/// The host names of a setting that lists them separated by commas, such as
+/// `hub-agents:8801, localhost`.
+pub fn host_names(list: Option<&str>) -> Vec<String> {
+    list.iter()
+        .flat_map(|hosts| hosts.split(','))
+        .map(str::trim)
+        .filter(|host| !host.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The router with the MCP endpoint at `/mcp`.
 ///
 /// Every request is answered on its own, as plain JSON, so a restart loses no session and the

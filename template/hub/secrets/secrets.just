@@ -39,6 +39,8 @@ init env="dev":
     generate OPENWEBUI_OAUTH_CLIENT_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_DESK_CLIENT_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_CALLS_WEBHOOK_SECRET "$(openssl rand -hex 24)"
+    # The bearer token a person's Claude sends to the GoTo call stats tools.
+    generate OPENWEBUI_GOTO_CALL_STATS_TOKEN "$(openssl rand -hex 32)"
     generate OPENWEBUI_TERMINAL_API_KEY "$(openssl rand -hex 32)"
     generate OPENWEBUI_MS365_MAIL_API_KEY "$(openssl rand -hex 32)"
     # The secret of the ERP OAuth Client at ERPNEXT_HUB_URL; `just erpnext front-door-setup` gives it to the client.
@@ -49,6 +51,7 @@ init env="dev":
         generate CHATWOOT_DATABASE_URL "postgres://chatwoot:$(openssl rand -hex 24)@postgres:5432/chatwoot"
         generate OPENWEBUI_DATABASE_URL "postgres://openwebui:$(openssl rand -hex 24)@postgres:5432/openwebui"
         generate AGNO_DATABASE_URL "postgres://agno:$(openssl rand -hex 24)@postgres:5432/agno"
+        generate OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL "postgres://goto_call_stats:$(openssl rand -hex 24)@postgres:5432/goto_call_stats"
     fi
     just _init-company {{env}}
     echo "Wrote secrets/$file. Fill in the empty values you need."

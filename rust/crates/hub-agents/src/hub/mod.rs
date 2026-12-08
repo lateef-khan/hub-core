@@ -1,8 +1,8 @@
 //! Puts the features together: the host that starts them, and the two sets of routes.
 //!
 //! The public routes are for the tunnel: only routes that carry their own proof (a signature, a
-//! secret in the path, a staff sign-in) are on them. The private routes have no password and are
-//! for the containers on the edge network, so the tunnel must never reach them.
+//! secret in the path, a bearer token, a staff sign-in) are on them. The private routes have no
+//! password and are for the containers on the edge network, so the tunnel must never reach them.
 
 use axum::Json;
 use axum::Router;
@@ -54,6 +54,7 @@ impl Hub {
         features::clock(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
+        features::goto_call_stats(&mut wiring, ctx);
         features::chat(&mut wiring, ctx, &open_webui);
         features::phone(&mut wiring, ctx, &open_webui);
         Self {

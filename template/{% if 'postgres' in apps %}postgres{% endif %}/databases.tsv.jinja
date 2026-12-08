@@ -6,6 +6,7 @@ CHATWOOT_DATABASE_URL	postgres://chatwoot:chatwoot@postgres:5432/chatwoot	pg_sta
 {%- endif %}
 {%- if 'open-webui' in apps %}
 OPENWEBUI_DATABASE_URL	postgres://openwebui:openwebui@postgres:5432/openwebui
+OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL	postgres://goto_call_stats:goto_call_stats@postgres:5432/goto_call_stats
 {%- endif %}
 {%- if 'agno' in apps %}
 AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno

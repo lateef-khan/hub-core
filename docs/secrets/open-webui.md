@@ -76,6 +76,13 @@ server. A bucket for Open WebUI only, and a key with read and write on it. Dev k
 - `OPENWEBUI_CALLS_FALLBACK_TEAM_ID`, `OPENWEBUI_CALLS_CATCH_UP_FROM`, `OPENWEBUI_CALLS_TIME_ZONE`: the call
   log's settings, in [docs/rust/](../rust/index.md).
 
+## GoTo call stats (goto-call-stats)
+
+- `OPENWEBUI_GOTO_CALL_STATS_TOKEN`: Generated. The bearer token Claude Desktop sends.
+- `OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL`: Generated in prod. Dev: empty for the `goto_call_stats` database.
+- `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` (blank keeps it off), `OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE`: in
+  [docs/rust/goto-call-stats.md](../rust/goto-call-stats.md).
+
 ## Chatwoot sign-in (desk)
 
 desk stays off until `OPENWEBUI_DESK_ROLE` and `OPENWEBUI_DESK_PUBLIC_URL` are set.

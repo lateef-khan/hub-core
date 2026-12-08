@@ -4,6 +4,7 @@ use calls::CallsFeature;
 use chat::ChatFeature;
 use clock::ClockFeature;
 use desk::DeskFeature;
+use goto_call_stats::GoToCallStatsFeature;
 use hub_host::{HostContext, StartError};
 use hub_settings::SettingsError;
 use kb::KbFeature;
@@ -64,6 +65,19 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
         let ctx = ctx.clone();
         async move { CallsFeature::start(&ctx).await }
     });
+}
+
+/// GoTo call stats: the MCP endpoint at `/goto-call-stats/mcp` on the public port, so a person's
+/// Claude reaches it through the tunnel. Its bearer token is its proof.
+pub(super) fn goto_call_stats(wiring: &mut Wiring<'_>, ctx: &HostContext) {
+    let slot = wiring.public_under("goto-call-stats", "/goto-call-stats");
+    let ctx = ctx.clone();
+    wiring
+        .host
+        .start("goto-call-stats", Some(slot), None, move || {
+            let ctx = ctx.clone();
+            async move { GoToCallStatsFeature::start(&ctx).await }
+        });
 }
 
 /// The chats: Chatwoot's agent bot and the Open WebUI tool, at `/chat` on the private port. It

@@ -27,11 +27,11 @@ up: _edge
     just _up dev
 
 # The shared database server keeps running.
-# Local dev: stop everything and delete Open WebUI's data folder and its database, and the Hub
-# terminal's home folder.
+# Local dev: stop everything and delete Open WebUI's data folder, its database and GoTo call
+# stats' database, and the Hub terminal's home folder.
 down:
     {{dev}} --profile setup --profile terminal --profile ms365-mail down --volumes --remove-orphans
-    cd ../postgres && just drop openwebui
+    cd ../postgres && just drop openwebui && just drop goto_call_stats
 
 # Local dev: show the containers.
 status:

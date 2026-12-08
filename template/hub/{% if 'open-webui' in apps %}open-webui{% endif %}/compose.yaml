@@ -139,11 +139,11 @@ services:
     restart: unless-stopped
 
   # The Hub's one program: the chats, phone, knowledge search (kb), the call log
-  # (calls) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
+  # (calls), GoTo call stats (goto-call-stats) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
   # the rest run; `hub-agents health` (and /health on port 8801) names each one's state.
   #
   # Two ports. 8800 is public: the tunnel reaches it as http://hub-agents:8800 for OpenAI's phone
-  # webhook, GoTo's webhook and the staff sign-in. 8801 is for the containers on the edge network
+  # webhook, GoTo's webhook, the staff sign-in and the GoTo call stats tools (bearer token). 8801 is for the containers on the edge network
   # only (Open WebUI, Chatwoot's web and worker): the agent bot, the model's tools, the knowledge
   # search and /health. They have no password, so the tunnel must never reach 8801.
   hub-agents:
@@ -207,6 +207,11 @@ services:
       OPENWEBUI_CALLS_FALLBACK_TEAM_ID: ${CALLS_FALLBACK_TEAM_ID:-}
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
+      # GoTo call stats is off until ALLOWED_HOSTS names the public host the tunnel row gives it.
+      OPENWEBUI_GOTO_CALL_STATS_TOKEN: ${GOTO_CALL_STATS_TOKEN:-}
+      OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS: ${GOTO_CALL_STATS_ALLOWED_HOSTS:-}
+      OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE: ${GOTO_CALL_STATS_TIME_ZONE:-UTC}
+      OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL: ${GOTO_CALL_STATS_DATABASE_URL:-postgres://goto_call_stats:goto_call_stats@postgres:5432/goto_call_stats}
       # Staff sign-in to Chatwoot with the ERP (OAuth client `desk`), and the sweep.
       # OPENWEBUI_ERP_INTERNAL_URL, else ERPNEXT_HOST_NAME (env.sh).
       OPENWEBUI_DESK_ERP_URL:
@@ -229,8 +234,10 @@ services:
       - ./kb.yaml:/config/kb.yaml:ro
       - ./voice:/config/voice:ro
       - ../chatwoot/inboxes.tsv:/config/inboxes.tsv:ro
+    # db reaches the shared Postgres server, where GoTo call stats keeps its queue cache.
     networks:
       default:
+      db:
       edge:
         aliases: [hub-agents]
 
