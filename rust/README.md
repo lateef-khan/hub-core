@@ -8,7 +8,7 @@ settings.
 
 | Crate | What it is |
 |---|---|
-| `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the six features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
+| `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the seven features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
 | `hub-host` (`crates/host`) | What `serve` is built on: starts each feature, restarts a job that fails, keeps the board `/health` reads, and stops on SIGTERM and SIGINT |
 | `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
 | `hub-mcp` (`crates/mcp`) | The HTTP side every MCP feature shares: streamable HTTP at `/mcp`, the host names it answers to, and the bearer token |
