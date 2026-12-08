@@ -9,10 +9,19 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app import agent_keys
 from app.company_agents import build_agent_os, give_agent_keys, load
 from hub_agno import erp_tools
+
+THROWAWAY_KEY = (
+	Ed25519PrivateKey.generate()
+	.public_key()
+	.public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH)
+	.decode()
+)
 
 
 @pytest.fixture(autouse=True)
@@ -180,7 +189,7 @@ def test_a_keyed_toolkit_on_a_team_stops_the_build(tmp_path: Path) -> None:
 	)
 
 	with pytest.raises(SystemExit, match="The erp tools are on a team"):
-		build_agent_os(company, db=None)
+		build_agent_os(company, db=None, verification_keys=[THROWAWAY_KEY])
 
 
 def test_company_model_needs_its_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

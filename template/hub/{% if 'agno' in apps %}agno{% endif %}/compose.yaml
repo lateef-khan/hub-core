@@ -1,7 +1,7 @@
 # Agno's AgentOS (https://docs.agno.com/), for local dev: Hub Core's hub-agno image (agno-image/ in Hub
 # Core), with the company's agents of agno/agents/. Every setting comes from .secrets.env, which each
-# recipe writes from the AGNO_ keys of secrets/<env>.env with the prefix taken off (AGNO_OS_SECURITY_KEY
-# becomes OS_SECURITY_KEY). It keeps its sessions, runs and traces in its own database on the shared
+# recipe writes from the AGNO_ keys of secrets/<env>.env with the prefix taken off (AGNO_MODEL_ID
+# becomes MODEL_ID). It keeps its sessions, runs and traces in its own database on the shared
 # Postgres server (postgres/databases.tsv), which `just agno up` starts.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-agno
@@ -26,10 +26,11 @@ services:
       - path: .agent-keys.secrets.env
         required: false
     environment:
-      # Every caller sends it as `Authorization: Bearer <key>`. Agno has no auth without it, so the image
-      # stops at start without it, and `just agno up` and `prod-up` refuse first and name the key. Not
-      # ${NAME:?}: that would stop `down`, `status` and `logs` too.
-      OS_SECURITY_KEY: ${OS_SECURITY_KEY:-}
+      # The ERP's public key (`just erpnext setup` writes it). Every caller signs in with a run note the ERP
+      # signed, as `Authorization: Bearer <note>`, and Agno checks it with this key; only the ERP can sign
+      # one. The image stops at start without it, and `just agno up` and `prod-up` refuse first and name
+      # the key. Not ${NAME:?}: that would stop `down`, `status` and `logs` too.
+      JWT_VERIFICATION_KEY: ${JWT_VERIFICATION_KEY:-}
       AGNO_DATABASE_URL: ${DATABASE_URL:-postgres://agno:agno@postgres:5432/agno}
       # The ERP's MCP endpoint that erp_tools() reaches. Empty: the image's default, the stack's ERP at
       # http://erpnext:8080/api/v2/mcp.
@@ -47,7 +48,7 @@ services:
       interval: 10s
       retries: 30
     # No port on the host and no tunnel route: only the stack's containers reach it, on the edge network
-    # as http://agno:7777. db reaches the shared Postgres server as postgres:5432.
+    # as http://agno:7777. The ERP's Ask AI route is its caller. db reaches the shared Postgres server as postgres:5432.
     networks:
       db:
       edge:

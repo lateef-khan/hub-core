@@ -2,7 +2,8 @@
 database at AGNO_DATABASE_URL.
 
 Agno has no auth by default and sends usage telemetry by default (https://docs.agno.com/telemetry.md), so
-this app refuses to start without OS_SECURITY_KEY and turns telemetry off. Its traces go over OTLP/HTTP when
+this app refuses to start without JWT_VERIFICATION_KEY, the ERP's public key, and turns telemetry off: every call
+but the public ones signs in with a run note the ERP signed. Its traces go over OTLP/HTTP when
 OTEL_EXPORTER_OTLP_ENDPOINT is set, like the Hub's other apps. Read agno-image/README.md.
 """
 
@@ -18,6 +19,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from sqlalchemy.engine import make_url
 
 from app.company_agents import AGENTS_DIR, build_agent_os, give_agent_keys, load
+from app.run_note import keep_run_note
 from hub_agno import required_setting
 
 
@@ -49,7 +51,10 @@ def send_traces(endpoint: str, username: str, password: str) -> None:
 	AgnoInstrumentor().instrument(tracer_provider=provider)
 
 
-required_setting("OS_SECURITY_KEY", "the key every caller sends as `Authorization: Bearer <key>`")
+erp_key = required_setting(
+	"JWT_VERIFICATION_KEY",
+	"the ERP's public key, which checks the run note every caller signs in with (`just erpnext setup` writes it)",
+)
 database_url = required_setting("AGNO_DATABASE_URL", "the URL of its Postgres database")
 
 otlp_endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
@@ -64,5 +69,6 @@ if otlp_endpoint:
 company = load(AGENTS_DIR)
 give_agent_keys(company, os.environ)
 
-# The settings read OS_SECURITY_KEY from the environment; the check above only makes it required.
-app = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url))).get_app()
+# Agno reads JWT_VERIFICATION_KEY from the environment as well; passing it here makes the build fail without it.
+agent_os = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url)), [erp_key])
+app = keep_run_note(agent_os.get_app())

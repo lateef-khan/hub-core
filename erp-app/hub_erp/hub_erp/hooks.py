@@ -500,6 +500,8 @@ extend_bootinfo = [
 	"hub_erp.layout_menu.groups.extend_boot",
 	"hub_erp.search.boot.extend_boot",
 	"hub_erp.ask_first.questions.extend_boot",
+	# Whether the Ask AI chat talks to the site's agent in Agno, or says "Not connected yet" (ask_ai/api.py).
+	"hub_erp.ask_ai.api.extend_boot",
 ]
 
 layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}
@@ -570,6 +572,10 @@ before_job = [
 
 has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
 permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
+# In an Ask AI run the agent also works for a person: the run note names the person, and the guard above then lets a read
+# or a list hold only what both may read (ai_agents/run_note.py, docs/erp-app/ai-agent-rights/run-note.md). It runs right
+# after the key signs in, which `before_request` does not see.
+auth_hooks = ["hub_erp.ai_agents.run_note.check_request"]
 
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 

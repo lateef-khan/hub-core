@@ -99,6 +99,13 @@ if [ -n "$clash" ]; then
     echo "The agent $(agent_of "$open_webui_agents") of open-webui/agents.yaml and the agent $(agent_of "$agno_agents") of agno/agents/ give the same key name $clash. Give both the same id, or one another id." >&2
     exit 1
 fi
+# The Ask AI chat's agent: the one agno/agents/ names as ASK_AI (`just agno ask-ai`), at the stack's
+# AgentOS. With no Agno app or no ASK_AI both are empty, and the chat says "Not connected yet".
+export AGNO_URL="" ASK_AI_AGENT=""
+if [ -f ../agno/agents/__init__.py ]; then
+    ASK_AI_AGENT="$(cd ../agno && just ask-ai "$env")"
+    [ -z "$ASK_AI_AGENT" ] || AGNO_URL=http://agno:7777
+fi
 agent_keys=()
 while read -r _agent variable; do
     [ -n "${variable:-}" ] || continue
@@ -111,7 +118,8 @@ done <<<"$AI_AGENTS"
 # HUB_ERP_ENV says which secrets/<env>.env the settings came from: only dev may leave some empty.
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_ACCENT BRAND_GRAY
-    HUB_API_KEY HUB_API_SECRET AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" HUB_ERP_ENV "${setup_keys[@]}")
+    HUB_API_KEY HUB_API_SECRET AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL ASK_AI_AGENT HUB_ERP_ENV
+    "${setup_keys[@]}")
 
 # Runs a command in the backend container. Only the names of the settings are on the command line.
 bench() {
@@ -150,8 +158,8 @@ for app in $apps; do
 done
 
 # Everything else is hub_erp's site setup, with the company app's steps (hub_erp_setup_steps). Its
-# progress goes to stderr, which shows here. Its lines on stdout, when it has any, are the new keys of
-# the Hub API user and the AI agents' users.
+# progress goes to stderr, which shows here. Its lines on stdout are the new keys of the Hub API user and
+# the AI agents' users, when it has any, and the public key of the site's run notes.
 bash -c "$compose cp $brand_logo backend:/tmp/brand-logo"
 # `compose cp` makes the copy root's, and the sticky /tmp does not let the frappe user delete it,
 # so root removes it, even when the setup fails.
@@ -159,7 +167,7 @@ status=0
 output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
 bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
 [ "$status" -eq 0 ] || exit "$status"
-grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' <<<"$output" || true
+grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
 new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
 if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
@@ -180,6 +188,17 @@ while read -r agent key secret; do
     "$hub/secrets/set.sh" "$env" "$variable" "\"token $key:$secret\""
     echo "AI agent $agent (hub-ai-$agent@erp.invalid): wrote its new key to $variable in secrets/$env.env."
 done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
+
+# Agno signs in only a run note this site signed (hub_erp/ai_agents/run_note.py): it gets the site's
+# public key, made from the site's encryption key. It is no secret; the private key never leaves the site.
+# Agno takes a new value at its next start.
+run_note_key="$(sed -n 's/^RUN_NOTE_KEY //p' <<<"$output")"
+if [ -d ../agno ] && [ -n "$run_note_key" ]; then
+    if [ "$(secret_of AGNO_JWT_VERIFICATION_KEY)" != "\"$run_note_key\"" ]; then
+        "$hub/secrets/set.sh" "$env" AGNO_JWT_VERIFICATION_KEY "\"$run_note_key\""
+        echo "Agno: wrote the site's run note key to AGNO_JWT_VERIFICATION_KEY in secrets/$env.env. Restart Agno to use it: just agno $([ "$env" = prod ] && echo prod-up || echo up)."
+    fi
+fi
 
 # The key line of an agent no longer in agents.yaml or agno/agents/ goes: site setup has just turned its
 # user off, so the key no longer works. Only the ERPNEXT_AGENT_AUTH_<AGENT> lines this script writes; never another key.

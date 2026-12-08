@@ -39,6 +39,14 @@ test = [
     "fakeredis~=2.40.0",
     # Moves the clock in the tests of the circuit breaker, whose library reads the time itself.
     "time-machine~=3.6.0",
+    # The signed run note of an Ask AI run (hub_erp/ai_agents/run_note.py), with its Ed25519 key. The framework installs
+    # both in a bench.
+    "PyJWT~=2.15.0",
+    "cryptography~=50.0.0",
+    # The Ask AI route's streamed call to Agno, and the streamed answer it gives back (hub_erp/ask_ai/api.py). The
+    # framework installs both in a bench.
+    "httpx~=0.28.1",
+    "Werkzeug~=3.1.9",
 ]
 
 [build-system]

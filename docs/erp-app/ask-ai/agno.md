@@ -1,0 +1,64 @@
+# Ask AI: the agent in Agno
+
+How the [Ask AI side panel](index.md) talks to the company's agent in [Agno](../../agno/index.md). The browser never reaches
+Agno, which has no port on the host: the ERP's Ask AI route is between them.
+
+## Turn it on
+
+1. The stack has the `agno` app. In `agno/agents/__init__.py` the company names one agent of `AGENTS` as the chat's:
+   `ASK_AI = helper`. Its id must be lower-case letters, digits, `-` and `_`.
+2. `just erpnext setup <env>`. It asks `just agno ask-ai` for the agent, and site setup's "Ask AI" step
+   (`hub_erp/ask_ai/setup.py`) writes the site config keys `hub_agno_url` (`http://agno:7777`) and `hub_ask_ai_agent`. It
+   also writes the site's public key as `AGNO_JWT_VERIFICATION_KEY` in `secrets/<env>.env`.
+3. `just agno up` (or `prod-up`), so Agno takes the key.
+
+With no `agno` app or no `ASK_AI`, both keys leave the site config and the chat says "Not connected yet". The boot carries
+`hub_ask_ai_connected` (`ask_ai/api.py`, `extend_boot`), which picks the chat's agent.
+
+## One run
+
+1. The chat's agent (`frontend/src/pages/ask_ai/ask_ai_agent.js`, AG-UI's `HttpAgent`) posts the AG-UI run to
+   `/api/method/hub_erp.ask_ai.api.run`, signed in by the Desk session and its CSRF token. There is no CopilotKit runtime.
+2. The route (`hub_erp/ask_ai/api.py`) takes only a person signed in to the Desk: a System User that is not an agent user.
+   It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new `runId` (two threads with one run id
+   lose a paused run in Agno), `tools` empty, and `forwardedProps.user_id`, the person.
+3. It signs a [run note](../ai-agent-rights/run-note.md) for the person and the agent, and posts the run to Agno's AG-UI
+   route, `<hub_agno_url>/ask/<agent>/agui`, with `Authorization: Bearer <note>`.
+4. Agno's own JWT check verifies the note. The run is the person's (`sub`): Agno ignores a user id in the body, and another
+   person's thread gives 404. The agent's ERP tools send the note on with each MCP call, and the ERP checks it again.
+5. The route hands Agno's answer to the browser as it streams (`text/event-stream`, `X-Accel-Buffering: no`, so nginx
+   does not hold it).
+
+## When it fails
+
+- Before the stream starts (Agno refuses, or cannot be reached), the route answers with the framework's error (503), and
+  the chat shows its message.
+- When the answer stops (no byte for 120 seconds, the limit of nginx in front of the ERP), the route ends the stream with
+  AG-UI's `RUN_ERROR`, and the chat shows why. CopilotKit's chat shows nothing for a failed run, so `ask_ai_agent.js`
+  turns both into the assistant's answer.
+
+## Why Agno's own check
+
+Agno 3.3 checks a JWT itself (`AgentOS(authorization=...)`, `agno.os.authz`). So the ERP signs, and Agno and the ERP both
+verify, with the same note. Agno gets only the public key: it can never make a note. Agno's shared `OS_SECURITY_KEY` is no
+longer used: with JWT on, Agno ignores it.
+
+Limits:
+
+- Agno's AG-UI route needs the scope `agents:run`, which Agno gives for every agent: there is no per-agent scope there. So a
+  note may also run another agent through Agno's REST routes. That agent's ERP calls still fail, because the ERP refuses a
+  note whose `act.sub` is not the calling agent.
+- A note may list nothing in Agno (`GET /agents` and `GET /sessions` give 403).
+
+## The stream and the server
+
+Each open chat run holds one gunicorn thread of the ERP's backend until the answer ends.
+
+## Tests
+
+- `hub_erp/ask_ai/__tests__/test_api.py` (Agno is httpx's `MockTransport`): who may ask, the site that is not connected,
+  the body that is not a run, the note's claims, the server's run id, no browser tool, the streamed answer, Agno refusing
+  or not reached, and an answer that stops.
+- `hub_erp/ask_ai/__tests__/test_setup.py`: the setup step.
+- `frontend/src/pages/ask_ai/main.test.js`: the connected chat's call and its streamed answer, a refusal, a stopped answer.
+- `agno-image/test/`: the image side ([agno-image/README.md](../../../agno-image/README.md)).

@@ -7,9 +7,10 @@ The package is `@copilotkit/vue` (pinned in `frontend/package.json`), its `v2` e
 - **Only the chat.** CopilotKit's Vue `CopilotSidebar`, `CopilotPopup` and `CopilotThreadsDrawer` need a paid license, so the
   panel is Hub Core's own and only `CopilotKitProvider` and `CopilotChat` are used. In 1.91.0 the license comes from what a
   runtime reports; with no runtime every feature is on and no license banner or warning shows.
-- **No backend.** The provider needs a runtime address, a CopilotKit key or an agent, so it gets `OfflineAgent`
-  (`offline_agent.js`), which answers in the browser. With no address and no key, CopilotKit calls no server. A backend replaces
-  `OfflineAgent` with a real agent.
+- **No runtime.** The provider needs a runtime address, a CopilotKit key or an agent, so it gets an agent and nothing else:
+  with no address and no key, CopilotKit calls no server of its own. On a connected site the agent is `AskAiAgent`
+  (`ask_ai_agent.js`), AG-UI's `HttpAgent` to the ERP's Ask AI route ([The agent in Agno](agno.md)); on any other site it is
+  `OfflineAgent` (`offline_agent.js`), which answers in the browser.
 - **No telemetry.** In the browser, only CopilotKit's inspector (`@copilotkit/web-inspector`) sends usage data. It loads only in a
   development build with `enableInspector` not `false`; the build is a production build, and `Chat.vue` passes
   `:enable-inspector="false"` as well. CopilotKit's other telemetry is in its runtime (a server), which Hub

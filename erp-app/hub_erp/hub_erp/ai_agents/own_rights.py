@@ -18,6 +18,10 @@ For an agent user (`identity.agent_of`) this module takes both away:
 - `install` (hooks.py `before_request` and `before_job`): no record shared with an agent user, or with everyone,
   counts for it. The framework looks for a share after its hooks have said no, so a hook alone cannot refuse one.
 
+In an Ask AI run the agent also works for a person (`run_note.run_person`): a read of a record holds only when the
+person may read it too (`frappe.has_permission` as the person), and a list holds only the rows both may read (the
+person's own match conditions). A write follows the agent's own roles alone.
+
 A hook can only refuse what the framework would allow, never grant. Any other user gets an answer at once, with no database
 read. A write that code makes with permission checks skipped is not checked at all, so a whitelisted method that
 skips them must check the agent's rights itself.
@@ -27,10 +31,12 @@ import functools
 
 import frappe
 from frappe import share
-from frappe.permissions import get_roles
+from frappe.desk.reportview import build_match_conditions
+from frappe.permissions import get_role_permissions, get_roles
 from frappe.utils import cint
 
 from hub_erp.ai_agents.identity import agent_of
+from hub_erp.ai_agents.run_note import run_person
 
 # The rows each agent user's own roles have on each DocType, kept for one request only: an admin's change in Role
 # Permissions Manager applies on the next call.
@@ -38,6 +44,8 @@ REQUEST_KEY = "hub_erp_agent_own_rows"
 PARENTS_KEY = "hub_erp_child_table_parents"
 TABLE_FIELDS = ("Table", "Table MultiSelect")
 NO_ROW = "1=0"
+# The rights a person's run note narrows. A write follows the agent's own roles alone.
+READS = ("read", "select")
 _MARK = "_hub_erp_no_shares_for_agents"
 
 
@@ -49,8 +57,17 @@ def has_permission(doc, ptype=None, user=None) -> bool:
 	if not agent_of(user):
 		return True
 
+	ptype = ptype or "read"
 	is_owner = (doc.get("owner") or "").lower() == user.lower()
-	return _gives(_own_rows(doc.doctype, user), ptype or "read", is_owner)
+	if not _gives(_own_rows(doc.doctype, user), ptype, is_owner):
+		return False
+
+	person = run_person(user)
+	if person and ptype in READS:
+		# The person is not an agent user, so this hook answers at once for them: no loop.
+		return bool(frappe.has_permission(doc.doctype, ptype, doc, user=person))
+
+	return True
 
 
 def permission_query_conditions(user=None, doctype=None) -> str:
@@ -60,12 +77,31 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 	if not agent_of(user) or not doctype:
 		return ""
 
+	person = run_person(user)
+
 	if frappe.get_meta(doctype).istable:
-		parents = [parent for parent in _parents(doctype) if _reads(_own_rows(parent, user), is_owner=False)]
+		parents = [
+			parent
+			for parent in _parents(doctype)
+			if _reads(_own_rows(parent, user), is_owner=False)
+			and (not person or frappe.has_permission(parent, "read", user=person))
+		]
 		if not parents:
 			return NO_ROW
 		return f"`tab{doctype}`.`parenttype` in ({', '.join(frappe.db.escape(parent) for parent in parents)})"
 
+	own = _own_condition(doctype, user)
+	if not person or own == NO_ROW:
+		return own
+
+	theirs = _person_condition(doctype, person)
+	if theirs == NO_ROW or not own:
+		return theirs
+
+	return f"({own}) and ({theirs})" if theirs else own
+
+
+def _own_condition(doctype: str, user: str) -> str:
 	rows = _own_rows(doctype, user)
 	if _reads(rows, is_owner=False):
 		return ""
@@ -74,6 +110,16 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 		return f"`tab{doctype}`.`owner` = {frappe.db.escape(user)}"
 
 	return NO_ROW
+
+
+def _person_condition(doctype: str, person: str) -> str:
+	"""The rows of `doctype` the person may list: their owner rules, User Permissions, shares and other apps' hooks."""
+	# The framework's builder raises, and adds a message to the answer, when the person may not read the DocType at all.
+	rights = get_role_permissions(doctype, user=person)
+	if not rights.get("read") and not rights.get("select") and not share.get_shared(doctype, person):
+		return NO_ROW
+
+	return build_match_conditions(doctype, user=person)
 
 
 def install() -> None:

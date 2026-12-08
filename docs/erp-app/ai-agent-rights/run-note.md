@@ -1,0 +1,56 @@
+# The run note: the person an agent works for
+
+In an [Ask AI](../ask-ai/index.md) run the agent works for the person who asks. The **run note** says who that is, and the
+ERP checks it on each of the agent's calls. With a note, a read or a list holds only what both the agent and the person may
+read. The code is `hub_erp/ai_agents/run_note.py`.
+
+## What it is
+
+A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchange
+([RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)):
+
+| Claim | Value |
+| --- | --- |
+| `sub` | The person, the Desk user who asks |
+| `act.sub` | The agent's id, as in `hub-ai-<agent>@erp.invalid` |
+| `kind` | `person`: a run for a person in a chat. Other kinds come later (an approved write, a job with no person) |
+| `thread` | The chat thread |
+| `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
+| `scopes` | `["agents:run"]`, the scope Agno's AG-UI route needs |
+| `exp` | 5 minutes after it is made. A run longer than 2 minutes is cut by nginx anyway |
+
+## Who signs and who checks
+
+- **Only the ERP signs.** The [Ask AI route](../ask-ai/agno.md) makes one note per request. The private key is the site's
+  encryption key run through HMAC-SHA256 with a fixed label, so there is no new secret, and the key opens nothing else.
+- **Agno checks it first.** Its own JWT check (`JWT_VERIFICATION_KEY`) takes the note as the run's sign-in, with the site's
+  public key. Agno holds no private key, so it can check a note but never make one. Site setup prints the public key, and
+  `just erpnext setup` writes it as `AGNO_JWT_VERIFICATION_KEY`.
+- **The ERP checks it again.** Agno passes the note on, in the `X-Hub-Run-Note` header, with each MCP call of the agent's
+  ERP tools. The `auth_hooks` entry `check_request` runs right after the agent's key signs in (`before_request` runs before
+  the user is known). It refuses, with 401, a note that was changed, ran out, was signed by another key, names another
+  agent, or is of another kind. A good note keeps its person for that request only.
+
+The model never sees the note.
+
+## What it changes
+
+[Hub Core's guard](own-roles.md) first lets the agent's own roles decide, as before. Then, when the request has a note:
+
+- **One record**: a read (`read`, `select`) holds only when the person may read the record too
+  (`frappe.has_permission(..., user=person)`), User Permissions and shares included.
+- **A list**: the agent's conditions and the person's conditions (`build_match_conditions(doctype, user=person)`) both
+  hold. A DocType the person may not read, and that is shared with them in no record, lists no row. A child table lists
+  only rows of parents both may read.
+- **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
+
+A call with no note acts with the agent's own rights, as before: a job, or a call from Open WebUI.
+
+## Tests
+
+- `ai_agents/__tests__/test_run_note.py`: the claims, Agno's check with the public key, each bad note, an HS256 forgery
+  made with the public key, and the auth hook.
+- `ai_agents/__tests__/test_own_rights_person.py`: the guard with a person, for one record and for a list.
+- `ai_agents/__tests__/test_live_run_note.py`, on a test site: with a person's note the agent's key lists and reads only
+  the person's customers; with none it lists its own; a note for another agent, by another key or out of time gets 401.
+  `bench --site erp run-tests --module hub_erp.ai_agents.__tests__.test_live_run_note`.

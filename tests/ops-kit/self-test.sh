@@ -11,7 +11,9 @@
 #      feature, connected to that feature's inboxes (a fake Chatwoot); `just erpnext setup` takes out
 #      the key line of an AI agent no longer in agents.yaml and no other line, keeps an agent of both
 #      agents.yaml and agno/agents/ as one agent with one key, refuses two ids with one key name across
-#      the two, and `just erpnext agent-key-rotate` writes one agent's new key (a fake docker);
+#      the two, and `just erpnext agent-key-rotate` writes one agent's new key; it connects the Ask AI
+#      chat to the agent agno/agents/ names as ASK_AI and writes the site's run note key for Agno (a
+#      fake docker);
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
 #      `just images-release` builds, labels and pushes a release, for Hub Core's apps and for a
@@ -150,8 +152,7 @@ step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
 for env in dev prod; do
-    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY ERPNEXT_HUB_CLIENT_SECRET OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY \
-        AGNO_OS_SECURITY_KEY; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY ERPNEXT_HUB_CLIENT_SECRET OPENWEBUI_TERMINAL_API_KEY OPENWEBUI_MS365_MAIL_API_KEY; do
         grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
     done
     [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
@@ -675,12 +676,14 @@ case " $* " in
     *" ps --quiet backend "*) echo backend-id ;;
     *" setup agent-keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGENT_KEYS" ;;
     *" python -m app.agent_keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "${FAKE_AGNO_AGENT_KEYS:-}" ;;
+    *" python -m app.ask_ai "*) printf '%s\n' "${FAKE_ASK_AI:-}" ;;
     *" backend bash -c "*)
         case "${*: -1}" in
             *encryption_key*) echo "$ENCRYPTION_KEY" ;;
             *list-apps*) printf '%s\n' erpnext crm payments webshop erpnext_s3_integration hub_erp ;;
             *site_setup.run.run*)
                 echo "rotate=${AI_AGENT_ROTATE:-}" "agents=$(tr '\n' ',' <<<"$AI_AGENTS")" >> "$FAKE_DOCKER_LOG"
+                echo "ask_ai=${ASK_AI_AGENT:-} at ${AGNO_URL:-}" >> "$FAKE_DOCKER_LOG"
                 printf '%s' "${FAKE_SITE_SETUP:-}" ;;
         esac ;;
 esac
@@ -725,9 +728,24 @@ fi
 [[ "$output" == *"The agent mail-drafter of open-webui/agents.yaml and the agent mail_drafter of agno/agents/ give the same key name ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"* ]] \
     || fail "the refusal must name both agents and the key: $output"
 ! grep -q 'site_setup.run.run' "$erp_log" || fail "setup ran site setup with two ids for one key"
+
+# The Ask AI chat gets the agent agno/agents/ names as ASK_AI, at the stack's Agno; Agno gets the site's
+# public key, the one line site setup prints. A setup without ASK_AI connects nothing.
+: > "$erp_log"
+erp setup dev
+grep -qx 'ask_ai= at ' "$erp_log" || fail "with no ASK_AI, site setup must get no Ask AI agent: $(cat "$erp_log")"
+: > "$erp_log"
+FAKE_ASK_AI=order-reader FAKE_SITE_SETUP=$'RUN_NOTE_KEY ssh-ed25519 AAAA-site-key\n' erp setup dev
+grep -qx 'ask_ai=order-reader at http://agno:7777' "$erp_log" || fail "site setup must get the ASK_AI agent and Agno's address: $(cat "$erp_log")"
+grep -qx 'AGNO_JWT_VERIFICATION_KEY="ssh-ed25519 AAAA-site-key"' secrets/dev.env || fail "setup did not write the site's run note key for Agno"
+grep -q 'wrote the site'"'"'s run note key to AGNO_JWT_VERIFICATION_KEY' "$work/erp.out" || fail "setup did not say it wrote Agno's key"
+: > "$work/erp.out"
+FAKE_SITE_SETUP=$'RUN_NOTE_KEY ssh-ed25519 AAAA-site-key\n' erp setup dev
+! grep -q 'AGNO_JWT_VERIFICATION_KEY' "$work/erp.out" || fail "setup must not say it wrote a key it already had: $(cat "$work/erp.out")"
 for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_ORDER_READER ERPNEXT_AGENT_AUTHORITY; do
     hub/secrets/unset.sh dev "$key"
 done
+hub/secrets/set.sh dev AGNO_JWT_VERIFICATION_KEY ""
 rm -f -- brand/logos/logo.png */.secrets.env
 
 step "The image builds run the right docker build, and the registry logins the right logins"
@@ -1260,21 +1278,22 @@ echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerf
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
 git checkout --quiet -- chatwoot/Dockerfile
 
-step "Agno runs with its key, on the inside networks only"
-# Agno has no auth without its key, so its start refuses before any docker command and names the key.
+step "Agno runs with the ERP's public key, on the inside networks only"
+# Agno signs in only a run note the ERP signed, so its start refuses without the ERP's public key, before
+# any docker command, and names the key. `just secrets init` leaves it empty: `just erpnext setup` writes it.
 # `down` still works, so a stack can stop it.
-agno_key="$(grep -m1 '^AGNO_OS_SECURITY_KEY=' secrets/prod.env | cut -d= -f2-)"
-hub/secrets/set.sh prod AGNO_OS_SECURITY_KEY ""
-if output="$(just agno prod-up 2>&1)"; then fail "prod-up started Agno without its key"; fi
-[[ "$output" == *"set AGNO_OS_SECURITY_KEY in secrets/prod.env"* ]] || fail "the refusal does not name AGNO_OS_SECURITY_KEY: $output"
+if output="$(just agno prod-up 2>&1)"; then fail "prod-up started Agno without the ERP's public key"; fi
+[[ "$output" == *"AGNO_JWT_VERIFICATION_KEY in secrets/prod.env. The ERP's setup writes it first: just erpnext setup prod"* ]] \
+    || fail "the refusal does not name AGNO_JWT_VERIFICATION_KEY: $output"
 just agno _compose-check || fail "docker compose config for agno without its key"
-hub/secrets/set.sh prod AGNO_OS_SECURITY_KEY "$agno_key"
+agno_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVycC1zaXRlLXB1YmxpYy1rZXktZm9yLXRoZS10ZXN0"
+hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY "\"$agno_key\""
 hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://alloy-otlp:4318
 printf '\n_agno:\n    {{prod}} config --format json | jq -c %s\n' \
-    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [(.OS_SECURITY_KEY | length), .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
+    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
 agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
-# The image is at the pin, v0.0.2 since the bump above. The key is the 64 hex digits `just secrets init` made.
-expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-db","acme-edge"],["agno"],[],{"max-file":"3","max-size":"10m"},[64,"'"$agno_url"'","http://alloy-otlp:4318"]]'
+# The image is at the pin, v0.0.2 since the bump above. The key reaches it whole, without the quotes.
+expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-db","acme-edge"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://alloy-otlp:4318"]]'
 [ "$(just agno _agno)" = "$expected" ] || fail "Agno's production compose settings: $(just agno _agno)"
 # `just postgres setup` makes Agno's role and database from its row, at the default dev URL.
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \

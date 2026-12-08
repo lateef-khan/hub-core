@@ -58,12 +58,19 @@ prod-logs:
 # The agents of agno/agents/ that send their own key: one "<agent> <NAME>_<AGENT>" line for each agent
 # with a toolkit that sends its own key of NAME, or of any name when NAME is empty (the image's `python -m
 # app.agent_keys`, the same lines as `just open-webui agent-keys`). It only imports the agents, on no
-# network, so it needs no database, no AgentOS key and no ERP. `just erpnext setup` calls it with
+# network, so it needs no database, no ERP key and no ERP. `just erpnext setup` calls it with
 # ERPNEXT_AGENT_AUTH to make each agent's ERP user (erp_tools), and `up`, `prod-up` and `prod-update` call
 # it to pass each agent's keys in. Only the lines go to stdout.
 # List the agents that send their own key.
 agent-keys env="dev" name="":
     @just _tools {{env}} tools python -m app.agent_keys {{name}}
+
+# The id of the agent agno/agents/ names as ASK_AI, which the ERP's Ask AI chat talks to, or nothing (the
+# image's `python -m app.ask_ai`). Like agent-keys, it only imports the agents, on no network. `just erpnext
+# setup` calls it to connect the chat. Only the id goes to stdout.
+# Show the Ask AI agent.
+ask-ai env="dev":
+    @just _tools {{env}} tools python -m app.ask_ai
 
 # Import every agent of agno/agents/ and build the AgentOS app, on no network, with the settings of
 # secrets/<env>.env. A bad import or a bad argument fails it, so run it after each `copier update`: it
@@ -117,9 +124,10 @@ _agent-keys-file env:
     umask 077
     printf '%s' "$lines" > .agent-keys.secrets.env
 
-# Agno has no auth without its key, so a start refuses without it.
+# Agno signs in only a run note the ERP signed, and checks it with the ERP's public key, so a start refuses
+# without that key.
 _key env:
-    @grep -qE '^AGNO_OS_SECURITY_KEY=.+' ../secrets/{{env}}.env || { echo "Agno does not start without its key: set AGNO_OS_SECURITY_KEY in secrets/{{env}}.env (openssl rand -hex 32)." >&2; exit 1; }
+    @grep -qE '^AGNO_JWT_VERIFICATION_KEY=.+' ../secrets/{{env}}.env || { echo "Agno does not start without the ERP's public key AGNO_JWT_VERIFICATION_KEY in secrets/{{env}}.env. The ERP's setup writes it first: just erpnext setup {{env}}" >&2; exit 1; }
 
 # Production: the shared database server must answer first.
 _db:

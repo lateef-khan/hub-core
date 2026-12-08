@@ -474,14 +474,15 @@ open-webui. While the receiver is off, an app that still points at it loses its 
 The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin, with
 the company's agents of `agno/agents/`. It is off until the company picks it. It keeps its data in its own database and role
 on the shared Postgres server. It has no port on the host and no tunnel route: only the stack's
-containers reach it, on the edge network at `http://agno:7777`, with `Authorization: Bearer
-<AGNO_OS_SECURITY_KEY>`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
+containers reach it, on the edge network at `http://agno:7777`. It signs in only a run note the ERP
+signed, and checks it with the ERP's public key, `AGNO_JWT_VERIFICATION_KEY`, which `just erpnext setup`
+writes: the ERP's Ask AI chat is its caller, so `agno` needs `erpnext`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
 `OPENWEBUI_OTEL_ENDPOINT`. What the image does is in Hub Core's `agno-image/README.md`.
 
 ### Turn it on
 
-A new stack picks `agno`, with `postgres`, when copier asks for the apps; `just secrets init` makes its
-key and its prod database URL. A stack that runs already:
+A new stack picks `agno`, with `postgres` and `erpnext`, when copier asks for the apps; `just secrets init`
+makes its prod database URL. A stack that runs already:
 
 1. Add it to both answers, keeping the other apps, at the current pin. Put it after `postgres` in
    `stack_apps`:
@@ -500,18 +501,24 @@ key and its prod database URL. A stack that runs already:
    AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno
    ```
 
-3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. Set
-   `AGNO_OS_SECURITY_KEY` in both to the output of `openssl rand -hex 32`. Without it, `just agno up` and `prod-up`
-   refuse and name it. In `secrets/prod.env`, set `AGNO_DATABASE_URL` to
-   `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
-4. Ship and start it. `prod-up` of Postgres makes the role and the database:
+3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. In
+   `secrets/prod.env`, set `AGNO_DATABASE_URL` to `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
+4. `just erpnext setup <env>` writes `AGNO_JWT_VERIFICATION_KEY`. Without it, `just agno up` and `prod-up`
+   refuse and name it.
+5. Ship and start it. The ERP's setup on the server writes the key into the server's `secrets/prod.env`, so
+   pull that file back after it. `prod-up` of Postgres makes the role and the database:
 
    ```sh
    just server secrets
    just server sync v2026.12.1
+   just server run erpnext setup prod
+   just server secrets-pull
    just server run postgres prod-up
    just server run agno prod-up
    ```
+
+A stack that set `AGNO_OS_SECURITY_KEY` before may delete that line: Agno does not use it, and only logs a
+warning while it is set.
 
 ### Write an agent
 
@@ -538,6 +545,10 @@ An agent can use only the packages of the image. Then:
 3. For an agent with `erp_tools`: `just erpnext setup <env>` makes its ERP user and writes its key,
    `ERPNEXT_AGENT_AUTH_<AGENT>`. `just agno agent-keys <env>` lists those agents.
 4. `just agno up` (or `prod-up`) passes in each listed agent's key, and stops and names a missing one.
+
+To let the ERP's Ask AI chat talk to an agent, name it in `agno/agents/__init__.py`: `ASK_AI = helper`, one
+of `AGENTS`. Then `just erpnext setup <env>` connects the chat. The agent reads and lists only what both its
+own role and the person who asks may read (Hub Core's `docs/erp-app/ask-ai/agno.md`).
 
 To move an agent from Open WebUI, give it the same id as in `open-webui/agents.yaml`: it keeps its ERP user,
 role, rights and key. It may stay in both apps while it moves, as one agent with one key; take it out of

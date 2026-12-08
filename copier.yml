@@ -64,7 +64,7 @@ apps:
   validator: >-
     {% if 'chatwoot' in apps and 'postgres' not in apps %}Chatwoot keeps its database on the postgres app: pick postgres too.{% endif %}
     {% if 'open-webui' in apps and not ('postgres' in apps and 'chatwoot' in apps and 'erpnext' in apps) %}Open WebUI keeps its database on the postgres app and signs staff in with the ERP, and its programs write to Chatwoot: pick postgres, chatwoot and erpnext too.{% endif %}
-    {% if 'agno' in apps and 'postgres' not in apps %}Agno keeps its database on the postgres app: pick postgres too.{% endif %}
+    {% if 'agno' in apps and not ('postgres' in apps and 'erpnext' in apps) %}Agno keeps its database on the postgres app and signs in only what the ERP signed: pick postgres and erpnext too.{% endif %}
 
 stack_apps:
   type: str

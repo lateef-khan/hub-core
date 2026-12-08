@@ -8,13 +8,13 @@ A company's stack runs it as the optional `agno` app (`template/hub/README.md`, 
 in the Hub is in [docs/agno/index.md](../docs/agno/index.md).
 
 Why an image of our own: Agno ships no image, only a template that builds one from source. This one pins
-Agno, turns its telemetry off, and refuses to start without a key.
+Agno, turns its telemetry off, and signs in only what the ERP signed.
 
 ## Settings
 
 | Variable | What it is |
 |---|---|
-| `OS_SECURITY_KEY` | Required. Every call except `/`, `/health`, `/info`, `/docs` and `/openapi.json` must send `Authorization: Bearer <key>`. Agno has no auth without it, so the app stops at start and names it |
+| `JWT_VERIFICATION_KEY` | Required. The ERP site's Ed25519 public key, one OpenSSH line. Every call except `/`, `/health`, `/info`, `/docs` and `/openapi.json` must sign in with `Authorization: Bearer <run note>`, a JWT the ERP signed ([docs/erp-app/ai-agent-rights/run-note.md](../docs/erp-app/ai-agent-rights/run-note.md)); Agno's own JWT check verifies it. Agno has no auth without it, so the app stops at start and names it. `OS_SECURITY_KEY` is not used |
 | `AGNO_DATABASE_URL` | Required. The URL of its Postgres database, as `postgres://<role>:<password>@<host>:5432/<database>`. The app sets the `psycopg` driver. Agno makes its tables at start |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. An OTLP/HTTP collector's base address; the agents' traces go to `<it>/v1/traces`. Empty: no traces |
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | Optional. The collector's Basic sign-in (Grafana Cloud: the instance id and a token). The same names as Open WebUI and the hub program |
@@ -33,7 +33,7 @@ Telemetry is off in two places, because Agno sends usage events unless both are 
 The company's `agno/agents/` folder is mounted read-only at `/srv/agno/agents`. Its `__init__.py` lists
 `AGENTS`, and `TEAMS` and `WORKFLOWS` when it has any, of plain Agno objects; `app/company_agents.py`
 imports it as the package `agents` and passes the lists to `AgentOS`. No folder: an AgentOS with no agent.
-The image has Agno with its `os`, `mcp` and `openai` extras, so an agent can use any package of
+The image has Agno with its `os`, `mcp`, `openai` and `agui` extras, so an agent can use any package of
 `requirements.txt` and nothing else.
 
 `hub_agno` (`hub_agno.py`) holds only Hub Core's wiring; everything else in an agent file is Agno's own:
@@ -57,12 +57,31 @@ case with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what 
 - a toolkit is on a team, or on an agent that only a workflow names: it has no agent to send the key of;
 - at start, an agent's key is not set.
 
-An import reads no key, so two commands need no database, no AgentOS key, no ERP and no network:
+## Ask AI
+
+`ASK_AI` in `__init__.py`, when set, is the one agent of `AGENTS` that the ERP's Ask AI chat talks to
+([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). It must be one of `AGENTS`, with an id the
+ERP can name; the loader stops otherwise. The AgentOS serves it with Agno's AG-UI interface at
+`/ask/<id>/agui`. The ERP posts each run there with its run note as the sign-in.
+
+`app/run_note.py` keeps each request's note (the `Bearer` token Agno has verified) for that request, in
+`hub_agno.RUN_NOTE`. `erp_tools` then sends it as `X-Hub-Run-Note` with each MCP call of that run, next to
+the agent's own key, and the ERP checks it again. Another `AgentKeyTools` does not send it. A run with no
+note (none today) sends the key alone.
+
+The note's scope, `agents:run`, is Agno's scope for running any agent: Agno has none for one agent at its
+AG-UI route. So a note can also run another agent through Agno's REST routes; that agent's ERP calls fail,
+because the note names the Ask AI agent. A note may not list agents or sessions (403).
+
+## Commands
+
+An import reads no key, so three commands need no database, no ERP key, no ERP and no network:
 
 - `python -m app.agent_keys [NAME]` prints `<agent> <NAME>_<AGENT>` for each agent with a toolkit of key
   name `NAME`, or of any key name without `NAME`: the same lines as `hub-agents agent-keys [NAME]`. Only
   these lines go to stdout.
-- `python -m app.check` imports every agent and builds the app.
+- `python -m app.ask_ai` prints the id of the `ASK_AI` agent, or nothing.
+- `python -m app.check` imports every agent and builds the app, with a throwaway key.
 
 ## Build and test
 
@@ -72,14 +91,16 @@ agno-image/test/test.sh ghcr.io/lateef-khan/hub-agno:local
 ```
 
 `test/test.sh` runs the image with a throwaway `pgvector/pgvector:pg16` on an internal Docker network, so
-it needs no internet and no real key. With no agents folder, it checks that the start fails without
-`OS_SECURITY_KEY` and names it, that `/health` is 200, that `GET /agents` is 401 without the key and an
-empty list with it, that the `agno_*` tables are in the database, and that a span reaches a fake collector
+it needs no internet and no real key: it makes an Ed25519 key pair of its own as the ERP's. With no agents
+folder, it checks that the start fails without `JWT_VERIFICATION_KEY` and names it, that `/health` is 200,
+that `GET /agents` is 401 with no sign-in, a shared key or a note another key signed, 403 with a run note
+(which may only run), and an empty list with a note of the read scope, that the `agno_*` tables are in the database, and that a span reaches a fake collector
 at `/v1/traces` with the Basic sign-in. Then it mounts `test/agents/`, one agent with `company_model()` and
-`erp_tools(["get_document"])`, with a fake model (`test/fake_model.py`) and a fake ERP
-(`test/fake_erp_mcp.py`) at `ERP_MCP_URL`. It checks that `app.agent_keys` lists the agent and `app.check` passes, both on
-no network; that a missing ERP key stops the start and names it; and that a run answers with the ERP
-tool's answer, the model is offered only `get_document`, and every ERP call sends the agent's key. The
+`erp_tools(["get_document"])`, also the `ASK_AI` agent, with a fake model (`test/fake_model.py`) and a fake ERP
+(`test/fake_erp_mcp.py`) at `ERP_MCP_URL`. It checks that `app.agent_keys` lists the agent, `app.ask_ai` names it
+and `app.check` passes, all on no network; that a missing ERP key stops the start and names it; and that an
+AG-UI run at `/ask/test-agent/agui` is 401 with no note, and with the note streams the ERP tool's answer, the
+model is offered only `get_document`, every ERP call sends the agent's key, and the tool call sends the note. The
 release workflow runs it before it pushes; CI on a pull request does not build the image.
 
 CI runs Ruff on the folder with the settings in `pyproject.toml`, and the unit tests of the loader and
@@ -92,7 +113,7 @@ cd agno-image && python -m pytest test
 ## Bump Agno
 
 1. Read Agno's release notes (<https://github.com/agno-agi/agno/releases>) for the versions in between.
-2. Change the `agno[os]` pin in `requirements.in`, then rebuild `requirements.txt` with the command at
+2. Change the `agno[...]` pin in `requirements.in`, then rebuild `requirements.txt` with the command at
    the top of `requirements.in`.
 3. Build the image and run `test/test.sh`.
 4. Company agent files call Agno directly. In the release notes, list each Agno change that breaks one

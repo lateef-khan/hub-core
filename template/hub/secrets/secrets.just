@@ -41,7 +41,6 @@ init env="dev":
     generate OPENWEBUI_CALLS_WEBHOOK_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_TERMINAL_API_KEY "$(openssl rand -hex 32)"
     generate OPENWEBUI_MS365_MAIL_API_KEY "$(openssl rand -hex 32)"
-    generate AGNO_OS_SECURITY_KEY "$(openssl rand -hex 32)"
     # The secret of the ERP OAuth Client at ERPNEXT_HUB_URL; `just erpnext front-door-setup` gives it to the client.
     generate ERPNEXT_HUB_CLIENT_SECRET "$(openssl rand -hex 24)"
     if [ "{{env}}" = "prod" ]; then

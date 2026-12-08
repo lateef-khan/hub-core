@@ -3,7 +3,8 @@
 // right, and the page gets narrower so the panel covers nothing (public/css/ask_ai.css). The button is hidden while the panel is open. The panel's header is drawn here, with
 // Desk's own buttons and icons: the title, the page it is about ("About: Sales Order SO-0123"), a history button that does
 // nothing yet, and close. The chat under it is CopilotKit's, built in frontend/src/pages/ask_ai/ and loaded the first time the panel
-// opens. No backend is connected: nothing the user types leaves the browser, and the page it is about is only shown.
+// opens. On a site connected to Agno it sends each question to the site's Ask AI route (hub_erp/ask_ai/api.py); on any other site
+// nothing the user types leaves the browser. The page it is about is only shown.
 //
 // The framework version 16 has no hook for the top bar: each page draws its own `.standard-items-section` (as for the
 // camera button, scan_camera_button.js), so the button is added to a page when Desk shows it.

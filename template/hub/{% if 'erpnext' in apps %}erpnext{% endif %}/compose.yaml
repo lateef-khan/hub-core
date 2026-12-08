@@ -88,11 +88,16 @@ services:
   # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
   # default is 127.0.0.1, but the frontend is another container. Without it the framework sees plain HTTP and
   # leaves Secure off the session cookie. Any address is fine: nothing but the frontend can reach the
-  # backend's port, which is not published.
+  # backend's port, which is not published. It is on the shared network too, so the Ask AI route reaches
+  # the stack's Agno as http://agno:7777 (hub_erp/ask_ai/api.py). It has no alias there: nothing on the
+  # shared network calls it.
   backend:
     <<: [*erpnext, *after-migrate]
     environment:
       FORWARDED_ALLOW_IPS: "*"
+    networks:
+      default:
+      edge:
 
   # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the
   # host name, so the tunnel's hostname needs no site of its own.

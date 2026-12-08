@@ -11,7 +11,9 @@ asks for, so a second run changes nothing, and a site that has its apps but neve
 wizard gets the wizard.
 
 Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
-API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user. The setup script reads them and writes them into secrets/<env>.env.
+API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user. The last one is always there: `RUN_NOTE_KEY <key>`, the
+public key Agno checks the site's run notes with (ai_agents/run_note.py). The setup script reads them and writes them into
+secrets/<env>.env.
 """
 
 import os
@@ -30,11 +32,13 @@ from hub_erp.ai_agents.agent_users import (
 	turn_off_dropped_agents,
 )
 from hub_erp.ai_agents.first_rights import grant_first_rights, load_first_rights
+from hub_erp.ai_agents.run_note import public_key_line, site_key
 from hub_erp.ai_agents.shared_users import turn_off_shared_users
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
 from hub_erp.branding.brand_fields import problem_look_warning
 from hub_erp.branding.radix import looks_like_problem
+from hub_erp.ask_ai.setup import apply_ask_ai
 from hub_erp.external_apps.app_list import load_external_apps
 from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
@@ -59,6 +63,7 @@ from hub_erp.traces.bucket import RETENTION_DAYS, apply_traces_retention
 
 PAIR_MARKER = "HUB_API_PAIR"
 AI_AGENT_MARKER = "AI_AGENT_PAIR"
+RUN_NOTE_MARKER = "RUN_NOTE_KEY"
 # The company app's own steps: dotted paths of functions that take the environment and return a line
 # for the log, or None. They run after hub_erp's steps, in install order, then in the app's own order.
 STEPS_KEY = "hub_erp_setup_steps"
@@ -72,6 +77,7 @@ def run() -> None:
 		print(f"{PAIR_MARKER} {pairs.hub_api.key} {pairs.hub_api.secret}")
 	for agent, pair in pairs.ai_agents.items():
 		print(f"{AI_AGENT_MARKER} {agent} {pair.key} {pair.secret}")
+	print(f"{RUN_NOTE_MARKER} {public_key_line(site_key())}")
 
 
 def setup_site(environ: Mapping[str, str]) -> NewPairs:
@@ -117,6 +123,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	_say(f"Shared AI users: turned off {_names(turn_off_shared_users())}.")
 	agent_pairs = _set_agents(agents, first_rights)
+	_say(apply_ask_ai(environ))
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
 

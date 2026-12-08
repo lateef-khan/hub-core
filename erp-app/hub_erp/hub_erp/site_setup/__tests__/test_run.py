@@ -51,6 +51,7 @@ STEPS = (
 	"ensure_agent_users",
 	"turn_off_dropped_agents",
 	"grant_first_rights",
+	"apply_ask_ai",
 	"apply_module_access",
 	"apply_s3_settings",
 	"apply_traces_retention",
@@ -76,7 +77,7 @@ def steps():
 		calls.frappe = frappe
 		patches = {
 			name: mock.patch.object(run, name)
-			for name in (*STEPS, *READS, "site_modules", "unmapped_modules")
+			for name in (*STEPS, *READS, "site_modules", "unmapped_modules", "site_key", "public_key_line")
 		}
 		mocks = {name: patch.start() for name, patch in patches.items()}
 		for name, step in mocks.items():
@@ -90,6 +91,8 @@ def steps():
 		mocks["load_agents"].return_value = {"guest": None}
 		mocks["ensure_agent_users"].return_value = {}
 		mocks["load_first_rights"].return_value = {}
+		mocks["apply_ask_ai"].return_value = "Ask AI: not connected."
+		mocks["public_key_line"].return_value = "ssh-ed25519 AAAA-site"
 		company_steps = [mock.Mock(return_value="Parts: 3 made."), mock.Mock(return_value=None)]
 		for number, step in enumerate(company_steps, 1):
 			calls.attach_mock(step, f"company_step_{number}")
@@ -238,7 +241,7 @@ def test_run_prints_the_new_pair_on_stdout_after_the_save(steps, capsys):
 	steps.ensure_hub_api_user.return_value = ApiPair("key", "secret")
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
-	assert capsys.readouterr().out == "HUB_API_PAIR key secret\n"
+	assert capsys.readouterr().out == "HUB_API_PAIR key secret\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
 
 
 def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(steps, capsys):
@@ -249,14 +252,16 @@ def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(ste
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
 	captured = capsys.readouterr()
-	assert captured.out == "AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\n"
+	assert captured.out == (
+		"AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	)
 	assert "secret" not in captured.err
 
 
-def test_run_prints_nothing_on_stdout_when_the_pair_is_kept(steps, capsys):
+def test_run_prints_only_the_run_note_key_on_stdout_when_the_pair_is_kept(steps, capsys):
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
-	assert capsys.readouterr().out == ""
+	assert capsys.readouterr().out == "RUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
 
 
 def test_run_reports_a_setup_error_in_words_rolls_back_and_exits_1(steps, capsys):
