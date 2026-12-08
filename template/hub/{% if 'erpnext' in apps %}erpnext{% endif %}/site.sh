@@ -68,8 +68,8 @@ if [ -n "$clash" ]; then
 fi
 export AGNO_URL="" ASK_AI_AGENT=""
 if [ -f ../agno/agents/__init__.py ]; then
+    AGNO_URL=http://agno:7777
     ASK_AI_AGENT="$(cd ../agno && just ask-ai "$env")"
-    [ -z "$ASK_AI_AGENT" ] || AGNO_URL=http://agno:7777
 fi
 agent_keys=()
 while read -r _agent variable; do

@@ -95,6 +95,9 @@ services:
   queue-long:
     <<: [*erpnext, *after-migrate]
     command: ["bench", "worker", "--queue", "long,default,short"]
+    networks:
+      default:
+      ask-ai:
 
   scheduler:
     <<: [*erpnext, *after-migrate]

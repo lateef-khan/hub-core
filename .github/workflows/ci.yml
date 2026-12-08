@@ -57,7 +57,7 @@ jobs:
         run: |
           declare -A patterns=(
             [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui|agno)-image/'
-            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$)'
+            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$|agno-image/requirements\.in$|scripts/check-agno-pin\.sh$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
@@ -149,6 +149,10 @@ jobs:
       - name: Install
         working-directory: erp-app/hub_erp
         run: pip install -e ".[test]" ruff
+
+      # The ERP calls the AgentOS with Agno's own client: both Agno pins must be one version.
+      - name: Agno pin
+        run: scripts/check-agno-pin.sh
 
       # The tests put a mock in place of the framework (conftest.py), so they need no bench and no site.
       - name: Tests

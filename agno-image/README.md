@@ -67,7 +67,8 @@ case with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what 
 - such an agent has no id, or an id with anything but lower-case letters, digits, `-` and `_`;
 - two such agents give one key variable (`mail-drafter` and `mail_drafter`);
 - one toolkit is in the tools of two agents;
-- a toolkit is on a team, or on an agent that only a workflow names: it has no agent to send the key of;
+- a toolkit is on a team, or on an agent that only a workflow names: it has no agent to send the key of. List
+  that agent in `AGENTS` too;
 - at start, an agent's key is not set.
 
 ## The Outlook mail server
@@ -108,6 +109,35 @@ finally:
   `hub_agno` toolkit's own server with that toolkit's own key, the same way: for example, a mail drafter's
   drawing step reads through its `erp_tools` toolkit's `url` and `authorization()`.
 
+## Workflows
+
+The ERP runs a workflow of `WORKFLOWS` by its id, written in the ERP job's code
+([docs/agno/erp-jobs.md](../docs/agno/erp-jobs.md)). With Agno's defaults, a step that fails runs 4 times, is
+skipped, and the run still ends `COMPLETED`, so the ERP would take a failed run for a good one. The loader
+stops, naming the workflow or the step, when:
+
+- a workflow has no id, or an id with anything but lower-case letters, digits, `-` and `_`. Agno would make
+  one from its name, and a renamed workflow would break the ERP's code;
+- two workflows have one id;
+- a step, also inside a `Steps`, `Loop`, `Parallel`, `Condition`, `Router` or nested workflow, is not written
+  as `Step(..., max_retries=0, human_review=HumanReview(on_error="fail"))`, or sets `skip_on_failure`. A bare
+  function or agent in a list of steps is refused too: Agno wraps it in a step with its defaults.
+
+A workflow whose steps are one function has no step to check. The rest is the company's to keep:
+
+- A cancel stops an agent step at its next model turn, but not a code step: no step whose late run harms
+  anything.
+- `input_schema` is a pydantic model with `extra="forbid"`, so a bad input stops with HTTP 400 before any
+  step.
+- The last step returns the answer as one dict or pydantic model.
+- An agent with ERP tools that a step uses is in `AGENTS` too: the loader ties its key only there, and the
+  ERP's setup makes its user from that list.
+- Inside a `Condition` or a `Router`, a step's error does not stop the steps after it. The ERP's client fails
+  the call on any step with `success: false`, at any depth.
+
+The ERP signs in with a job's run note, which may run that one workflow or agent and read and delete
+sessions (to poll its run, and delete it at the end). `python -m app.check` prints each id.
+
 ## Ask AI
 
 `ASK_AI` in `__init__.py`, when set, is the one agent of `AGENTS` that the ERP's Ask AI chat talks to
@@ -132,7 +162,8 @@ An import reads no key, so three commands need no database, no ERP key, no ERP a
   name `NAME`, or of any key name without `NAME`: the same lines as `hub-agents agent-keys [NAME]`. Only
   these lines go to stdout.
 - `python -m app.ask_ai` prints the id of the `ASK_AI` agent, or nothing.
-- `python -m app.check` imports every agent and builds the app, with a throwaway key.
+- `python -m app.check` imports every agent and builds the app, with a throwaway key, then prints one
+  `agent <id>`, `team <id>` or `workflow <id>` line each, the ids the ERP's code names.
 
 ## Build and test
 
@@ -147,11 +178,13 @@ folder, it checks that the start fails without `JWT_VERIFICATION_KEY` and names 
 that `GET /agents` is 401 with no sign-in, a shared key or a note another key signed, 403 with a run note
 (which may only run), and an empty list with a note of the read scope, that the `agno_*` tables are in the database, and that a span reaches a fake collector
 at `/v1/traces` with the Basic sign-in. Then it mounts `test/agents/`, one agent with `company_model()` and
-`erp_tools(["get_document"])`, also the `ASK_AI` agent, with a fake model (`test/fake_model.py`) and a fake ERP
+`erp_tools(["get_document"])`, also the `ASK_AI` agent and the one step of the workflow `test-flow`, with a fake model (`test/fake_model.py`) and a fake ERP
 (`test/fake_erp_mcp.py`) at `ERP_MCP_URL`. It checks that `app.agent_keys` lists the agent, `app.ask_ai` names it
-and `app.check` passes, all on no network; that a missing ERP key stops the start and names it; and that an
+and `app.check` passes and names `test-agent` and `test-flow`, all on no network; that a missing ERP key stops the start and names it; and that an
 AG-UI run at `/ask/test-agent/agui` is 401 with no note, and with the note streams the ERP tool's answer, the
-model is offered only `get_document`, every ERP call sends the agent's key, and the tool call sends the note. The
+model is offered only `get_document`, every ERP call sends the agent's key, and the tool call sends the note. With a
+job's note it runs `test-flow` by its id, at once and in the background with a poll (an Ask AI note gets 403), deletes
+each run's session, and each run's ERP call sends the job's note. The
 release workflow runs it before it pushes; CI on a pull request does not build the image.
 
 CI runs Ruff on the folder with the settings in `pyproject.toml`, and the unit tests of the loader and
@@ -176,7 +209,9 @@ cd agno-image && python -m pytest test
    `hub_agno`'s tools), `openai` (the client of `company_model`) and `agui` (the Ask AI agent's AG-UI interface); the
    Postgres driver of its `PostgresDb`; and the OTLP/HTTP exporter of its traces, at the version of the
    `opentelemetry-sdk` that `agno[os]` brings.
-3. Build the image and run `test/test.sh`.
-4. Company agent files call Agno directly. In the release notes, list each Agno change that breaks one
+3. Change the `agno==` pin in `erp-app/hub_erp/pyproject.toml` to the same version: the ERP calls the AgentOS
+   with Agno's own client, and CI's `scripts/check-agno-pin.sh` fails when the two differ.
+4. Build the image and run `test/test.sh`.
+5. Company agent files call Agno directly. In the release notes, list each Agno change that breaks one
    (Agno's v3 removed `MultiMCPTools`, for example). Each company runs `just agno check` after it takes the
    release. A major version also needs Agno's database migration (<https://docs.agno.com/other/v3-migration>).
