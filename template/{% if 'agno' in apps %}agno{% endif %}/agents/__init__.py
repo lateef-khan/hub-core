@@ -16,6 +16,7 @@ agents/mail_drafter.py:
     )
 
 Then list it here: `from agents.mail_drafter import mail_drafter` and `AGENTS = [mail_drafter]`.
+A tool of the company's own goes in agents/tools/, next to Hub Core's built-in ones in hub_agno.
 """
 
 AGENTS = []

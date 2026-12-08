@@ -22,6 +22,8 @@ Agno, turns its telemetry off, and signs in only what the ERP signed.
 | `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_ID` | Required when an agent file calls `company_model()`, which stops the import and names a missing one |
 | `ERP_MCP_URL` | Optional. The ERP's MCP endpoint for `erp_tools()`. Empty: `http://erpnext:8080/api/v2/mcp`, the stack's ERP |
 | `ERPNEXT_AGENT_AUTH_<AGENT>` | Required for each agent that uses `erp_tools`: its ERP key, `token <key>:<secret>` |
+| `MAIL_MCP_URL` | Optional. The Outlook mail server's MCP endpoint for `outlook_mail_tools()` and `Mailbox`. Empty: `http://ms365-mail:8000/mcp`, the stack's mail server |
+| `MS365_MAIL_API_KEY` | Required when an agent or a workflow step uses the Outlook mail server: the key it reads as `X-Api-Key`, the same value as `OPENWEBUI_MS365_MAIL_API_KEY` |
 | Any other | The company's agents read the container's environment as they like |
 
 Telemetry is off in two places, because Agno sends usage events unless both are off
@@ -36,12 +38,23 @@ imports it as the package `agents` and passes the lists to `AgentOS`. No folder:
 The image has Agno with its `os`, `mcp`, `openai` and `agui` extras, so an agent can use any package of
 `requirements.txt` and nothing else.
 
-`hub_agno` (`hub_agno.py`) holds only Hub Core's wiring; everything else in an agent file is Agno's own:
+`hub_agno` (the package `hub_agno/`) holds only Hub Core's wiring; everything else in an agent file is Agno's
+own. An agent imports every name from `hub_agno` itself (`from hub_agno import company_model, erp_tools`), so
+the files inside may move:
 
-- `company_model()`: an `OpenAILike` model from `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_ID`, any
-  OpenAI-compatible server. An agent may use any other Agno model class the image has.
-- `erp_tools([...])`: the ERP's MCP tools, cut to the named tools, at `ERP_MCP_URL`. It is the only code
-  that names the ERP: its address and its key name, `ERPNEXT_AGENT_AUTH`.
+- `model.py`: `company_model()`, an `OpenAILike` model from `MODEL_BASE_URL`, `MODEL_API_KEY` and
+  `MODEL_ID`, any OpenAI-compatible server. An agent may use any other Agno model class the image has.
+- `tools/`: Hub Core's built-in tools, one service per file. Each is the only code that names its service's
+  address and key.
+  - `tools/erp.py`: `erp_tools([...])`, the ERP's MCP tools, cut to the named tools, at `ERP_MCP_URL`, with
+    the agent's own key, `ERPNEXT_AGENT_AUTH_<AGENT>`.
+  - `tools/outlook_mail.py`: `outlook_mail_tools([...])`, the tools of Hub Core's Microsoft 365 mail server
+    for Outlook ([ms365-mail-image/README.md](../ms365-mail-image/README.md)), cut to the named tools, at
+    `MAIL_MCP_URL`. A Gmail tool would sit next to it, in its own file.
+- `agent_key_tools.py`: `AgentKeyTools`, below. `mcp_call.py` and `types/`: the code-step client below.
+
+A company's own tools live in its own `agno/agents/tools/`, as plain Agno toolkits, and an agent lists them
+next to Hub Core's: `tools=[erp_tools([...]), order_notes_tools()]`.
 
 An agent file never names an address or a key, so a key can only go to its own service. `erp_tools` is an
 `AgentKeyTools`: MCP tools that send the `Authorization` header of the one agent that uses them, on the
@@ -56,6 +69,43 @@ case with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what 
 - one toolkit is in the tools of two agents;
 - a toolkit is on a team, or on an agent that only a workflow names: it has no agent to send the key of;
 - at start, an agent's key is not set.
+
+## The Outlook mail server
+
+`outlook_mail_tools` and `Mailbox` send the mail server's one key, `MS365_MAIL_API_KEY`, as `X-Api-Key`:
+the key Open WebUI sends, copied into `AGNO_MS365_MAIL_API_KEY`. It is a shared key of the service, not an
+agent's key, so the toolkit is a plain Agno `MCPTools` with a header provider
+(<https://docs.agno.com/tools/mcp/dynamic-headers>), not an `AgentKeyTools`: the loader does not tie it to
+one agent, and the start does not check its key. An import reads no key; each connection reads it. With no
+key, Agno logs `Error calling header_provider: MS365_MAIL_API_KEY is not set` and the mail server refuses the
+call. The server offers only the tools the company lists in `OPENWEBUI_MS365_MAIL_TOOLS` (empty: the
+image's three).
+
+The server is on the `mail` network of the `open-webui` app. A company whose agent or workflow uses it puts
+the server on a network the `agno` container is on (its `edge` network), in its own compose override, as
+for the ERP ([docs/erp-app/external-api.md](../docs/erp-app/external-api.md), "Mail server").
+
+A workflow step that writes to the mailbox in code, with no agent, uses `Mailbox(address)`:
+
+```python
+mail = Mailbox("service@example.com")
+try:
+    await set_categories(mail, message_id, ["AI Drafted"])
+    await move_message(mail, message_id, await folder_id(mail, "Completed"))
+finally:
+    await mail.aclose()
+```
+
+- `call(tool, arguments, shape)` adds the mailbox as `userId` and reads the tool's JSON answer as the
+  caller's pydantic `shape`. The first call opens one MCP session; `aclose` ends it. Each session is one
+  mail server process, so a step keeps one `Mailbox` for all its calls and closes it in its own task.
+- `move_message`, `folder_id` (finds a top-level folder by its name, or makes it), `find_folder`,
+  `get_categories` and `set_categories` (the email's Outlook labels; Microsoft replaces the whole list) take
+  any object with that `call` (`Mail`), so a test passes a fake.
+- A refused call, an answer of another shape, a server that does not answer and a missing key raise
+  `CallError`. Its text names the tool or the key name, never the key.
+- `mcp_client(url, headers, seconds)` and `call_tool(client, tool, arguments)` call any MCP server's tool
+  from code the same way, such as the ERP's with an `erp_tools` toolkit's `url` and `authorization()`.
 
 ## Ask AI
 
@@ -104,7 +154,8 @@ model is offered only `get_document`, every ERP call sends the agent's key, and 
 release workflow runs it before it pushes; CI on a pull request does not build the image.
 
 CI runs Ruff on the folder with the settings in `pyproject.toml`, and the unit tests of the loader and
-`hub_agno` (`test/test_*.py`) with `requirements.txt`:
+`hub_agno` (`test/test_*.py`) with `requirements.txt`. The Outlook mail tests run a fake of the mail server
+(`test/fake_mail_mcp.py`) on `127.0.0.1`:
 
 ```sh
 cd agno-image && python -m pytest test
@@ -121,7 +172,7 @@ cd agno-image && python -m pytest test
    ```
 
    `requirements.in` lists what the AgentOS needs: Agno's server with the extras `os`, `mcp` (the MCP client of
-   `erp_tools`), `openai` (the client of `company_model`) and `agui` (the Ask AI agent's AG-UI interface); the
+   `hub_agno`'s tools), `openai` (the client of `company_model`) and `agui` (the Ask AI agent's AG-UI interface); the
    Postgres driver of its `PostgresDb`; and the OTLP/HTTP exporter of its traces, at the version of the
    `opentelemetry-sdk` that `agno[os]` brings.
 3. Build the image and run `test/test.sh`.

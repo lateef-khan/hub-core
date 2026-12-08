@@ -16,6 +16,12 @@ What Hub Core has today:
   database on the shared Postgres server, reachable only by the stack's containers at `http://agno:7777`.
   How to turn it on and how to write an agent are in `template/hub/README.md`, "Agno".
 
+- The kit, `hub_agno`: the company's model, and Hub Core's built-in tools in `hub_agno/tools/`, one service
+  per file: the ERP (`erp_tools`) and Hub Core's Microsoft 365 mail server for Outlook
+  (`outlook_mail_tools`, and `Mailbox` for a workflow step). A company's own tools live in its own
+  `agno/agents/tools/`, and an agent uses both. An agent writes `from hub_agno import ...`, whatever file a
+  name is in.
+
 - The company's own agents, in its `agno/agents/` folder: one Python file per agent, in plain Agno code,
   listed in `agno/agents/__init__.py`. This is Agno's own way: its docs and its own apps define agents in
   Python and list them in the one `AgentOS(agents=[...])` call. Agno's YAML config holds only the text a
