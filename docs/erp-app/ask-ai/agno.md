@@ -29,8 +29,8 @@ the [AI jobs](../../agno/erp-jobs.md)). Either way the chat says "Not connected 
 
 1. The chat's agent (`frontend/src/pages/ask_ai/ask_ai_agent.js`, AG-UI's `HttpAgent`) posts the AG-UI run to
    `/api/method/hub_erp.ask_ai.api.run`, signed in by the Desk session and its CSRF token. There is no CopilotKit runtime.
-2. The route (`hub_erp/ask_ai/api.py`) takes only a person signed in to the Desk: a System User that is not an agent user.
-   It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new `runId` (two threads with one run id
+2. The route (`hub_erp/ask_ai/api.py`) takes only a person signed in to the Desk: a System User that is not an agent user,
+   with one of the Ask AI roles an admin set on the agent's [AI Agent record](../ai-agents.md#ask-ai-roles). It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new `runId` (two threads with one run id
    lose a paused run in Agno), `tools` empty, and `forwardedProps.user_id`, the person.
 3. It signs a [run note](../ai-agent-rights/run-note.md) for the person and the agent, and posts the run to Agno's AG-UI
    route, `<hub_agno_url>/ask/<agent>/agui`, with `Authorization: Bearer <note>`.

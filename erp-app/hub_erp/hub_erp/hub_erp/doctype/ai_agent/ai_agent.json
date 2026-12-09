@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "autoname": "field:agent_name",
+ "creation": "2026-12-09 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "agent_name",
+  "title",
+  "service",
+  "kind",
+  "app",
+  "module",
+  "schedule",
+  "column_break_switches",
+  "enabled",
+  "paused",
+  "listed",
+  "user",
+  "role",
+  "section_ask_ai",
+  "ask_ai_roles"
+ ],
+ "fields": [
+  {
+   "fieldname": "agent_name",
+   "fieldtype": "Data",
+   "label": "Agent",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "The agent's one name: its ERP user, role and key, and its id in Agno."
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "service",
+   "fieldtype": "Select",
+   "label": "Service",
+   "options": "Agno\nOpen WebUI",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Agno: an entry of a company app's hub_erp_agents. Open WebUI: an agent of agents.yaml that signs in to the ERP."
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "\nAgent\nWorkflow",
+   "read_only": 1
+  },
+  {
+   "fieldname": "app",
+   "fieldtype": "Data",
+   "label": "App",
+   "read_only": 1
+  },
+  {
+   "fieldname": "module",
+   "fieldtype": "Data",
+   "label": "Module",
+   "read_only": 1
+  },
+  {
+   "fieldname": "schedule",
+   "fieldtype": "Data",
+   "label": "Schedule",
+   "read_only": 1,
+   "description": "A cron line, from hub_erp_agents. Empty: the agent runs only when it is called by name or chatted with."
+  },
+  {
+   "fieldname": "column_break_switches",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "in_list_view": 1,
+   "description": "The Enabled box of the agent's user. Off: its key stops at once, everywhere."
+  },
+  {
+   "fieldname": "paused",
+   "fieldtype": "Check",
+   "label": "Paused",
+   "description": "Stops only the agent's schedule. Calls by name and the chat still work."
+  },
+  {
+   "fieldname": "listed",
+   "fieldtype": "Check",
+   "label": "Listed",
+   "read_only": 1,
+   "description": "Off when neither a company app's hub_erp_agents nor agents.yaml lists the agent any more. Site setup then turns its user off."
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "label": "Role",
+   "options": "Role",
+   "read_only": 1,
+   "description": "What the agent may read and do: change the role's rights in Role Permissions Manager."
+  },
+  {
+   "fieldname": "section_ask_ai",
+   "fieldtype": "Section Break",
+   "label": "Ask AI"
+  },
+  {
+   "fieldname": "ask_ai_roles",
+   "fieldtype": "Table",
+   "label": "Ask AI Roles",
+   "options": "Has Role",
+   "description": "A person may use this agent in the Ask AI chat when they have one of these roles. None: nobody may."
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "AI Agent",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "agent_name",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "agent_name"
+}

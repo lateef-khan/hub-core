@@ -52,6 +52,7 @@ doc_events = {
 			"hub_erp.usernames.apply.give_username",
 		],
 		"validate": "hub_erp.access.module_access.set_blocked_modules",
+		"on_update": "hub_erp.ai_agents.agent_records.follow_user",
 	},
 	"Item": {
 		"before_validate": "hub_erp.barcodes.item_barcode.add_item_code_barcode",
@@ -383,6 +384,7 @@ after_migrate = [
 	"hub_erp.access.module_access.apply_to_all_users",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
 	"hub_erp.traces.apply.apply_monitor",
+	"hub_erp.ai_agents.agent_records.sync_from_hooks",
 ]
 
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}

@@ -18,7 +18,7 @@ and prints `<agent> <NAME>_<AGENT>` for each agent that uses a server whose `age
 `<NAME>`, or every `agent_headers` name when there is no `<NAME>`. It changes nothing. `just
 open-webui agent-keys <env> [<NAME>]` runs it (in production logged in to ghcr.io with Hub Core's key,
 so the private image is pulled when it is not on the server yet). `just erpnext setup` calls that with
-`ERPNEXT_AGENT_AUTH`, and joins its lines with those of `just agno agent-keys` (the agents of
-`agno/agents/` that use `erp_tools`, Hub Core's `agno-image/README.md`), each agent once: an agent in both
+`ERPNEXT_AGENT_AUTH`, and site setup joins its lines with the agents of `hub_erp_agents`
+(`docs/erp-app/ai-agents.md`), each agent once: an agent in both
 apps is one ERP user with one key. `just open-webui setup` calls it without a name and passes exactly the
 variables it prints from `secrets/<env>.env` into the setup container; no other agent key goes in.
