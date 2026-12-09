@@ -6,7 +6,7 @@
 	const AGENTS = "hub_erp.ask_ai.api.agents";
 	const NARROW = "(max-width: 767px)";
 	const NEW_NAME = "new-";
-	const VIEWS = ["List", "Report", "Tree", "Kanban", "Calendar", "Gantt", "Map", "Image", "Dashboard"];
+	const VIEWS = new Set(["List", "Report", "Tree", "Kanban", "Calendar", "Gantt", "Map", "Image", "Dashboard"]);
 
 	const on_desk = Boolean(window.frappe?.router);
 	const narrow = matchMedia(NARROW);
@@ -71,7 +71,7 @@
 			return unsaved ? __("About: New {0}", [__(doctype)]) : __("About: {0} {1}", [__(doctype), name]);
 		}
 
-		if (VIEWS.includes(view) && doctype) {
+		if (VIEWS.has(view) && doctype) {
 			return __("About: {0}", [__(doctype)]);
 		}
 
