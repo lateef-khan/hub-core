@@ -25,7 +25,8 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 8 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see [External apps](external-apps.md#external-apps)). Without it: the record holds no app |
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |
 | 9a | `ai_agents/shared_users.py` | The two old shared users, `hub-agent@erp.invalid` and `hub-ai@erp.invalid`, turned off when they are on; keys and roles left as they are (see [AI agent users](ai-agent-users.md#the-old-shared-users)) |
-| 9b | `ai_agents/` | With `AI_AGENTS` from the setup script: each AI agent's role, user and key, made when missing; the first rights of `hub_erp_agent_rights`, once; the user of an agent no longer listed turned off. A role or user that is there keeps its rights, roles and Enabled box. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
+| 9b | `ai_agents/` | With `AI_AGENTS` from the setup script: each AI agent's role, user, key and first rights; the user of an agent no longer listed turned off. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
+| 9c | `traces/sender.py` | With `OTEL_RECEIVER` true: the trace sender, the user the ERP's Alloy signs in as. Otherwise: that user turned off (see [The trace sender](traces-outside.md#the-trace-sender)) |
 | 10 | `access/module_access.py` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
 | 11 | `s3/` | With the S3 app and `S3_BUCKET`: the bucket and its [traces rule](traces-shipping.md#retention-in-the-bucket). Without the app: skipped, with a note |
 | 12 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
@@ -37,8 +38,8 @@ what differs.
 
 A site that finished the wizard before it got this app needs no special case: `install-app` makes the fields, and the next site setup run makes the seeds.
 
-Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
-API user got a new key (the setup script writes it to the Hub's `OPENWEBUI_DESK_ERP_API_KEY` and
-`OPENWEBUI_DESK_ERP_API_SECRET`), and `AI_AGENT_PAIR <agent> <key> <secret>`, printed for each AI agent whose
-user got a new key (the setup script writes it to that agent's `ERPNEXT_AGENT_AUTH_<AGENT>`). On any failure the run undoes its unsaved changes, prints the error and exits
+Progress goes to stderr. Stdout holds each user's new key, when it got one: `HUB_API_PAIR <key>
+<secret>` for the Hub API user, `AI_AGENT_PAIR <agent> <key> <secret>` for an AI agent's user, and
+`TRACE_SENDER_PAIR <key> <secret>` for the trace sender. The setup script writes them to
+`OPENWEBUI_DESK_ERP_API_KEY` and `OPENWEBUI_DESK_ERP_API_SECRET`, `ERPNEXT_AGENT_AUTH_<AGENT>` and `ERPNEXT_OTEL_AUTH`. On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.

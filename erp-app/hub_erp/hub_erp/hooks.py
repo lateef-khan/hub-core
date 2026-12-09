@@ -395,6 +395,7 @@ scheduler_events = {
 	"hourly": [
 		"hub_erp.service.offer_rules.runner.expire_offers",
 		"hub_erp.traces.monitor_log.check_size",
+		"hub_erp.traces.outside_log.check_size",
 	],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",

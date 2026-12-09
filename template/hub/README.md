@@ -20,12 +20,12 @@ touches them again.
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
+| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
 | `agno/agno.just`, `compose*.yaml`: Agno's AgentOS | `agno/compose.override.yaml` |
-| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
+| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
 | `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
@@ -355,8 +355,8 @@ to log in and look. It is off until the company picks it. It runs two containers
 Both see the whole host, so both run privileged: Alloy reads `/proc`, `/sys`, the cgroups and the
 Docker and containerd sockets (read-only), and the SMART exporter opens the drives. They share the
 host's network and listen on its loopback only (Alloy on `127.0.0.1:12345`, the exporter on
-`127.0.0.1:9633`). A third container, the apps' OTLP receiver, runs only when the company turns it
-on ("Send the apps' traces through Alloy" below).
+`127.0.0.1:9633`). The apps' own traces do not go through it: they go to the ERP
+("Send the apps' traces to the ERP" below).
 
 In Grafana Cloud you get one dashboard, "Hub Core server" (folder Hub Core), with the server, the
 disks, the drives, the containers, the error lines and the database backups. You also get these
@@ -438,36 +438,35 @@ Each series carries the label `stack=<stack>`, and each log line the labels
 `service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of one
 container are `{service_namespace="<stack>", service_name="<container>"}`.
 
-### Send the apps' traces through Alloy
+## Send the apps' traces to the ERP
 
-Hub Core does not choose where the apps send their own traces and metrics, or whether they send any.
-The hub program and Open WebUI send them to `OPENWEBUI_OTEL_ENDPOINT`, a key of their own: empty
-sends nothing, and a Grafana Cloud OTLP gateway gets them straight from the apps. A stack without the
-`monitoring` app works the same.
+The stack's own programs, the hub program, Open WebUI and Agno, can put their traces on the ERP's Traces page.
+They send them to the ERP app's own Alloy, which hands them to the ERP; the ERP cleans them with its privacy
+rules and keeps them with its own spans (Hub Core's `docs/erp-app/traces-outside.md`). The monitoring app has
+no part in it: it watches the server only. Hub Core does not choose where the apps send: each app's endpoint
+key can also name Grafana Cloud's OTLP gateway or any OTLP/HTTP collector, and an empty one sends nothing.
 
-A stack with the `monitoring` app can send them through Alloy instead, so they carry the label
-`stack=<stack>` and go out with the monitoring app's sign-in:
-
-1. Set `MONITORING_OTLP_RECEIVER=true`. The monitoring app then runs a second Alloy, the receiver,
-   on the stack's edge network. The apps' containers reach it at `http://alloy-otlp:4318`
-   (OTLP/HTTP); it publishes no port, so nothing outside the server does. It takes traces and
-   metrics, not logs. The Grafana Cloud token in `MONITORING_OTEL_PASSWORD` must also be allowed to
-   write traces (`traces:write`).
-2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://alloy-otlp:4318`, with
-   `OPENWEBUI_OTEL_USERNAME` and `OPENWEBUI_OTEL_PASSWORD` empty. Agno's keys are `AGNO_OTEL_*`, the same way.
-3. Ship and restart both apps:
+1. Set `ERPNEXT_OTEL_RECEIVER=true`. The ERP app then runs its Alloy, `otel`, on the stack's edge network.
+   The apps' containers reach it at `http://erp-otlp:4318` (OTLP/HTTP). It publishes no port and the tunnel has
+   no route to it, so nothing outside the server reaches it. It takes traces; metrics are taken and dropped.
+2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://erp-otlp:4318` for the hub program and Open WebUI,
+   and `AGNO_OTEL_ENDPOINT=http://erp-otlp:4318` for Agno, with their `_USERNAME` and `_PASSWORD` empty.
+3. Ship the keys, start the ERP's Alloy with setup's new key, and restart the apps:
 
    ```sh
    just server secrets
-   just server run monitoring prod-up
+   just server run erpnext prod-up
    just server run open-webui prod-up
+   just server run agno prod-up
    ```
 
-   If you set Agno's keys too, also run `just server run agno prod-up`.
+   `prod-up` runs `just erpnext setup prod`, which makes the trace sender, the ERP user Alloy signs in as, writes
+   its key to `ERPNEXT_OTEL_AUTH` in the server's `secrets/prod.env`, and restarts `otel` with it. Pull that file
+   back after it with `just server secrets-pull`, so the next `just server secrets` keeps the key.
 
-To go back, set `OPENWEBUI_OTEL_ENDPOINT` (and its sign-in) back and `MONITORING_OTLP_RECEIVER`
-empty, run `just server secrets`, then `prod-down` and `prod-up` for monitoring and `prod-up` for
-open-webui. While the receiver is off, an app that still points at it loses its traces.
+To go back, set `ERPNEXT_OTEL_RECEIVER` empty and the apps' endpoints back, run `just server secrets`, then
+`prod-down` and `prod-up` for erpnext and `prod-up` for the apps. Setup turns the trace sender off. While the ERP's
+Alloy is off, an app that still points at it loses its traces.
 
 ## Agno
 

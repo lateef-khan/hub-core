@@ -359,7 +359,7 @@ configurator_command="${configurator_line#*|}"
 configurator_command="${configurator_command//\$\$/\$}"
 fake_bin="$work/configurator-bin"
 mkdir -p "$fake_bin"
-# shellcheck disable=SC2016 # the fake bench's $* and $FAKE_BENCH_LOG expand when it runs, not here
+# shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE_BENCH_LOG"\n' > "$fake_bin/bench"
 chmod +x "$fake_bin/bench"
 run_configurator() {
@@ -444,17 +444,29 @@ hub/secrets/set.sh prod MONITORING_SMART false
 [ "$(just monitoring _alloy)" = 'https://otlp-2.example.test/otlp 654321 monitoring-token acme []' ] \
     || fail "Alloy still reads the SMART exporter with SMART off: $(just monitoring _alloy)"
 hub/secrets/set.sh prod MONITORING_SMART ""
-printf '\n_otlp:\n    {{compose}} config --format json | jq -c %s\n' \
-    "'[.networks[.services.otlp.networks | keys[]].name, .services.otlp.networks.edge.aliases, (.services.otlp.ports // []), .services.otlp.environment.OTEL_ENDPOINT]'" >> monitoring/justfile
-hub/secrets/set.sh prod MONITORING_OTLP_RECEIVER true
-[ "$(just monitoring _services)" = "alloy otlp smart " ] || fail "the monitoring services with the OTLP receiver on: $(just monitoring _services)"
-[ "$(just monitoring _otlp)" = '["acme-edge",["alloy-otlp"],[],"https://otlp-2.example.test/otlp"]' ] \
-    || fail "the OTLP receiver's network, address, ports or sign-in: $(just monitoring _otlp)"
-hub/secrets/set.sh prod MONITORING_OTLP_RECEIVER ""
 printf '\n_listen:\n    {{compose}} config --format json | jq -c %s\n' \
     "'[.services[].command[] | select(test(\"listen\"))] | sort'" >> monitoring/justfile
 [ "$(just monitoring _listen)" = '["--server.http.listen-addr=127.0.0.1:12345","--web.listen-address=127.0.0.1:9633"]' ] \
     || fail "the monitoring agents' listen addresses: $(just monitoring _listen)"
+
+step "The ERP's own Alloy takes the stack's traces on the edge network only, and only when it is turned on"
+# shellcheck disable=SC2016
+{
+    printf '\n_otel:\n    {{prod}} config --format json | jq -c %s\n' \
+        "'[.networks[.services.otel.networks | keys[]].name, .services.otel.networks.edge.aliases, (.services.otel.ports // []), .services.otel.environment.ERP_AUTH, .services.otel.image]'"
+    printf '\n_services:\n    {{prod}} config --services | grep -cx otel || true\n'
+    printf '\n_update-services:\n    @../hub/secrets/export.sh prod ERPNEXT_ .secrets.env && echo $(../hub/erpnext/profiles.sh services)\n'
+} >> erpnext/justfile
+[ "$(just erpnext _services)" = 0 ] || fail "the ERP's Alloy runs while ERPNEXT_OTEL_RECEIVER is not true"
+[ -z "$(just erpnext _update-services)" ] || fail "prod-update names the ERP's Alloy while it is off"
+hub/secrets/set.sh prod ERPNEXT_OTEL_RECEIVER true
+hub/secrets/set.sh prod ERPNEXT_OTEL_AUTH '"token k1:s1"'
+[ "$(just erpnext _services)" = 1 ] || fail "the ERP's Alloy is not in the stack with ERPNEXT_OTEL_RECEIVER true"
+[ "$(just erpnext _update-services)" = otel ] || fail "prod-update does not name the ERP's Alloy while it is on"
+[ "$(just erpnext _otel)" = '["acme-edge",["erp-otlp"],[],"token k1:s1","grafana/alloy:v1.22.0"]' ] \
+    || fail "the ERP's Alloy's network, address, ports, sign-in or image: $(just erpnext _otel)"
+hub/secrets/set.sh prod ERPNEXT_OTEL_RECEIVER ""
+hub/secrets/set.sh prod ERPNEXT_OTEL_AUTH ""
 
 grafana_bin="$work/grafana-bin"
 mkdir -p "$grafana_bin"
@@ -724,7 +736,7 @@ hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN server-token
 
 for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up" "worker prod-update" "worker prod-up"; do
     : > "$log"
-    # shellcheck disable=SC2086 # the recipe is the app and the recipe name: two words
+    # shellcheck disable=SC2086
     if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
     [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just $recipe did not say why: $out"
     { [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
@@ -801,7 +813,7 @@ prune="$(line_of '^image ls ghcr.io/lateef-khan/hub-postgres ')"
 
 for recipe in "_image prod" prod-up prod-update; do
     : > "$log"
-    # shellcheck disable=SC2086 # the recipe and its argument: one or two words
+    # shellcheck disable=SC2086
     if out="$(HUB_CORE_LOCAL=1 HUB_CORE_ROOT="$repo" fake just postgres $recipe 2>&1)"; then fail "just postgres $recipe ran with HUB_CORE_LOCAL=1"; fi
     [[ "$out" == *"The server never builds hub-postgres"* ]] || fail "just postgres $recipe did not say why: $out"
     { [ "$(count '^build ')" = 0 ] && [ "$(count '^pull ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just postgres $recipe touched docker with HUB_CORE_LOCAL=1: $(cat "$log")"
@@ -1107,11 +1119,11 @@ if output="$(just agno prod-up 2>&1)"; then fail "prod-up started Agno without t
 just agno _compose-check || fail "docker compose config for agno without its key"
 agno_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVycC1zaXRlLXB1YmxpYy1rZXktZm9yLXRoZS10ZXN0"
 hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY "\"$agno_key\""
-hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://alloy-otlp:4318
+hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://erp-otlp:4318
 printf '\n_agno:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, .services.agno.networks.\"ask-ai\".aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
 agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
-expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-ask-ai","acme-db","acme-edge"],["agno"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://alloy-otlp:4318"]]'
+expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-ask-ai","acme-db","acme-edge"],["agno"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://erp-otlp:4318"]]'
 [ "$(just agno _agno)" = "$expected" ] || fail "Agno's production compose settings: $(just agno _agno)"
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \
     || fail "postgres/databases.tsv has no row for Agno: $(cat postgres/databases.tsv)"

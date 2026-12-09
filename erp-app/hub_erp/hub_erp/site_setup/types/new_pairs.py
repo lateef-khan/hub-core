@@ -1,5 +1,3 @@
-# License: MIT
-
 from typing import NamedTuple
 
 from hub_erp.hub_api.types.api_pair import ApiPair
@@ -11,3 +9,4 @@ class NewPairs(NamedTuple):
 
 	hub_api: ApiPair | None
 	ai_agents: dict[str, ApiPair]
+	trace_sender: ApiPair | None

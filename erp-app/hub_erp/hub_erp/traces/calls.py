@@ -1,4 +1,3 @@
-# License: MIT
 """API calls: which request lines of the framework's monitor become spans, and how the caller signed in
 (docs/erp-app/traces.md, "API calls").
 
@@ -6,7 +5,8 @@ The framework's monitor writes a line for each request too. A request line is ke
 
 1. Its path is `/api/method/<name>` or `/api/v2/method/<name>`, where `<name>` is a dotted method name of at most 128
    characters. Any other path can hold a document's name (a User's name is an email address), so it is never kept.
-2. Its answer is not a 404 (a probe of a method that does not exist).
+2. Its answer is not a 404 (a probe of a method that does not exist), and it is not a call of `receive` (outside.py): each
+   batch of the stack's spans would add one more trace.
 3. The caller did not sign in with a Desk session (it used an API key, an OAuth bearer token, basic auth, or no sign-in);
    or the call recorded an item (`record_item`); or an app lists the method under `hub_erp_recorded_methods`.
 
@@ -23,7 +23,7 @@ from frappe.monitor import add_data_to_monitor
 from pydantic import ValidationError
 
 from hub_erp.traces import privacy
-from hub_erp.traces.names import AUTH_KEY, RECORDED_METHODS_HOOK
+from hub_erp.traces.names import AUTH_KEY, RECEIVE_METHOD, RECORDED_METHODS_HOOK
 from hub_erp.traces.types.monitor_line import MonitorLine
 from hub_erp.traces.types.recorded_methods import RECORDED_METHODS
 
@@ -31,9 +31,6 @@ REQUEST = "request"
 METHOD_PATH = re.compile(r"/api(?:/v2)?/method/([A-Za-z_][\w.]*)", re.ASCII)
 NOT_FOUND = 404
 
-# How a caller signed in (`hub_core.request.auth`). The framework reads an `Authorization` header of two words: `token`
-# (an API key and secret), `bearer` (an OAuth token) or `basic` (an API key and secret, encoded). With none, a `sid`
-# cookie other than the guest's is a Desk session.
 TOKEN = "token"
 BEARER = "bearer"
 BASIC = "basic"
@@ -41,7 +38,6 @@ SESSION = "session"
 GUEST = "guest"
 SCHEMES = {"token": TOKEN, "bearer": BEARER, "basic": BASIC}
 AUTH_KINDS = frozenset({TOKEN, BEARER, BASIC, SESSION, GUEST})
-# The framework's sid of a visitor who has not signed in.
 GUEST_SID = "Guest"
 
 logger = logging.getLogger(__name__)
@@ -95,7 +91,7 @@ def kept(line: MonitorLine, listed: Iterable[str]) -> bool:
 		return False
 
 	name = method_name(line.request.path)
-	if name is None or line.request.status_code == NOT_FOUND:
+	if name is None or name == RECEIVE_METHOD or line.request.status_code == NOT_FOUND:
 		return False
 
 	outside_the_desk = line.hub_core_auth in AUTH_KINDS - {SESSION}

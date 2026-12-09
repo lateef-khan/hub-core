@@ -21,7 +21,7 @@ the image reads.
   `agno/agents/`: an OpenAI-compatible server's base URL, its key, and the model's name there. An agent file
   that calls `company_model()` stops without them.
 - `AGNO_OTEL_ENDPOINT`: Optional. Where its traces go over OTLP/HTTP, like `OPENWEBUI_OTEL_ENDPOINT`; set the
-  same values to send both apps to one place. Empty: no traces. The monitoring app's OTLP receiver, when
-  `MONITORING_OTLP_RECEIVER` is true: `http://alloy-otlp:4318`, with the two keys below empty.
+  same values to send both apps to one place. Empty: no traces. The ERP's Traces page, when
+  `ERPNEXT_OTEL_RECEIVER` is true: `http://erp-otlp:4318`, with the two keys below empty.
 - `AGNO_OTEL_USERNAME`: Grafana Cloud: the instance id.
 - `AGNO_OTEL_PASSWORD`: Grafana Cloud: an access token that may write traces.

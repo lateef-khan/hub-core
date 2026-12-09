@@ -50,6 +50,12 @@ export HUB_API_KEY HUB_API_SECRET
 HUB_API_KEY="$(secret_of OPENWEBUI_DESK_ERP_API_KEY)"
 HUB_API_SECRET="$(secret_of OPENWEBUI_DESK_ERP_API_SECRET)"
 
+export OTEL_RECEIVER OTEL_AUTH
+OTEL_RECEIVER="$(value OTEL_RECEIVER)"
+OTEL_AUTH="$(value OTEL_AUTH)"
+OTEL_AUTH="${OTEL_AUTH#\"}"
+OTEL_AUTH="${OTEL_AUTH%\"}"
+
 agent_auth=ERPNEXT_AGENT_AUTH
 export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
 open_webui_agents="" agno_agents=""
@@ -82,7 +88,7 @@ done <<<"$AI_AGENTS"
 
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_ACCENT BRAND_GRAY
-    HUB_API_KEY HUB_API_SECRET AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL ASK_AI_AGENT HUB_ERP_ENV
+    HUB_API_KEY HUB_API_SECRET OTEL_RECEIVER OTEL_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL ASK_AI_AGENT HUB_ERP_ENV
     "${setup_keys[@]}")
 
 bench() {
@@ -120,7 +126,7 @@ status=0
 output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
 bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
 [ "$status" -eq 0 ] || exit "$status"
-grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
+grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^TRACE_SENDER_PAIR ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
 new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
 if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
@@ -140,6 +146,13 @@ while read -r agent key secret; do
     "$hub/secrets/set.sh" "$env" "$variable" "\"token $key:$secret\""
     echo "AI agent $agent (hub-ai-$agent@erp.invalid): wrote its new key to $variable in secrets/$env.env."
 done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
+
+sender_pair="$(sed -n 's/^TRACE_SENDER_PAIR //p' <<<"$output")"
+if [ -n "$sender_pair" ]; then
+    "$hub/secrets/set.sh" "$env" ERPNEXT_OTEL_AUTH "\"token ${sender_pair%% *}:${sender_pair#* }\""
+    echo "Trace sender hub-traces@erp.invalid: wrote its new key to ERPNEXT_OTEL_AUTH in secrets/$env.env."
+    bash -c "$compose up --detach otel"
+fi
 
 run_note_key="$(sed -n 's/^RUN_NOTE_KEY //p' <<<"$output")"
 if [ -d ../agno ] && [ -n "$run_note_key" ]; then

@@ -1,4 +1,3 @@
-# License: MIT
 """The nightly job that ships a site's spans of job runs and API calls to its bucket (docs/erp-app/traces-shipping.md).
 
 It rotates the monitor log (monitor_log.py), then works on the closed files only. For each closed file this site has
@@ -13,26 +12,27 @@ Then it deletes the closed files that are done:
 - With no bucket nothing is uploaded, and a file goes after `KEEP_DAYS_NO_BUCKET` days.
 - When an upload fails, the file waits for the next night, at most `KEEP_DAYS_FAILING` days. Each failed night writes
   one Error Log, and a file deleted with runs and calls still unshipped writes one more.
+
+The site's outside span log (outside_log.py) goes the same way, with the same days: it is rotated, each span goes into
+the day file of the UTC day it starts on, and a closed file is deleted once all its days are in the bucket.
 """
 
 import logging
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 
 import frappe
 from frappe.utils import get_sites
 
-from hub_erp.traces import calls, monitor_log
+from hub_erp.traces import calls, monitor_log, outside_log
 from hub_erp.traces.bucket import DayFiles, site_day_files
 from hub_erp.traces.convert import convert, kept, trace_id
 from hub_erp.traces.monitor_log import NO_BUCKET, SHIPPED, ClosedFile
 from hub_erp.traces.parquet import day_file
 
-# Every method name starts with the empty prefix: with it, `kept` keeps every job line and every API method call that
-# is not a 404, whatever the site's `hub_erp_recorded_methods` lists.
 EVERY_METHOD = ("",)
 
-# How long a closed file is kept with no bucket, and while the uploads fail.
 KEEP_DAYS_NO_BUCKET = 2
 KEEP_DAYS_FAILING = 7
 
@@ -56,9 +56,11 @@ def ship() -> None:
 			f"the closed monitor logs, at most {KEEP_DAYS_FAILING} days. See the worker log for the cause.",
 		)
 		ship_site(site, datetime.now(UTC), None, set(get_sites()), failing=True)
+		ship_outside(site, datetime.now(UTC), None, failing=True)
 		return
 
 	ship_site(site, datetime.now(UTC), files, set(get_sites()))
+	ship_outside(site, datetime.now(UTC), files)
 
 
 def ship_site(
@@ -98,18 +100,66 @@ def ship_site(
 	_delete_done(now, sites_in, bench_sites)
 
 
+def ship_outside(site: str, now: datetime, files: DayFiles | None, failing: bool = False) -> None:
+	"""Rotates `site`'s outside span log and ships its closed files to `files` (None: no bucket), then deletes each one
+	that is shipped or past its days. With `failing`, the site has a bucket that cannot be reached."""
+	outside_log.rotate(site, now)
+	failed: set[date] = set()
+	dropped = False
+
+	keep_days = KEEP_DAYS_NO_BUCKET if files is None and not failing else KEEP_DAYS_FAILING
+
+	for closed in outside_log.closed_files(site):
+		not_shipped = _ship_closed(closed, files) if files is not None else set()
+		if not_shipped is None:
+			continue
+		if files is not None and not not_shipped:
+			closed.delete()
+			continue
+		failed |= not_shipped
+
+		if now - closed.rotated_at > timedelta(days=keep_days):
+			closed.delete()
+			dropped = dropped or keep_days == KEEP_DAYS_FAILING
+
+	_log_outside(site, failed, dropped)
+
+
+def _ship_closed(closed: ClosedFile, files: DayFiles) -> set[date] | None:
+	"""Ships one closed outside span log by start day, and gives the days it could not ship. None: the file is gone."""
+	try:
+		days = outside_log.by_day(closed.raw_lines())
+	except FileNotFoundError:
+		return None
+
+	return {day for day, requests in days.items() if not _ship_requests(files, day, requests)}
+
+
+def _log_outside(site: str, failed: set[date], dropped: bool) -> None:
+	if failed:
+		frappe.log_error(
+			title="Traces: upload failed",
+			message=f"The spans the stack's programs sent to {site} from "
+			f"{', '.join(day.isoformat() for day in sorted(failed))} could not be uploaded tonight. They wait in the "
+			f"closed outside span logs, at most {KEEP_DAYS_FAILING} days. See the worker log for the cause.",
+		)
+	if dropped:
+		frappe.log_error(
+			title="Traces: unshipped outside spans dropped",
+			message=f"Spans the stack's programs sent to {site} could not be uploaded in {KEEP_DAYS_FAILING} days, so "
+			"their closed outside span logs were deleted.",
+		)
+
+
 def _delete_done(now: datetime, sites_in: dict[str, set[str]], bench_sites: set[str]) -> None:
 	unshipped: set[str] = set()
 
 	for closed in monitor_log.closed_files():
-		# A file closed after this run read the closed files (another site's rotation, or the hourly check) has not
-		# been read for its sites yet: it waits for the next run.
 		if closed.path not in sites_in:
 			continue
 
 		age = now - closed.rotated_at
 		recorded = closed.sites()
-		# A site no longer on the bench can never ship its lines.
 		sites = sites_in[closed.path] & bench_sites
 
 		if _done(recorded, sites, age):
@@ -153,11 +203,15 @@ def _kept_lines(
 
 
 def _ship_day(files: DayFiles, day: date, lines: dict[str, str], listed: tuple[str, ...]) -> bool:
+	return _ship_requests(files, day, convert(lines.values(), listed=listed))
+
+
+def _ship_requests(files: DayFiles, day: date, requests: Iterable[dict]) -> bool:
 	try:
-		files.put(day, day_file(convert(lines.values(), listed=listed), files.get(day)))
+		files.put(day, day_file(requests, files.get(day)))
 		return True
 	except Exception:
-		logger.exception("The spans of %s could not be shipped; they wait in the closed monitor logs", day)
+		logger.exception("The spans of %s could not be shipped; they wait in the closed logs", day)
 		return False
 
 

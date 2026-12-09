@@ -1,5 +1,3 @@
-# License: MIT
-
 import json
 from datetime import UTC, datetime
 from unittest import mock
@@ -7,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from hub_erp.traces import api, live, monitor_log
+from hub_erp.traces import api, live, monitor_log, outside_log
 from hub_erp.traces.bucket import DayFiles
 from hub_erp.traces.monitor_log import SHIPPED
 
@@ -68,7 +66,6 @@ class FakePage:
 def frappe():
 	with mock.patch.object(api, "frappe") as frappe:
 		frappe.local.site = SITE
-		# The page as it ships: System Manager only.
 		page = FakePage(["System Manager"], ["Desk User", "System Manager"])
 		frappe.get_doc.side_effect = lambda doctype, name: (
 			page if (doctype, name) == ("Page", "traces") else None
@@ -130,10 +127,10 @@ def test_a_site_with_no_bucket_gets_an_empty_list_and_a_flag_that_says_so(frappe
 @pytest.mark.parametrize(
 	("first", "last"),
 	[
-		("2026-12-03", "2026-12-01"),  # ends before it starts
+		("2026-12-03", "2026-12-01"),
 		("last week", "2026-12-01"),
 		("2026-12-01", None),
-		("20261201", "2026-12-03"),  # ISO, but not YYYY-MM-DD
+		("20261201", "2026-12-03"),
 		("2026-W49-1", "2026-12-03"),
 	],
 )
@@ -280,7 +277,6 @@ def test_live_events_are_this_sites_runs_and_api_calls_not_yet_shipped_oldest_fi
 	reply = api.get_live_events()
 
 	assert _runs(reply)[:2] == [_hex(WAITING_JOB), _hex(TODAY_JOB)]
-	# The API call's trace id is a hash of the line, not its uuid (convert.py).
 	(call,) = _runs(reply)[2:]
 	assert call not in {_hex(TODAY_API_CALL), _hex(TODAY_REQUEST)}
 	assert reply["truncated"] is False
@@ -313,3 +309,50 @@ def test_a_reply_past_the_cap_stops_with_the_runs_that_fit_and_says_it_is_trunca
 
 	assert _runs(reply) == [_hex(WAITING_JOB), _hex(NOT_SHIPPED_DAY)]
 	assert reply["truncated"] is True
+
+
+def _outside_request(*span_ids, start=1796256000000000000):
+	"""A cleaned request as the receive method writes it (outside.py)."""
+	spans = [
+		{
+			"traceId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			"spanId": span_id,
+			"parentSpanId": "5555555555555555",
+			"name": "process order",
+			"kind": 5,
+			"startTimeUnixNano": str(start),
+			"endTimeUnixNano": str(start + 1000),
+			"attributes": [],
+			"status": {},
+		}
+		for span_id in span_ids
+	]
+	return {
+		"resourceSpans": [
+			{"resource": {"attributes": []}, "scopeSpans": [{"scope": {"name": "orders"}, "spans": spans}]}
+		]
+	}
+
+
+def _span_ids(reply):
+	return [
+		span["spanId"]
+		for request in reply["requests"]
+		for resource_spans in request["resourceSpans"]
+		for scope_spans in resource_spans["scopeSpans"]
+		for span in scope_spans["spans"]
+	]
+
+
+def test_outside_spans_not_shipped_yet_come_after_the_runs_each_span_once(log):
+	log.write_text(TODAY_JOB + "\n")
+	with mock.patch.object(outside_log, "log_file", return_value=str(log)):
+		outside_log.append(SITE, json.dumps(_outside_request("4444444444444444")))
+		outside_log.rotate(SITE, NIGHT)
+		outside_log.append(SITE, json.dumps(_outside_request("4444444444444444", "6666666666666666")))
+
+		reply = api.get_live_events()
+
+	assert _runs(reply) == [_hex(TODAY_JOB)]
+	assert _span_ids(reply)[1:] == ["4444444444444444", "6666666666666666"]
+	assert reply["truncated"] is False
