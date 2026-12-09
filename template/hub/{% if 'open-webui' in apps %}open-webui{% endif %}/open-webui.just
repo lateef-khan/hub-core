@@ -9,7 +9,7 @@ up: _edge
     cd ../postgres && just up
     just _up dev
 
-# stats' database, and the Hub terminal's home folder.
+# Local dev: stop everything and delete Open WebUI's data, its database, the GoTo call stats database and the Hub terminal's home folder.
 down:
     {{dev}} --profile setup --profile terminal --profile ms365-mail down --volumes --remove-orphans
     cd ../postgres && just drop openwebui && just drop goto_call_stats
@@ -69,7 +69,7 @@ agent-keys env="dev" name="":
 docs-check:
     python3 ../hub/open-webui/docs_check.py agents.yaml
 
-# command line, where anyone on the host could read it.
+# Check that Open WebUI and each feature of the hub program answer.
 check env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -82,11 +82,11 @@ check env="dev":
     CHECK_API_KEY="$(grep -m1 '^OPENWEBUI_SETUP_TOKEN=' ../secrets/{{env}}.env | cut -d= -f2- || true)"
     ../hub/open-webui/check.sh "$compose"
 
-# (hub/registry/with-registry.sh), because the hub-agents image is private.
+# Production: start Open WebUI and the hub program. Needs `just postgres prod-up` first.
 prod-up: _edge _db
     ../hub/registry/with-registry.sh prod --hub-core-only just _up prod
 
-# Then removes the other versions of the hub-agents, hub-open-webui, hub-terminal and hub-ms365-mail images that no container uses.
+# Production: pull the images again, restart, and remove the old image versions that no container uses.
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
@@ -110,7 +110,7 @@ prod-status:
 prod-logs:
     {{prod}} logs --follow --tail=100
 
-# when it is off, and if it cannot start the rest still runs.
+# Start Open WebUI and the hub program, and say which features of the program are off and why.
 _up env:
     #!/usr/bin/env bash
     set -euo pipefail
