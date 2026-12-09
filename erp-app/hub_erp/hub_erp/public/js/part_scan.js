@@ -40,6 +40,13 @@
 
 	const saved_in_flow = (frm) => !frm.is_new() && frm._hub_erp_flow_changed !== frm.doc.name;
 
+	const keep_form_unchanged = (box) => {
+		box.set_model_value = (value) => {
+			box.last_value = value;
+			return frappe.model.set_value(box.doctype, box.docname, box.df.fieldname, value, box.df.fieldtype, true);
+		};
+	};
+
 	hub_erp.part_scan.attach = function (plug) {
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
 
@@ -49,7 +56,12 @@
 			refresh(frm) {
 				toggle_erpnext_box(frm);
 				plug.refresh?.(frm);
-				if (in_flow(frm)) frm.get_field(plug.scan_field)?.$input?.focus();
+				if (!in_flow(frm)) return;
+
+				const box = frm.get_field(plug.scan_field);
+				if (!box) return;
+				keep_form_unchanged(box);
+				box.$input?.focus();
 			},
 
 			validate(frm) {
