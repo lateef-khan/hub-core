@@ -29,7 +29,6 @@ def names(arrangement):
 	return [row["link_to"] for row in arrangement]
 
 
-# The Quality sidebar of the ERP version 16 as it ships, down to the end of its Maintenance section.
 QUALITY_SIDEBAR = (
 	("Link", "Workspace", "Quality", 0),
 	("Section Break", None, None, 0),
@@ -41,7 +40,6 @@ QUALITY_SIDEBAR = (
 	("Link", "DocType", "Quality Inspection Template", 1),
 )
 
-# The framework's Integrations sidebar as the captain sees it on a site that has the Tax Service row.
 INTEGRATIONS_SIDEBAR = (
 	("Link", "DocType", "Connected App", 0),
 	("Link", "DocType", "Push Notification", 0),
@@ -51,7 +49,6 @@ INTEGRATIONS_SIDEBAR = (
 	("Link", "DocType", "Social Login Key", 0),
 )
 
-# The framework's System sidebar of version 16 as it ships, down to its Logs section.
 SYSTEM_SIDEBAR = (
 	("Link", "DocType", "System Settings", 0),
 	("Section Break", None, None, 0),
@@ -163,16 +160,17 @@ def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_af
 	]
 
 
-def test_traces_and_ai_jobs_are_in_the_jobs_section_right_below_scheduled_job_log():
+def test_traces_ai_agents_and_ai_jobs_are_in_the_jobs_section_right_below_scheduled_job_log():
 	arrangement = sidebar(*SYSTEM_SIDEBAR)
 
 	added = module.insert_missing(arrangement, PLACEMENTS[SYSTEM])
 
-	assert added == ["Traces", "AI Jobs"]
-	assert names(arrangement)[2:7] == [
+	assert added == ["Traces", "AI Agents", "AI Jobs"]
+	assert names(arrangement)[2:8] == [
 		"Scheduled Job Type",
 		"Scheduled Job Log",
 		"traces",
+		"AI Agent",
 		"AI Job Settings",
 		"Background Task",
 	]
@@ -180,8 +178,6 @@ def test_traces_and_ai_jobs_are_in_the_jobs_section_right_below_scheduled_job_lo
 	assert arrangement[4]["child"] == 1
 
 
-# The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
-# and a BOM, not from a menu.
 NOT_IN_A_MENU = {"external-app", "exploded-view-viewer"}
 
 

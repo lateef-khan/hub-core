@@ -11,8 +11,8 @@ Quality's Maintenance section is where v16 keeps Maintenance Schedule and Mainte
 service work goes there too.
 
 Traces sits in the framework's System sidebar, in its Jobs section, right below Scheduled Job Log: the page shows
-the runs of the jobs that section lists. AI Jobs (AI Job Settings, each job's Open WebUI or Agno switch) goes right
-below Traces.
+the runs of the jobs that section lists. AI Agents (the AI Agent list) goes right below Traces, then AI Jobs (AI Job
+Settings, each job's Open WebUI or Agno switch).
 """
 
 from typing import NamedTuple
@@ -45,10 +45,8 @@ class Placement(NamedTuple):
 	rows: tuple[Row, ...]
 
 
-# The sidebars are named by the Module Def that holds them. Each module's rows go in the order given.
 PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	STOCK: (
-		# Beside Item, Stock Entry and the other main screens, ahead of the Reports section.
 		Placement(
 			"DocType",
 			"Delivery Note",
@@ -59,11 +57,9 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
-		# A fulfillment point is a kind of outbound work at a warehouse, so it goes beside Warehouse in Setup.
 		Placement("DocType", "Warehouse", True, (Row("DocType", "Fulfillment Point", "Fulfillment Point"),)),
 	),
 	QUALITY: (
-		# The service agent's home, at the top of the sidebar beside Quality's own workspace row.
 		Placement(
 			"Workspace", "Quality", False, (Row("Workspace", "Service Desk", "Service Desk", "headset"),)
 		),
@@ -108,11 +104,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 	),
-	# Tax Group beside Tax Rule in the Taxes section (v16's Accounts sidebar has no Tax Category row to sit by).
 	ACCOUNTS: (Placement("DocType", "Tax Rule", True, (Row("DocType", "Tax Group", "Tax Group"),)),),
-	# The tax service goes after the last of the framework's top-level rows, Webhook. Geolocation Settings, the other settings
-	# page of a provider that is picked from a list, goes right after Tax Service, so a site that has Tax Service
-	# already gets it in the same place. Tracking Settings, the third, goes right after Geolocation.
 	INTEGRATIONS: (
 		Placement(
 			"DocType",
@@ -138,7 +130,11 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"DocType",
 			"Scheduled Job Log",
 			True,
-			(Row("Page", "traces", "Traces"), Row("DocType", "AI Job Settings", "AI Jobs")),
+			(
+				Row("Page", "traces", "Traces"),
+				Row("DocType", "AI Agent", "AI Agents"),
+				Row("DocType", "AI Job Settings", "AI Jobs"),
+			),
 		),
 	),
 	SETUP: (

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { scanInto, set_route, show_alert } from "./part_scan_fake.js";
+import { scanBox, scanInto, set_route, show_alert } from "./part_scan_fake.js";
 
 const NEXT_SHEET = { open_sheet: ["Form", "Delivery Note", "SHIP-2"] };
 
@@ -71,5 +71,52 @@ describe("the sheet's own number scanned into its Scan Part box", () => {
 		expect(set_route).not.toHaveBeenCalled();
 		expect(frm.doc.items[0].scanned_qty).toBe(1);
 		expect(alerts).toEqual([]);
+	});
+});
+
+describe("a scan typed into the Scan Part box of a saved sheet with no changes", () => {
+	const BOX = "ship_queue_scan_part";
+
+	function shownSheet() {
+		const frm = {
+			...form(),
+			add_custom_button: vi.fn(),
+			is_dirty: () => Boolean(frm.doc.__unsaved),
+		};
+		const box = scanBox(frm, BOX);
+		frm.get_field = (fieldname) => (fieldname === BOX ? box : { $input: { focus: vi.fn() } });
+		frm.fields_dict = { [BOX]: box, items: { grid: { set_column_disp: vi.fn() } } };
+		return frm;
+	}
+
+	function typeAndScan(frm, typed, data) {
+		return scanInto("delivery_note_scan.js", frm, BOX, frm.doc.items, data, { typed });
+	}
+
+	it("leaves the sheet saved when it is the sheet's own number", async () => {
+		const frm = shownSheet();
+		await typeAndScan(frm, "SHIP-1", { open_sheet: ["Form", "Delivery Note", "SHIP-1"] });
+		expect(frm.is_dirty()).toBe(false);
+	});
+
+	it("opens another sheet without saving this one", async () => {
+		const frm = shownSheet();
+		await typeAndScan(frm, "SHIP-2", NEXT_SHEET);
+		expect(frm.save).not.toHaveBeenCalled();
+		expect(set_route).toHaveBeenCalledWith("Form", "Delivery Note", "SHIP-2");
+	});
+
+	it("leaves the sheet saved when the part is not on it", async () => {
+		const frm = shownSheet();
+		await typeAndScan(frm, "NUT", { item_code: "NUT", stock_qty_per_scan: 1 });
+		expect(frm.is_dirty()).toBe(false);
+		expect(frm.doc.items[0].scanned_qty).toBe(1);
+	});
+
+	it("keeps a change made before the scan unsaved", async () => {
+		const frm = shownSheet();
+		frm.doc.__unsaved = 1;
+		await typeAndScan(frm, "SHIP-1", { open_sheet: ["Form", "Delivery Note", "SHIP-1"] });
+		expect(frm.is_dirty()).toBe(true);
 	});
 });
