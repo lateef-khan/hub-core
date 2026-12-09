@@ -14,6 +14,7 @@ settings.
 | `hub-mcp` (`crates/mcp`) | The HTTP side every MCP feature shares: streamable HTTP at `/mcp`, the host names it answers to, and the bearer token |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
+| `agno` | Agno SDK: runs an agent or a workflow of the Hub's AgentOS in a session, signed with the program's own key; nothing uses it yet ([docs/rust/agno.md](../docs/rust/agno.md)) |
 | `staff-note` | The private note a hand-off leaves in Chatwoot. The chats and phone post it the same way: the model's words as written, the hidden pair `hub_core_note: transfer`, and a blank note refused |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports, account users |
 | `inbox-file` | The company's inbox file (`chatwoot/inboxes.tsv`): reads it, and finds each listed inbox in Chatwoot by its name |

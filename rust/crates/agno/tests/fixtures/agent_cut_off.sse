@@ -1,0 +1,6 @@
+event: RunStarted
+data: {"created_at":1765300000,"event":"RunStarted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1"}
+
+event: RunContent
+data: {"created_at":1765300001,"event":"RunContent","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","content":"Order","content_type":"str"}
+
