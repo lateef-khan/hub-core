@@ -31,6 +31,8 @@ from hub_erp.external_api.agno.types.old_chat import OldChat
 from hub_erp.external_api.types.agent_reply import AgentReply
 
 POLL_SECONDS = 2.0
+AGENT_ANSWER_SECONDS = 240
+WORKFLOW_ANSWER_SECONDS = 300
 CANCEL_SECONDS = 20.0
 STARTED = ("PENDING", "RUNNING")
 SESSION_SCOPES = ["sessions:read", "sessions:delete"]
@@ -136,7 +138,13 @@ class _AgnoRuns:
 
 class AgnoAgent(_AgnoRuns):
 	def __init__(
-		self, url: str, note: str, agent_id: str, *, answer_seconds: float = 240, call_seconds: float = 30
+		self,
+		url: str,
+		note: str,
+		agent_id: str,
+		*,
+		answer_seconds: float = AGENT_ANSWER_SECONDS,
+		call_seconds: float = 30,
 	):
 		super().__init__(url, note, answer_seconds=answer_seconds, call_seconds=call_seconds)
 		self.agent_id = agent_id
@@ -164,7 +172,13 @@ class AgnoAgent(_AgnoRuns):
 
 class AgnoWorkflow(_AgnoRuns):
 	def __init__(
-		self, url: str, note: str, workflow_id: str, *, answer_seconds: float = 300, call_seconds: float = 30
+		self,
+		url: str,
+		note: str,
+		workflow_id: str,
+		*,
+		answer_seconds: float = WORKFLOW_ANSWER_SECONDS,
+		call_seconds: float = 30,
 	):
 		super().__init__(url, note, answer_seconds=answer_seconds, call_seconds=call_seconds)
 		self.workflow_id = workflow_id

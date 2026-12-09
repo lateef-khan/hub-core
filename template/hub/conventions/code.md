@@ -13,7 +13,7 @@ Use these. Do not build a second one.
 
 | Job | Use |
 | --- | --- |
-| A page or Desk script asks the server | `hub_erp.data` (Hub Core's `docs/erp-app/frappe-ui-pages.md`, "Getting data"). The data call lint, `hub/ci/data_calls.mjs`, fails a direct call |
+| A page or Desk script asks the server | `hub_erp.data` (Hub Core's `docs/erp-app/frappe-ui-pages/getting-data.md`). The data call lint, `hub/ci/data_calls.mjs`, fails a direct call |
 | A call to an outside HTTP service | `HttpSession`, `hub_erp.shared.http` ([outside-data.md](outside-data.md)) |
 | A background job per record | a merged job, `hub_erp.shared.merged_jobs` ([erpnext.md](erpnext.md)) |
 | A setup step makes or updates a record | `hub_erp.shared.ensure_document`, `hub_erp.shared.property_setter_once` |

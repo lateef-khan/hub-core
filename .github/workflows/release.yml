@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   chatwoot-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: &runner ${{ (github.event.repository.visibility == 'public' || vars.CI_RUNNER == 'github') && 'ubuntu-latest' || fromJSON('["self-hosted", "hubcore-lab"]') }}
 
     permissions:
       contents: read
@@ -78,6 +78,11 @@ jobs:
       - name: Push the files image
         run: docker push "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-chatwoot
+
       - name: Clean up
         if: always()
         run: |
@@ -85,7 +90,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-chatwoot:${GITHUB_REF_NAME#v}" hub-chatwoot-example hub-chatwoot-example-local || true
 
   erp-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -135,6 +140,11 @@ jobs:
       - name: Push the files image
         run: docker push "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-erp
+
       - name: Clean up
         if: always()
         run: |
@@ -142,7 +152,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}" || true
 
   agents-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -204,6 +214,11 @@ jobs:
       - name: Push the agents image
         run: docker push "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-agents
+
       - name: Clean up
         if: always()
         run: |
@@ -212,7 +227,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" || true
 
   terminal-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -238,6 +253,11 @@ jobs:
           terminal-image/test/test.sh "$image"
           docker push "$image"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-terminal
+
       - name: Clean up
         if: always()
         run: |
@@ -245,7 +265,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-terminal:${GITHUB_REF_NAME#v}" || true
 
   ms365-mail-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -271,6 +291,11 @@ jobs:
           ms365-mail-image/test/test.sh "$image"
           docker push "$image"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-ms365-mail
+
       - name: Clean up
         if: always()
         run: |
@@ -278,7 +303,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-ms365-mail:${GITHUB_REF_NAME#v}" || true
 
   postgres-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -304,6 +329,11 @@ jobs:
           docker run --rm --entrypoint pgbackrest "$image" version
           docker push "$image"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-postgres
+
       - name: Clean up
         if: always()
         run: |
@@ -311,7 +341,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-postgres:${GITHUB_REF_NAME#v}" || true
 
   open-webui-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -337,6 +367,11 @@ jobs:
           open-webui-image/test/test.sh "$image"
           docker push "$image"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-open-webui
+
       - name: Clean up
         if: always()
         run: |
@@ -344,7 +379,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-open-webui:${GITHUB_REF_NAME#v}" || true
 
   agno-image:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       contents: read
@@ -370,6 +405,11 @@ jobs:
           agno-image/test/test.sh "$image"
           docker push "$image"
 
+      - name: The image is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-image-private.sh hub-agno
+
       - name: Clean up
         if: always()
         run: |
@@ -377,7 +417,7 @@ jobs:
           docker rmi -f "ghcr.io/lateef-khan/hub-agno:${GITHUB_REF_NAME#v}" || true
 
   ops-kit:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder
@@ -400,7 +440,7 @@ jobs:
 
   retention:
     needs: [chatwoot-image, erp-image, agents-image, terminal-image, ms365-mail-image, postgres-image, open-webui-image, agno-image]
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     permissions:
       packages: write

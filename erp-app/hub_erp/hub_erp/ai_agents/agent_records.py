@@ -37,6 +37,7 @@ def sync_agent_records(listed: Sequence[ListedAgent], every_agent: Iterable[str]
 				"app": app_agent.app,
 				"module": app_agent.entry.module,
 				"schedule": app_agent.entry.schedule,
+				"items": app_agent.entry.items,
 			},
 		)
 	]
@@ -46,7 +47,14 @@ def sync_agent_records(listed: Sequence[ListedAgent], every_agent: Iterable[str]
 
 	in_hooks = {app_agent.entry.name for app_agent in listed}
 	open_webui = [agent for agent in every_agent if agent not in in_hooks]
-	open_webui_values = {"service": OPEN_WEBUI, "kind": "Agent", "app": "", "module": "", "schedule": ""}
+	open_webui_values = {
+		"service": OPEN_WEBUI,
+		"kind": "Agent",
+		"app": "",
+		"module": "",
+		"schedule": "",
+		"items": False,
+	}
 	changed += [agent for agent in open_webui if _write(agent, {**open_webui_values, "title": agent})]
 
 	kept = in_hooks | set(open_webui)

@@ -37,7 +37,8 @@ with Ms365MailClient("http://ms365-mail:8000/mcp", key, "service@example.com") a
 
 ## Open WebUI agent
 
-TO BE DELETED when Open WebUI goes away: a job's switch to Agno is [An ERP job calls Agno](../agno/erp-jobs.md).
+TO BE DELETED when Open WebUI goes away: the switch to Agno is on each AI Agent record
+([The ERP runs an agent by name](../agno/erp-jobs.md)).
 The reply is `AgentReply` (`external_api/types/agent_reply.py`), shared with the Agno client.
 
 ```python

@@ -10,11 +10,11 @@ same name.
 Warehouse, BOM, Compare with, and the **Filter** button with its clear **x**, in one row, as a list view has them). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. Its scrolling part, with the paging, is the shared
-list `public/js/virtual_list/VirtualList.vue` (see [the UI-kit pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
+list `public/js/virtual_list/VirtualList.vue` (see [the UI-kit pages](frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
 which Field Service uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps the answers it has read in the page's one data store (see
-[Getting data](frappe-ui-pages.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
+[Getting data](frappe-ui-pages/getting-data.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
 the server nothing. Refresh forgets them, and a saved change to an Item marks them old, so the rows on screen are read again. A column header sorts on the server, for the Item's own
 columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's CSS variables, so it follows light and dark mode. It
 does not use the framework's UI.
@@ -39,7 +39,7 @@ does not use the framework's UI.
   refused, and a part that is on two rows of the order is left alone and named. `hub_erp.item_explorer.make_order` is on
   the bundle for a page that picks parts. `hub_erp.item_explorer.add_to_table(frm, picks, {table_field, uom_field})` fills a form's
   table (a table with no UOM passes `uom_field: null`), and `hub_erp.item_explorer.pick({...})` opens the explorer in a dialog for the
-  case's item picker (see [Service: the pickers of the case](service/pickers.md#service-the-pickers-of-the-case)).
+  case's item picker (see [Service: the pickers of the case](service/pickers/send-items.md#send-items-and-pick-items)).
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`item-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing

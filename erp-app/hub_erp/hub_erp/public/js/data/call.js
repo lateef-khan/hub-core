@@ -1,5 +1,5 @@
 // License: MIT
-// The one door to the server for every Hub Core screen (docs/erp-app/frappe-ui-pages.md, "Getting data"): `call(method, args,
+// The one door to the server for every Hub Core screen (docs/erp-app/frappe-ui-pages/getting-data.md): `call(method, args,
 // options)` runs a whitelisted method and gives its answer (`message`). A read goes through `read` (store.js), which keeps
 // the answer; a save goes through `act`, which clears the kept answers it changed. Both come here.
 //

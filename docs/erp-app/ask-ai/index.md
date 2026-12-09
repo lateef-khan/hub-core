@@ -7,7 +7,7 @@ nothing anywhere, and answers every message "Not connected yet".
 
 ## Who sees it
 
-The button shows only to a person with at least one agent: an Agno agent (not a workflow), on and listed, that has one
+The button shows only to a person with at least one agent: an Agno agent (not a workflow), Listed, Enabled and with Runs On `Agno`, that has one
 of the person's roles among its Ask AI roles ([AI agents](../ai-agents.md#ask-ai-roles)). These roles live only on the
 AI Agent records. A website user (no Desk) has none unless an admin adds their role to a record. Each page asks
 `hub_erp.ask_ai.api.agents` once, through `hub_erp.data`: the website can cache a page for many people, so the list is
@@ -19,7 +19,7 @@ not in the page.
 | --- | --- |
 | `hub_erp/public/js/ask_ai.js` (`app_include_js` and `web_include_js`) | The button in each place, the shortcut, the panel and its header, the side panel or full page, the page it is about, and what the browser remembers. It loads the chat the first time the panel opens: with `frappe.require` on the Desk, and with a script tag on the website, which has no `frappe.require` |
 | `hub_erp/public/css/ask_ai.css` (`app_include_css` and `web_include_css`) | The panel's place and width, the full page, the narrower page (`--hub-page-right`), the hidden button |
-| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full})`, which returns `setFull` and `destroy`), `AskAiChat.vue` (the picker and the chat), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
+| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full})`, which returns `setFull` and `destroy`), `AskAiChat.vue` (the picker and the chat), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
 | `hub_erp/ask_ai/` | The routes to Agno (`api.py`), the body a run takes (`types/run_input.py`) and the site setup step (`setup.py`) |
 
 ## More

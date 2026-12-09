@@ -14,7 +14,7 @@ Claim Review", "Task Review").
 
 - An agent's new record starts in **Proposed**. Only a reviewer's role moves it on: the roles of the `claim_reviewers` row for a claim (to **Open**;
   default Maintenance User and Support Team), the roles of the `visit_reviewers` row for a Task (to **Scheduled**; default
-  Projects User). The rows are [role choices](access.md#role-choices). An agent's role is none of them.
+  Projects User). The rows are [role choices](access/index.md#role-choices). An agent's role is none of them.
 - A record a person makes starts accepted, Open or Scheduled: only an agent's drafts wait for review. The framework
   puts every new record in the first state and refuses any other, so the `after_insert` hook
   (`workflows.start_accepted`) moves it right after the insert. A user whose name is an agent user's
@@ -31,7 +31,7 @@ Claim Review", "Task Review").
   reads "Proposed".
 - A record that was there before the Workflow starts in the accepted state, not in Proposed.
 - The Workflows are setup data: made once for a DocType that has none, and not put back after a company
-  changes them. They read the company app's [role choices](access.md#role-choices), which install after hub_erp, so
+  changes them. They read the company app's [role choices](access/index.md#role-choices), which install after hub_erp, so
   site setup (`site_setup/run.py`) or a migrate makes them, not the install. A later change of a reviewers row does not reach a Workflow made already. A DocType that already has a Workflow keeps it, and an agent is then only as limited as that
   Workflow makes it. Support Team has no right on Warranty Claim in the ERP, so a company grants it before
   its users can accept claims.

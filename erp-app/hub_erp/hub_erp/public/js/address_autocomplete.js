@@ -1,5 +1,5 @@
 // License: MIT
-// Address suggestions under every Address Line 1 box, in the Desk and the shop (docs/erp-app/maps.md, "Address suggestions"). Loaded by
+// Address suggestions under every Address Line 1 box, in the Desk and the shop (docs/erp-app/maps/address-suggestions.md). Loaded by
 // `app_include_js` and `web_include_js` (hooks.py). This file is the one place that decides which boxes get the list and the one
 // place that fills a picked address into the fields of the same screen; the list itself is the framework UI kit part
 // frontend/src/pages/address_suggestions/, loaded the first time a person types in such a box.

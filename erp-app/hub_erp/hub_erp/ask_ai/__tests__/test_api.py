@@ -13,7 +13,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from hub_erp.ai_agents import run_note
+from hub_erp.ai_agents import run_checks, run_note
 from hub_erp.ask_ai import api
 from hub_erp.external_api.agno.client import AgnoChats
 from hub_erp.external_api.agno.types.agno_error import AgnoError
@@ -46,6 +46,7 @@ def record(title: str, *roles: str, **changes) -> dict:
 		"kind": "Agent",
 		"enabled": 1,
 		"listed": 1,
+		"runs_on": "Agno",
 		"roles": list(roles),
 		**changes,
 	}
@@ -82,6 +83,8 @@ class Site:
 		agents = HELPER if agents is None else agents
 		frappe = mock.MagicMock()
 		monkeypatch.setattr(api, "frappe", frappe)
+		monkeypatch.setattr(run_checks, "frappe", frappe)
+		monkeypatch.setattr(run_checks, "_", lambda text: text)
 		frappe.session = SimpleNamespace(user=user)
 		frappe.get_cached_value = lambda doctype, name, field: user_type
 		frappe.get_all = functools.partial(self.get_all, agents)
@@ -331,6 +334,7 @@ def test_a_person_with_two_agents_gets_the_sites_first_agent_first_then_by_title
 		pytest.param({"service": "Open WebUI"}, id="an Open WebUI agent"),
 		pytest.param({"enabled": 0}, id="turned off"),
 		pytest.param({"listed": 0}, id="no longer listed"),
+		pytest.param({"runs_on": "Open WebUI"}, id="still running on Open WebUI"),
 	],
 )
 def test_an_agent_the_chat_cannot_talk_to_is_not_offered(monkeypatch, changes):

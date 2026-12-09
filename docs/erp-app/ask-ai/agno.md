@@ -4,7 +4,7 @@ How the [Ask AI panel](index.md) talks to the company's agents in [Agno](../../a
 Agno, which has no port on the host: the ERP's Ask AI route is between them.
 
 The ERP's backend reaches Agno on the stack's `ask-ai` Docker network (`<stack>-ask-ai`), which only the backend, the long
-queue worker (for the [AI jobs](../../agno/erp-jobs.md)) and Agno join. The backend is not on the shared edge network, so
+queue worker (for the [agent runs](../../agno/erp-jobs.md)) and Agno join. The backend is not on the shared edge network, so
 no other app and not the tunnel can reach its port. The ERP's and Agno's recipes create the network, and no `down`
 deletes it. Gunicorn trusts every caller's forwarded headers (`FORWARDED_ALLOW_IPS: "*"`). Only three reach its port: the
 frontend, on the project's own network, and Agno and the ERP's own long queue worker, on `ask-ai`. That is accepted
@@ -32,8 +32,9 @@ With no `agno` app, both keys leave the site config and the chat says "Not conne
    run to `/api/method/hub_erp.ask_ai.api.run?agent=<name>`, signed in by the session and its CSRF token. There is no
    CopilotKit runtime.
 2. The route (`hub_erp/ask_ai/api.py`) takes a signed-in person who is not a guest and not an agent user, with one of the
-   Ask AI roles an admin set on that agent's [AI Agent record](../ai-agents.md#ask-ai-roles), whose agent is an Agno
-   agent, on and listed. Staff and website users pass the same check: a website user may ask only when an admin gave
+   Ask AI roles an admin set on that agent's [AI Agent record](../ai-agents.md#ask-ai-roles), whose agent the ERP may
+   run on Agno: `record_refusal` in `ai_agents/run_checks.py`, the check of the [agent runs](../../agno/erp-jobs.md)
+   (an Agno agent, Listed, Enabled, Runs On `Agno`). Staff and website users pass the same check: a website user may ask only when an admin gave
    their role to the agent. It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new
    `runId` (two threads with one run id lose a paused run in Agno), `tools` empty, and `forwardedProps.user_id`, the
    person.

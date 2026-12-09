@@ -27,14 +27,14 @@ def test_the_stacks_agno_connects_the_jobs_and_the_chat_which_offers_the_company
 	line = setup.apply_ask_ai({"AGNO_URL": "http://agno:7777", "ASK_AI_AGENT": "helper"})
 
 	assert config == {"hub_agno_url": "http://agno:7777", "hub_ask_ai_agent": "helper"}
-	assert line == "Agno: AI jobs and Ask AI call http://agno:7777. Ask AI offers the agent helper first."
+	assert line == "Agno: agent runs and Ask AI call http://agno:7777. Ask AI offers the agent helper first."
 
 
 def test_a_stack_with_agno_and_no_ask_ai_agent_still_connects_the_jobs_and_the_chat(config):
 	line = setup.apply_ask_ai({"AGNO_URL": "http://agno:7777", "ASK_AI_AGENT": ""})
 
 	assert config == {"hub_agno_url": "http://agno:7777"}
-	assert line == "Agno: AI jobs and Ask AI call http://agno:7777."
+	assert line == "Agno: agent runs and Ask AI call http://agno:7777."
 
 
 def test_a_stack_without_agno_connects_nothing(config):

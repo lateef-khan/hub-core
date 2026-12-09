@@ -64,6 +64,11 @@ def check_agents(agents: Sequence[ListedAgent]) -> None:
 				f"The schedule of '{entry.name}' in {KEY} of {app} is not a cron line: {entry.schedule!r}."
 			)
 
+		if entry.items and not entry.schedule:
+			raise AgentListError(
+				f"'{entry.name}' in {KEY} of {app} has items but no schedule. Give it a schedule, or drop items."
+			)
+
 		if entry.name in names:
 			raise AgentListError(f"'{entry.name}' is in {KEY} twice. Each agent has one entry.")
 
@@ -98,6 +103,9 @@ def _what_to_change(app: str, entry, error: ValidationError) -> str:
 
 	if field == "kind":
 		return f"The kind of {where} must be agent or workflow, not {entry.get('kind')!r}."
+
+	if field == "items":
+		return f"The items of {where} must be True or False, not {entry.get('items')!r}."
 
 	if field == "rights":
 		return f"The rights of {where} must be a dict of DocType to a list of rights, such as {{'Customer': ['read']}}."

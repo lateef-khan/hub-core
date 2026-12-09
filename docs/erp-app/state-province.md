@@ -120,7 +120,7 @@ A box on the list, in a Desk form, a table row's form or a Quick Entry dialog, i
 - **Opening another record** in the same form reads that record's country's list.
 - What is typed must be a row of a non-empty list. Anything else is cleared when the person leaves the box, with a message.
 - An old value not on the list (a state typed as `Tx.` before this feature) shows as it is until the person changes it.
-- A picked address (address suggestions, see [Maps](maps.md#address-suggestions-geolocationautocomplete)) sets the country first, then the state.
+- A picked address (address suggestions, see [Maps](maps/address-suggestions.md#address-suggestions-geolocationautocomplete)) sets the country first, then the state.
 
 The Warehouse has a state and no country field, so its box lists the states of the country of System Settings.
 A table row's state box lists the states of the same row's country. A box outside a form or a dialog (a list's filter row, a report's filter) stays text.

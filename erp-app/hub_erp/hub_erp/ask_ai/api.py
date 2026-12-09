@@ -17,14 +17,14 @@ from frappe import _
 from pydantic import ValidationError
 from werkzeug.wrappers import Response
 
-from hub_erp.ai_agents.agent_records import AGNO, AI_AGENT
+from hub_erp.ai_agents.agent_records import AI_AGENT
 from hub_erp.ai_agents.identity import agent_of
+from hub_erp.ai_agents.run_checks import FIELDS, agno_url, record_refusal
 from hub_erp.ai_agents.run_note import make_person_note
 from hub_erp.ask_ai.types.run_input import RunInput
 from hub_erp.external_api.agno.client import AgnoChats
 from hub_erp.external_api.agno.types.agno_error import AgnoError
 
-URL_KEY = "hub_agno_url"
 AGENT_KEY = "hub_ask_ai_agent"
 CHAT_KIND = "Agent"
 ASK_AI_ROLES = "ask_ai_roles"
@@ -35,7 +35,7 @@ OLD_CHATS = 30
 
 
 def connected() -> bool:
-	return bool(_agno_url())
+	return bool(agno_url())
 
 
 @frappe.whitelist(methods=["GET"])
@@ -55,7 +55,7 @@ def agents() -> dict:
 def run() -> Response:
 	"""Run the agent the chat names (`?agent=`) for the signed-in person, and stream its AG-UI answer back."""
 	agent = frappe.request.args.get("agent") or ""
-	person, agno_url = _asker(agent)
+	person, url = _asker(agent)
 
 	try:
 		run_input = RunInput.model_validate_json(frappe.request.get_data())
@@ -65,7 +65,7 @@ def run() -> Response:
 	note = make_person_note(person, agent, run_input.thread_id)
 	body = run_input.for_agno(person, str(uuid.uuid4()))
 
-	return _relay(f"{agno_url}/ask/{agent}/agui", body, note)
+	return _relay(f"{url}/ask/{agent}/agui", body, note)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -95,8 +95,8 @@ def chat(agent: str, thread: str) -> list[dict]:
 
 
 def agents_for(person: str) -> list[dict]:
-	"""The agents the person may ask: an Agno agent, on and listed, that has one of the person's roles among its Ask
-	AI roles. The site's own Ask AI agent comes first, then the others by title."""
+	"""The agents the person may ask: an agent, not a workflow, that the ERP may run on Agno (`record_refusal`), with
+	one of the person's roles among its Ask AI roles. The site's own Ask AI agent comes first, then the others by title."""
 	if person == GUEST or agent_of(person):
 		return []
 
@@ -112,12 +112,8 @@ def agents_for(person: str) -> list[dict]:
 	}
 	offered = [
 		{"name": row.name, "title": row.title or row.name}
-		for row in frappe.get_all(AI_AGENT, fields=["name", "title", "service", "kind", "enabled", "listed"])
-		if row.name in allowed
-		and row.service == AGNO
-		and row.kind == CHAT_KIND
-		and row.enabled
-		and row.listed
+		for row in frappe.get_all(AI_AGENT, fields=["name", "title", *FIELDS])
+		if row.name in allowed and row.kind == CHAT_KIND and not record_refusal(row.name, row)
 	]
 	first = (frappe.conf.get(AGENT_KEY) or "").strip()
 
@@ -132,9 +128,9 @@ def _asker(agent: str) -> tuple[str, str]:
 	if person == GUEST or agent_of(person):
 		frappe.throw(_("Ask AI is only for people signed in to the ERP."), frappe.PermissionError)
 
-	agno_url = _agno_url()
+	url = agno_url()
 
-	if not agno_url:
+	if not url:
 		frappe.throw(_("Ask AI is not connected on this site yet."), frappe.ServiceUnavailableError)
 
 	if agent not in {offered["name"] for offered in agents_for(person)}:
@@ -145,17 +141,13 @@ def _asker(agent: str) -> tuple[str, str]:
 			frappe.PermissionError,
 		)
 
-	return person, agno_url
+	return person, url
 
 
 def _old_chats(agent: str) -> AgnoChats:
-	person, agno_url = _asker(agent)
+	person, url = _asker(agent)
 
-	return AgnoChats(agno_url, make_person_note(person, agent, None, AgnoChats.SCOPES), agent, person)
-
-
-def _agno_url() -> str:
-	return (frappe.conf.get(URL_KEY) or "").strip().rstrip("/")
+	return AgnoChats(url, make_person_note(person, agent, None, AgnoChats.SCOPES), agent, person)
 
 
 def _relay(url: str, body: dict, note: str) -> Response:
