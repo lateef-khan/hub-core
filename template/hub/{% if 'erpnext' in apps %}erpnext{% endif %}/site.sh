@@ -52,19 +52,8 @@ HUB_API_SECRET="$(secret_of OPENWEBUI_DESK_ERP_API_SECRET)"
 
 agent_auth=ERPNEXT_AGENT_AUTH
 export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
-open_webui_agents="" agno_agents=""
 if [ -f ../open-webui/agents.yaml ]; then
-    open_webui_agents="$(cd ../open-webui && just agent-keys "$env" "$agent_auth")"
-fi
-if [ -f ../agno/agents/__init__.py ]; then
-    agno_agents="$(cd ../agno && just agent-keys "$env" "$agent_auth")"
-fi
-AI_AGENTS="$(printf '%s\n%s\n' "$open_webui_agents" "$agno_agents" | awk 'NF == 2' | sort -u)"
-clash="$(awk '{ print $2 }' <<<"$AI_AGENTS" | sort | uniq -d | head -1)"
-if [ -n "$clash" ]; then
-    agent_of() { awk -v variable="$clash" '$2 == variable { print $1 }' <<<"$1"; }
-    echo "The agent $(agent_of "$open_webui_agents") of open-webui/agents.yaml and the agent $(agent_of "$agno_agents") of agno/agents/ give the same key name $clash. Give both the same id, or one another id." >&2
-    exit 1
+    AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth" | awk 'NF == 2' | sort -u)"
 fi
 export AGNO_URL="" ASK_AI_AGENT=""
 if [ -f ../agno/agents/__init__.py ]; then
@@ -72,13 +61,12 @@ if [ -f ../agno/agents/__init__.py ]; then
     ASK_AI_AGENT="$(cd ../agno && just ask-ai "$env")"
 fi
 agent_keys=()
-while read -r _agent variable; do
-    [ -n "${variable:-}" ] || continue
+for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
     line="$(secret_of "$variable")"
     line="${line#\"}"
     export "$variable=${line%\"}"
     agent_keys+=("$variable")
-done <<<"$AI_AGENTS"
+done
 
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_ACCENT BRAND_GRAY
@@ -120,7 +108,7 @@ status=0
 output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
 bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
 [ "$status" -eq 0 ] || exit "$status"
-grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
+grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^AI_AGENT_KEY ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
 new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
 if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
@@ -134,9 +122,10 @@ else
     echo "Hub API user hub-api@erp.invalid: its key is OPENWEBUI_DESK_ERP_API_KEY in secrets/$env.env."
 fi
 
+agent_key_lines="$(sed -n 's/^AI_AGENT_KEY //p' <<<"$output")"
 while read -r agent key secret; do
     [ -n "${secret:-}" ] || continue
-    variable="$(awk -v agent="$agent" '$1 == agent { print $2 }' <<<"$AI_AGENTS")"
+    variable="$(awk -v agent="$agent" '$1 == agent { print $2 }' <<<"$agent_key_lines")"
     "$hub/secrets/set.sh" "$env" "$variable" "\"token $key:$secret\""
     echo "AI agent $agent (hub-ai-$agent@erp.invalid): wrote its new key to $variable in secrets/$env.env."
 done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
@@ -149,11 +138,11 @@ if [ -d ../agno ] && [ -n "$run_note_key" ]; then
     fi
 fi
 
-current=" $(awk '{ print $2 }' <<<"$AI_AGENTS" | tr '\n' ' ') "
-for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
+current=" $(awk '{ print $2 }' <<<"$agent_key_lines" | tr '\n' ' ') "
+for variable in "${agent_keys[@]}"; do
     case "$current" in *" $variable "*) continue ;; esac
     "$hub/secrets/unset.sh" "$env" "$variable"
-    echo "AI agent key $variable: its agent is no longer in agents.yaml or agno/agents/ and its user is off; took its line out of secrets/$env.env."
+    echo "AI agent key $variable: its agent is no longer in hub_erp_agents or agents.yaml and its user is off; took its line out of secrets/$env.env."
 done
 
 bench 'bench --site "$SITE" execute hub_erp.front_door.email.apply_email'

@@ -163,16 +163,17 @@ def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_af
 	]
 
 
-def test_traces_and_ai_jobs_are_in_the_jobs_section_right_below_scheduled_job_log():
+def test_traces_ai_agents_and_ai_jobs_are_in_the_jobs_section_right_below_scheduled_job_log():
 	arrangement = sidebar(*SYSTEM_SIDEBAR)
 
 	added = module.insert_missing(arrangement, PLACEMENTS[SYSTEM])
 
-	assert added == ["Traces", "AI Jobs"]
-	assert names(arrangement)[2:7] == [
+	assert added == ["Traces", "AI Agents", "AI Jobs"]
+	assert names(arrangement)[2:8] == [
 		"Scheduled Job Type",
 		"Scheduled Job Log",
 		"traces",
+		"AI Agent",
 		"AI Job Settings",
 		"Background Task",
 	]

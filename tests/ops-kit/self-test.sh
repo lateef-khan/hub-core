@@ -535,7 +535,7 @@ hub/secrets/set.sh prod MONITORING_ALERT_EMAILS "$emails"
 hub/secrets/set.sh prod MONITORING_ALERT_GOOGLE_CHAT_URL ""
 rm -f -- */.secrets.env
 
-step "just erpnext setup drops a gone AI agent's key line, and agent-key-rotate writes one agent's new key"
+step "just erpnext setup passes every agent key line, keeps those site setup names, and agent-key-rotate writes one agent's new key"
 erp_bin="$work/erp-bin" erp_log="$work/erp.log"
 mkdir -p "$erp_bin" brand/logos
 cat > "$erp_bin/docker" <<'FAKE'
@@ -552,6 +552,7 @@ case " $* " in
             *list-apps*) printf '%s\n' erpnext crm payments webshop erpnext_s3_integration hub_erp ;;
             *site_setup.run.run*)
                 echo "rotate=${AI_AGENT_ROTATE:-}" "agents=$(tr '\n' ',' <<<"$AI_AGENTS")" >> "$FAKE_DOCKER_LOG"
+                echo "keys=$(grep -oE -- '-e ERPNEXT_AGENT_AUTH[A-Za-z0-9_]*' <<<"$*" | cut -c4- | tr '\n' ',')" >> "$FAKE_DOCKER_LOG"
                 echo "ask_ai=${ASK_AI_AGENT:-} at ${AGNO_URL:-}" >> "$FAKE_DOCKER_LOG"
                 printf '%s' "${FAKE_SITE_SETUP:-}" ;;
         esac ;;
@@ -559,9 +560,10 @@ esac
 FAKE
 chmod +x "$erp_bin/docker"
 printf 'png' > brand/logos/logo.png
+kept='AI_AGENT_KEY mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER'
 erp() {
     PATH="$erp_bin:$PATH" FAKE_DOCKER_LOG="$erp_log" FAKE_AGENT_KEYS='mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' \
-        just erpnext "$@" >> "$work/erp.out" 2>&1 || fail "just erpnext $*: $(cat "$work/erp.out")"
+        FAKE_SITE_SETUP="${FAKE_SITE_SETUP-$kept}" just erpnext "$@" >> "$work/erp.out" 2>&1 || fail "just erpnext $*: $(cat "$work/erp.out")"
 }
 hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_MAIL_DRAFTER '"token m-key:m-secret"'
 hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_OLD_AGENT '"token o-key:o-secret"'
@@ -570,42 +572,40 @@ grep -v '^ERPNEXT_AGENT_AUTH_OLD_AGENT=' secrets/dev.env > "$work/dev.env.after-
 erp setup dev
 cmp -s secrets/dev.env "$work/dev.env.after-setup" \
     || fail "setup must take out the gone agent's line and nothing else: $(diff "$work/dev.env.after-setup" secrets/dev.env)"
-grep -q '^rotate= ' "$erp_log" || fail "a plain setup must ask for no new key: $(cat "$erp_log")"
+grep -qx 'rotate= agents=mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER,' "$erp_log" \
+    || fail "a plain setup must ask for no new key, with the agents of agents.yaml: $(cat "$erp_log")"
+grep -qx 'keys=ERPNEXT_AGENT_AUTH_MAIL_DRAFTER,ERPNEXT_AGENT_AUTH_OLD_AGENT,' "$erp_log" \
+    || fail "site setup must get every agent key line of secrets, and no other line: $(cat "$erp_log")"
 : > "$erp_log"
-FAKE_SITE_SETUP='AI_AGENT_PAIR mail-drafter n-key n-secret' erp agent-key-rotate dev mail-drafter
+FAKE_SITE_SETUP=$'AI_AGENT_PAIR mail-drafter n-key n-secret\n'"$kept" erp agent-key-rotate dev mail-drafter
 grep -q '^rotate=mail-drafter ' "$erp_log" || fail "agent-key-rotate must ask site setup for mail-drafter's new key: $(cat "$erp_log")"
 grep -qx 'ERPNEXT_AGENT_AUTH_MAIL_DRAFTER="token n-key:n-secret"' secrets/dev.env || fail "agent-key-rotate did not write the new key"
 ! grep -q -e 'n-secret' -e 'm-secret' -e 'o-secret' "$work/erp.out" || fail "a key reached the output: $(cat "$work/erp.out")"
 
 : > "$erp_log"
-FAKE_AGNO_AGENT_KEYS=$'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER' \
-    FAKE_SITE_SETUP='AI_AGENT_PAIR order-reader r-key r-secret' erp setup dev
-grep -qx 'rotate= agents=mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER,order-reader ERPNEXT_AGENT_AUTH_ORDER_READER,' "$erp_log" \
-    || fail "site setup must get each agent once: $(cat "$erp_log")"
+kept=$'AI_AGENT_KEY mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\nAI_AGENT_KEY order-reader ERPNEXT_AGENT_AUTH_ORDER_READER'
+FAKE_AGNO_AGENT_KEYS='order-reader ERPNEXT_AGENT_AUTH_ORDER_READER' \
+    FAKE_SITE_SETUP=$'AI_AGENT_PAIR order-reader r-key r-secret\n'"$kept" erp setup dev
+! grep -q 'app.agent_keys' "$erp_log" || fail "setup must not ask Agno for its agents: $(cat "$erp_log")"
+grep -qx 'rotate= agents=mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER,' "$erp_log" \
+    || fail "site setup must get only the agents of agents.yaml; it reads hub_erp_agents itself: $(cat "$erp_log")"
 [ "$(grep -c '^ERPNEXT_AGENT_AUTH_' secrets/dev.env)" = 2 ] || fail "one key line per agent: $(grep '^ERPNEXT_AGENT_AUTH_' secrets/dev.env)"
 grep -qx 'ERPNEXT_AGENT_AUTH_MAIL_DRAFTER="token n-key:n-secret"' secrets/dev.env || fail "the shared agent's key must stay as it is"
-grep -qx 'ERPNEXT_AGENT_AUTH_ORDER_READER="token r-key:r-secret"' secrets/dev.env || fail "setup did not write the Agno agent's key"
-
-: > "$erp_log"
-if output="$(PATH="$erp_bin:$PATH" FAKE_DOCKER_LOG="$erp_log" FAKE_AGENT_KEYS='mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' \
-    FAKE_AGNO_AGENT_KEYS='mail_drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' just erpnext setup dev 2>&1)"; then
-    fail "setup took mail-drafter and mail_drafter with one key name"
-fi
-[[ "$output" == *"The agent mail-drafter of open-webui/agents.yaml and the agent mail_drafter of agno/agents/ give the same key name ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"* ]] \
-    || fail "the refusal must name both agents and the key: $output"
-! grep -q 'site_setup.run.run' "$erp_log" || fail "setup ran site setup with two ids for one key"
+grep -qx 'ERPNEXT_AGENT_AUTH_ORDER_READER="token r-key:r-secret"' secrets/dev.env \
+    || fail "setup did not write the key of the agent of hub_erp_agents: $(grep '^ERPNEXT_AGENT_AUTH_' secrets/dev.env)"
+! grep -q 'r-secret' "$work/erp.out" || fail "a key reached the output: $(cat "$work/erp.out")"
 
 : > "$erp_log"
 erp setup dev
 grep -qx 'ask_ai= at http://agno:7777' "$erp_log" \
     || fail "with no ASK_AI, site setup must get Agno's address for the AI jobs and no Ask AI agent: $(cat "$erp_log")"
 : > "$erp_log"
-FAKE_ASK_AI=order-reader FAKE_SITE_SETUP=$'RUN_NOTE_KEY ssh-ed25519 AAAA-site-key\n' erp setup dev
+FAKE_ASK_AI=order-reader FAKE_SITE_SETUP="$kept"$'\nRUN_NOTE_KEY ssh-ed25519 AAAA-site-key' erp setup dev
 grep -qx 'ask_ai=order-reader at http://agno:7777' "$erp_log" || fail "site setup must get the ASK_AI agent and Agno's address: $(cat "$erp_log")"
 grep -qx 'AGNO_JWT_VERIFICATION_KEY="ssh-ed25519 AAAA-site-key"' secrets/dev.env || fail "setup did not write the site's run note key for Agno"
 grep -q 'wrote the site'"'"'s run note key to AGNO_JWT_VERIFICATION_KEY' "$work/erp.out" || fail "setup did not say it wrote Agno's key"
 : > "$work/erp.out"
-FAKE_SITE_SETUP=$'RUN_NOTE_KEY ssh-ed25519 AAAA-site-key\n' erp setup dev
+FAKE_SITE_SETUP="$kept"$'\nRUN_NOTE_KEY ssh-ed25519 AAAA-site-key' erp setup dev
 ! grep -q 'AGNO_JWT_VERIFICATION_KEY' "$work/erp.out" || fail "setup must not say it wrote a key it already had: $(cat "$work/erp.out")"
 for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_ORDER_READER ERPNEXT_AGENT_AUTHORITY; do
     hub/secrets/unset.sh dev "$key"

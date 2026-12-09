@@ -11,8 +11,8 @@ Quality's Maintenance section is where v16 keeps Maintenance Schedule and Mainte
 service work goes there too.
 
 Traces sits in the framework's System sidebar, in its Jobs section, right below Scheduled Job Log: the page shows
-the runs of the jobs that section lists. AI Jobs (AI Job Settings, each job's Open WebUI or Agno switch) goes right
-below Traces.
+the runs of the jobs that section lists. AI Agents (the AI Agent list) goes right below Traces, then AI Jobs (AI Job
+Settings, each job's Open WebUI or Agno switch).
 """
 
 from typing import NamedTuple
@@ -138,7 +138,11 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"DocType",
 			"Scheduled Job Log",
 			True,
-			(Row("Page", "traces", "Traces"), Row("DocType", "AI Job Settings", "AI Jobs")),
+			(
+				Row("Page", "traces", "Traces"),
+				Row("DocType", "AI Agent", "AI Agents"),
+				Row("DocType", "AI Job Settings", "AI Jobs"),
+			),
 		),
 	),
 	SETUP: (

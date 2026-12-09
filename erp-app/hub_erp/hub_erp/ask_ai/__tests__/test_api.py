@@ -39,10 +39,20 @@ class Errors:
 
 
 class Site:
-	"""The signed-in user, the site's Ask AI settings, the posted body and a fake Agno that records what it got."""
+	"""The signed-in user and their roles, the site's Ask AI settings, the AI Agent records with their Ask AI roles,
+	the posted body and a fake Agno that records what it got."""
 
 	def __init__(
-		self, monkeypatch, *, user=PERSON, user_type="System User", conf=None, body=BROWSER_RUN, agno=None
+		self,
+		monkeypatch,
+		*,
+		user=PERSON,
+		user_type="System User",
+		roles=("Sales User",),
+		agents=None,
+		conf=None,
+		body=BROWSER_RUN,
+		agno=None,
 	):
 		self.sent: list[httpx.Request] = []
 		self.agno = agno or (lambda request: httpx.Response(200, stream=httpx.ByteStream(AGNO_STREAM)))
@@ -50,6 +60,12 @@ class Site:
 		monkeypatch.setattr(api, "frappe", frappe)
 		frappe.session = SimpleNamespace(user=user)
 		frappe.get_cached_value = lambda doctype, name, field: user_type
+		agents = {"helper": ["Sales User", "Accounts User"]} if agents is None else agents
+		frappe.db.exists = lambda doctype, name: doctype == "AI Agent" and name in agents
+		frappe.get_cached_doc = lambda doctype, name: SimpleNamespace(
+			ask_ai_roles=[SimpleNamespace(role=role) for role in agents[name]]
+		)
+		frappe.get_roles = lambda person: [*roles, "All", "Desk User"] if person == user else []
 		frappe.conf = conf if conf is not None else {"hub_agno_url": AGNO, "hub_ask_ai_agent": "helper"}
 		frappe.request = SimpleNamespace(get_data=lambda: json.dumps(body).encode())
 		for name in ("PermissionError", "ServiceUnavailableError", "ValidationError"):
@@ -133,6 +149,30 @@ def test_only_a_person_signed_in_to_the_desk_may_ask(monkeypatch, user, user_typ
 	site = Site(monkeypatch, user=user, user_type=user_type)
 
 	with pytest.raises(Errors.PermissionError):
+		api.run()
+
+	assert site.sent == []
+
+
+def test_a_person_with_one_of_the_ask_ai_roles_of_the_agents_record_may_ask(monkeypatch):
+	site = Site(monkeypatch, roles=("Accounts User",))
+
+	body_of(api.run())
+
+	assert len(site.sent) == 1
+
+
+@pytest.mark.parametrize(
+	("roles", "agents"),
+	[
+		pytest.param(("Stock User",), None, id="none of its roles"),
+		pytest.param(("Sales User",), {}, id="no record"),
+	],
+)
+def test_a_person_without_one_of_the_ask_ai_roles_of_the_agents_record_is_refused(monkeypatch, roles, agents):
+	site = Site(monkeypatch, roles=roles, agents=agents)
+
+	with pytest.raises(Errors.PermissionError, match="None of your roles may use the Ask AI agent helper"):
 		api.run()
 
 	assert site.sent == []

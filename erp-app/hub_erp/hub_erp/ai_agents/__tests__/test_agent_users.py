@@ -22,15 +22,41 @@ def test_the_agents_and_the_pairs_secrets_hold_are_read_from_the_environment():
 		"AI_AGENT_ROTATE": "",
 	}
 
-	assert agent_users.load_agents(environ) == {
+	assert agent_users.load_agents(environ, []) == {
 		"guest": ApiPair("guest-key", "guest-secret"),
 		"mail-drafter": None,
 	}
 
 
 def test_an_empty_agent_list_means_no_agents_and_a_missing_one_means_the_step_was_not_given_one():
-	assert agent_users.load_agents({"AI_AGENTS": ""}) == {}
-	assert agent_users.load_agents({}) is None
+	assert agent_users.load_agents({"AI_AGENTS": ""}, []) == {}
+	assert agent_users.load_agents({}, []) is None
+
+
+def test_the_agents_of_hub_erp_agents_join_those_of_agents_yaml_each_once_with_the_pair_secrets_hold():
+	environ = {
+		"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n",
+		"ERPNEXT_AGENT_AUTH_GUEST": "token guest-key:guest-secret",
+		"ERPNEXT_AGENT_AUTH_MAIL_DRAFTER": "token mail-key:mail-secret",
+		"ERPNEXT_AGENT_AUTH_HELPER": "",
+	}
+
+	agents = agent_users.load_agents(environ, ["mail-drafter", "helper"])
+
+	assert agents == {
+		"mail-drafter": ApiPair("mail-key", "mail-secret"),
+		"helper": None,
+		"guest": ApiPair("guest-key", "guest-secret"),
+	}
+
+
+def test_an_agent_of_hub_erp_agents_and_one_of_agents_yaml_that_give_one_key_stop_setup():
+	environ = {"AI_AGENTS": "mail_drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n"}
+
+	with pytest.raises(
+		SetupError, match="mail-drafter and mail_drafter give one key, ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"
+	):
+		agent_users.load_agents(environ, ["mail-drafter"])
 
 
 def test_the_agent_named_for_a_new_key_loses_its_known_pair_so_the_step_makes_a_new_one():
@@ -41,7 +67,7 @@ def test_the_agent_named_for_a_new_key_loses_its_known_pair_so_the_step_makes_a_
 		"AI_AGENT_ROTATE": "mail-drafter",
 	}
 
-	assert agent_users.load_agents(environ) == {
+	assert agent_users.load_agents(environ, []) == {
 		"guest": ApiPair("guest-key", "guest-secret"),
 		"mail-drafter": None,
 	}
@@ -51,7 +77,7 @@ def test_a_new_key_for_an_agent_the_list_does_not_have_stops_setup():
 	environ = {"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\n", "AI_AGENT_ROTATE": "mail-drafter"}
 
 	with pytest.raises(SetupError, match="AI_AGENT_ROTATE names mail-drafter"):
-		agent_users.load_agents(environ)
+		agent_users.load_agents(environ, [])
 
 
 class Site:
