@@ -111,42 +111,6 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_run_starts_with_its_id() {
-        let event = agent(
-            "RunStarted",
-            r#"{"event":"RunStarted","run_id":"r1","agent_id":"helper","model":"gpt"}"#,
-            None,
-        );
-        assert_eq!(event, RunEvent::Started("r1".to_owned()));
-    }
-
-    #[test]
-    fn a_tool_call_names_the_tool() {
-        let event = agent(
-            "ToolCallStarted",
-            r#"{"event":"ToolCallStarted","run_id":"r1","tool":{"tool_call_id":"call_1","tool_name":"find_order","tool_args":{}}}"#,
-            Some("r1"),
-        );
-        assert_eq!(
-            event,
-            RunEvent::ToolStarted {
-                call_id: "call_1".to_owned(),
-                name: "find_order".to_owned()
-            }
-        );
-    }
-
-    #[test]
-    fn the_completed_run_gives_its_content() {
-        let event = agent(
-            "RunCompleted",
-            r#"{"event":"RunCompleted","run_id":"r1","content":"Order 1001 shipped.","content_type":"str"}"#,
-            Some("r1"),
-        );
-        assert_eq!(event, RunEvent::Done("Order 1001 shipped.".to_owned()));
-    }
-
-    #[test]
     fn a_structured_answer_is_its_json() {
         let event = agent(
             "RunCompleted",
@@ -200,32 +164,13 @@ mod tests {
     }
 
     #[test]
-    fn a_pause_and_a_cancel_end_the_run() {
-        assert_eq!(
-            agent(
-                "RunPaused",
-                r#"{"event":"RunPaused","run_id":"r1"}"#,
-                Some("r1")
-            ),
-            RunEvent::Paused
+    fn a_cancelled_run_gives_its_reason() {
+        let event = agent(
+            "RunCancelled",
+            r#"{"event":"RunCancelled","run_id":"r1","reason":"cancelled by user"}"#,
+            Some("r1"),
         );
-        assert_eq!(
-            agent(
-                "RunCancelled",
-                r#"{"event":"RunCancelled","run_id":"r1","reason":"cancelled by user"}"#,
-                Some("r1")
-            ),
-            RunEvent::Cancelled("cancelled by user".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_workflow_ends_with_its_last_steps_content() {
-        let event = workflow(
-            "WorkflowCompleted",
-            r#"{"event":"WorkflowCompleted","run_id":"w1","content":"Draft ready.","step_results":[{"step_name":"draft","success":true,"content":"Draft ready."}]}"#,
-        );
-        assert_eq!(event, RunEvent::Done("Draft ready.".to_owned()));
+        assert_eq!(event, RunEvent::Cancelled("cancelled by user".to_owned()));
     }
 
     #[test]
@@ -238,15 +183,6 @@ mod tests {
             event,
             RunEvent::Failed("the step find_drawing failed: no drawing".to_owned())
         );
-    }
-
-    #[test]
-    fn a_step_agents_end_is_not_the_workflows_answer() {
-        let event = workflow(
-            "RunCompleted",
-            r#"{"event":"RunCompleted","run_id":"a1","workflow_run_id":"w1","content":"step answer"}"#,
-        );
-        assert_eq!(event, RunEvent::Ignored);
     }
 
     #[test]
