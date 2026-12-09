@@ -12,12 +12,12 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 
 | Claim | Value |
 | --- | --- |
-| `sub` | The person, the Desk user who asks; or `job:<the job's method>` |
+| `sub` | The person who asks; or `job:<the job's method>` |
 | `act.sub` | The agent's id, as in `hub-ai-<agent>@erp.invalid` |
 | `kind` | `person`: a run for a person in a chat. `job`: a run for a background job, with no person |
-| `thread` | A person note only: the chat thread |
+| `thread` | A person note for a run only: the chat thread |
 | `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
-| `scopes` | A person note: `["agents:run"]`, the scope Agno's AG-UI route needs. A job note: [its own](../../agno/erp-jobs.md#the-job-note) |
+| `scopes` | A person note for a run: `["agents:run"]`, the scope Agno's AG-UI route needs. A person note for the [old chats](../ask-ai/old-chats.md): `["sessions:read"]`. A job note: [its own](../../agno/erp-jobs.md#the-job-note) |
 | `exp` | A job note: the run's time limit and 60 seconds. A person note: 5 minutes after it is made. nginx (120 seconds) and the Ask AI route (110 seconds) cut only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
 
 ## Who signs and who checks

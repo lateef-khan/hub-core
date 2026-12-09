@@ -36,9 +36,9 @@ from frappe.tests import IntegrationTestCase
 from hub_erp.ai_agents import runs
 from hub_erp.ai_agents.agent_users import ensure_agent_users
 from hub_erp.ai_agents.identity import role_of, user_of
+from hub_erp.ai_agents.run_checks import URL_KEY
 from hub_erp.ai_agents.run_note import site_key
 from hub_erp.ai_agents.types.agent_run_error import AgentRunError
-from hub_erp.ask_ai.api import URL_KEY
 from hub_erp.external_api.agno import client
 from hub_erp.external_api.agno.__tests__.lab_agent_os import LabAgentOS
 from hub_erp.shared.ensure_document import ensure_document

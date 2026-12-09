@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./main.js";
 
+const HELPER = { name: "helper", title: "Helper" };
+const BUYER = { name: "buyer", title: "Buyer" };
+
 let host;
 let chat;
 
@@ -23,10 +26,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-async function open() {
-	chat = window.hub_erp.ask_ai.mount(host);
+async function open({ agents = [HELPER], connected = false, full = false } = {}) {
+	chat = window.hub_erp.ask_ai.mount(host, { agents, connected, full });
 	await flushPromises();
 	return host.shadowRoot;
+}
+
+async function settle() {
+	await flushPromises();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await flushPromises();
 }
 
 async function send(root, text) {
@@ -35,9 +44,11 @@ async function send(root, text) {
 	box.dispatchEvent(new Event("input"));
 	await flushPromises();
 	box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-	await flushPromises();
-	await new Promise((resolve) => setTimeout(resolve, 50));
-	await flushPromises();
+	await settle();
+}
+
+function answered(body) {
+	return Promise.resolve(new Response(JSON.stringify({ message: body }), { status: 200, headers: { "Content-Type": "application/json" } }));
 }
 
 function agnoAnswer(text) {
@@ -55,17 +66,17 @@ function agnoAnswer(text) {
 
 describe("the Ask AI chat on a connected site", () => {
 	beforeEach(() => {
-		window.frappe = { boot: { hub_ask_ai_connected: true }, csrf_token: "csrf-1" };
+		window.frappe = { csrf_token: "csrf-1" };
 		fetch.mockImplementation(() => Promise.resolve(agnoAnswer("Two orders are late.")));
 	});
 
-	it("asks the site's Ask AI route, signed in as the Desk user, and shows the streamed answer", async () => {
-		const root = await open();
+	it("asks the site's Ask AI route for the agent, signed in as the person, and shows the streamed answer", async () => {
+		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
 		const [url, request] = fetch.mock.calls[0];
-		expect(url).toBe("/api/method/hub_erp.ask_ai.api.run");
+		expect(url).toBe("/api/method/hub_erp.ask_ai.api.run?agent=helper");
 		expect(request.method).toBe("POST");
 		expect(request.headers["X-Frappe-CSRF-Token"]).toBe("csrf-1");
 		expect(JSON.parse(request.body).messages.at(-1).content).toBe("Which orders are late?");
@@ -82,7 +93,7 @@ describe("the Ask AI chat on a connected site", () => {
 			Promise.resolve(new Response(JSON.stringify(refusal), { status: 503, headers: { "Content-Type": "application/json" } })),
 		);
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const root = await open();
+		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
@@ -98,12 +109,97 @@ describe("the Ask AI chat on a connected site", () => {
 		];
 		const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 		fetch.mockImplementation(() => Promise.resolve(new Response(body, { headers: { "Content-Type": "text/event-stream" } })));
-		const root = await open();
+		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
 		expect(root.textContent).toContain("Two orders");
 		expect(root.textContent).toContain("The answer stopped: the assistant did not answer in time.");
+	});
+});
+
+describe("the agent picker", () => {
+	beforeEach(() => {
+		window.frappe = { csrf_token: "csrf-1" };
+		fetch.mockImplementation(() => Promise.resolve(agnoAnswer("Two orders are late.")));
+	});
+
+	it("offers a person with two agents both, and sends the question to the one they pick", async () => {
+		const root = await open({ agents: [HELPER, BUYER], connected: true });
+		const picker = root.querySelector(".hub-ask-ai-agent-picker select");
+
+		const titles = [...picker.options].map((option) => option.textContent);
+		picker.value = "buyer";
+		picker.dispatchEvent(new Event("change"));
+		await settle();
+		await send(root, "Which orders are late?");
+
+		expect(titles).toEqual(["Helper", "Buyer"]);
+		expect(fetch.mock.calls[0][0]).toBe("/api/method/hub_erp.ask_ai.api.run?agent=buyer");
+	});
+});
+
+describe("the old chats on the full page", () => {
+	const OLD = [
+		{ id: "thread-old", title: "Which orders are late?", updated: "2026-12-08T10:00:00Z" },
+		{ id: "thread-older", title: "Who is our biggest customer?", updated: "2026-12-07T10:00:00Z" },
+	];
+	const OLD_MESSAGES = [
+		{ id: "m-1", role: "user", content: "Which orders are late?" },
+		{ id: "m-2", role: "assistant", content: "Order 1001 is late." },
+	];
+
+	beforeEach(() => {
+		window.frappe = { csrf_token: "csrf-1" };
+		fetch.mockImplementation((url) => {
+			if (url.startsWith("/api/method/hub_erp.ask_ai.api.chats?")) return answered(OLD);
+			if (url.startsWith("/api/method/hub_erp.ask_ai.api.chat?")) return answered(OLD_MESSAGES);
+			return Promise.resolve(agnoAnswer("Two orders are late."));
+		});
+	});
+
+	const listed = (root) => [...root.querySelectorAll(".hub-ask-ai-old-chats li button")];
+
+	it("lists the person's old chats with the agent", async () => {
+		const root = await open({ connected: true, full: true });
+
+		expect(listed(root).map((button) => button.textContent.trim())).toEqual([
+			"Which orders are late?",
+			"Who is our biggest customer?",
+		]);
+		expect(fetch.mock.calls[0][0]).toBe("/api/method/hub_erp.ask_ai.api.chats?agent=helper");
+	});
+
+	it("opens an old chat with its questions and answers", async () => {
+		const root = await open({ connected: true, full: true });
+
+		listed(root)[0].click();
+		await settle();
+
+		expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/method/hub_erp.ask_ai.api.chat?agent=helper&thread=thread-old");
+		expect(root.textContent).toContain("Order 1001 is late.");
+		expect(listed(root)[0].getAttribute("aria-current")).toBe("true");
+	});
+
+	it("starts a new chat from an old one and reads the list again", async () => {
+		const root = await open({ connected: true, full: true });
+		listed(root)[0].click();
+		await settle();
+
+		root.querySelector(".hub-ask-ai-new-chat").click();
+		await settle();
+
+		expect(root.textContent).toContain("Ask the assistant");
+		expect(fetch.mock.calls.filter(([url]) => url.includes(".chats?"))).toHaveLength(2);
+	});
+
+	it("shows the old chats once the side panel becomes the full page", async () => {
+		const root = await open({ connected: true, full: false });
+
+		chat.setFull(true);
+		await settle();
+
+		expect(listed(root)).toHaveLength(2);
 	});
 });
 

@@ -9,8 +9,8 @@ from frappe import _
 
 from hub_erp.ai_agents.agent_records import AGNO, AI_AGENT
 from hub_erp.ai_agents.types.agent_run_error import AgentRunError
-from hub_erp.ask_ai.api import URL_KEY
 
+URL_KEY = "hub_agno_url"
 FIELDS = ["service", "kind", "listed", "enabled", "runs_on", "items"]
 
 
@@ -32,6 +32,22 @@ def runnable(agent: str) -> SimpleNamespace:
 
 def refusal_of(agent: str, record) -> str | None:
 	"""Why the ERP may not run `agent` on Agno now, in words, or None."""
+	refusal = record_refusal(agent, record)
+
+	if refusal:
+		return refusal
+
+	if not agno_url():
+		return _("This site is not connected to Agno: its config has no {0}. Site setup writes it.").format(
+			URL_KEY
+		)
+
+	return None
+
+
+def record_refusal(agent: str, record) -> str | None:
+	"""Why the AI Agent record of `agent` does not let the ERP run it on Agno, in words, or None. The Ask AI chat
+	offers only an agent with no such reason."""
 	if not record:
 		return _("{0} has no AI Agent record. Site setup makes it from hub_erp_agents.").format(agent)
 
@@ -46,10 +62,5 @@ def refusal_of(agent: str, record) -> str | None:
 
 	if record.runs_on != AGNO:
 		return _("{0} runs on Open WebUI. Set Runs On to Agno on its AI Agent record first.").format(agent)
-
-	if not agno_url():
-		return _("This site is not connected to Agno: its config has no {0}. Site setup writes it.").format(
-			URL_KEY
-		)
 
 	return None

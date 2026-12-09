@@ -559,10 +559,10 @@ An agent can use only the packages of the image. Then:
    its key, `ERPNEXT_AGENT_AUTH_<AGENT>`. `just agno agent-keys <env>` lists the agents that send a key.
 4. `just agno up` (or `prod-up`) passes in each listed agent's key, and stops and names a missing one.
 
-To let the ERP's Ask AI chat talk to an agent, name it in `agno/agents/__init__.py`: `ASK_AI = helper`, one
-of `AGENTS`. Then `just erpnext setup <env>` connects the chat. An admin picks who may use it: the Ask AI Roles of
-its AI Agent record. The agent reads and lists only what both its
-own role and the person who asks may read (Hub Core's `docs/erp-app/ask-ai/agno.md`).
+The ERP's Ask AI chat can talk to any agent of `AGENTS` that `hub_erp_agents` lists. `just erpnext setup <env>`
+connects the chat. An admin picks who may use each agent: the Ask AI Roles of its AI Agent record. To offer one agent
+first, name it in `agno/agents/__init__.py`: `ASK_AI = helper`, one of `AGENTS`. The agent reads and lists only what
+both its own role and the person who asks may read (Hub Core's `docs/erp-app/ask-ai/agno.md`).
 
 To move an agent from Open WebUI, give its `hub_erp_agents` entry the same name as in `open-webui/agents.yaml`: it keeps its ERP user,
 role, rights and key. It may stay in both apps while it moves, as one agent with one key; take it out of

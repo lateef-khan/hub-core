@@ -1,5 +1,5 @@
-"""The "Agno" step of site setup: the site's Agno address and Ask AI agent come from the setup script, or are taken
-away, so the chat says "Not connected yet" (docs/erp-app/ask-ai/agno.md)."""
+"""The "Agno" step of site setup: the site's Agno address and the agent Ask AI offers first come from the setup script,
+or are taken away, so the chat says "Not connected yet" (docs/erp-app/ask-ai/agno.md)."""
 
 import pytest
 
@@ -23,21 +23,18 @@ def config(monkeypatch):
 	return config
 
 
-def test_the_stacks_agno_and_the_companys_agent_connect_the_jobs_and_the_chat(config):
+def test_the_stacks_agno_connects_the_jobs_and_the_chat_which_offers_the_companys_agent_first(config):
 	line = setup.apply_ask_ai({"AGNO_URL": "http://agno:7777", "ASK_AI_AGENT": "helper"})
 
 	assert config == {"hub_agno_url": "http://agno:7777", "hub_ask_ai_agent": "helper"}
-	assert line == "Agno: AI jobs call http://agno:7777. Ask AI: the agent helper."
+	assert line == "Agno: agent runs and Ask AI call http://agno:7777. Ask AI offers the agent helper first."
 
 
-def test_a_stack_with_agno_and_no_ask_ai_agent_connects_only_the_jobs(config):
+def test_a_stack_with_agno_and_no_ask_ai_agent_still_connects_the_jobs_and_the_chat(config):
 	line = setup.apply_ask_ai({"AGNO_URL": "http://agno:7777", "ASK_AI_AGENT": ""})
 
 	assert config == {"hub_agno_url": "http://agno:7777"}
-	assert (
-		line
-		== "Agno: AI jobs call http://agno:7777. Ask AI: not connected (no ASK_AI agent in agno/agents/)."
-	)
+	assert line == "Agno: agent runs and Ask AI call http://agno:7777."
 
 
 def test_a_stack_without_agno_connects_nothing(config):

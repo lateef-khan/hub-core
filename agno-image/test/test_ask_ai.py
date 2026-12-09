@@ -1,5 +1,5 @@
 """The Ask AI agent and the run note (agno-image/README.md, "Ask AI"): the AgentOS takes only the ERP's signed run note
-as a sign-in, serves the company's one Ask AI agent over AG-UI, and passes each request's note on with that agent's ERP
+as a sign-in, serves each of the company's agents over AG-UI, and passes each request's note on with that agent's ERP
 calls. The note's claims are the ERP's (erp-app/hub_erp/hub_erp/ai_agents/run_note.py)."""
 
 import asyncio
@@ -75,10 +75,18 @@ def client(agents: Path) -> TestClient:
 	)
 
 
-def test_the_ask_ai_agent_is_served_over_ag_ui_at_its_own_address(tmp_path: Path) -> None:
-	paths = client(write_agents(tmp_path, HELPER + "ASK_AI = helper\n")).get("/openapi.json").json()["paths"]
+def test_each_agent_is_served_over_ag_ui_at_its_own_address(tmp_path: Path) -> None:
+	paths = client(write_agents(tmp_path, HELPER)).get("/openapi.json").json()["paths"]
 
-	assert "/ask/helper/agui" in paths
+	assert {"/ask/helper/agui", "/ask/writer/agui"} <= set(paths)
+
+
+def test_an_agent_whose_id_the_erp_cannot_name_gets_no_ag_ui_address(tmp_path: Path) -> None:
+	agents = write_agents(tmp_path, HELPER + 'AGENTS.append(Agent(id="Big Helper", model=company_model()))\n')
+
+	paths = client(agents).get("/openapi.json").json()["paths"]
+
+	assert [path for path in paths if path.endswith("/agui")] == ["/ask/helper/agui", "/ask/writer/agui"]
 
 
 def test_an_ask_ai_agent_that_is_not_in_agents_is_refused(tmp_path: Path) -> None:
