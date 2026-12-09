@@ -1,7 +1,3 @@
-# The names rule (template/hub/conventions/naming.md): the lines a pull request adds, its commit messages,
-# and its title and body. It runs again when the title or body is edited, so it has its own workflow:
-# an edit does not rerun ci.yml. It reads the title and body from the API, not from the event: a rerun
-# keeps the event of the first run, so it would check the old text after an edit.
 name: names
 
 on:
@@ -17,13 +13,12 @@ concurrency:
 
 jobs:
   names:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: &runner ${{ (github.event.repository.visibility == 'public' || vars.CI_RUNNER == 'github') && 'ubuntu-latest' || fromJSON('["self-hosted", "hubcore-lab"]') }}
     permissions:
       contents: read
       pull-requests: read
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see ci.yml's first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
