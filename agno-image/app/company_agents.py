@@ -1,6 +1,6 @@
 """The company's agents: the package at /srv/agno/agents (the company's agno/agents/, mounted read-only), its lists
-AGENTS, TEAMS and WORKFLOWS, its Ask AI agent ASK_AI, and the rule that each agent sends only its own key. Read
-agno-image/README.md.
+AGENTS, TEAMS and WORKFLOWS, its Ask AI agent ASK_AI, the rule that each agent sends only its own key, and the rules
+for a workflow the ERP runs by its id. Read agno-image/README.md.
 """
 
 import importlib.util
@@ -17,7 +17,8 @@ from agno.os import AgentOS
 from agno.os.authz import Authorization
 from agno.os.interfaces.agui import AGUI
 from agno.team import Team
-from agno.workflow import Workflow
+from agno.workflow import Condition, Loop, Parallel, Router, Step, Steps, Workflow
+from agno.workflow.types import OnError
 
 from hub_agno import AgentKeyTools
 
@@ -73,6 +74,7 @@ def load(directory: Path) -> CompanyAgents:
 		keyed_tools=[],
 		ask_ai=ask_ai_agent(package),
 	)
+	check_workflows(company.workflows)
 	tie_keyed_tools(company)
 
 	return company
@@ -104,6 +106,67 @@ def ask_ai_agent(package: Any) -> Agent | None:
 		)
 
 	return agent
+
+
+ONCE = 'Step(..., max_retries=0, human_review=HumanReview(on_error="fail"))'
+
+
+def check_workflows(workflows: list[Workflow]) -> None:
+	"""Refuse a workflow the ERP cannot name, and a step that Agno would retry and then skip.
+
+	With Agno's defaults a step that fails runs 4 times, is skipped, and the run still ends COMPLETED, so the ERP would
+	take a failed run for a good one.
+	"""
+	ids: set[str] = set()
+
+	for workflow in workflows:
+		if not workflow.id or not AGENT_ID.fullmatch(workflow.id):
+			raise SystemExit(
+				f"The workflow {workflow.id or workflow.name!r} needs an id of lower-case letters, digits, - and _ only:"
+				" the ERP runs it by that id, written in its code."
+			)
+
+		if workflow.id in ids:
+			raise SystemExit(f"Two workflows have the id {workflow.id!r}. Give one of them another id.")
+
+		ids.add(workflow.id)
+
+		for step in each_step(workflow.steps):
+			if not isinstance(step, Step):
+				raise SystemExit(
+					f"The workflow {workflow.id!r} has a step that is not a Step ({type(step).__name__}): Agno would"
+					f" retry it and then skip it. Write it as {ONCE}."
+				)
+
+			if (
+				step.max_retries != 0
+				or step.skip_on_failure
+				or OnError(step.human_review.on_error) != OnError.fail
+			):
+				raise SystemExit(
+					f"The step {step.name!r} of the workflow {workflow.id!r} must run once and fail the run on an"
+					f" error, or Agno retries it, skips it and ends the run COMPLETED. Write it as {ONCE}."
+				)
+
+
+def each_step(steps: Any) -> Iterator[Any]:
+	"""Yield each step of a workflow's steps, and the steps inside its groups, branches, loops and nested workflows. A
+	workflow whose steps are one function has no step."""
+	if isinstance(steps, (Steps, Loop, Parallel, Workflow)):
+		yield from each_step(steps.steps)
+	elif isinstance(steps, Condition):
+		yield from each_step(steps.steps)
+		yield from each_step(steps.else_steps or [])
+	elif isinstance(steps, Router):
+		yield from each_step(steps.choices)
+	elif isinstance(steps, list):
+		for step in steps:
+			yield from each_step(step)
+	elif isinstance(steps, Step):
+		yield steps
+		yield from each_step(steps.workflow.steps if steps.workflow else [])
+	elif steps is not None:
+		yield steps
 
 
 def every_agent(agents: list[Agent], teams: list[Team]) -> Iterator[Agent]:
@@ -211,8 +274,8 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 
 	if loose:
 		raise SystemExit(
-			f"The {loose[0]} tools are on a team, or on an agent that is neither in AGENTS nor in a team of TEAMS."
-			" Put them on such an agent: they send that agent's own key."
+			f"The {loose[0]} tools are on a team, or on an agent that only a step of WORKFLOWS names. List that agent in"
+			" AGENTS too (or in a team of TEAMS): the tools send its own key, and the ERP's setup makes its user."
 		)
 
 	return agent_os

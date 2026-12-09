@@ -346,6 +346,10 @@ printf '\n_backend-networks:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.networks[.services.backend.networks | keys[]].name] | sort'" >> erpnext/justfile
 [ "$(just erpnext _backend-networks)" = '["acme-ask-ai","acme-erpnext-prod_default"]' ] \
     || fail "the ERP backend's networks: $(just erpnext _backend-networks)"
+printf '\n_queue-long-networks:\n    {{prod}} config --format json | jq -c %s\n' \
+    "'[.networks[.services[\"queue-long\"].networks | keys[]].name] | sort'" >> erpnext/justfile
+[ "$(just erpnext _queue-long-networks)" = '["acme-ask-ai","acme-erpnext-prod_default"]' ] \
+    || fail "the ERP long queue worker's networks: $(just erpnext _queue-long-networks)"
 printf '\n_configurator:\n    {{prod}} config --format json | jq -r %s\n' \
     "'.services.configurator | [.environment.HUB_CHROMIUM_PATH, (.command | join(\" \"))] | join(\"|\")'" >> erpnext/justfile
 configurator_line="$(just erpnext _configurator)"
@@ -593,7 +597,8 @@ fi
 
 : > "$erp_log"
 erp setup dev
-grep -qx 'ask_ai= at ' "$erp_log" || fail "with no ASK_AI, site setup must get no Ask AI agent: $(cat "$erp_log")"
+grep -qx 'ask_ai= at http://agno:7777' "$erp_log" \
+    || fail "with no ASK_AI, site setup must get Agno's address for the AI jobs and no Ask AI agent: $(cat "$erp_log")"
 : > "$erp_log"
 FAKE_ASK_AI=order-reader FAKE_SITE_SETUP=$'RUN_NOTE_KEY ssh-ed25519 AAAA-site-key\n' erp setup dev
 grep -qx 'ask_ai=order-reader at http://agno:7777' "$erp_log" || fail "site setup must get the ASK_AI agent and Agno's address: $(cat "$erp_log")"
