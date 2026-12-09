@@ -27,7 +27,7 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
   `hub_erp.service.place_section`, so Desk's CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   the framework's.
 - **Register a serial, with no case.** The summary's header has a **Register a serial** button next to **New case**. It opens the Register dialog
-  (`public/js/register_serial.js`, see [the pickers of the case](pickers.md#service-the-pickers-of-the-case)) for this customer; the customer can be changed in the dialog. The dialog takes over a serial that
+  (`public/js/register_serial.js`, see [the pickers of the case](pickers/index.md#service-the-pickers-of-the-case)) for this customer; the customer can be changed in the dialog. The dialog takes over a serial that
   exists with no owner or a dealer owner, and makes a new one. After it saves, the summary is read again, so the new machine is in **Machines**.
 - **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on. Every part of it
   reads an index, so it stays fast on a shop with hundreds of thousands of units and tens of thousands of customers. Each DocType is read with the
@@ -64,7 +64,7 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
   coverage, installation, cases, RMAs, claims and visits), their cases that name no unit, and their RMAs with no line for one of those units
   (an RMA with one is shown under that unit), by day, newest first. A source a company app adds under `hub_erp_service_history` shows in the Service History report only.
 - **Long lists load as you scroll.** Machines and History are cards of a fixed height that draw only the rows on screen, in the shared virtual list
-  (`public/js/virtual_list/`, see [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)), and ask the server for the next page before the end:
+  (`public/js/virtual_list/`, see [The UI-kit pages](../frappe-ui-pages/index.md)), and ask the server for the next page before the end:
   `customer_360.machines_page(customer, start)` (units by Item Code, then Serial No; the open case, claim and return are read for the units of the page only)
   and `history_page(customer, start)`. A page is `{rows, next_start}` of 20 rows (a page of Machines has the `total` too) (a caller can ask for fewer, at most 100). `get`, which the summary reads first, has the counts of Right now (count queries), the open orders,
   the header and the first page of Machines; the History card asks for its first page when it is drawn, so the summary does not wait for it. A customer with thousands of units is no longer cut to 500.
@@ -82,7 +82,7 @@ The Customer 360 summary lives in the ERP's Customer screens. There is no page o
 - **The index.** The ERP has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (about 470,000 rows on a big shop: a few seconds for the
   summary and for the search). `search/indexes.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
   A site whose Customize Form has a Property Setter for it, on or off, keeps it.
-- **Look and build.** A UI-kit app, on the shared setup of `frontend/` (see [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)): `frontend/src/pages/customer_360/`, built into
+- **Look and build.** A UI-kit app, on the shared setup of `frontend/` (see [The UI-kit pages](../frappe-ui-pages/index.md)): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. UI-kit draws it: `Avatar`, `Button`, `Badge`,
   `Alert` and `Skeleton`, in UI-kit's colours, which are the Espresso tokens Desk shares. No shop theme, no custom colours. Its logic (chips, links,
   timeline, steps, the paged list) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of

@@ -69,7 +69,7 @@ company's data.
 - **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
   Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
   "Partly covered: 6 of 8 components" or "Not covered". Under it a UI-kit list (`frontend/src/pages/coverage_list/`, see [The
-  UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life), Days left and Status, a badge (Covered green,
+  UI-kit pages](../frappe-ui-pages/index.md)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life), Days left and Status, a badge (Covered green,
   Lifetime blue, Ended grey); an ended row is grey, and the covered rows come first. On the claim the list is folded under
   "See components". Days left counts from today, whatever day the status is for, to the covered-until day, that day counted (1 on
   the last day); it is empty for life and a dash when today is past that day, so a claim's row can say Covered with a dash. On a

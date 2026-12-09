@@ -1,5 +1,5 @@
 // License: MIT
-// The lint guard of the one door to the server (Hub Core's docs/erp-app/frappe-ui-pages.md, "Getting data"). Front-end code
+// The lint guard of the one door to the server (Hub Core's docs/erp-app/frappe-ui-pages/data-keys.md). Front-end code
 // asks the server only through Hub Core's shared data module (`hub_erp.data`: `call`, `read`, `act`), so this fails on:
 // - a store of its own: `new QueryClient`;
 // - a direct call: `frappe.call`, `frappe.xcall`, `frappe.db.*`, `$.ajax`, or `fetch(` (`window.fetch`, `globalThis.fetch`).
@@ -183,7 +183,7 @@ function main() {
 	}
 
 	if (count) {
-		console.error(`data-calls: ${count} direct server call(s) or store(s). See Hub Core's docs/erp-app/frappe-ui-pages.md, "Getting data".`);
+		console.error(`data-calls: ${count} direct server call(s) or store(s). See Hub Core's docs/erp-app/frappe-ui-pages/data-keys.md.`);
 		process.exit(1);
 	}
 

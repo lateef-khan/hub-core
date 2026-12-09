@@ -1,7 +1,7 @@
 # License: MIT
 """The "Field Service" row of the ERP's portal menu (the sidebar of `/portal`) shows to the people who use the page, and the
 app drawer's Portal tile shows to the same people, so a person with the tile always finds the row. A technician is a person
-with a role of the table's `field_service` row (docs/erp-app/access.md); a contractor user has the role Supplier."""
+with a role of the table's `field_service` row (docs/erp-app/access/table.md); a contractor user has the role Supplier."""
 
 import importlib
 from unittest import mock

@@ -1,12 +1,12 @@
 # Service: a contractor's Purchase Orders and Purchase Invoices
 
 Everyone who is shown the ERP's portal rows **Purchase Orders** (`/purchase-orders`) and **Purchase Invoices** (`/purchase-invoices`) reads their money there, read only: nothing here makes or
-changes a Purchase Order, an invoice or a payment. That is a Supplier user (a website user on the Portal Users of a Supplier, see [contractors](contractors.md)) and a desk
+changes a Purchase Order, an invoice or a payment. That is a Supplier user (a website user on the Portal Users of a Supplier, see [contractors](contractors/index.md)) and a desk
 user who holds the role of the rows. The two rows, their routes and their role (Supplier) are the ERP's, and Hub Core changes none of them. What changes is the page each row opens: a Vue page of Hub Core's,
 inside the ERP's portal frame (the portal's header, side menu and footer, with the row marked), as [Field Service](field-service.md) is. A person who sees a row sees the Vue page, and never the plain list. The page of one record under a row, `/purchase-orders/<order>` and
 `/purchase-invoices/<invoice>`, is Hub Core's too. Field Service has no tab for any of it.
 
-- **Who gets it.** Whoever the ERP shows the rows to (`money_viewer.sees_the_rows`): a person who holds the role of the `supplier_money` row of [the role table](../access.md) (default Supplier, the role on both rows in the portal menu; a company app replaces it there if its rows use another role), so a Supplier user and a desk user who holds
+- **Who gets it.** Whoever the ERP shows the rows to (`money_viewer.sees_the_rows`): a person who holds the role of the `supplier_money` row of [the role table](../access/index.md) (default Supplier, the role on both rows in the portal menu; a company app replaces it there if its rows use another role), so a Supplier user and a desk user who holds
   it (an Administrator holds every role). A Customer, a person with no portal role and a guest are shown neither row and are not answered by Hub Core: the ERP's
   own list and page serve them as before, a guest with its sign-in. The calls refuse a person who is shown neither row with "Purchase Orders and Purchase Invoices are for suppliers. Ask the office if you need
   access." (`money_viewer.check_viewer`), and the page, opened by its own name `/contractor_money`, says the same. These calls never use Field Service's "Field Service is for field staff and contractors" refusal.
@@ -27,7 +27,7 @@ inside the ERP's portal frame (the portal's header, side menu and footer, with t
   (owed and past its due date) and what was **Paid in the last 30 days**. A row has the invoice (a link), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a **PDF**. **A draft invoice
   is not listed** (nor a cancelled one), and an invoice of no job shows the job as "-". The page for one invoice (`get_invoice`) has the lines, a job card (the job's number, a link to its Field Service screen, customer and unit, and
   its Purchase Order, a link), a payment card (the day, the check no., the amount of the payment and the other invoices it pays) and **Download PDF**.
-- **Both lists** are the shared virtual list ([the UI-kit pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
+- **Both lists** are the shared virtual list ([the UI-kit pages](../frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
   box finds an order or invoice by the start of its number or by its job: the start of the job's number, customer, serial no or claim,
   or the customer's name (the Task search rule, [Search](../search.md)). The middle of a number finds nothing. The tab and the search are in the address.
 - **The job** of an order is found by its Assignment Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: Hub Core has no field for the visit on either
@@ -53,12 +53,12 @@ inside the ERP's portal frame (the portal's header, side menu and footer, with t
   asked only for invoices the person may read (it checks again whatever it is given), and the other invoices a payment pays are named only when the person may read them. A payment made with a **Journal Entry** is not
   read, so such an invoice shows only "Paid", and the total "Paid in the last 30 days" leaves it out.
 - **Draft invoices.** The ERP still lets a Supplier make a draft invoice from its order on its `/purchase-orders` page (`make_purchase_invoice_from_portal`), which a person who sees the Vue page no longer sees;
-  the guard of [the invoice](contractors.md) stays for a Supplier that is no contractor.
+  the guard of [the invoice](contractors/purchase-invoice.md) stays for a Supplier that is no contractor.
 - **Upgrade risk.** `get_parents_for_user` and `has_website_permission` are ERP internals, not a promised API, and the `page_renderer` hook and `frappe.local.path` are the framework's: an update may rename them or change what they
   return. The calls to the ERP are all in `money.py`, who is shown the rows is `money_viewer.py` and the renderer is one class in `money_page.py`, so a break is in three files. A renderer that the framework cannot load is skipped with a line on the console, and the person
   gets the ERP's page. Each ERP or framework update needs a live test as a contractor user (open both rows, open an order and an invoice, open the PDF, see the row marked) and as a Supplier user who is no contractor, and as a desk user (the Vue pages, with the ERP's lists as the record of what each should show), and as a Customer (the ERP's pages).
 
-**Build.** See [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend): `npm run build` makes `public/frontend/contractor_money/contractor_money.js` and `.css`.
+**Build.** See [The UI-kit pages](../frappe-ui-pages/index.md): `npm run build` makes `public/frontend/contractor_money/contractor_money.js` and `.css`.
 
 **Checking it.** `service/contractors/__tests__/test_money.py` (the five calls on a small fake database: the person's own Suppliers only, a contractor Supplier and one that is no contractor both read, a desk user reading orders, invoices and payments by their rights, a Supplier that is no longer a contractor shown no job, drafts hidden, an invoice or an order of no job, the payment read limited to readable invoices, a person who is shown neither row refused), `test_money_page.py` (which addresses and which people the renderer answers for) and `service/__tests__/test_contractor_money_page.py` (the website page's refusal and title) check the logic with the framework mocked;
 `OrdersPage.test.js`, `OrderScreen.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `lib/money.test.js` and `main.test.js` check the screens. The ERP's functions are faked there, and the real ones run in the release

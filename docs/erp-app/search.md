@@ -91,7 +91,7 @@ app's override wins.
 ## On a screen
 
 Every search box waits for the same pause and shows only the newest answer, so a slow answer to an old text never replaces
-a newer one. Each box asks the server through the shared data module (see [Getting data](frappe-ui-pages.md#getting-data)): a
+a newer one. Each box asks the server through the shared data module (see [Getting data](frappe-ui-pages/getting-data.md#getting-data)): a
 Desk or shop search is a read whose key starts with the DocType it searches, so a saved change to that DocType clears the kept
 answers. A website page's search (Field Service, the contractor's money pages) goes through `call` and keeps nothing.
 

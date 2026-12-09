@@ -37,7 +37,7 @@ runs inside `asking` (below).
   An action with no questions runs at once. Closing the box runs nothing. A required question must have an answer before
   the button runs the action.
 - **Options.** `options_method` is a whitelisted method of the company app. The box reads it (through the shared data
-  module's `read`, see [Getting data](frappe-ui-pages.md#getting-data)) with one argument, `action`, which the method may
+  module's `read`, see [Getting data](frappe-ui-pages/getting-data.md#getting-data)) with one argument, `action`, which the method may
   take or leave out. For a Select it returns the options: a list of texts, or of `{"value": ..., "label": ...}`. For a Link
   it returns the filters of the list, as a dict. A question with no `options_method` uses its own `options`. The method
   checks its own permission: anyone who may run the action calls it.
