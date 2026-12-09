@@ -1,21 +1,16 @@
 // License: MIT
-// Perspective (https://perspective-dev.github.io, Apache-2.0) on the page's own DuckDB (docs/erp-app/traces-page.md): its
-// DuckDB server (`DuckDBHandler`) runs each view the user builds as SQL on a connection of its own to the page's engine, so
-// the bundle holds one DuckDB and the page's day-file loading stays as it is. This file narrows that server to the page:
-// it lists only `runs`, `items` and `range_spans` (lib/duck.js), with their columns named in words (lib/columns.js), and its
-// aggregate menu also has the median and the 95th percentile.
 import { DuckDBHandler } from "@perspective-dev/client/virtual_servers/duckdb";
 
 import { ITEMS, RUNS, SPANS, shownViews } from "./columns.js";
 
-// The tables Perspective lists. The others (`day_spans`, `live_spans`, `spans`, `entries`, and `runs`, `items` and
-// `range_spans` themselves) are how the page holds what it loaded.
 const LISTED = [RUNS, ITEMS, SPANS];
 
-// Aggregates of a number column that DuckDB's server does not list. Perspective writes the name into its SQL, so each is a
-// DuckDB function: `median` is DuckDB's own, `p95` the macro below.
 const MORE_AGGREGATES = ["median", "p95"];
 const MACROS = ["CREATE OR REPLACE MACRO p95(x) AS quantile_cont(x, 0.95)"];
+
+const MSG_ID = 1;
+const ENTITY_ID = 2;
+const REMOVE_HOSTED_TABLES_UPDATE = 37;
 
 class TracesHandler extends DuckDBHandler {
 	getFeatures() {
@@ -30,28 +25,92 @@ class TracesHandler extends DuckDBHandler {
 	}
 }
 
-// A Perspective `Client` on the page's DuckDB (lib/duck.js `Duck`, its views made), and how to let it go. `glue` is Perspective's set-up wasm
-// module: in the page the viewer's (`resolve_client()` after the viewer's `init_client`), in a test the Node build's. The
-// server runs on this thread and sends its SQL to DuckDB's worker, so no Perspective engine of its own is loaded.
 export async function connect(glue, duck) {
 	const conn = await duck.db.connect();
 	for (const statement of [...MACROS, ...shownViews()]) await conn.query(statement);
-	// Perspective's DuckDB server asks for this order of empty values, so its sorts match its own engine's.
 	await conn.query("SET default_null_order = 'NULLS_FIRST_ON_ASC_LAST_ON_DESC'");
 
 	const server = new glue.VirtualServer(new TracesHandler(conn, glue));
-	const client = new glue.Client(async (request) => client.handle_response(await server.handleRequest(request)));
+	const answer = async (request) => removeHostedTablesUpdateAnswer(new Uint8Array(request)) ?? (await server.handleRequest(request));
+	const client = new glue.Client(async (request) => client.handle_response(await answer(request)));
 	return {
 		client,
-		// The page may have stopped DuckDB's worker first, when it is left: its connection is then gone with it.
 		close: async () => {
 			client.free();
 			server.free();
 			try {
 				await conn.close();
 			} catch {
-				// Gone already.
+				return;
 			}
 		},
 	};
+}
+
+function removeHostedTablesUpdateAnswer(request) {
+	const fields = protoFields(request);
+	if (!fields?.has(REMOVE_HOSTED_TABLES_UPDATE)) return null;
+
+	const entityId = fields.get(ENTITY_ID) ?? new Uint8Array();
+	return Uint8Array.from([
+		...tag(MSG_ID, 0),
+		...varint(fields.get(MSG_ID) ?? 0),
+		...tag(ENTITY_ID, 2),
+		...varint(entityId.length),
+		...entityId,
+		...tag(REMOVE_HOSTED_TABLES_UPDATE, 2),
+		...varint(0),
+	]);
+}
+
+function protoFields(bytes) {
+	const fields = new Map();
+	let at = 0;
+	while (at < bytes.length) {
+		const [key, afterKey] = readVarint(bytes, at);
+		if (afterKey === null) return null;
+		const field = Math.floor(key / 8);
+		const wire = key % 8;
+		at = afterKey;
+		if (wire === 0) {
+			const [value, next] = readVarint(bytes, at);
+			if (next === null) return null;
+			fields.set(field, value);
+			at = next;
+		} else if (wire === 2) {
+			const [length, next] = readVarint(bytes, at);
+			if (next === null || next + length > bytes.length) return null;
+			fields.set(field, bytes.subarray(next, next + length));
+			at = next + length;
+		} else if (wire === 1 || wire === 5) {
+			at += wire === 1 ? 8 : 4;
+		} else {
+			return null;
+		}
+	}
+	return at === bytes.length ? fields : null;
+}
+
+function readVarint(bytes, start) {
+	let value = 0;
+	for (let at = start, shift = 0; at < bytes.length && shift < 64; at++, shift += 7) {
+		value += (bytes[at] & 0x7f) * 2 ** shift;
+		if (!(bytes[at] & 0x80)) return [value, at + 1];
+	}
+	return [0, null];
+}
+
+function tag(field, wire) {
+	return varint(field * 8 + wire);
+}
+
+function varint(value) {
+	const bytes = [];
+	let rest = value;
+	while (rest >= 0x80) {
+		bytes.push((rest % 0x80) | 0x80);
+		rest = Math.floor(rest / 0x80);
+	}
+	bytes.push(rest);
+	return bytes;
 }
