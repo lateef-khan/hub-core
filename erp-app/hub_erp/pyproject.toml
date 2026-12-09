@@ -11,6 +11,8 @@ dependencies = [
     "Avalara==26.10.1",
     "pybreaker==1.4.1",
     "duckdb==2.0.1",
+    "agno==3.3.0",
+    "fastapi==0.165.2",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +34,7 @@ test = [
     "cryptography~=50.0.0",
     "httpx~=0.28.1",
     "Werkzeug~=3.1.9",
+    "agno[os,openai]==3.3.0",
 ]
 
 [build-system]

@@ -137,9 +137,11 @@ ask_ai="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" 
 pass "$ask_ai"
 
 step "The check imports the agents and builds the app, with no network"
-docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.check \
+check="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.check)" \
     || fail "python -m app.check with the test agents"
-pass "the app builds"
+[ "$check" = $'The AgentOS builds with 1 agents, 0 teams, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
+    || fail "app.check must name each agent and workflow by its id: $check"
+pass "the app builds, and names test-agent and test-flow"
 
 step "A missing ERP key stops the start, and names it"
 if output="$(timeout 60 docker run --rm --network "$name" "${agents_mount[@]}" "${model_env[@]}" \
@@ -209,3 +211,44 @@ pass "every ERP call sent ERPNEXT_AGENT_AUTH_TEST_AGENT"
 [ "$(docker logs "$name-erp" 2>/dev/null | grep '^Tool call run note:' | sort -u)" = "Tool call run note: $run_note" ] \
     || fail "the tool call must send the run's note: $(docker logs "$name-erp" 2>&1 | tail -20)"
 pass "the tool call sent the run's note in X-Hub-Run-Note"
+
+step "An ERP job runs the workflow test-flow by its id, at once and in the background, with the job's note"
+workflow_run() {
+    docker exec "$name-agents" python -c '
+import json, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+note, background = sys.argv[1], sys.argv[2] == "background"
+session = str(uuid.uuid4())
+def call(method, path, form=None):
+    data = urllib.parse.urlencode(form).encode() if form else None
+    request = urllib.request.Request("http://localhost:7777" + path, data=data, method=method,
+                                     headers={"Authorization": "Bearer " + note})
+    try:
+        answer = urllib.request.urlopen(request, timeout=60)
+    except urllib.error.HTTPError as error:
+        return error.status, {}
+    body = answer.read()
+    return answer.status, json.loads(body) if body else {}
+form = {"message": "Who is CUST-1?", "stream": "false", "session_id": session, "background": str(background).lower()}
+status, run = call("POST", "/workflows/test-flow/runs", form)
+if background and status == 202:
+    for _ in range(60):
+        status, run = call("GET", f"/sessions/{session}/runs/{run.get("run_id")}")
+        if run.get("status") not in ("PENDING", "RUNNING"):
+            break
+        time.sleep(1)
+print(status, run.get("status"))
+print(run.get("content"))
+print(call("DELETE", f"/sessions/{session}")[0])
+' "$1" "$2"
+}
+job_note="$(note "$erp_seed" '{"sub": "job:acme.jobs.mail.run", "kind": "job", "scopes": ["workflows:test-flow:run", "sessions:read", "sessions:delete"]}' "$name-agents")"
+[ "$(workflow_run "$run_note" now | head -1)" = "403 None" ] || fail "an Ask AI note ran a workflow: $(workflow_run "$run_note" now)"
+expected=$'200 COMPLETED\nThe ERP says: CUST-1 is the customer Acme Test.\n204'
+answer="$(workflow_run "$job_note" now)"
+[ "$answer" = "$expected" ] || fail "the workflow at once: $answer $(docker logs "$name-agents" 2>&1 | tail -20)"
+answer="$(workflow_run "$job_note" background)"
+[ "$answer" = "$expected" ] || fail "the workflow in the background, polled: $answer $(docker logs "$name-agents" 2>&1 | tail -20)"
+pass "403 for an Ask AI note; with the job's note the workflow answers at once and in the background, and its session is deleted"
+[ "$(docker logs "$name-erp" 2>/dev/null | grep -c "^Tool call run note: $job_note\$")" = 2 ] \
+    || fail "each workflow run's ERP call must send the job's note: $(docker logs "$name-erp" 2>&1 | tail -20)"
+pass "each workflow run's ERP call sent the job's note in X-Hub-Run-Note"

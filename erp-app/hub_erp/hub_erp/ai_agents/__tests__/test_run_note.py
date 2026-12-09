@@ -105,15 +105,74 @@ def test_a_note_signed_with_the_public_key_as_a_shared_secret_is_refused():
 		run_note.read_note(KEY.public_key(), forged, AGENT)
 
 
-def test_a_note_of_a_kind_a_chat_does_not_make_is_refused():
-	job = jwt.encode(
-		{"sub": PERSON, "act": {"sub": AGENT}, "kind": "job", "aud": "hub-agno", "exp": time.time() + 300},
+def a_job_note(**changes) -> str:
+	made = {
+		"key": KEY,
+		"job": "acme.jobs.mail.run",
+		"agent": AGENT,
+		"scopes": ["workflows:mail-drafter:run"],
+		"seconds": 360,
+		"now": time.time(),
+	}
+	made.update(changes)
+	return run_note.make_job_note(made.pop("key"), **made)
+
+
+def test_a_job_note_names_the_job_as_sub_and_the_agent_as_act():
+	claims = jwt.decode(a_job_note(now=1_000_000), options={"verify_signature": False, "verify_exp": False})
+
+	assert {name: claims[name] for name in ("sub", "act", "kind", "aud", "scopes", "exp")} == {
+		"sub": "job:acme.jobs.mail.run",
+		"act": {"sub": AGENT},
+		"kind": "job",
+		"aud": "hub-agno",
+		"scopes": ["workflows:mail-drafter:run"],
+		"exp": 1_000_360,
+	}
+
+
+def test_a_good_job_note_gives_back_no_person_so_the_agent_keeps_its_own_rights():
+	assert run_note.read_note(KEY.public_key(), a_job_note(), AGENT) is None
+
+
+def test_a_job_note_for_another_agent_is_refused():
+	with pytest.raises(RunNoteError):
+		run_note.read_note(KEY.public_key(), a_job_note(agent="mail-drafter"), AGENT)
+
+
+@pytest.mark.parametrize(
+	("kind", "sub"),
+	[
+		pytest.param("job", PERSON, id="a job note that names a person"),
+		pytest.param("approval", PERSON, id="a kind the ERP does not make"),
+	],
+)
+def test_a_note_of_an_unknown_shape_is_refused(kind, sub):
+	note = jwt.encode(
+		{"sub": sub, "act": {"sub": AGENT}, "kind": kind, "aud": "hub-agno", "exp": time.time() + 300},
 		KEY,
 		algorithm="EdDSA",
 	)
 
 	with pytest.raises(RunNoteError):
-		run_note.read_note(KEY.public_key(), job, AGENT)
+		run_note.read_note(KEY.public_key(), note, AGENT)
+
+
+def test_a_job_note_is_made_only_inside_a_background_job(monkeypatch):
+	frappe = mock.MagicMock()
+	frappe.local = SimpleNamespace()
+	monkeypatch.setattr(run_note, "frappe", frappe)
+	monkeypatch.setattr(run_note, "site_key", lambda: KEY)
+
+	with pytest.raises(RunNoteError):
+		run_note.make_running_job_note(AGENT, ["agents:helper:run"], 300)
+
+	frappe.local.job = SimpleNamespace(method="acme.jobs.mail.run")
+	claims = jwt.decode(
+		run_note.make_running_job_note(AGENT, ["agents:helper:run"], 300), options={"verify_signature": False}
+	)
+
+	assert claims["sub"] == "job:acme.jobs.mail.run"
 
 
 class Request:
@@ -143,6 +202,14 @@ def test_an_agent_that_sends_a_bad_note_is_refused_and_works_for_no_one(monkeypa
 
 	with pytest.raises(run_note.frappe.AuthenticationError):
 		run_note.check_request()
+
+	assert run_note.run_person(AGENT_USER) is None
+
+
+def test_an_agent_that_sends_a_good_job_note_works_alone(monkeypatch):
+	Request(monkeypatch, AGENT_USER, a_job_note())
+
+	run_note.check_request()
 
 	assert run_note.run_person(AGENT_USER) is None
 

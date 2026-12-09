@@ -1,10 +1,12 @@
-"""The run note: which person an AI agent works for in one Ask AI run (docs/erp-app/ai-agent-rights/run-note.md).
+"""The run note: who an AI agent works for in one Agno run, a person or a background job
+(docs/erp-app/ai-agent-rights/run-note.md).
 
-It is a JWT with the claim names of OAuth token exchange (RFC 8693): `sub` is the person, `act.sub` the agent. Only the
-ERP makes it: the Ask AI route signs one per request with an Ed25519 key derived from the site's own encryption key, so
-there is no new secret. Agno holds only the public key (its `JWT_VERIFICATION_KEY`): it checks the note as the run's
-sign-in, runs the chat as the person, and passes the note on, in the `X-Hub-Run-Note` header, with each of the agent's
-MCP calls. There the ERP checks it again (`check_request`, an `auth_hooks` entry). The model never sees it.
+It is a JWT with the claim names of OAuth token exchange (RFC 8693): `sub` is the person or `job:<job method>`, `act.sub`
+the agent. Only the ERP makes it, with an Ed25519 key derived from the site's own encryption key, so there is no new
+secret: the Ask AI route signs a person note per request, and an AI job (`ai_jobs/`) a job note per run. Agno holds only
+the public key (its `JWT_VERIFICATION_KEY`): it checks the note as the run's sign-in, and passes it on, in the
+`X-Hub-Run-Note` header, with each of the agent's MCP calls. There the ERP checks it again (`check_request`, an
+`auth_hooks` entry). The model never sees it.
 """
 
 import hashlib
@@ -22,11 +24,14 @@ from hub_erp.ai_agents.types.run_note_error import RunNoteError
 
 HEADER = "X-Hub-Run-Note"
 PERSON = "person"
+JOB = "job"
+JOB_SUBJECT = "job:"
 LIFETIME_SECONDS = 300
 ALGORITHM = "EdDSA"
 AUDIENCE = "hub-agno"
 SCOPES = ["agents:run"]
 REQUEST_KEY = "hub_erp_run_note"
+SCHEDULED_JOB = "frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_scheduled_job"
 KEY_LABEL = b"hub_erp.ai_agents.run_note"
 
 
@@ -60,8 +65,26 @@ def make_note(key: Ed25519PrivateKey, *, person: str, agent: str, thread: str, n
 	return jwt.encode(claims, key, algorithm=ALGORITHM)
 
 
-def read_note(key: Ed25519PublicKey, note: str, agent: str) -> str:
-	"""Return the person of a good person note for `agent`. Raise RunNoteError for any other note."""
+def make_job_note(
+	key: Ed25519PrivateKey, *, job: str, agent: str, scopes: list[str], seconds: int, now: float
+) -> str:
+	"""Return a job note: `agent` works for the background job whose method is `job`, with Agno's `scopes`, for
+	`seconds`."""
+	claims = {
+		"sub": f"{JOB_SUBJECT}{job}",
+		"act": {"sub": agent},
+		"kind": JOB,
+		"aud": AUDIENCE,
+		"scopes": scopes,
+		"exp": int(now) + seconds,
+	}
+
+	return jwt.encode(claims, key, algorithm=ALGORITHM)
+
+
+def read_note(key: Ed25519PublicKey, note: str, agent: str) -> str | None:
+	"""Return the person of a good person note for `agent`, or None for a good job note: a job's run has the agent's
+	own rights. Raise RunNoteError for any other note."""
 	try:
 		claims = jwt.decode(
 			note,
@@ -78,24 +101,56 @@ def read_note(key: Ed25519PublicKey, note: str, agent: str) -> str:
 	if not isinstance(actor, dict) or actor.get("sub") != agent:
 		raise RunNoteError(f"The run note is for another agent than {agent}.")
 
-	if claims["kind"] != PERSON:
-		raise RunNoteError(f"A run note of kind {claims['kind']!r} is not made for a chat.")
+	subject = claims["sub"]
 
-	if not isinstance(claims["sub"], str) or not claims["sub"]:
-		raise RunNoteError("The run note names no person.")
+	if not isinstance(subject, str) or not subject:
+		raise RunNoteError("The run note names no one.")
 
-	return claims["sub"]
+	if claims["kind"] == PERSON:
+		return subject
+
+	if claims["kind"] == JOB and subject.startswith(JOB_SUBJECT) and subject != JOB_SUBJECT:
+		return None
+
+	raise RunNoteError(
+		f"A run note of kind {claims['kind']!r} that names {subject!r} is not one the ERP makes."
+	)
 
 
 def make_person_note(person: str, agent: str, thread: str) -> str:
 	return make_note(site_key(), person=person, agent=agent, thread=thread, now=time.time())
 
 
+def make_running_job_note(agent: str, scopes: list[str], seconds: int) -> str:
+	"""Return a job note for the background job that runs now. Only a job the queue worker runs has `frappe.local.job`,
+	so a web request cannot make one."""
+	job = running_job()
+
+	if not job:
+		raise RunNoteError("A job note is made only inside a background job.")
+
+	return make_job_note(site_key(), job=job, agent=agent, scopes=scopes, seconds=seconds, now=time.time())
+
+
+def running_job() -> str | None:
+	"""Return the method of the background job that runs now, or None outside a job. The scheduler runs each of its
+	jobs through one wrapper of the framework, so a scheduled job is named by its Scheduled Job Type's method."""
+	job = getattr(frappe.local, "job", None)
+
+	if not job:
+		return None
+
+	if job.method == SCHEDULED_JOB:
+		return frappe.db.get_value("Scheduled Job Type", job.kwargs["scheduled_job_type"], "method")
+
+	return job.method
+
+
 def check_request() -> None:
 	"""`auth_hooks`: keep the person of an agent user's run note for this request, or refuse the request.
 
 	It runs right after the key signs in, when the agent user is known; `before_request` runs before that. A request
-	with no note acts with the agent's own rights, as before.
+	with no note, or with a job note, acts with the agent's own rights.
 	"""
 	user = frappe.session.user
 	agent = agent_of(user)
@@ -109,7 +164,8 @@ def check_request() -> None:
 	except RunNoteError as error:
 		raise frappe.AuthenticationError(str(error)) from None
 
-	setattr(frappe.local, REQUEST_KEY, (user, person))
+	if person:
+		setattr(frappe.local, REQUEST_KEY, (user, person))
 
 
 def run_person(user: str) -> str | None:

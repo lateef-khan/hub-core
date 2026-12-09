@@ -1,8 +1,9 @@
-# The run note: the person an agent works for
+# The run note: who an agent works for
 
-In an [Ask AI](../ask-ai/index.md) run the agent works for the person who asks. The **run note** says who that is, and the
-ERP checks it on each of the agent's calls. With a note, a read or a list holds only what both the agent and the person may
-read. The code is `hub_erp/ai_agents/run_note.py`.
+In an [Ask AI](../ask-ai/index.md) run the agent works for the person who asks; in an [ERP job's run](../../agno/erp-jobs.md)
+it works for the job. The **run note** says who that is, and the ERP checks it on each of the agent's calls. With a
+person's note, a read or a list holds only what both the agent and the person may read. The code is
+`hub_erp/ai_agents/run_note.py`.
 
 ## What it is
 
@@ -11,17 +12,18 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 
 | Claim | Value |
 | --- | --- |
-| `sub` | The person, the Desk user who asks |
+| `sub` | The person, the Desk user who asks; or `job:<the job's method>` |
 | `act.sub` | The agent's id, as in `hub-ai-<agent>@erp.invalid` |
-| `kind` | `person`: a run for a person in a chat. Other kinds come later (an approved write, a job with no person) |
-| `thread` | The chat thread |
+| `kind` | `person`: a run for a person in a chat. `job`: a run for a background job, with no person |
+| `thread` | A person note only: the chat thread |
 | `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
-| `scopes` | `["agents:run"]`, the scope Agno's AG-UI route needs |
-| `exp` | 5 minutes after it is made. nginx (120 seconds) and the Ask AI route (110 seconds) cut only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
+| `scopes` | A person note: `["agents:run"]`, the scope Agno's AG-UI route needs. A job note: [its own](../../agno/erp-jobs.md#the-job-note) |
+| `exp` | A job note: the run's time limit and 60 seconds. A person note: 5 minutes after it is made. nginx (120 seconds) and the Ask AI route (110 seconds) cut only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
 
 ## Who signs and who checks
 
-- **Only the ERP signs.** The [Ask AI route](../ask-ai/agno.md) makes one note per request. The private key is the site's
+- **Only the ERP signs.** The [Ask AI route](../ask-ai/agno.md) makes one note per request, and an ERP job one per run,
+  only inside a job the queue worker runs. The private key is the site's
   encryption key run through HMAC-SHA256 with a fixed label, so there is no new secret, and the key opens nothing else.
 - **Agno checks it first.** Its own JWT check (`JWT_VERIFICATION_KEY`) takes the note as the run's sign-in, with the site's
   public key. Agno holds no private key, so it can check a note but never make one. Site setup prints the public key, and
@@ -29,7 +31,8 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 - **The ERP checks it again.** Agno passes the note on, in the `X-Hub-Run-Note` header, with each MCP call of the agent's
   ERP tools. The `auth_hooks` entry `check_request` runs right after the agent's key signs in (`before_request` runs before
   the user is known). It refuses, with 401, a note that was changed, ran out, was signed by another key, names another
-  agent, or is of another kind. A good note keeps its person for that request only.
+  agent, or is of another kind. A good person note keeps its person for that request only. A good job note keeps no
+  one: the run has the agent's own rights.
 
 The model never sees the note.
 
@@ -46,12 +49,12 @@ The model never sees the note.
   a role of both reads.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
-A call with no note acts with the agent's own rights, as before: a job, or a call from Open WebUI.
+A call with no note, or with a job note, acts with the agent's own rights: a call from Open WebUI, or an ERP job's run.
 
 ## Tests
 
-- `ai_agents/__tests__/test_run_note.py`: the claims, Agno's check with the public key, each bad note, an HS256 forgery
-  made with the public key, and the auth hook.
+- `ai_agents/__tests__/test_run_note.py`: the claims of both kinds, Agno's check with the public key, each bad note, an
+  HS256 forgery made with the public key, a job note made only inside a job, and the auth hook.
 - `ai_agents/__tests__/test_own_rights_person.py`: the guard with a person, for one record and for a list.
 - `ai_agents/__tests__/test_live_run_note.py`, on a test site: with a person's note the agent's key lists and reads only
   the person's customers, and a person with no Customer role lists only the one Customer shared with them; with none
