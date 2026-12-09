@@ -16,7 +16,7 @@ Start here, then open only the area and the page you need.
 
 ## Areas
 
-- [CI](ci.md): what `.github/workflows/ci.yml` checks on the one shared runner, and how the Rust job keeps its build cache and stays under its memory limit
+- [CI](ci/index.md): what the workflows check, the two runner kinds and how to switch between them, the check that keeps the images private, and the Rust job
 - [SonarQube new-code check](sonarqube.md): `scripts/sonar-new-code.py`, what it scans and skips, the check project and its set-up
 - [Agno](agno/index.md): Agno's AgentOS server next to Open WebUI: its image, `agno-image/`, the company stack's optional `agno` app, and the company's own agents in `agno/agents/`
 - [The ERP app](erp-app/index.md): `hub_erp`, the framework app that makes the ERP the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
