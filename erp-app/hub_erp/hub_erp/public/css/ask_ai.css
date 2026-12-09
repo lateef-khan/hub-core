@@ -1,17 +1,22 @@
 /* License: MIT */
-/* The Ask AI side panel of the Desk (public/js/ask_ai.js, docs/erp-app/ask-ai/index.md). Desk loads this file on every page
-   (`app_include_css`). The panel is on the right; while it is open the page is narrower by its width, so it covers nothing. On a
-   phone it is the full width of the screen and covers the page. Colors are the Desk's own tokens; the chat inside maps them to
-   CopilotKit's in frontend/src/pages/ask_ai/theme.css. */
+/* The Ask AI panel of the Desk, the apps screen and the website (public/js/ask_ai.js, docs/erp-app/ask-ai/index.md). Desk and
+   the website load this file on every page (`app_include_css`, `web_include_css`). As a side panel it is on the right and the
+   page is narrower by its width, so it covers nothing. As a full page it covers the window: on a phone, for a person without
+   the Desk, or when the person expands it. Colors are the Desk's own tokens; the chat inside maps them to CopilotKit's in
+   frontend/src/pages/ask_ai/theme.css. */
 :root {
 	--hub-ask-ai-width: min(400px, 40vw);
-	/* Where the page ends on the right: 0, or the room the open panel takes. A part of a page that is fixed to the right edge
-	   of the window (the Traces page's drawer) sets `right: var(--hub-page-right, 0px)`, so the panel does not cover it. */
+	/* Where the page ends on the right: 0, or the room the open side panel takes. A part of a page that is fixed to the right
+	   edge of the window (the Traces page's drawer) sets `right: var(--hub-page-right, 0px)`, so the panel does not cover it. */
 	--hub-page-right: 0px;
 }
 
 body.hub-ask-ai-open {
 	--hub-page-right: var(--hub-ask-ai-width);
+}
+
+body.hub-ask-ai-full-open {
+	overflow: hidden;
 }
 
 /* The framework version 16's body is a flex row (the sidebar, then `.main-section` at width 100%) and its padding is
@@ -34,8 +39,14 @@ body.hub-ask-ai-open .main-section {
 	z-index: 1010;
 	display: flex;
 	flex-direction: column;
-	background-color: var(--fg-color);
-	border-left: 1px solid var(--border-color);
+	background-color: var(--fg-color, #fff);
+	border-left: 1px solid var(--border-color, #ededed);
+}
+
+.hub-ask-ai-panel.hub-ask-ai-full {
+	left: 0;
+	width: auto;
+	border-left: 0;
 }
 
 .hub-ask-ai-panel[hidden] {
@@ -45,9 +56,9 @@ body.hub-ask-ai-open .main-section {
 .hub-ask-ai-head {
 	display: flex;
 	align-items: center;
-	gap: var(--margin-xs);
-	padding: var(--padding-sm) var(--padding-md);
-	border-bottom: 1px solid var(--border-color);
+	gap: var(--margin-xs, 4px);
+	padding: var(--padding-sm, 8px) var(--padding-md, 16px);
+	border-bottom: 1px solid var(--border-color, #ededed);
 }
 
 .hub-ask-ai-titles {
@@ -74,24 +85,20 @@ body.hub-ask-ai-open .main-section {
 }
 
 /* The button sits before the framework's own search button, with the gap the camera button has (scan_camera_button.js). */
-.hub-ask-ai-button {
+.standard-items-section .hub-ask-ai-button {
 	margin-right: 10px;
 }
 
-/* While the panel is open the button is hidden: the panel's own close button closes it. It names the top bar too, so it wins over
-   a display that the framework's `.search-bar` rules give the button. */
-.standard-items-section .hub-ask-ai-button[hidden] {
-	display: none;
+.navbar .hub-ask-ai-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 }
 
-@media (max-width: 767px) {
-	:root {
-		--hub-ask-ai-width: 100vw;
-	}
-
-	/* The panel covers the page, so the page keeps the full width. */
-	body.hub-ask-ai-open {
-		--hub-page-right: 0px;
-		overflow: hidden;
-	}
+/* While the panel is open the button is hidden: the panel's own close button closes it. It names the bar too, so it wins over
+   a display that the framework's `.search-bar` and `.nav-link` rules give the button. */
+.standard-items-section .hub-ask-ai-button[hidden],
+.desktop-navbar .hub-ask-ai-button[hidden],
+.navbar .hub-ask-ai-button[hidden] {
+	display: none;
 }

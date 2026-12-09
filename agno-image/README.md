@@ -140,10 +140,12 @@ sessions (to poll its run, and delete it at the end). `python -m app.check` prin
 
 ## Ask AI
 
-`ASK_AI` in `__init__.py`, when set, is the one agent of `AGENTS` that the ERP's Ask AI chat talks to
-([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). It must be one of `AGENTS`, with an id the
-ERP can name; the loader stops otherwise. The AgentOS serves it with Agno's AG-UI interface at
-`/ask/<id>/agui`. The ERP posts each run there with its run note as the sign-in.
+The AgentOS serves each agent of `AGENTS` whose id the ERP can name (lower-case letters, digits, `-` and `_`)
+with Agno's AG-UI interface at `/ask/<id>/agui`. The ERP's Ask AI chat posts each run there with its run note
+as the sign-in, for the agents an admin opened to the person's roles
+([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). `ASK_AI` in `__init__.py`, when set, is the
+agent the chat offers first. It must be one of `AGENTS`, with an id the ERP can name; the loader stops
+otherwise.
 
 `app/run_note.py` keeps each request's note (the token Agno has verified, read as Agno reads it: the first
 `Authorization` header, with or without `Bearer `) for that request, in
@@ -153,7 +155,8 @@ note (none today) sends the key alone.
 
 The note's scope, `agents:run`, is Agno's scope for running any agent: Agno has none for one agent at its
 AG-UI route. So a note can also run another agent through Agno's REST routes; that agent's ERP calls fail,
-because the note names the Ask AI agent. A note may not list agents or sessions (403).
+because the note names the agent it was made for. A run note may not list agents or sessions (403). The chat's
+old chats use a note with only `sessions:read`, and the ERP asks for the person's own sessions.
 
 ## Commands
 

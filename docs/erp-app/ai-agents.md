@@ -71,13 +71,15 @@ roles are the admin's, and no list or code sets them.
 
 ### Ask AI roles
 
-The Ask AI route (`hub_erp/ask_ai/api.py`) runs the site's Ask AI agent only for a person who has one of the Ask AI
-roles on that agent's record. A person with none, an agent with no role, or an agent with no record: the chat shows
-"None of your roles may use the Ask AI agent ...". These roles live only on the record. An admin sets them in the
-ERP, and no hooks list or setup step changes them.
+The [Ask AI chat](ask-ai/index.md) offers a person each Agno agent (Kind Agent, Enabled, Listed) that has one of the
+person's roles among its Ask AI roles; a workflow is never offered. With none, the person sees no Ask AI button; with
+two or more, a picker. The Ask AI routes (`hub_erp/ask_ai/api.py`) make the same check on each call: an agent the person
+may not use gets "None of your roles may use the Ask AI agent ...". A website user is checked the same way, so an admin
+who adds a website role to a record lets those users ask that agent. These roles live only on the record. An admin
+sets them in the ERP, and no hooks list or setup step changes them.
 
 ## Not here yet
 
 Nothing in the ERP runs an agent on its schedule yet: Schedule and Paused are shown and kept. The ERP background jobs
-that call Agno still pick Open WebUI or Agno in AI Job Settings ([An ERP job calls Agno](../agno/erp-jobs.md)), and
-the Ask AI agent is still the one `agno/agents/` names as `ASK_AI` ([Ask AI: the agent in Agno](ask-ai/agno.md)).
+that call Agno still pick Open WebUI or Agno in AI Job Settings ([An ERP job calls Agno](../agno/erp-jobs.md)). The
+agent `agno/agents/` names as `ASK_AI` is only the one the chat offers first ([Ask AI: the agent in Agno](ask-ai/agno.md)).

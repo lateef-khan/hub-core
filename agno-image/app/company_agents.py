@@ -248,8 +248,8 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by the ERP's run note.
 
 	Agno's own JWT check verifies every call but the public ones with `verification_keys`, the ERP's public key: only
-	the ERP signs, so a caller that holds no ERP key cannot run an agent. The Ask AI agent gets Agno's AG-UI route at
-	/ask/<id>/agui. Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a
+	the ERP signs, so a caller that holds no ERP key cannot run an agent. Each agent of AGENTS with an id the ERP can name
+	gets Agno's AG-UI route at /ask/<id>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a
 	keyed toolkit has no agent Hub Core tied it to, so no key: the build stops.
 	"""
 	agent_os = AgentOS(
@@ -259,7 +259,11 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 		agents=company.agents,
 		teams=company.teams,
 		workflows=company.workflows,
-		interfaces=[AGUI(agent=company.ask_ai, prefix=f"/ask/{company.ask_ai.id}")] if company.ask_ai else [],
+		interfaces=[
+			AGUI(agent=agent, prefix=f"/ask/{agent.id}")
+			for agent in company.agents
+			if agent.id and AGENT_ID.fullmatch(agent.id)
+		],
 		authorization=Authorization(
 			verification_keys=verification_keys,
 			algorithm=RUN_NOTE_ALGORITHM,
