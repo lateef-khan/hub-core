@@ -12,7 +12,7 @@ style linter runs on these yet, so match the file you are in.
 ## Data
 
 - A page or a script asks the server only through `hub_erp.data` (Hub Core's
-  `docs/erp-app/frappe-ui-pages.md`, "Getting data"). The data call lint, `hub/ci/data_calls.mjs` (Hub Core:
+  `docs/erp-app/frappe-ui-pages/getting-data.md`). The data call lint, `hub/ci/data_calls.mjs` (Hub Core:
   `template/hub/ci/data_calls.mjs`, which `npm run lint` runs), fails on a direct `frappe.call`,
   `frappe.xcall`, `frappe.db.*`, `$.ajax`, `fetch(` or `new QueryClient`. A direct call that must stay gets
   a `data-call-ok: <reason>` comment.

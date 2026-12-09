@@ -132,8 +132,7 @@ read, such as the built pages. Tests (`*.test.js`, `__tests__/`) and `node_modul
 ```
 
 A call with a real reason to stay direct carries `data-call-ok: <reason>` in a comment on its line, or on a
-comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages.md`,
-"Getting data".
+comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages/data-keys.md`.
 
 ### Moving from `BRAND_PRIMARY_COLOR`
 

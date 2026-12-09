@@ -22,7 +22,7 @@ The Company's `warranty_expense_account` (see [Service: warranty coverage](warra
 | Button | Makes |
 | --- | --- |
 | **Make Quotation** | A Quotation, not saved, with a line for each `Add` part that is on no live Quotation or Sales Order. The ERP prices it (`set_missing_values`). A covered part is a free line: rate 0, 100% discount, `given_under_warranty`. Customer approval first: the Quotation's own Create > Sales Order carries its lines |
-| **Make Sales Order** | The same lines on a Sales Order, not saved. A button of the top bar (see [Service: the case path](case-path.md#service-the-case-path)) |
+| **Make Sales Order** | The same lines on a Sales Order, not saved. A button of the top bar (see [Service: the case path](case-path/next-steps.md#service-the-case-path-next-steps)) |
 | **Make Sales Invoice** | A Sales Invoice, not saved. It bills what the claim's submitted Sales Orders still have unbilled (the ERP's Sales Order to Sales Invoice, so a line billed after a Delivery Note is billed as the ERP does), and adds the **billable, unbilled time of the submitted Timesheets on the claim's visits**: each row in the invoice's own `timesheets` table, and one line of the Labor Item (hours, and their average rate). The ERP marks the Timesheets Billed when the invoice is submitted. A claim with no Sales Order and no time has nothing to bill; with time and no Labor Item, the button says to set it |
 | **Receive removed parts** | One draft Stock Entry (type `removed_parts_stock_entry_type`, else Material Receipt) that takes each `Remove` part that is not in stock yet into the row's warehouse, else the Defective Parts Warehouse, at zero value (`allow_zero_valuation_rate`). Its name goes on each row's `stock_entry`. Cancelling or deleting the entry clears it, so the part can be received again. A Remove part must be a stock Item |
 | **Scrap removed parts** | The next step for a removed part in stock (its `stock_entry` is submitted, and no live scrap or supplier return has it). One draft Material Issue Stock Entry that takes each such part out of the row's warehouse, else the Defective Parts Warehouse. Its name goes on each row's "Sent Out On" |
@@ -70,7 +70,7 @@ billable time of the claim's submitted Timesheets (parts and labor are shown apa
 
 **Taking payment before shipping.** A claim's order has free lines and paid lines, and its Grand Total counts only the paid
 ones. An order the customer must pay first waits in the ship queue's **Awaiting payment** stage and cannot be picked or shipped
-until it is paid (see [Ship queue](../ship-queue.md#ship-queue)): the **Ship items** button is hidden, and a Delivery Note or a
+until it is paid (see [Ship queue](../ship-queue/stages.md#ship-queue-stages)): the **Ship items** button is hidden, and a Delivery Note or a
 Sales Invoice with Update Stock for it is refused until it is paid. An order with no payment due (every line free, Grand Total 0) or
 with a Payment Terms Template (a customer with credit terms ships first and pays the invoice) skips that stage. The order is
 paid when its Advance Payment Status is Fully Paid, or its Advance Paid covers the amount due (the Rounded Total, else the Grand

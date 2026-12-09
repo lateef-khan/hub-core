@@ -16,7 +16,7 @@ hooks of [The visit](visit.md). The page says "job"; the ERP keeps "visit" and t
   (`www/field-service.html`; `www/field_service.py` sets `show_sidebar`). The app has no frame, header or user menu of its own: the portal's header is the user menu, and the portal's theme is the
   page's theme. On a phone the portal's side menu is behind the header's menu button. The only frame the app draws is a red bar when the browser is offline (below).
 - **The look.** Built with **UI-kit** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the UI-kit setup shared with the other pages (see
-  [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend)). Every rule of the page's CSS is under `.hub-ui` and Tailwind's reset is off, so the portal's styles and the app's do not
+  [The UI-kit pages](../frappe-ui-pages/index.md)). Every rule of the page's CSS is under `.hub-ui` and Tailwind's reset is off, so the portal's styles and the app's do not
   touch each other. The layout is the same on every screen size: the day tabs (Today, Earlier, Later, No day planned, Done; a contractor user also has Offers) are one row at the top of the job list, which scrolls
   sideways when the screen is narrow. A job has a **Back to jobs** link at the top. There is no other tab row: Field Service is Jobs only, for a technician and for a contractor user.
 - **List** (`phone_visit.my_visits`): the open Tasks that serve a Warranty Claim or a Maintenance Schedule row and are assigned to the
@@ -26,14 +26,14 @@ hooks of [The visit](visit.md). The page says "job"; the ERP keeps "visit" and t
   `search` of the call: the start of the job's number, serial, claim or customer, or of a word of the customer's name (the Task search rule,
   [Search](../search.md)); the middle of a serial or claim finds nothing. The tab and the search are in the address.
 - **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the list is the shared virtual list
-  (see [the UI-kit pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)), which draws the cards on screen and loads the next page
+  (see [the UI-kit pages](../frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)), which draws the cards on screen and loads the next page
   before the user reaches the end. Read-only.
 - **A job taken away.** When the office assigns a job to someone else, or cancels it, the ERP cancels the caller's assignment (their ToDo becomes Cancelled) and the Task goes on
   for whoever has it. A job whose assignment to the caller is Cancelled, with no other live one, is in the caller's Done as **Cancelled**: its title, its time and its model, and no
   customer, address, serial no, problem or parts (`phone_visit.taken_away`). The caller may not start or complete it, and the job screen is read-only. It is never in the open tabs. A job
   given back (a new live assignment) is theirs again.
 - **Job** (`phone_visit.get_visit`), in three tabs. *Details*: the customer's name and phone (**Call**, a `tel:` link), the address and
-  **Navigate**, which opens the phone's map app at the job's point (see [Maps](../maps.md#navigate)), the unit and its coverage, and the
+  **Navigate**, which opens the phone's map app at the job's point (see [Maps](../maps/navigate.md#navigate)), the unit and its coverage, and the
   problem (the claim's complaint, else the Task's description, as text). *Parts*: the claim's Parts rows with their Add or Remove and Covered or
   Billed, read-only: they are added on the claim. *Finish*: the timer and the form (*Result* for a job that is done, read-only).
 - **Timer.** *Start timer* calls `start_visit`: an Open visit becomes Working, and so its claim Work In Progress. The phone counts and
@@ -60,7 +60,7 @@ hooks of [The visit](visit.md). The page says "job"; the ERP keeps "visit" and t
   reads the Customer and the Serial No. Hub Core makes no Role Profile for them: a company makes its own (see [Rights by screen](rights-by-screen.md)).
 - **Entry.** One way in for everyone: the ERP's portal at `/portal`, whose menu has a "Field Service" row. It is `/portal` and not `/me`, because `/portal` is the
   portal home with the menu as its sidebar and `/me` is the account page. A technician opens the portal from the app drawer's
-  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: a technician is a person with a role of the `field_service` row of the [role choices](../access.md#role-choices) (default Projects User, the role that works Tasks; a company app names its own), and a contractor user has Supplier (below). A static hook row names one fixed role, so the technician's row is added at run time:
+  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: a technician is a person with a role of the `field_service` row of the [role choices](../access/index.md#role-choices) (default Projects User, the role that works Tasks; a company app names its own), and a contractor user has Supplier (below). A static hook row names one fixed role, so the technician's row is added at run time:
   the `update_website_context` hook `service/field_service.add_field_service_row` runs after the framework builds a page's sidebar and adds the row last, unless the menu has one already, so a person who is both sees one "Field Service" row. It follows a change of the row at the next page, with no cache clear. The tile follows the same rule
   (`service/field_service.has_app_permission`): a role of the `field_service` row, or the role of a Field Service row from the hooks. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in the ERP: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
@@ -91,24 +91,24 @@ access at the person's next request.
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form or when the visit is made, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from an earlier release needs a one-time
-  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md)), not from a Timesheet; the contractor reads it on the ERP's
+  update by hand (see [contractors](contractors/offer-outcomes.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors/purchase-order.md)), not from a Timesheet; the contractor reads it on the ERP's
   Purchase Orders row ([Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices)). The job screen keeps hiding the customer once the job is finished.
 - **Offers** (`service/contractors/offer_portal.py`). The first tab, for a contractor user only (`?tab=offers`; anyone else's address opens Today). It lists the open offers
   of the person's companies, the soonest reply first (`my_offers`; Offered and before the reply time, so an answered, expired or withdrawn offer leaves the tab). Each shows the job
   as the offer email does before an Accept, with no customer name, phone or address: its title, the model and postal code, the problem, the planned day, the **pay estimate** (the contractor's
-  labor pricing on its Price List for the hours the offer estimates, [contractors](contractors.md#service-contractors)) and when to answer. **Accept** asks once more, since it is a promise: "Accept this job?
+  labor pricing on its Price List for the hours the offer estimates, [contractors](contractors/purchase-order.md#the-purchase-order)) and when to answer. **Accept** asks once more, since it is a promise: "Accept this job?
   Please visit by <day>." (the day the office wants the visit by, the job's planned end, else its planned start; left out when the job has none) with the pay estimate; **Yes, accept the job** sends it, and
   the job opens. **Decline** may give a reason (Too far, Too busy, No skill, Price, Other) and a note, both optional, kept in the offer's Note (`answer_offer`). Both go through `offers.answer`,
   the path of the signed links and the office's buttons, after the same checks on the person's contractors as every call here: another company's offer, an offer that is not there, a disabled
   Supplier, a removed Portal User and a Customer all get a refusal. A contractor user has no right on Assignment Offer, and none is given; the calls read it with the check skipped, after the
-  Supplier check. The office hears of the answer in the visit's timeline; a company can add an ERP Notification on Assignment Offer for a bell or an email ([contractors](contractors.md#service-contractors)).
+  Supplier check. The office hears of the answer in the visit's timeline; a company can add an ERP Notification on Assignment Offer for a bell or an email ([contractors](contractors/offers.md#offers)).
 - **The day of the visit** (`portal.plan_visit`). After an Accept, the Details tab of the job has a **Visit day**: the contractor picks the day (today or later) and saves it as the Task's Expected Start Date, so the
   office sees it on the Task. A planned end before that day is cleared, since the Task refuses an end before its start. Once the job is finished, there is no day to pick.
 - **Finish** (`portal.finish_visit`). *Result* Done (Fully Completed) or Needs another visit (Partially Completed); *Work done*; *Hours on site* (Task `contractor_hours`: more than 0, at most 24, in
   steps of 0.25); on the Parts tab a tick *Installed* for each of the claim's rows that is this job's (the claim's Warranty Claim Part `installed`, written straight to the row; the office alone adds rows);
   *Other parts used* (Task `other_parts_used`); the customer's *name and signature*, or *Customer not present* (Task `customer_not_present`) with a reason (`not_present_reason`); and *Photos*. The rules
   are `service/contractors/finish_rules.py`, and `lib/finish.js` says what is missing before the call. The call does not Complete the Task: it leaves it Pending Review, for the office to approve or send back
-  ([Result review](contractors.md)); the approval closes the claim and its Issue. A job waiting for review is locked: Finish, a photo and a delete of a photo are refused. A job sent back opens with its earlier result in
+  ([Result review](contractors/result-review.md)); the approval closes the claim and its Issue. A job waiting for review is locked: Finish, a photo and a delete of a photo are refused. A job sent back opens with its earlier result in
   the form, and keeps the customer's signature.
 - **Hours.** The hours field is on by default. A company that pays a flat rate hides it with one line in its app's `hooks.py`, `hub_erp_hide_contractor_hours = True` (see
   [Company hooks](../company-hooks.md)): the form then has no hours field, and the call neither asks for hours nor writes them.
@@ -123,7 +123,7 @@ Field Service does not show a contractor's money: it has no tab, call or screen 
 **Purchase Orders** and **Purchase Invoices** rows of the portal menu (the side menu around Field Service). Hub Core changes neither row, their routes nor their role; the pages they open are Hub Core's Vue pages (as they are for every person shown those rows),
 with the job of each line, the paid date and check no., the totals and the PDF. See [A contractor's Purchase Orders and Purchase Invoices](contractor-money.md).
 
-**Build.** See [The UI-kit pages](../frappe-ui-pages.md#the-ui-kit-pages-frontend).
+**Build.** See [The UI-kit pages](../frappe-ui-pages/index.md).
 
 **Checking it.** `service/__tests__/test_phone_visit.py`, `test_field_service.py`, `test_field_service_page.py` and `test_remove_my_visits.py` check the logic with the framework mocked, and `frontend/src/**/*.test.js` the screens.
 For a contractor user, `service/contractors/__tests__/test_contractor_user.py` (who is one), `test_offer_portal.py` (the Offers calls: a contractor with their own offer, another company's, and a person with no contractor), `test_portal.py` (each call as a person with no contractor, as a contractor with another company's job, and with their own; the

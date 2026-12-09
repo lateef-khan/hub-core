@@ -32,7 +32,7 @@ message "Not connected yet".
 | --- | --- |
 | `hub_erp/public/js/ask_ai.js` (`app_include_js`) | The button, the shortcut, the panel and its header (Desk's own buttons and icons), the page it is about, and what the browser remembers. It loads the chat the first time the panel opens |
 | `hub_erp/public/css/ask_ai.css` (`app_include_css`) | The panel's place and width, the narrower page (`--hub-page-right`), the hidden button, the phone width |
-| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host)`), `Chat.vue`, `ask_ai_agent.js`, `offline_agent.js`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
+| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host)`), `Chat.vue`, `ask_ai_agent.js`, `offline_agent.js`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
 | `hub_erp/ask_ai/` | The Ask AI route to Agno (`api.py`), the body it takes (`types/run_input.py`) and the site setup step (`setup.py`) |
 
 ## More

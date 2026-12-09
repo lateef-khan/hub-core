@@ -1,5 +1,5 @@
 # License: MIT
-"""The table of the roles each Hub Core screen or action uses, and how a company app replaces a row (docs/erp-app/access.md)."""
+"""The table of the roles each Hub Core screen or action uses, and how a company app replaces a row (docs/erp-app/access/index.md)."""
 
 from unittest import mock
 

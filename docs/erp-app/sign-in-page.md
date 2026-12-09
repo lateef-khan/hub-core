@@ -25,7 +25,7 @@ hub_erp_sign_in_page = {
 `script` is needed; `style` may be left out. Each is a path under `/assets/` (the page gets the build
 version, so a new build is not read from the cache) or a framework bundle name (`sign_in.bundle.js`), found
 in the build's manifest. The company app builds them; for a UI-kit page, a small Vite build of its own,
-like Hub Core's `frontend/` (see [The UI-kit pages](frappe-ui-pages.md)). If two apps set the key, the
+like Hub Core's `frontend/` (see [The UI-kit pages](frappe-ui-pages/index.md)). If two apps set the key, the
 last installed app's wins.
 
 ## What the page gets

@@ -12,7 +12,7 @@ and a manager's goodwill is a separate, recorded decision. The case is never blo
   Covered changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
   closes the claim) is not stopped by coverage that ended later. Unticking is always allowed.
 - **The override.** Support Settings, section "Warranty and Service", has **Warranty Approver Role** (`warranty_approver_role`,
-  Link Role; empty: the `warranty_approver` row of the [role choices](../access.md#role-choices), default Maintenance Manager, the ERP's role for Warranty Claims and visits, which has no right on manufacturing). That
+  Link Role; empty: the `warranty_approver` row of the [role choices](../access/index.md#role-choices), default Maintenance Manager, the ERP's role for Warranty Claims and visits, which has no right on manufacturing). That
   role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
   covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
   read-only, set only by the server). It does not make the visit time free (see "The visit time" below). A line another person

@@ -40,7 +40,7 @@ order it.
 - **"Draft Purchase Orders Ready" Notification.** The reminder is the framework's own Notification, not a setting.
   The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job
   sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
-  Notification"), the Email channel, and one recipient row for each role of the `draft_po_recipients` row of the [role choices](access.md#role-choices) that the
+  Notification"), the Email channel, and one recipient row for each role of the `draft_po_recipients` row of the [role choices](access/index.md#role-choices) that the
   site has (default "Purchase User"). The text links to the
   group's draft Purchase Orders. It is a normal Notification, not a standard one, so users change it in the
   Notification list at any time: the recipients, the CC, the text, the bell or the email, or switch it off.

@@ -11,7 +11,7 @@
   one-line slot of fixed height under the search box (always there, "No machine picked" when empty) that scrolls sideways, so a pick never moves the list;
   and on a screen 768 px or wider the filter column stays on screen and scrolls by itself (`#product-filters` is `position: sticky`), while the page keeps its one scrollbar.
   The product list is one scrolling list (`public/js/shop_grid.bundle.js`, `public/js/shop_grid/ShopGrid.vue`, `public/css/shop_grid.css`; the shared list in its
-  `window` mode, see [the shared list](../../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): it draws only the cards near the screen, each with
+  `window` mode, see [the shared list](../../frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): it draws only the cards near the screen, each with
   Webshop's own card markup (`ProductGrid.get_image_html` and `get_card_body_html`; the list view uses `ProductList`'s), 3 cards a row (2 on a phone, 1 in the list
   view), asks for the next 24 parts a few rows before the end with Webshop's own listing call, and shows "N parts" in a bar that stays on top. The page address follows
   the page under the top of the list (`?start=48`, written with `history.replaceState`, so Back still leaves the list); a refresh or a link opens there. A real

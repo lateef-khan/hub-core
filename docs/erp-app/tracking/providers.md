@@ -18,7 +18,7 @@ caller gets `bad_answer`.
 ## Tracking Settings
 
 One record, in the Integrations sidebar ("Tracking"), for System Manager. It follows the shape of Geolocation Settings'
-Address Services ([Maps](../maps.md#address-services-geolocation)): one **Tracking Services** table, one row for each
+Address Services ([Maps](../maps/address-services.md#address-services-geolocation)): one **Tracking Services** table, one row for each
 provider.
 
 | Field | Is |
