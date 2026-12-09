@@ -9,4 +9,6 @@ pub struct IvrCallQueue {
     /// Such as `ANSWERED`, or `ABANDON` when the caller hung up in the queue. Only reports
     /// have it.
     pub left_queue_reason: Option<String>,
+    /// How long the caller waited in the queue, in milliseconds. Only reports have it.
+    pub caller_wait_duration: Option<u64>,
 }

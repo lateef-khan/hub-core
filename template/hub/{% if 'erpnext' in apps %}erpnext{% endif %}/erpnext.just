@@ -26,7 +26,7 @@ site := "erp"
 
 # The first build installs the framework and the apps in apps.json from source (15-30 minutes).
 # Local dev: build, start, make the site, and wait.
-up: _edge (_build "dev")
+up: _edge _ask-ai-network (_build "dev")
     {{dev}} up --detach
     just setup dev
     just _wait "{{dev}}"
@@ -57,12 +57,12 @@ setup env="dev":
     fi
     ../hub/erpnext/site.sh {{env}} {{site}} "$compose" "{{site_apps}}"
 
-# The old pair stops working at once, so run `just open-webui setup <env>` next: it gives the agent's
-# connection the new key. Turned-off users and roles stay in the ERP.
-# Give one AI agent of agents.yaml a new ERP key: setup makes its user a new pair and writes its line.
+# The old pair stops working at once, so restart each app the agent is in next (`just open-webui setup
+# <env>`, `just agno up`): each then sends the new key. Turned-off users and roles stay in the ERP.
+# Give one AI agent of agents.yaml or agno/agents/ a new ERP key: setup makes its user a new pair and writes its line.
 agent-key-rotate env agent:
     AI_AGENT_ROTATE={{quote(agent)}} just setup {{env}}
-    @echo "Next: just open-webui setup {{env}}, so the agent's connection sends its new key."
+    @echo "Next: restart each app the agent is in (just open-webui setup {{env}}; just agno up, or just agno prod-up in prod), so each sends its new key."
 
 # The S3 app copies them to the bucket on its own schedule; this one stays on the server.
 # Production: back up the database and the files now.
@@ -70,7 +70,7 @@ backup:
     {{prod}} exec backend bench --site {{site}} backup --with-files
 
 # Production: first start, or start after prod-down. Makes the site the first time. Pulls the shipped release's image.
-prod-up: _edge _pull
+prod-up: _edge _ask-ai-network _pull
     {{prod}} up --detach
     just setup prod
     just _wait "{{prod}}"
@@ -79,7 +79,7 @@ prod-up: _edge _pull
 # after a schema change needs it (restore it with `just erpnext bench restore`). The old images
 # past image_keep go last, once the new release answers.
 # Production: pull the shipped release's image, back up the site, migrate it, and restart the app. The database and redis keep running.
-prod-update: _edge _pull backup
+prod-update: _edge _ask-ai-network _pull backup
     {{prod}} up --detach configurator migrate backend frontend websocket queue-short queue-long scheduler
     just _wait "{{prod}}"
     just _prune-images

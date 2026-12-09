@@ -113,12 +113,14 @@ change.
 - Only plain names count. An entry that is not one (a pattern such as `.*`, a `|`, a quote) stops the container
   at start, and the log names it. A name the server does not have gives no tool and no error: the log's
   `hub-ms365-mail tools: ...` line shows the list the server got.
-- Every caller with the bridge key can use every tool on the list. Two kinds of caller use it:
+- Every caller with the bridge key can use every tool on the list. Three kinds of caller use it:
   - the agent, through the connection `just open-webui setup` makes. Its `tools:` in `agents.yaml` limit it.
     Give the agent only what the model may choose to do;
   - a company's own Open WebUI tool (Python, `open-webui/tools/`) that calls `http://ms365-mail:8000/mcp`
     with the key, for a step that must happen the same way every time, such as marking a message or moving
-    it to a folder. Give such a step's tools to the company's tool, not to the agent.
+    it to a folder. Give such a step's tools to the company's tool, not to the agent;
+  - a company's Agno agent or workflow step, through `hub_agno`'s `outlook_mail_tools` and `Mailbox`
+    ([agno-image/README.md](../agno-image/README.md#the-outlook-mail-server)).
 - Microsoft is the hard limit, not the list: the Exchange role of step 2. The tools below need only
   "Application Mail.ReadWrite". A send, reply or forward tool fails with 403, because the app has no
   `Mail.Send`. Never list `graph-batch`: it calls any Graph URL with the app's token.

@@ -8,11 +8,12 @@ caller passes the URL, the key or token, the model and the timeouts.
 | --- | --- |
 | `ms365_mail.client.Ms365MailClient` | Hub Core's mail server ([ms365-mail-image/README.md](../../ms365-mail-image/README.md)), over MCP |
 | `open_webui.agent.OpenWebUiAgent` | One Open WebUI agent: one question, its final answer |
+| `agno.client.AgnoAgent`, `agno.client.AgnoWorkflow` | One agent or workflow of the stack's Agno, by its id: [The ERP's Agno client](../agno/erp-client.md) |
 
 ## Errors
 
-Each client raises its own error: `Ms365MailError` or `OpenWebUiError`. Both come from `ExternalApiError`
-(`external_api/types/external_api_error.py`), so a caller that uses both can catch the one. An error means
+Each client raises its own error: `Ms365MailError`, `OpenWebUiError` or `AgnoError`. Each comes from
+`ExternalApiError` (`external_api/types/external_api_error.py`), so a caller that uses more than one can catch the one. An error means
 the service said no, gave an answer of another shape, or did not answer in time. Its text is for a log and
 never holds the key or the token.
 
@@ -35,6 +36,9 @@ with Ms365MailClient("http://ms365-mail:8000/mcp", key, "service@example.com") a
   the server and the ERP worker on one network in its own compose files.
 
 ## Open WebUI agent
+
+TO BE DELETED when Open WebUI goes away: a job's switch to Agno is [An ERP job calls Agno](../agno/erp-jobs.md).
+The reply is `AgentReply` (`external_api/types/agent_reply.py`), shared with the Agno client.
 
 ```python
 with OpenWebUiAgent("http://open-webui:8080", token, "helper") as agent:

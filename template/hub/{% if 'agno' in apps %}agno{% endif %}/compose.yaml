@@ -1,0 +1,52 @@
+name: ${STACK_NAME:?run compose through the app's justfile}-agno
+
+x-agents: &agents
+  image: ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run compose through the app's justfile}
+  env_file:
+    - .secrets.env
+  volumes:
+    - ./agents:/srv/agno/agents:ro
+
+services:
+  agno:
+    <<: *agents
+    env_file:
+      - .secrets.env
+      - path: .agent-keys.secrets.env
+        required: false
+    environment:
+      JWT_VERIFICATION_KEY: ${JWT_VERIFICATION_KEY:-}
+      AGNO_DATABASE_URL: ${DATABASE_URL:-postgres://agno:agno@postgres:5432/agno}
+      ERP_MCP_URL: ${ERP_MCP_URL:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_ENDPOINT:-}
+      OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
+      OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
+      OTEL_SERVICE_NAME: agno
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7777/health', timeout=5)"]
+      interval: 10s
+      retries: 30
+    networks:
+      db:
+      edge:
+        aliases: [agno]
+      ask-ai:
+        aliases: [agno]
+    restart: unless-stopped
+
+  tools:
+    <<: *agents
+    profiles: [tools]
+    network_mode: none
+    restart: "no"
+
+networks:
+  edge:
+    external: true
+    name: ${STACK_NAME}-edge
+  ask-ai:
+    external: true
+    name: ${STACK_NAME}-ask-ai
+  db:
+    external: true
+    name: ${STACK_NAME}-db

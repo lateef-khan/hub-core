@@ -1,0 +1,80 @@
+/* License: MIT
+ * Perspective's look on the Traces page (components/Explore.vue): its own Pro Light theme, with its colours set to
+ * the framework's UI kit tokens (and the Hub Core theme's, public/css/hub_desk_theme.css, when it is set), through the CSS
+ * theme variables Perspective reads, and its font to the page's (`--hub-ui-font`, src/shared/style.css) in its grid, its
+ * settings panel and its charts. Light and dark follow the Desk's `data-theme`, as the tokens do. Perspective itself
+ * is not changed.
+ *
+ * The colours are set on `.hub-ui perspective-viewer` (and its parts with their own `theme`), one class above Pro Light's
+ * own selectors, so they win whatever order the two files load in. A colour the Hub Core theme does not set falls back to
+ * the UI kit's own (`light-dark()`, which `color-scheme` picks). */
+
+.hub-ui perspective-viewer,
+.hub-ui perspective-viewer [theme] {
+	color-scheme: light;
+	font-family: var(--hub-ui-font);
+	--psp-interface-monospace--font-family: var(--hub-ui-font);
+	--psp-button--font-family: var(--hub-ui-font);
+	--psp-charts--font-family: var(--hub-ui-font);
+
+	--psp--color: var(--ink-gray-8);
+	--psp--background-color: var(--surface-base);
+	--psp-inactive--color: var(--ink-gray-5);
+	--psp-inactive--border-color: var(--outline-gray-2);
+	--psp-active--color: var(--ink-blue-3, var(--ink-gray-9));
+	--psp-error--color: var(--ink-red-4);
+	--psp-warning--background: var(--surface-gray-7, #383838);
+	--psp-warning--color: var(--ink-white, #fff);
+	--psp-box-shadow--color: var(--outline-gray-2);
+
+	--psp-datagrid--border-color: var(--outline-gray-1);
+	--psp-datagrid--hover--border-color: var(--outline-gray-3);
+	--psp-datagrid--pos-cell--color: var(--ink-gray-8);
+	--psp-datagrid--neg-cell--color: var(--ink-red-4);
+
+	--psp-charts--gridline--color: var(--chart-gridline, var(--outline-gray-1));
+	--psp-charts--axis-lines--color: var(--chart-axis-line, var(--outline-gray-2));
+	--psp-charts--axis-ticks--color: var(--ink-gray-6);
+	--psp-charts--legend--color: var(--ink-gray-7);
+	--psp-charts--tooltip--background: var(--surface-base);
+	--psp-charts--tooltip--color: var(--ink-gray-8);
+	--psp-charts--tooltip--border-color: var(--outline-gray-2);
+	--psp-charts--series--color: var(--chart-categorical-1, light-dark(#2283c3, #137ab9));
+	--psp-charts--series-1--color: var(--chart-categorical-1, light-dark(#2283c3, #137ab9));
+	--psp-charts--series-2--color: var(--chart-categorical-2, light-dark(#84c5f9, #7bbbef));
+	--psp-charts--series-3--color: var(--chart-categorical-3, light-dark(#289e60, #189557));
+	--psp-charts--series-4--color: var(--chart-categorical-4, light-dark(#84d4a1, #7aca98));
+	--psp-charts--series-5--color: var(--chart-categorical-5, light-dark(#753cbb, #6d32b1));
+	--psp-charts--series-6--color: var(--chart-categorical-6, light-dark(#bb9df1, #b294e7));
+	--psp-charts--series-7--color: var(--chart-categorical-7, light-dark(#c98c28, #bf8319));
+	--psp-charts--series-8--color: var(--chart-categorical-8, light-dark(#f5ca8e, #ebc085));
+	--psp-charts--series-9--color: var(--chart-categorical-9, light-dark(#c54b58, #ba4250));
+	--psp-charts--series-10--color: var(--chart-categorical-10, light-dark(#fca0a4, #f2979b));
+	--psp-datagrid--series-1--color: var(--psp-charts--series-1--color);
+	--psp-datagrid--series-2--color: var(--psp-charts--series-2--color);
+	--psp-datagrid--series-3--color: var(--psp-charts--series-3--color);
+	--psp-datagrid--series-4--color: var(--psp-charts--series-4--color);
+	--psp-datagrid--series-5--color: var(--psp-charts--series-5--color);
+	--psp-datagrid--series-6--color: var(--psp-charts--series-6--color);
+	--psp-datagrid--series-7--color: var(--psp-charts--series-7--color);
+	--psp-datagrid--series-8--color: var(--psp-charts--series-8--color);
+	--psp-datagrid--series-9--color: var(--psp-charts--series-9--color);
+	--psp-datagrid--series-10--color: var(--psp-charts--series-10--color);
+}
+
+.hub-ui perspective-viewer {
+	color: var(--psp--color);
+	background-color: var(--psp--background-color);
+}
+
+/* scope-to-page.js puts the page's class after the theme: `[data-theme="dark"] :where(.hub-ui) perspective-viewer`. */
+[data-theme="dark"] perspective-viewer,
+[data-theme="dark"] perspective-viewer [theme] {
+	color-scheme: dark;
+}
+
+/* The viewer fills its box on the page (components/Explore.vue). */
+.hub-ui .hub-explore perspective-viewer {
+	position: absolute;
+	inset: 0;
+}

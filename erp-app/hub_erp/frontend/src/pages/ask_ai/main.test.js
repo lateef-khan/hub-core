@@ -1,5 +1,3 @@
-// The chat of the Ask AI side panel, mounted as the Desk script mounts it (`hub_erp.ask_ai.mount(host)`): CopilotKit's chat in the
-// host's shadow root, with no backend.
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	chat?.destroy();
+	delete window.frappe;
 	host.remove();
 	document.documentElement.removeAttribute("data-theme");
 	vi.restoreAllMocks();
@@ -40,6 +39,73 @@ async function send(root, text) {
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	await flushPromises();
 }
+
+function agnoAnswer(text) {
+	const events = [
+		{ type: "RUN_STARTED", threadId: "t", runId: "server-run" },
+		{ type: "TEXT_MESSAGE_START", messageId: "answer-1", role: "assistant" },
+		{ type: "TEXT_MESSAGE_CONTENT", messageId: "answer-1", delta: text },
+		{ type: "TEXT_MESSAGE_END", messageId: "answer-1" },
+		{ type: "RUN_FINISHED", threadId: "t", runId: "server-run" },
+	];
+	const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+
+	return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+describe("the Ask AI chat on a connected site", () => {
+	beforeEach(() => {
+		window.frappe = { boot: { hub_ask_ai_connected: true }, csrf_token: "csrf-1" };
+		fetch.mockImplementation(() => Promise.resolve(agnoAnswer("Two orders are late.")));
+	});
+
+	it("asks the site's Ask AI route, signed in as the Desk user, and shows the streamed answer", async () => {
+		const root = await open();
+
+		await send(root, "Which orders are late?");
+
+		const [url, request] = fetch.mock.calls[0];
+		expect(url).toBe("/api/method/hub_erp.ask_ai.api.run");
+		expect(request.method).toBe("POST");
+		expect(request.headers["X-Frappe-CSRF-Token"]).toBe("csrf-1");
+		expect(JSON.parse(request.body).messages.at(-1).content).toBe("Which orders are late?");
+		expect(root.textContent).toContain("Two orders are late.");
+		expect(root.textContent).not.toContain("Not connected yet");
+	});
+
+	it("shows the route's own message when the route refuses the question", async () => {
+		const refusal = {
+			exc_type: "ServiceUnavailableError",
+			_server_messages: JSON.stringify([JSON.stringify({ message: "Ask AI could not reach the assistant." })]),
+		};
+		fetch.mockImplementation(() =>
+			Promise.resolve(new Response(JSON.stringify(refusal), { status: 503, headers: { "Content-Type": "application/json" } })),
+		);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const root = await open();
+
+		await send(root, "Which orders are late?");
+
+		expect(root.textContent).toContain("Ask AI could not reach the assistant.");
+	});
+
+	it("shows why an answer stopped", async () => {
+		const events = [
+			{ type: "RUN_STARTED", threadId: "t", runId: "server-run" },
+			{ type: "TEXT_MESSAGE_START", messageId: "answer-1", role: "assistant" },
+			{ type: "TEXT_MESSAGE_CONTENT", messageId: "answer-1", delta: "Two orders" },
+			{ type: "RUN_ERROR", message: "The answer stopped: the assistant did not answer in time." },
+		];
+		const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+		fetch.mockImplementation(() => Promise.resolve(new Response(body, { headers: { "Content-Type": "text/event-stream" } })));
+		const root = await open();
+
+		await send(root, "Which orders are late?");
+
+		expect(root.textContent).toContain("Two orders");
+		expect(root.textContent).toContain("The answer stopped: the assistant did not answer in time.");
+	});
+});
 
 describe("the Ask AI chat", () => {
 	it("says it is not connected yet before anything is typed", async () => {

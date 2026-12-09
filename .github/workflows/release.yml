@@ -1,7 +1,7 @@
 name: release
 
 # Push a tag such as v0.1.0 to publish. The tag is the tag of the hub-chatwoot and
-# hub-erp files images and the hub-agents, hub-terminal, hub-ms365-mail, hub-postgres and hub-open-webui images on GHCR. It is also the
+# hub-erp files images and the hub-agents, hub-terminal, hub-ms365-mail, hub-postgres, hub-open-webui and hub-agno images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag. The retention
 # job keeps the last 10 versions of each image: a company must take a newer Hub Core release before
@@ -409,6 +409,45 @@ jobs:
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-open-webui:${GITHUB_REF_NAME#v}" || true
 
+  # The Hub's AgentOS (agno-image/README.md), as an image on GHCR: ghcr.io/lateef-khan/hub-agno:<version>.
+  # Agno's server with the company's agents, telemetry off and a required key. The company stack's optional
+  # `agno` app runs it. Before the push, test/test.sh runs it with a throwaway Postgres on an internal network.
+  agno-image:
+    runs-on: [self-hosted, hubcore-lab]
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Build, test and push the Agno image
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/lateef-khan/hub-agno:$version"
+          docker build --provenance=false --sbom=false -f agno-image/Dockerfile --build-arg "VERSION=$version" -t "$image" agno-image
+          agno-image/test/test.sh "$image"
+          docker push "$image"
+
+      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-agno:${GITHUB_REF_NAME#v}" || true
+
   # The ops kit needs no upload: copier reads it from the tag. This runs its self-test at the tag, so
   # a release whose kit is broken shows red.
   ops-kit:
@@ -437,7 +476,7 @@ jobs:
   # Keeps the 10 newest versions of each hub-* image and deletes the older ones. It runs after every
   # image is pushed, so the version this tag just published is always among the newest.
   retention:
-    needs: [chatwoot-image, erp-image, agents-image, terminal-image, ms365-mail-image, postgres-image, open-webui-image]
+    needs: [chatwoot-image, erp-image, agents-image, terminal-image, ms365-mail-image, postgres-image, open-webui-image, agno-image]
     runs-on: [self-hosted, hubcore-lab]
 
     permissions:
@@ -445,7 +484,7 @@ jobs:
 
     strategy:
       matrix:
-        package: [hub-chatwoot, hub-erp, hub-agents, hub-terminal, hub-ms365-mail, hub-postgres, hub-open-webui]
+        package: [hub-chatwoot, hub-erp, hub-agents, hub-terminal, hub-ms365-mail, hub-postgres, hub-open-webui, hub-agno]
 
     steps:
       - uses: actions/delete-package-versions@v5

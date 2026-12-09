@@ -5,6 +5,17 @@
 import { flushPromises } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
 
+// What the bundle reads as it loads: the Desk's `frappe.provide`, and the `hub_erp.item_explorer` it adds to. The test sets
+// the rest of `frappe` and `__`, which the bundle reads only when it runs. vi.hoisted runs this before the imports below.
+vi.hoisted(() => {
+	globalThis.hub_erp = { item_explorer: {} };
+	globalThis.frappe = { provide: () => {} };
+});
+
+// The bundle is a static import, so it loads while the file loads, which has no time limit. An import in the test must
+// load the bundle and all it imports (Vue, TanStack) in the test's 5 s, which is not sure while every test file of the run
+// starts at once.
+import "../../../hub_erp/public/js/item_explorer.bundle.js";
 import { deskCalls } from "../shared/test-support.js";
 
 // Desk's `__` (frappe/public/js/frappe/translate.js): a row with a context is found as `text:context`, and a text with no
@@ -23,13 +34,11 @@ it("marks a machine with the pill BOM when an app renames the Item Explorer's BO
 	vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
 
 	globalThis.__ = translator([["BOM", "Part List", "Item Explorer"]]);
-	globalThis.hub_erp = { item_explorer: {} };
 	globalThis.frappe = {
 		provide: () => {},
 		...deskCalls(async () => ({ rows: [MACHINE], total: 1, next_start: null, max_page_length: 500 })),
 		router: { slug: (doctype) => doctype.toLowerCase().replace(/ /g, "-") },
 	};
-	await import("../../../hub_erp/public/js/item_explorer.bundle.js");
 
 	const host = document.body.appendChild(document.createElement("div"));
 	hub_erp.item_explorer.mount(host, { columns: [{ fieldname: "item_code", label: "Item", fieldtype: "Link" }], filters: {} });

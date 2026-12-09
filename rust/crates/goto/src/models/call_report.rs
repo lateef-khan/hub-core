@@ -5,8 +5,8 @@ use serde::Deserialize;
 use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 use super::{
-    CallDirection, CallParticipant, CallState, IvrSystem, IvrSystemType, LineParticipant,
-    OutsideParty, ParticipantType, PhoneNumberParticipant, ReportStaff,
+    CallDirection, CallParticipant, CallState, IvrCallQueue, IvrSystem, IvrSystemType,
+    LineParticipant, OutsideParty, ParticipantType, PhoneNumberParticipant, ReportStaff,
 };
 use crate::Error;
 use crate::utils::json;
@@ -29,6 +29,8 @@ pub struct CallReport {
     pub staff: Vec<ReportStaff>,
     /// The first call queue it went through.
     pub queue_name: Option<String>,
+    /// Every call queue it went through, in the order GoTo lists them.
+    pub queues: Vec<IvrCallQueue>,
     /// Whether the caller hung up while a queue held them.
     pub queue_abandoned: bool,
     /// Whether a voicemail box took a message.
@@ -85,7 +87,6 @@ impl CallReport {
                     let connected = first_at(&firsts, participant_id, "CONNECTED");
                     outside = outside_party(phone, outbound, connected);
 
-                    // A hidden caller still tells which company line the call used.
                     if outside.is_some() || company_line.is_none() {
                         company_line.clone_from(&phone.number);
                     }
@@ -98,10 +99,10 @@ impl CallReport {
         }
 
         let systems = &report.interactive_voice_response_systems;
-        let queues: Vec<_> = systems
+        let queues: Vec<IvrCallQueue> = systems
             .iter()
             .filter_map(|system| match &system.kind {
-                IvrSystemType::CallQueue(queue) => Some(queue),
+                IvrSystemType::CallQueue(queue) => Some(queue.clone()),
                 _ => None,
             })
             .collect();
@@ -122,6 +123,7 @@ impl CallReport {
                 matches!(&system.kind, IvrSystemType::Voicemail(box_)
                     if box_.voicemail_status.as_deref() == Some("SUCCESS"))
             }),
+            queues,
         })
     }
 }

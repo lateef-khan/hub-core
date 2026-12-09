@@ -31,7 +31,7 @@ class TestTrackingSettingsLive(IntegrationTestCase):
 	def test_the_service_list_is_the_listed_providers(self):
 		options = frappe.get_meta("Tracking Service").get_field("service").options
 
-		self.assertEqual(options.split("\n"), ["EasyPost"])
+		self.assertEqual(options.split("\n"), ["EasyPost", "FedEx"])
 
 	def test_a_service_not_in_the_list_is_refused_on_save(self):
 		doc = frappe.get_single("Tracking Settings")

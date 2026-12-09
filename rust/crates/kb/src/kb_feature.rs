@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use hub_host::{HostContext, Mount, StartError};
+use hub_mcp::HttpOptions;
 
 use crate::config::{Config, ProviderConfig, StoreConfig};
 use crate::embedder::OpenAiEmbedder;
 use crate::qdrant::QdrantStore;
 use crate::search::Searcher;
-use crate::server::{HttpOptions, router};
+use crate::server::router;
 use crate::settings::{Keys, Settings};
 
 /// The knowledge search as a feature of the hub program.

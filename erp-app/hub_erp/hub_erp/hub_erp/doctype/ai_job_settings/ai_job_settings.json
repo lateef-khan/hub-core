@@ -1,0 +1,38 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "ai_jobs"
+ ],
+ "fields": [
+  {
+   "description": "One row for each background job that makes AI calls. The company's setup adds its jobs' rows.",
+   "fieldname": "ai_jobs",
+   "fieldtype": "Table",
+   "label": "AI Jobs",
+   "options": "AI Job"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "AI Job Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

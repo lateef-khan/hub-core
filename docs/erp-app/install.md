@@ -43,11 +43,8 @@ RUN apt-get update \
 USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
-RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
-# hub_erp's Python packages the framework lacks: Avalara's SDK, for the tax service's Avalara provider, pybreaker, the
-# circuit breaker of the address services, and DuckDB, for the nightly traces ship (hub_erp/traces/parquet.py).
-# The same versions as hub_erp's pyproject.toml.
-RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1" "pybreaker==1.4.1" "duckdb==2.0.1"
+# pip also installs the Python packages that hub_erp's pyproject.toml lists and the framework lacks.
+RUN ./env/bin/pip install --no-cache-dir -e apps/hub_erp
 
 # The company app, which names hub_erp in required_apps.
 COPY --chown=frappe:root acme_custom apps/acme_custom
@@ -84,72 +81,6 @@ bench --site <site> install-app acme_custom
 To take a newer Hub Core release, change `HUB_CORE_VERSION`, rebuild, and run `bench --site <site>
 migrate`.
 
-## PDFs and Chromium
-
-The framework 16 makes a PDF from a print format whose PDF generator is Chrome with Chromium. The framework's
-documentation ([PDF generation](https://docs.frappe.io/framework/user/en/printing/pdf-generation))
-says where it gets the browser: it is "downloaded into the bench's `chromium` folder the first time it
-is needed, or ahead of time with `bench setup-chrome`", and for a server that cannot download, "set
-`chromium_path` in `common_site_config.json` to an installed Chromium". In code, `find_or_download_chromium_executable`
-(`frappe/utils/print_utils.py`) uses `chromium_path` from the common site config when it names a program
-(`shutil.which`), and only then looks in the `chromium` folder and downloads.
-
-The downloaded build needs system libraries (libatk-bridge) that frappe_docker's image does not have. It never
-starts, and the PDF comes out with 0 pages. frappe_docker's production Containerfile installs the
-right browser, `chromium-headless-shell` (`ARG INSTALL_CHROMIUM=true`), but it does not set `chromium_path`.
-
-So Hub Core sets it. The `configurator` service of the ops kit's `compose.yaml` runs on every `up` and every
-`prod-update`, and writes `chromium_path` = `/usr/bin/chromium-headless-shell` into `sites/common_site_config.json`,
-for every site on the bench. It writes it only when that program exists in the image and the key is empty: a
-`chromium_path` a company set itself stays. The company image's Dockerfile runs `chromium-headless-shell --version`,
-so a build that left the browser out, or one that cannot start, stops at once and not at the first PDF. The test
-site's image (`erp-app/test-site`) does the same.
-
-A company that builds its own image outside the ops kit needs the same two things: `chromium-headless-shell`
-installed (leave `INSTALL_CHROMIUM` on), and `bench set-config -g chromium_path /usr/bin/chromium-headless-shell`.
-
-Hub Core sets Print Settings > PDF Generator to "chrome" once; see [Site defaults](site-defaults.md).
-
-## Live updates and the framework 16.54
-
-A new comment, a changed document and a progress bar show on an open ERP page through the framework's
-realtime server (socket.io). Without it they show only after a refresh.
-
-The framework's realtime server refuses a browser whose `Host` and `Origin` host names differ ("Invalid origin"). frappe_docker's
-nginx template sends `Host $host`, the address the visitor typed, and builds `Origin` from `FRAPPE_SITE_NAME_HEADER`.
-That variable's default is `$host`, so they agree, but only for a site named after its domain (frappe_docker's
-[environment variables](https://frappe.github.io/frappe_docker/02-setup/04-env-variables.html) say to set it "when
-accessing by IP or need explicit site name"). The ops kit names the site `erp` and sets `FRAPPE_SITE_NAME_HEADER` to
-`erp`, so the two never agreed. The same trouble is known on the
-[framework forum](https://discuss.frappe.io/t/sitename-different-than-hostname-in-docker-setup/61233).
-
-Then the realtime server asks the framework who the user is. Before the framework 16.54 it called the `Origin` address itself, with no site
-name, so the address had to be reachable from inside Docker and lead to the right site. A public name can fail (a
-tunnel, a login page such as Cloudflare Access, no route out), and a fixed internal name breaks a company with two sites
-on one bench. The framework 16.54 ([frappe/frappe#40312](https://github.com/frappe/frappe/pull/40312)) reads `webserver_host`
-and `webserver_port` from `common_site_config.json`, and sends the socket's `X-Frappe-Site-Name`. Hub Core uses both:
-
-- The ops kit's `configurator` sets `webserver_host` = `backend` and `webserver_port` = `8000` on every `up`, unless the file
-  has them. The call goes straight to gunicorn, which picks the site from the header. Hub Core pins the framework
-  `v16.54.0` (`FRAPPE_BRANCH` in `hub/erpnext/build.sh`) for this; 16.52 and older do not read the keys. The ERP tag
-  stays: `v16.50.0` needs the framework `>=16.50.0,<17.0.0`.
-- `hub/erpnext/nginx/hub-nginx-entrypoint.sh` changes one line of frappe_docker's `/socket.io` block: `Origin` is
-  `$proxy_x_forwarded_proto://$host`. `Host` and `X-Frappe-Site-Name` stay stock.
-
-No site name or host name is written in Hub Core. A company that serves two sites from one frontend sets
-`FRAPPE_SITE_NAME_HEADER` to a nginx variable from its `map $host $frappe_site`, and each visitor's socket joins
-that visitor's site. A company that builds its own image outside the ops kit needs the same three things: the framework 16.54
-or newer, the two keys (`bench set-config -g webserver_host backend` and `bench set-config -gp webserver_port 8000`), and an
-`Origin` that matches `Host`.
-
-## The job queue Redis must save to disk
-
-Hub Core keeps the to-do list of its merged jobs (see [Merged jobs](merged-jobs.md)) in the job queue Redis
-(`redis_queue` in `common_site_config.json`), not in the cache Redis, which drops old keys. A list that is lost when
-Redis restarts is not made again by itself. The ops kit's production file sets `--appendonly yes` on `redis-queue`, with a
-volume, `--maxmemory 512mb` and `--maxmemory-policy noeviction`. A company that builds its own compose file needs the
-same three things for `redis-queue`.
-
 ## Local development
 
 To try a change to this app before there is a release, build from a checkout of Hub Core at
@@ -169,3 +100,10 @@ Run it with `HUB_CORE_LOCAL=1` for the checkout. In Docker Compose, give the `bu
 `additional_contexts: { hub-core: ../hub-core/erp-app }` and `args: { HUB_ERP_SOURCE: local }` in an
 override file that only local development uses, because Compose fails on a context path that does
 not exist.
+
+## What the image needs around it
+
+- [PDFs and Chromium](pdfs-and-chromium.md): the browser the framework makes PDFs with, and the `chromium_path` Hub Core sets
+- [Live updates and the framework 16.54](live-updates.md): the realtime server, the `Origin` header and the two
+  `webserver_*` keys
+- [The job queue Redis must save to disk](job-queue-redis.md): what the merged jobs need from `redis-queue`

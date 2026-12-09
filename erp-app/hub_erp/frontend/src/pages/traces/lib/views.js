@@ -1,14 +1,17 @@
 // License: MIT
-// The saved views of the Traces page's Items card (docs/erp-app/traces-items.md, "Views"): this is the only code that
-// knows where they live. Today that is the browser's storage, one key per site and user. The page calls only `list`, `load`,
-// `save`, `remove`, `lastOpen` and `rememberOpen`, all async, so a store on the server can take this one's place with no
-// other change.
+// The saved views of the Traces page (docs/erp-app/traces-views.md, "Saved views"): this is the only code that knows where they
+// live. Today that is the browser's storage, one key per site and user. The page calls only `list`, `load`, `save`,
+// `remove`, `lastOpen` and `rememberOpen`, all async, so a store on the server can take this one's place with no other
+// change.
 //
-// A view: `{ id, name, operation, item, field, values: [{ value, label, color }], updated }`. `operation` is the root span's
-// `code.function.name` (a job's method). `item` is the item name the field is read on (null: every item of the operation). `values` keeps the labels and colors the user gave, in the order the chart shows them.
+// A view: `{ id, name, config, updated }`. `config` is what Perspective's `viewer.save()` gave: the table, the plugin, the
+// columns, groups, filters, sorts and new columns. It is kept with each column by its key and given back with each column
+// in words, in the user's language now (lib/columns.js). `lastOpen` may also name a starter view (lib/starter_views.js).
 import { __ } from "../../../shared/i18n.js";
+import { savedConfig, shownConfig } from "./columns.js";
 
-const VERSION = 1;
+// The views of version 1 were the Items card's, which the page no longer has: they are not read.
+const VERSION = 2;
 
 export function browserViews(storage, site, user) {
 	const key = `hub_erp.traces.views.${site}.${user}`;
@@ -18,7 +21,12 @@ export function browserViews(storage, site, user) {
 	const read = () => {
 		try {
 			const kept = JSON.parse(storage.getItem(key) || "null");
-			return kept?.version === VERSION && Array.isArray(kept.views) ? kept.views.map(checked).filter(Boolean) : [];
+			return kept?.version === VERSION && Array.isArray(kept.views)
+				? kept.views
+						.map(checked)
+						.filter(Boolean)
+						.map((view) => ({ ...view, config: shownConfig(view.config) }))
+				: [];
 		} catch {
 			return [];
 		}
@@ -42,13 +50,15 @@ export function browserViews(storage, site, user) {
 		// Adds the view, or replaces the one with its id. Gives back the view as kept.
 		async save(view) {
 			const kept = checked({ ...view, id: view.id || newId(), updated: Date.now() });
-			if (!kept) throw new Error(__("A view needs a name, an operation and a field."));
+			if (!kept) throw new Error(__("A view needs a name and what Perspective shows."));
 
-			write(key, JSON.stringify({ version: VERSION, views: [...read().filter((other) => other.id !== kept.id), kept] }));
+			const views = [...read().filter((other) => other.id !== kept.id), kept];
+			write(key, JSON.stringify({ version: VERSION, views: views.map((view) => ({ ...view, config: savedConfig(view.config) })) }));
 			return kept;
 		},
 		async remove(id) {
-			write(key, JSON.stringify({ version: VERSION, views: read().filter((view) => view.id !== id) }));
+			const views = read().filter((view) => view.id !== id);
+			write(key, JSON.stringify({ version: VERSION, views: views.map((view) => ({ ...view, config: savedConfig(view.config) })) }));
 		},
 		// The view the page had open when it was left, so it opens it again.
 		async lastOpen() {
@@ -60,26 +70,14 @@ export function browserViews(storage, site, user) {
 	};
 }
 
+// Perspective checks the config itself when the view is opened, and says what is wrong with it: here it only has to be a
+// config of a table.
 function checked(view) {
-	const isText = (value) => typeof value === "string" && value.length > 0;
-	if (!view || !isText(view.id) || !isText(view.name) || !isText(view.operation) || !isText(view.field)) return null;
+	const isText = (value) => typeof value === "string" && value.trim().length > 0;
+	const config = view?.config;
+	if (!view || !isText(view.id) || !isText(view.name) || !config || typeof config !== "object" || Array.isArray(config) || !config.table) return null;
 
-	const values = (Array.isArray(view.values) ? view.values : [])
-		.filter((entry) => isText(entry?.value))
-		.map((entry) => ({
-			value: entry.value,
-			label: typeof entry.label === "string" ? entry.label : "",
-			color: isText(entry.color) ? entry.color : null,
-		}));
-	return {
-		id: view.id,
-		name: view.name.trim(),
-		operation: view.operation,
-		item: isText(view.item) ? view.item : null,
-		field: view.field,
-		values,
-		updated: Number.isFinite(view.updated) ? view.updated : 0,
-	};
+	return { id: view.id, name: view.name.trim(), config, updated: Number.isFinite(view.updated) ? view.updated : 0 };
 }
 
 // randomUUID needs a secure context (https or localhost); getRandomValues works on plain http too.

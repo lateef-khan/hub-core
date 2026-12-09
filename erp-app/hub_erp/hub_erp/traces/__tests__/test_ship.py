@@ -140,7 +140,8 @@ def _closed(path):
 def _rows(
 	data: bytes,
 	tmp_path,
-	sql="SELECT name, operation, site, status_code, error_type FROM day ORDER BY start_time",
+	sql="SELECT name, attributes['code.function.name'], attributes['hub_core.site'], status_code, error_type, events "
+	"FROM day ORDER BY start_time",
 ):
 	file = tmp_path / "day.parquet"
 	file.write_bytes(data)
@@ -148,7 +149,7 @@ def _rows(
 
 
 def _key(day):
-	return f"traces/v2/{SITE}/2026/{day}.parquet"
+	return f"traces/v3/{SITE}/2026/{day}.parquet"
 
 
 def test_the_live_file_is_rotated_shipped_per_day_and_the_closed_file_deleted(log, frappe, tmp_path):
@@ -172,10 +173,11 @@ def test_the_live_file_is_rotated_shipped_per_day_and_the_closed_file_deleted(lo
 			SITE,
 			2,
 			"ValidationError",
+			[],
 		),
-		("hub_erp.service.coverage.restamp_all", "hub_erp.service.coverage.restamp_all", SITE, 0, None),
-		# The item is a child span: it carries the job and the site of its run.
-		("hub_core.demo.item", "hub_erp.service.coverage.restamp_all", SITE, 1, None),
+		("hub_erp.service.coverage.restamp_all", "hub_erp.service.coverage.restamp_all", SITE, 0, None, []),
+		# The item is a child span: only its run's span names the job and the site.
+		("hub_core.demo.item", None, None, 1, None, []),
 	]
 	# The live file was moved away, so the framework's next flush starts a new one; the closed file is gone.
 	assert not log.exists()
@@ -193,7 +195,9 @@ def test_an_api_call_is_shipped_in_the_same_day_file_with_no_ip_and_a_desk_click
 
 	(data,) = s3.objects.values()
 	assert _rows(
-		data, tmp_path, "SELECT name, kind, operation, attributes['hub_core.request.auth'] FROM day"
+		data,
+		tmp_path,
+		"SELECT name, kind, attributes['code.function.name'], attributes['hub_core.request.auth'] FROM day",
 	) == [
 		("hub_erp.service.coverage.restamp_all", 5, "hub_erp.service.coverage.restamp_all", None),
 		("GET /api/method/ping", 2, "ping", "token"),
@@ -265,7 +269,9 @@ def test_a_closed_file_waits_for_a_site_whose_own_list_keeps_a_desk_call_in_it(l
 		ship.ship_site(OTHER, NIGHT, DayFiles(other, BUCKET, OTHER), BENCH)
 
 	(data,) = other.objects.values()
-	assert _rows(data, tmp_path, "SELECT name, site FROM day") == [("GET /api/method/acme.api.orders", OTHER)]
+	assert _rows(data, tmp_path, "SELECT name, attributes['hub_core.site'] FROM day") == [
+		("GET /api/method/acme.api.orders", OTHER)
+	]
 	assert _closed(log) == []
 
 

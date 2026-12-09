@@ -9,21 +9,11 @@ on:
 permissions:
   contents: read
 
-# The fast checks only. CI builds no Docker image: the image builds were the slow part of a run on the one
-# shared runner. release.yml builds every image at a version tag, runs each image's checks, and pushes the
-# image only when they pass; the company release is then tested on a copy of production with those images.
-# Here only the shell scripts of the image folders are checked (the image-scripts job).
-#
-# Only the newest run on a branch matters, so a newer run (on main, or on the same pull request) cancels
-# an older one still queued or running. Runs here only test and publish nothing, so cancelling a
-# superseded main run is safe. release.yml is separate and is not in this group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Works out which areas a pull request changed, so each job below runs only when the code it covers
-  # changed. A push to main runs every job. A change to this file runs every job too.
   changes:
     runs-on: [self-hosted, hubcore-lab]
     outputs:
@@ -34,9 +24,6 @@ jobs:
       open-webui-python: ${{ steps.areas.outputs.open-webui-python }}
 
     steps:
-      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job. The one deliberate
-      # exception is the Rust job's build cache in one named Docker volume (see the rust job), which is capped.
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -47,7 +34,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Each pattern lists the folders and files its job tests.
       - name: Find the changed areas
         id: areas
         env:
@@ -56,8 +42,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           declare -A patterns=(
-            [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui)-image/'
-            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$)'
+            [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui|agno)-image/'
+            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$|agno-image/requirements\.in$|scripts/check-agno-pin\.sh$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
@@ -76,14 +62,12 @@ jobs:
           done
           cat "$GITHUB_OUTPUT"
 
-  # The shell scripts of the image folders. The images themselves are built and checked in release.yml.
   image-scripts:
     needs: changes
     if: needs.changes.outputs.image-scripts == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -99,6 +83,23 @@ jobs:
           ms365-mail-image/bin/* ms365-mail-image/test/test.sh
           postgres-image/schedule.sh
           open-webui-image/test/test.sh
+          agno-image/test/test.sh
+
+      - name: Format and lint the Agno app
+        run: pipx run ruff format --check agno-image && pipx run ruff check agno-image
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Python venv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Agno app unit tests
+        working-directory: agno-image
+        run: pip install -r requirements.txt pytest==8.4.2 && python -m pytest -q -p no:cacheprovider test
 
   erp-app:
     needs: changes
@@ -106,7 +107,6 @@ jobs:
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -119,18 +119,18 @@ jobs:
         with:
           python-version: '3.14'
 
-      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
       - name: Python venv in the job temp folder
         run: |
           python -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
-      # The test dependencies live in one place: the "test" extra of hub_erp's pyproject.toml. release.yml reads the same list.
       - name: Install
         working-directory: erp-app/hub_erp
         run: pip install -e ".[test]" ruff
 
-      # The tests put a mock in place of the framework (conftest.py), so they need no bench and no site.
+      - name: Agno pin
+        run: scripts/check-agno-pin.sh
+
       - name: Tests
         working-directory: erp-app/hub_erp
         run: python -m pytest -q
@@ -139,8 +139,6 @@ jobs:
         working-directory: erp-app/hub_erp
         run: ruff format --check . && ruff check .
 
-      # The plain-JavaScript logic of the Item Explorer grid and the Exploded View viewer
-      # (public/js/item_explorer/__tests__, public/js/exploded_view/__tests__), tested with Vitest.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -149,14 +147,6 @@ jobs:
             erp-app/hub_erp/package-lock.json
             erp-app/hub_erp/frontend/package-lock.json
 
-      # The tests run on a mock of the framework and the ERP that accepts any name, and Ruff does not read them, so an
-      # import of a name the pinned ERP lacks passed both (get_default_warehouse did). This step downloads
-      # the framework and the ERP source at the pinned versions (files only: no install, no bench, no site) and has
-      # Pyright report each import or attribute of the framework or the ERP that is not there, with the file and line.
-      # Pyright is an npm package, so the step comes after Node is set up. The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
-      # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
-      # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
-      # so the cache holds one version. Pyright's own rules are in hub_erp's pyproject.toml.
       - name: Framework and ERP names
         working-directory: erp-app/hub_erp
         run: |
@@ -179,49 +169,30 @@ jobs:
           jq -r '.generalDiagnostics[] | select(.message | test("is unknown import symbol|is not a known attribute of module \"(frappe|erpnext)")) | "\(.file):\(.range.start.line + 1): \(.message | split("\n")[0])"' "$RUNNER_TEMP/pyright.json" | tee "$RUNNER_TEMP/names.txt"
           test ! -s "$RUNNER_TEMP/names.txt"
 
-      # `npm run lint` is the guard of the one door to the server (template/hub/ci/data_calls.mjs, the ops kit's copy a company gets at
-      # hub/ci/): no direct server call and no store of its own.
       - name: JavaScript lint and tests
         working-directory: erp-app/hub_erp
         run: npm ci --ignore-scripts && npm run lint && npm test
 
-      # The framework UI kit pages (frontend/, one folder for each page in src/pages/) have their own packages and tests.
       - name: Frappe-ui page tests
         working-directory: erp-app/hub_erp/frontend
         run: npm ci && npm test
 
-      # The shop's finished good filter changes four methods and a class of Webshop's product list script. Webshop's
-      # version-16 branch has no tags, so this loads its newest script and the filter's script in Chrome (the
-      # runner's own), ticks a finished good and counts the cards. See browser-check/shop_finished_good_filter.check.mjs.
       - name: Finished good filter in a browser
         working-directory: erp-app/hub_erp
         run: |
           git clone --depth 1 --branch version-16 https://github.com/frappe/webshop "$RUNNER_TEMP/webshop"
           WEBSHOP_DIR="$RUNNER_TEMP/webshop" npm run check:shop
 
-      # What the framework's `bench build` runs for hub_erp (package.json "build"): the script and stylesheet
-      # of each framework UI kit page. The files image (built and checked in release.yml) must not hold the
-      # public/frontend/ it writes.
       - name: Frappe-ui page build
         working-directory: erp-app/hub_erp
         run: npm run build
 
-  # The Rust workspace in rust/: SDK crates and programs. Build with two jobs; the runner has little free memory.
-  # The runner has no C compiler and some crates (ring, aws-lc-sys) build C code, so the checks run in the
-  # Rust image, which has one.
-  #
-  # This job is the one deliberate exception to "a shared runner keeps nothing between jobs": it keeps one
-  # Rust build cache in one named Docker volume, hub-rust-ci-cache, so a run does not build every dependency
-  # from zero. Every branch and PR shares it. It holds the cargo registry and git files, and one target
-  # folder per Cargo.lock and Rust version. The volume is the only thing this job leaves on the runner, and
-  # the job never touches any other image, container or volume, because production runs on this machine.
   rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -230,17 +201,6 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # The checks run with docker run, not docker build, because a build cannot keep a folder between runs
-      # that Docker's own build cache trim leaves alone: that trim deleted the whole cache after every job.
-      # The checkout goes in read-only and is copied inside the container, so the container (root) never
-      # writes files into the runner's checkout. It is copied from the repository root because a setup test
-      # reads the template's agents.yaml; the template sits next to the workspace, as it does in the repository.
-      #
-      # flock on a file in the volume makes a second run at the same time wait, so two runs never write the
-      # volume together. Before cargo runs, a volume over 20 GB is emptied: it is the size limit of the cache,
-      # and one build can add some on top. Cargo never deletes old build files, so each Cargo.lock and Rust
-      # version gets its own target folder; old ones stay until the volume is emptied. CARGO_INCREMENTAL=0
-      # keeps the incremental files out of the cache: they are large and CI does not reuse them.
       - name: Format, lint and test
         run: |
           script="$(cat <<'EOF'
@@ -255,7 +215,7 @@ jobs:
           cp -a /ro/template /template
           cd /src
 
-          name="$(sha256sum Cargo.lock | cut -c1-16)-$(rustc --version | cut -d' ' -f2)"
+          name="$(sha256sum Cargo.lock | cut -c1-16)-$(rustc --version | cut -d' ' -f2)-nodebug"
           mkdir -p /cache/registry /cache/git "/cache/target/$name"
           ln -sfn /cache/registry /usr/local/cargo/registry
           ln -sfn /cache/git /usr/local/cargo/git
@@ -268,27 +228,25 @@ jobs:
           EOF
           )"
           docker run --rm --name "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --memory 6g --memory-swap 6g \
             --mount type=volume,src=hub-rust-ci-cache,dst=/cache \
             --mount type=bind,src="$PWD/rust",dst=/ro/rust,readonly \
             --mount type=bind,src="$PWD/template",dst=/ro/template,readonly \
             -e CARGO_INCREMENTAL=0 \
+            -e CARGO_PROFILE_DEV_DEBUG=0 \
+            -e CARGO_PROFILE_TEST_DEBUG=0 \
             rust:1 bash -euc "$script"
 
-      # The runner is shared: remove the container this job started, and nothing else. A cancelled job can
-      # leave it running. The volume stays on purpose.
       - name: Remove this job's container
         if: always()
         run: docker rm -f "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true
 
-  # Hub Core's Open WebUI Python files: the doc router filter and the doc check (tests/open-webui/). On Python
-  # 3.12, Open WebUI v0.13.3's, with the router's LiteLLM; the Decisions API is a stand-in on a local port.
   open-webui-python:
     needs: changes
     if: needs.changes.outputs.open-webui-python == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -301,7 +259,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
       - name: Python venv in the job temp folder
         run: |
           python -m venv "$RUNNER_TEMP/venv"
@@ -315,16 +272,12 @@ jobs:
           LITELLM_LOCAL_MODEL_COST_MAP: 'True'
         run: python -m pytest -q -p no:cacheprovider tests/open-webui
 
-  # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
-  # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
-  # an upgrade. tests/ops-kit/self-test.sh says what it checks.
   ops-kit:
     needs: changes
     if: needs.changes.outputs.ops-kit == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -346,14 +299,11 @@ jobs:
       - name: Self-test
         run: tests/ops-kit/self-test.sh
 
-      # hub/ci/check-names.py, the check of the names rule (template/hub/conventions/naming.md).
       - name: Names check tests
         run: python3 -m unittest discover -s tests/ops-kit -p 'test_*.py'
 
-      # The monitoring app's error filter, in the Alloy image, on real log lines.
       - name: Alloy's error filter
         run: tests/ops-kit/alloy-errors-test.sh
 
-      # The ERP's frontend in nginx: /api/ext/<name>/v<N>/<job> reaches /api/method/<name>.v<N>.<job>.
       - name: The ERP's /api/ext addresses
         run: tests/ops-kit/api-ext-test.sh

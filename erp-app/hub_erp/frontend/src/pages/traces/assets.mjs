@@ -1,7 +1,8 @@
 // License: MIT
 // The files the Traces page loads besides its script, put next to it by build.mjs: DuckDB-WASM's engines and workers
-// (from the npm package), and the parquet and json add-ons of the same DuckDB version, which DuckDB would else fetch from
-// extensions.duckdb.org. The add-ons are kept in this repo (duckdb-ext/ next to this file), so the build needs no third-party
+// (from the npm package), Perspective's viewer (its wasm, from the npm package: the viewer's grid and charts and its
+// client, which needs no engine of its own on DuckDB), and the parquet and json add-ons of the same DuckDB version, which
+// DuckDB would else fetch from extensions.duckdb.org. The add-ons are kept in this repo (duckdb-ext/ next to this file), so the build needs no third-party
 // host and keeps working if that site goes away. The page reads them from the ERP itself (`SET custom_extension_repository`,
 // lib/duck.js), so it calls no third party. Each add-on is checked against its SHA-256 here; DuckDB also checks the add-on's
 // own signature.
@@ -14,7 +15,7 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The DuckDB version inside @duckdb/duckdb-wasm 1.33.1-dev57.0.
@@ -27,14 +28,21 @@ const ADD_ONS = {
 };
 // The engines and workers of the two builds DuckDB picks from (with and without WebAssembly exceptions).
 const ENGINE_FILES = ["duckdb-mvp.wasm", "duckdb-eh.wasm", "duckdb-browser-mvp.worker.js", "duckdb-browser-eh.worker.js"];
+// Perspective's viewer (components/Explore.vue `init_client`).
+const PERSPECTIVE_FILES = ["@perspective-dev/viewer/dist/wasm/perspective-viewer.wasm"];
 // The add-ons kept in the repo.
 const KEPT = join(dirname(fileURLToPath(import.meta.url)), "duckdb-ext");
 
 export default async function copyAssets(outDir) {
+	const require = createRequire(import.meta.url);
 	const out = join(outDir, "duckdb");
-	const dist = dirname(createRequire(import.meta.url).resolve("@duckdb/duckdb-wasm"));
+	const dist = dirname(require.resolve("@duckdb/duckdb-wasm"));
 	await mkdir(out, { recursive: true });
 	for (const file of ENGINE_FILES) await copyFile(join(dist, file), join(out, file));
+
+	const viewer = join(outDir, "perspective");
+	await mkdir(viewer, { recursive: true });
+	for (const file of PERSPECTIVE_FILES) await copyFile(require.resolve(file), join(viewer, basename(file)));
 
 	for (const [path, sha256] of Object.entries(ADD_ONS)) {
 		const name = join(DUCKDB, `${path}.duckdb_extension.wasm`);

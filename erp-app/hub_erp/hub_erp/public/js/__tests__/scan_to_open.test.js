@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The listener on `document`, as a scanner drives it: its keys come a few milliseconds apart, a person's 100 ms or more.
 const SCANNER_GAP = 10;
 const PERSON_GAP = 150;
 
@@ -11,16 +10,19 @@ function load() {
 		addEventListener: (type, listener) => (listeners[type] = listener),
 		querySelector: vi.fn(() => null),
 	};
-	// Each call waits until the test answers it (`answers[n].resolve` or `.reject`).
 	const answers = [];
 	const server = vi.fn(() => new Promise((resolve, reject) => answers.push({ resolve, reject })));
 	const show_alert = vi.fn();
 	const set_route = vi.fn();
-	const { hub_erp } = runDeskScript(["scan_to_open.js"], { globals: { document }, server, frappe: { show_alert, set_route } });
-	return { document, server, answers, data: hub_erp.data, show_alert, set_route, keydown: listeners.keydown };
+	const get_route = vi.fn(() => ["List", "Sales Order", "List"]);
+	const { hub_erp } = runDeskScript(["scan_to_open.js"], {
+		globals: { document, __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]) },
+		server,
+		frappe: { show_alert, set_route, get_route },
+	});
+	return { document, server, answers, data: hub_erp.data, show_alert, set_route, get_route, keydown: listeners.keydown };
 }
 
-// Types `text` and Enter into `target`, `gap` milliseconds apart. Returns the Enter key event.
 function type(keydown, text, { gap = SCANNER_GAP, target = { tagName: "BODY" }, modifiers = {}, repeat = false } = {}) {
 	let time = 1000;
 	for (const key of text) {
@@ -47,6 +49,25 @@ describe("a scanner's burst of keys and Enter, when nothing has focus", () => {
 
 	it("opens the route the server answers", async () => {
 		const { answers, set_route, keydown } = load();
+		type(keydown, "SHIP-2");
+		answers[0].resolve(["Form", "Delivery Note", "SHIP-2"]);
+		await flush();
+		expect(set_route).toHaveBeenCalledWith("Form", "Delivery Note", "SHIP-2");
+	});
+
+	it("does not open the sheet already on the screen again, and says it is open", async () => {
+		const { answers, set_route, get_route, show_alert, keydown } = load();
+		get_route.mockReturnValue(["Form", "Delivery Note", "SHIP-2"]);
+		type(keydown, "SHIP-2");
+		answers[0].resolve(["Form", "Delivery Note", "SHIP-2"]);
+		await flush();
+		expect(set_route).not.toHaveBeenCalled();
+		expect(show_alert).toHaveBeenCalledWith({ message: "SHIP-2 is already open.", indicator: "blue" });
+	});
+
+	it("opens another sheet from a sheet's form", async () => {
+		const { answers, set_route, get_route, keydown } = load();
+		get_route.mockReturnValue(["Form", "Delivery Note", "SHIP-1"]);
 		type(keydown, "SHIP-2");
 		answers[0].resolve(["Form", "Delivery Note", "SHIP-2"]);
 		await flush();

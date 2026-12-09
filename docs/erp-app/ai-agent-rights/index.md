@@ -3,14 +3,18 @@
 What an AI agent's key may do in the ERP, what to do when it leaks, and how an admin changes a right. Setup is in
 [AI agent users](../ai-agent-users.md).
 
+- [First rights](first-rights.md): what a new agent role may read
 - [Only the agent's own roles count](own-roles.md): Hub Core's guard that gives an agent user nothing through
   the framework's automatic roles or shares, what it does not cover, and which side records need a right of the agent's own
+- [Built-ins checked](built-ins.md): which of the framework's own rights tools Hub Core uses for agents, and why
+- [The run note](run-note.md): the signed note that names the person an agent works for in an Ask AI run, and how it
+  limits the agent's reads and lists to what that person may read
 
 ## Who owns what
 
 | Owner | What | Changed how |
 | --- | --- | --- |
-| `agents.yaml` (company repo) | Which agents exist, which of them sign in to the ERP, and which MCP tool names each agent's connection offers | A file edit, then `just erpnext setup` and `just open-webui setup` |
+| `agents.yaml`, `agno/agents/` (company repo) | Which agents exist, which sign in to the ERP, their MCP tools | A file edit, `just erpnext setup`, the app's `setup` or `up` |
 | The ERP (an admin, live) | What each agent's role may do: its rows in Role Permissions Manager, the agent user's User Permissions, and the user's Enabled box (the kill switch) | Role Permissions Manager, User Permission list, User form |
 | Hub Core | Making each agent's user, role and key when missing, and the key lines in `secrets/<env>.env` | A Hub Core release |
 
@@ -42,7 +46,7 @@ In this order:
 2. **Reset the password**, if the key could have leaked before Hub Core's guard ([Only the agent's own roles
    count](own-roles.md)) was on the site: a key then could set the agent user's password, which a new key does not
    change. On the User form, set a new random password, and keep it nowhere. The agent needs no password.
-3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then `just open-webui setup <env>`
+3. **Rotate**: `just erpnext agent-key-rotate <env> <agent>`, then restart the agent's apps
    ([Setup](../ai-agent-users.md#setup)).
 4. Tick Enabled when the agent should work again. Setup never turns it back on.
 
@@ -60,21 +64,3 @@ All live, as System Manager:
 
 The framework's **Permission Log** keeps who changed a Custom DocPerm row, a User Permission or a user's roles, when, and
 the values before and after.
-
-## Built-ins checked
-
-| Built-in | Used? | Why |
-| --- | --- | --- |
-| The framework's MCP endpoint (`frappe/mcp/`) | Yes | The way the agents call the ERP. Its tool list is fixed; its tools keep the framework's permission checks |
-| Role (one per agent) | Yes | Carries the agent's rights. Desk access, because the MCP endpoint needs the `Desk User` role |
-| Custom DocPerm (Role Permissions Manager) | Yes, the main tool | Per role, DocType and level; live; logged |
-| User Permission | Yes, for rows | Limits which records the agent user sees; live; logged |
-| DocPerm in a DocType's JSON | No | The DocType's shipped standard; a change needs code and a migrate |
-| Role Profile | No | Groups roles for people; an agent has one role |
-| Module Profile, blocked modules | No | Desk menus only, not API data |
-| DocShare | No | Per record. Hub Core's guard makes a share give an agent user nothing |
-| `has_permission` and `permission_query_conditions` hooks | Yes | Hub Core's guard: for an agent user, only its own roles count ([Only the agent's own roles count](own-roles.md)) |
-| A scope on the API key | No | The framework has none ([frappe/frappe#44586](https://github.com/frappe/frappe/issues/44586)) |
-| User Type (not System User) | No | Its users are not System Users, so the MCP endpoint refuses them |
-| User "Restrict IP" | No | Open WebUI and the tunnel reach the ERP from the Docker network |
-| OAuth scopes | No | They do not limit which API or MCP tool a token may use |

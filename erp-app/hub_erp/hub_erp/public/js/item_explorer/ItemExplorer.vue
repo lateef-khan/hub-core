@@ -339,28 +339,21 @@ import { CHILDREN_METHOD, PAGE_METHOD, childFilters, childrenKey, cleanFilters, 
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
 
-// `store` is shared with the Desk page: its filter controls write `filters` and the Rows per call dialog writes
-// `pageSize`; the grid writes back `maxPageLength` (the site's limit) for the dialog. The picks (a Map by item code)
-// are in the store too: the Make buttons of the page read them.
 const props = defineProps({
 	store: { type: Object, required: true },
-	// The columns from `get_columns`, as `columns.toColumns` shapes them.
 	columns: { type: Array, required: true },
 });
 
 const __ = window.__;
 const API = "hub_erp.item_explorer.api";
 const ROW_HEIGHT = 33;
-// The tick column.
 const SELECT = "select";
 const SELECT_WIDTH = 36;
 const INDENT_PX = 18;
-// Rows stay fresh for this long: scrolling back or opening a node again asks the server nothing.
 const FRESH_MS = 5 * 60 * 1000;
 const queryClient = useQueryClient();
 
 const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature, columnResizingFeature });
-// A compare adds the Change column. It comes in its own order, so it is not sorted.
 const comparing = computed(() => isComparing(props.store.filters));
 const shownColumns = computed(() => visibleColumns(props.columns, comparing.value));
 const columnDefs = computed(() => [
@@ -384,8 +377,6 @@ const columnDefs = computed(() => [
 	})),
 ]);
 
-// The file viewer a click on a small picture or on "+N" opens (viewer.js), or null. It shows the row's few files at once
-// and the Item's whole list when the server answers.
 const viewer = ref(null);
 
 let viewerOpenings = 0;
@@ -397,9 +388,7 @@ async function openFiles(row, url = "") {
 	try {
 		files = await read("Item", `${API}.get_files`, { item_code: row.item_code });
 	} catch {
-		// The row's few files stay on show.
 	}
-	// Not if the user closed it, or opened another one, meanwhile.
 	if (viewer.value && opening === viewerOpenings) viewer.value = withFiles(viewer.value, files);
 }
 
@@ -413,17 +402,12 @@ function stepViewer(step) {
 	if (state) viewer.value = { ...state, index: stepIndex(state.index, state.files.length, step), wantsMore: false };
 }
 
-// What the user typed under the headings (`typed`), and what has been sent on (`store.columnFilters`, a moment after the
-// last key). The filters of a call are the page's controls and those texts.
 const typed = reactive({});
 const texts = columnTexts(typed, (clean) => (props.store.columnFilters = clean));
 const filters = computed(() => ({ ...props.store.filters, columns: props.store.columnFilters }));
 
-// The server sorts. The sort is part of the page query's key, so a sort seen before comes from the cache.
 const sorting = ref([]);
-// The kind of change a chip picked ("" shows all), in a compare.
 const changeFilter = ref("");
-// The rows the user opened ({row key: true}), and the rows under them ({row key: rows | LOADING}).
 const open = reactive({});
 const children = reactive({});
 let generation = 0;
@@ -437,37 +421,28 @@ const query = useInfiniteQuery({
 	},
 	getNextPageParam: nextPageParam,
 	staleTime: FRESH_MS,
-	// While another filter or sort loads, the rows on screen stay. Not into or out of a compare: they would not be its rows.
 	placeholderData: (previous, previousQuery) =>
 		comparing.value || isCompareKey(previousQuery?.queryKey) ? undefined : previous,
 });
 
 const pages = computed(() => query.data.value?.pages || []);
 const topRows = computed(() => pages.value.flatMap((page) => page.rows));
-// A compare: the fields of the BOM itself that differ (quantity, costs and so on).
 const bomFields = computed(() => pages.value[0]?.header || []);
 const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
-// Whether there are rows to load: with a chip picked, not once all rows of its kind are loaded.
 const hasMore = computed(
 	() =>
 		query.hasNextPage.value &&
 		!(comparing.value && allOfKindLoaded(topRows.value, changeFilter.value, pages.value[0]?.changes))
 );
-// A row is ticked when its part is picked, whichever row of the part the user ticked: a sort, a refresh or rows
-// that come and go as the user scrolls leave the picks alone.
 const selection = computed(() => selectionOf(props.store.picks, entries.value));
 
-// The quantity is typed in the tray and not in the grid: the grid draws only the rows on screen. An empty box is not a
-// quantity, so it stays invalid until the user types one.
 function changeQty(itemCode, text) {
 	setQty(props.store.picks, itemCode, text === "" ? Number.NaN : Number(text));
 }
-// The picker's quote (picker.js) says, under a picked item, whether it is covered and what the customer pays.
 const quoted = (itemCode) => props.store.quote && props.store.quote.lines[itemCode];
 const quoteLine = (itemCode) =>
 	lineText(quoted(itemCode), (amount) => format_currency(amount, props.store.quote.currency), __);
 
-// The hint under each pick its stock cannot fill (stock_hint.js), by item code, and the bar's counts of them.
 const hints = computed(() => {
 	const found = new Map();
 	for (const pick of props.store.picks.values()) {
@@ -479,7 +454,6 @@ const hints = computed(() => {
 const hintCount = computed(() => hintCounts(props.store.picks));
 const hintClass = (shown) => (shown.hint.kind === "short" ? "pe-hint-red" : "pe-hint-yellow");
 
-// The last Swap, and the picks just after it: Undo shows until the picks change again.
 const lastSwap = ref(null);
 const picksNow = () => JSON.stringify([...props.store.picks.values()].map((pick) => [pick.item_code, pick.qty]));
 const undoable = (pick) => !!lastSwap.value && lastSwap.value.swap.to === pick.item_code && lastSwap.value.after === picksNow();
@@ -494,7 +468,6 @@ function undo() {
 	lastSwap.value = null;
 }
 
-// The page's Make menu, in the tray's bar (`store.makeTargets`, `store.onMake`). A click anywhere else closes it.
 const makeOpen = ref(false);
 const makeMenu = ref(null);
 const closeMake = (event) => {
@@ -515,14 +488,12 @@ const table = useTable({
 	getRowId: (entry) => entry.key,
 	manualSorting: true,
 	enableSorting: computed(() => !comparing.value),
-	// The cells follow the pointer while the user drags the edge of a heading.
 	columnResizeMode: "onChange",
 	enableRowSelection: (tableRow) => !!tableRow.original.row,
 	state: computed(() => ({ sorting: sorting.value, rowSelection: selection.value })),
 	onRowSelectionChange: (update) => {
 		const before = selection.value;
 		const { rows } = applySelection(props.store.picks, entries.value, before, typeof update === "function" ? update(before) : update);
-		// The Drawing pane flies the drawing to the callout of a row that was just ticked.
 		if (rows.length && props.store.onPick) props.store.onPick(rows);
 	},
 	onSortingChange: (update) => {
@@ -538,9 +509,6 @@ function scrollToTop() {
 	list.value?.scrollToTop();
 }
 
-// The Drawing pane asks for the rows of a callout's BOM lines (`store.focus`). They are drawn highlighted (see `rowClass`).
-// Unless the user ticked the row, the list scrolls to the first of them. A row that is not loaded yet is looked for: the
-// next pages are read until it comes, or there are none left (`store.focusFound` says false then).
 const drawnBomItems = computed(() => new Set(props.store.focus ? props.store.focus.bomItems : []));
 let scrolledFor = 0;
 watch(
@@ -553,7 +521,6 @@ watch(
 			scrolledFor = focus.id;
 			props.store.focusFound = true;
 		} else if (query.isFetching.value) {
-			// wait for the rows on their way
 		} else if (hasMore.value && !query.isFetchNextPageError.value) {
 			query.fetchNextPage();
 		} else if (!query.isPending.value) {
@@ -562,9 +529,6 @@ watch(
 	}
 );
 
-// Another warehouse or Filter-button filter changes the rows under a row, and a new list starts at its top, so every row is
-// closed. The rows come back from the cache when the user opens them again under filters seen before. Refresh
-// (`store.refreshes`) forgets the cache, so it closes them too.
 watch(
 	() => [JSON.stringify(cleanFilters(filters.value)), props.store.refreshes],
 	() => {
@@ -606,7 +570,6 @@ async function toggle(row) {
 			staleTime: FRESH_MS,
 		});
 		if (started !== generation) return;
-		// The server's "Loading..." rows stand for rows the old grid fetched later: this grid asks when a row opens.
 		children[row.key] = found.filter((child) => child.kind !== "placeholder");
 	} catch {
 		if (started !== generation) return;
@@ -615,15 +578,12 @@ async function toggle(row) {
 	}
 }
 
-// The grid's hint on a part that is short when an alternative has stock. It opens the row, so it shows only on a row that
-// can open.
 const gridHint = (row) => (canOpen(row) ? rowHint(row) : null);
 const gridHintTitle = (row) => {
 	const { alternative } = gridHint(row);
 	return __("{0} has {1} available. Open to see it.", [alternative.item_code, numberText(alternative.available)]);
 };
 
-// The alternative row the user jumped to from a hint; it is highlighted.
 const flashed = ref("");
 
 async function showAlternative(entry) {
@@ -638,7 +598,6 @@ async function showAlternative(entry) {
 
 const totalWidth = computed(() => table.getTotalSize());
 
-// A chip for each kind of change: `+3 added`, counted in all pages. A click shows only that kind, a second click all again.
 const chips = computed(() => {
 	const labels = { added: __("added"), removed: __("removed"), changed: __("changed") };
 	return changeChips(pages.value[0]?.changes).map((chip) => ({ ...chip, text: `${chip.sign}${chip.count} ${labels[chip.kind]}` }));
@@ -649,15 +608,12 @@ function toggleChange(kind) {
 	scrollToTop();
 }
 
-// The line above the grid says only what the user needs: what a compare shows, and that a compare still needs a BOM.
 const statusText = computed(() => {
 	const { bom, compare_with } = props.store.filters;
 	if (comparing.value) return pages.value.length ? __("What changed from {0} to {1}", [compare_with, bom]) : "";
-	// Compare with needs a BOM; without one the grid lists the Items as usual.
 	return compare_with && !bom ? __("Choose a BOM to compare {0} with.", [compare_with]) : "";
 });
 
-// The page's Refresh button spins while this is true (explorer_grid/busy_button.js); the grid has no line for it.
 watch(
 	() => query.isFetching.value,
 	(fetching) => {
@@ -707,32 +663,27 @@ function formatCell(value, fieldtype, currency = "") {
 	return value;
 }
 
-// The cell's value in the older BOM, for a changed line.
 function previousText(cell, row) {
 	const { fieldtype, currency } = cell.column.columnDef.meta;
 	const text = formatCell(row.previous[cell.column.id], fieldtype, currency);
 	return text || "–";
 }
 
-// `+ added`, `− removed`, `~ changed`: what the Change column says about a line. Blank for a line that did not change.
 function changeLabel(row) {
 	const found = CHANGES.find((change) => change.kind === row.change);
 	if (!found) return "";
 	return `${found.sign} ${{ added: __("added"), removed: __("removed"), changed: __("changed") }[found.kind]}`;
 }
 
-// Hovering the Change cell of a changed line lists every field that changed, also the ones with no column.
 function changeTitle(row) {
 	return changedFields(row).map(fieldLabel).join(", ");
 }
 
-// A column's label, else the label BOM Item gives the field.
 function fieldLabel(fieldname) {
 	const column = props.columns.find((c) => c.id === fieldname);
 	return column ? column.header : __(frappe.meta.get_label("BOM Item", fieldname));
 }
 
-// Short stock is red.
 function valueClass(cell, row) {
 	const id = cell.column.id;
 	return { "pe-short": (id === "back_order" && row.back_order > 0) || (id === "available" && row.available < 0) };
@@ -761,8 +712,6 @@ defineExpose({ query });
 </script>
 
 <style>
-/* A part in the Picked tray's sheet, and the sheet's heading: code, name, qty, UOM, Available. Under them, the stock hint
-   and the picker's quote. */
 .pe-part {
 	display: grid;
 	grid-template-columns: 200px minmax(0, 1fr) 90px 60px 90px;
@@ -823,7 +772,6 @@ defineExpose({ query });
 	border: 0;
 	cursor: pointer;
 }
-/* The alternative row a hint jumped to. */
 .pe-tr.pe-flash {
 	background: var(--bg-yellow);
 	box-shadow: inset 3px 0 0 var(--yellow-500, currentColor);
@@ -885,13 +833,10 @@ defineExpose({ query });
 .pe-child {
 	background: var(--subtle-accent);
 }
-/* The row of the callout picked on the Drawing pane. */
 .pe-tr.pe-drawn {
 	background: var(--bg-blue);
 	box-shadow: inset 3px 0 0 var(--primary);
 }
-/* The page: the grid, and the Drawing pane beside it when a drawing is chosen. Its sides are padded by `hub-page`
-   (public/css/hub_page.css). */
 .item-explorer-split {
 	display: flex;
 	align-items: flex-start;
@@ -905,13 +850,15 @@ defineExpose({ query });
 	flex: 0 0 min(58%, 880px);
 	min-width: 0;
 }
-/* In the item picker's dialog the grid and the drawing are as tall as the dialog allows, not the page. */
 .ip-dialog .pe-scroll {
 	height: max(200px, calc(min(52vh, 480px) - var(--pe-tray-space, 0px)));
 	min-height: 0;
 }
 .ip-dialog .modal-dialog {
 	max-width: min(1500px, 96vw);
+}
+.ip-dialog .item-explorer-split {
+	isolation: isolate;
 }
 .ip-dialog .item-explorer-drawing {
 	flex-basis: 46%;

@@ -8,12 +8,11 @@ requires-python = ">=3.14"
 readme = "README.md"
 dynamic = ["version"]
 dependencies = [
-    # Avalara's own AvaTax SDK, for the tax service's Avalara provider (hub_erp/tax_service/providers/avalara.py).
     "Avalara==26.10.1",
-    # The circuit breaker of the address services, with its state in the framework's cache Redis (hub_erp/geolocation/outages.py).
     "pybreaker==1.4.1",
-    # Turns a day of job spans into one Parquet file for the bucket (hub_erp/traces/parquet.py).
     "duckdb==2.0.1",
+    "agno==3.3.0",
+    "fastapi==0.165.2",
 ]
 
 [project.optional-dependencies]
@@ -22,23 +21,20 @@ test = [
     "jinja2",
     "botocore",
     "openpyxl",
-    # Checks ERPNEXT_S3_BACKUP_CRON. The framework installs it in a bench.
     "croniter",
-    # The Exploded View importer's libraries. The ERP (through pdfplumber) and the framework install both in a bench, so the app itself lists neither.
     "pypdfium2",
     "pillow",
-    # The phone number rules (hub_erp/shared/phone.py). The framework installs it in a bench, so the app itself lists none.
     "phonenumbers~=9.0.23",
-    # One quick retry of an address service call (hub_erp/geolocation/geocoding/geocoder.py). The framework installs it in a bench.
     "tenacity~=9.1.2",
-    # The typed shapes, such as the Shipment the shipped step takes (hub_erp/shipping/types/shipment.py). The framework installs it in a bench.
     "pydantic~=2.12.5",
-    # Redis for the circuit breaker's storage. The framework installs it in a bench.
     "redis~=7.1.0",
-    # An in-memory Redis for the tests of the merged jobs and the circuit breaker.
     "fakeredis~=2.40.0",
-    # Moves the clock in the tests of the circuit breaker, whose library reads the time itself.
     "time-machine~=3.6.0",
+    "PyJWT~=2.15.0",
+    "cryptography~=50.0.0",
+    "httpx~=0.28.1",
+    "Werkzeug~=3.1.9",
+    "agno[os,openai]==3.3.0",
 ]
 
 [build-system]
@@ -62,10 +58,6 @@ target-version = "py314"
 quote-style = "double"
 indent-style = "tab"
 
-# Pyright here checks one thing: that a name of the framework or the ERP that hub_erp imports or reads exists in the
-# pinned source. It is not a type check, so every other rule is off. The source of the framework and the ERP is
-# linked in .frappe-source/ by the CI step "Framework and ERP names" (.github/workflows/ci.yml); the
-# tests run on a mock of the framework and so cannot say whether a name is real, and are left out.
 [tool.pyright]
 include = ["hub_erp"]
 exclude = ["**/__tests__"]

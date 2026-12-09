@@ -1,5 +1,21 @@
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Perspective needs a real browser: a stand-in takes its place, and keeps what the page asks of it.
+const explore = vi.hoisted(() => ({ show: null, redraw: null, openRun: null }));
+vi.mock("./components/Explore.vue", async () => {
+	const { defineComponent, h } = await import("vue");
+	return {
+		default: defineComponent({
+			emits: ["open-run", "failure"],
+			setup(_, { emit, expose }) {
+				explore.openRun = (traceId) => emit("open-run", traceId);
+				expose({ show: explore.show, redraw: explore.redraw, save: async () => ({ table: "memory.runs" }) });
+				return () => h("div", { "data-explore": "" });
+			},
+		}),
+	};
+});
 
 // main.js puts `mount` on `window.hub_erp.traces`, as the Desk page finds it.
 import "./main.js";
@@ -8,50 +24,31 @@ const { mount } = window.hub_erp.traces;
 
 // DuckDB stands in with no runs: these tests are about the calls, not the data.
 function fakeDuck() {
-	const none = { runs: 0, failed: 0, operations: 0, failing_operations: 0, duration_p95: null, duration_max: null, wait_p95: null, wait_max: null };
 	return {
 		clear: async () => {},
 		setLive: async () => {},
-		addDayFile: async () => {},
-		options: async () => ({ operations: [], errorTypes: [], services: [], itemOperations: [] }),
-		totals: async () => none,
-		perPeriod: async () => [],
-		runs: async () => [],
-		run: async () => [],
-		itemFields: async () => ({ kinds: [], fields: [] }),
-		itemsPerPeriod: async () => ({ rows: [], values: 0, top: [] }),
+		addDayFiles: async () => [],
+		freshRuns: async () => {},
+		rows: async () => [],
+		run: async () => ({ run: null, spans: [] }),
 		close: () => {},
 	};
 }
 
 const JOB = "acme_custom.mail.jobs.draft_replies";
-const REPLY = "acme_custom.mail.draft_reply";
-
-// A mail job whose reply items say what became of each email.
-function mailDuck() {
-	return {
-		...fakeDuck(),
-		options: async () => ({ operations: [JOB], errorTypes: [], services: [], itemOperations: [JOB] }),
-		itemFields: async () => ({
-			kinds: [{ item: REPLY, items: 5 }],
-			fields: [{ item: REPLY, field: "acme.mail.outcome", items: 5, values: 2, samples: ["drafted", "skipped"] }],
-		}),
-		itemsPerPeriod: async () => ({
-			rows: [
-				{ period: "2026-12-03", bucket: "drafted", n: 4 },
-				{ period: "2026-12-03", bucket: "skipped", n: 1 },
-			],
-			values: 2,
-			top: ["drafted", "skipped"],
-		}),
-		runs: vi.fn(async () => []),
-	};
-}
 
 function memoryStorage() {
 	const values = new Map();
-	return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) };
+	return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: (key) => values.delete(key) };
 }
+
+// The day-file calls answer with no bucket, and no live runs.
+const noDays = async (method) => (method === "get_live_events" ? { requests: [], truncated: false } : { links: [], has_bucket: false, next_cursor: null });
+
+beforeEach(() => {
+	explore.show = vi.fn(async () => {});
+	explore.redraw = vi.fn(async () => {});
+});
 
 let host;
 afterEach(() => {
@@ -80,6 +77,30 @@ describe("the Traces page's app", () => {
 		app.destroy();
 	});
 
+	it("draws the page again each time the person comes back to it", async () => {
+		host = document.createElement("div");
+		document.body.append(host);
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		const app = mount(host, {
+			call: noDays,
+			notPermitted: vi.fn(),
+			startDuck: async () => fakeDuck(),
+			site: "erp.example.com",
+			storage: memoryStorage(),
+			now: () => Date.parse("2026-12-03T14:30:00Z"),
+		});
+		for (let visit = 1; visit <= 3; visit += 1) {
+			app.show([]);
+			await flushPromises();
+			expect(host.querySelector("[data-explore]"), `visit ${visit}`).not.toBeNull();
+		}
+
+		expect(errors).not.toHaveBeenCalled();
+		errors.mockRestore();
+		app.destroy();
+	});
+
 	it("says a bucket that cannot be read in place, with the server's reason", async () => {
 		host = document.createElement("div");
 		document.body.append(host);
@@ -100,24 +121,18 @@ describe("the Traces page's app", () => {
 		app.destroy();
 	});
 
-	it("opens the view left open on its operation and labels, and a click on a value keeps the runs with such an item", async () => {
+	it("opens the view left open, by its name", async () => {
 		host = document.createElement("div");
 		document.body.append(host);
 		const storage = memoryStorage();
-		storage.setItem(
-			"hub_erp.traces.views.erp.example.com.jane@example.com",
-			JSON.stringify({
-				version: 1,
-				views: [{ id: "v1", name: "AI Drafts", operation: JOB, item: REPLY, field: "acme.mail.outcome", values: [{ value: "drafted", label: "AI Draft", color: null }] }],
-			})
-		);
+		const failedJobs = { id: "v1", name: "Failed jobs", config: { table: "memory.runs", plugin: "Datagrid", filter: [["failed", "==", true]] }, updated: 1 };
+		storage.setItem("hub_erp.traces.views.erp.example.com.jane@example.com", JSON.stringify({ version: 2, views: [failedJobs] }));
 		storage.setItem("hub_erp.traces.view.erp.example.com.jane@example.com", "v1");
-		const duck = mailDuck();
 
 		const app = mount(host, {
-			call: async (method) => (method === "get_live_events" ? { requests: [], truncated: false } : { links: [], has_bucket: false, next_cursor: null }),
+			call: noDays,
 			notPermitted: vi.fn(),
-			startDuck: async () => duck,
+			startDuck: async () => fakeDuck(),
 			site: "erp.example.com",
 			user: "jane@example.com",
 			storage,
@@ -126,16 +141,33 @@ describe("the Traces page's app", () => {
 		app.show([]);
 		await flushPromises();
 
-		expect(host.querySelector("[data-open-view]").textContent).toContain("AI Drafts");
-		expect(host.querySelector('[data-legend] [data-value="drafted"]').textContent).toContain("AI Draft");
+		expect(host.querySelector("[data-open-view]").textContent).toContain("Failed jobs");
+		expect(explore.show).toHaveBeenCalledTimes(1);
+		expect(explore.show).toHaveBeenCalledWith(failedJobs);
+		app.destroy();
+	});
 
-		host.querySelector('[data-legend] [data-value="drafted"]').click();
+	it("opens a trace in the drawer when its row in Perspective is clicked", async () => {
+		host = document.createElement("div");
+		document.body.append(host);
+		const run = { trace_id: "t1", span_id: "s1", kind: 5, erp_kind: "job", operation: JOB, name: JOB, started: Date.parse("2026-12-03T09:00:00Z"), ended: Date.parse("2026-12-03T09:00:02Z"), failed: false, started_by: "scheduler", items: 0 };
+		const duck = { ...fakeDuck(), run: vi.fn(async () => ({ run, spans: [] })) };
+
+		const app = mount(host, {
+			call: noDays,
+			notPermitted: vi.fn(),
+			startDuck: async () => duck,
+			site: "erp.example.com",
+			storage: memoryStorage(),
+			now: () => Date.parse("2026-12-03T14:30:00Z"),
+		});
+		app.show([]);
+		await flushPromises();
+		explore.openRun("t1");
 		await flushPromises();
 
-		expect(duck.runs).toHaveBeenLastCalledWith(
-			expect.objectContaining({ operations: [JOB], itemMatch: expect.objectContaining({ operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket: "drafted" }) }),
-			expect.anything()
-		);
+		expect(duck.run).toHaveBeenCalledWith("t1");
+		expect(host.querySelector("[data-run-drawer]").textContent).toContain(JOB);
 		app.destroy();
 	});
 });

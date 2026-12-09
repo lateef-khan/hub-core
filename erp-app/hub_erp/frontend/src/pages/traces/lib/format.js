@@ -19,24 +19,9 @@ export function count(value) {
 	return value === null || value === undefined ? "—" : new Intl.NumberFormat().format(value);
 }
 
-// How many values a field has: "1 value", "12 values".
-export function valueCount(n) {
-	return n === 1 ? __("1 value") : __("{0} values", [count(n)]);
-}
-
-// A moment (milliseconds) in the user's own time: "3 Dec, 14:31:02".
-export function moment(ms) {
-	return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(ms);
-}
-
 // A moment with its weekday and year, for the run's own heading.
 export function longMoment(ms) {
 	return new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "medium" }).format(ms);
-}
-
-// A day (`YYYY-MM-DD`, UTC) as "4 Nov 2026".
-export function day(text) {
-	return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${text}T00:00:00Z`));
 }
 
 export function megabytes(bytes) {

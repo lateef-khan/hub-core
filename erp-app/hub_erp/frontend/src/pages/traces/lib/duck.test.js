@@ -1,233 +1,207 @@
-// The page's questions, asked of DuckDB's Node build (the same engine version as the browser's) over a few runs and calls.
-import { createRequire } from "node:module";
-import path from "node:path";
+// @vitest-environment node
+// The tables the page holds (lib/duck.js), on DuckDB's Node build over a few ERP runs and calls and a few spans of other
+// systems.
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { NO_VALUE, OTHER, RESULT } from "./breakdown.js";
-import { openDuck } from "./duck.js";
+import { errorLogId } from "./runs.js";
+import { JOB, ORDERS, OTHER_JOB, REPLY, call, dayFile, duckWith, item, liveCall, request, run, span } from "./test-duck.js";
 
-const require = createRequire(import.meta.url);
-const DIST = path.dirname(require.resolve("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs"));
-
-const JOB = "acme_custom.mail.jobs.draft_replies";
-const OTHER_JOB = "acme_custom.orders.jobs.push_orders";
-const REPLY = "acme_custom.mail.draft_reply";
-const FETCH = "acme_custom.mail.fetch_message";
 const RANGE = { from: "2026-12-02", to: "2026-12-04" };
 
-let duck;
 let mixed;
 
-// A page's DuckDB with these rows in its day files' table.
-async function duckWith(rows) {
-	const duckdb = require("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs");
-	const db = await duckdb.createDuckDB(
-		{
-			mvp: { mainModule: path.join(DIST, "duckdb-mvp.wasm"), mainWorker: path.join(DIST, "duckdb-node-mvp.worker.cjs") },
-			eh: { mainModule: path.join(DIST, "duckdb-eh.wasm"), mainWorker: path.join(DIST, "duckdb-node-eh.worker.cjs") },
-		},
-		new duckdb.VoidLogger(),
-		duckdb.NODE_RUNTIME
-	);
-	await db.instantiate();
-	const conn = db.connect();
-	const opened = await openDuck(db, conn);
-	await conn.query(`INSERT INTO day_spans (trace_id, span_id, parent_span_id, name, kind, start_time, end_time, status_code, operation, error_type, attributes) VALUES ${rows.join(", ")}`);
-	return opened;
-}
-
 beforeAll(async () => {
-
-	// Run 1 (2 Dec): 3 replies, drafted twice and skipped once, and a fetch. Run 2 (3 Dec): a reply drafted, one with no
-	// outcome, and a failed one. Run 3: another operation's item, with an outcome too.
-	const spans = [
-		run("t1", JOB, "2026-12-02 10:00:00"),
-		item("t1", "i1", REPLY, "2026-12-02 10:00:01", { "acme.mail.outcome": "drafted", "acme.mail.mailbox": "box-0" }),
-		item("t1", "i2", REPLY, "2026-12-02 10:00:02", { "acme.mail.outcome": "drafted", "acme.mail.mailbox": "box-1" }),
-		item("t1", "i3", REPLY, "2026-12-02 10:00:03", { "acme.mail.outcome": "skipped", "acme.mail.mailbox": "box-0" }),
-		item("t1", "i4", FETCH, "2026-12-02 10:00:04", { "acme.mail.mailbox": "box-0" }),
-		run("t2", JOB, "2026-12-03 10:00:00"),
-		item("t2", "i5", REPLY, "2026-12-03 10:00:01", { "acme.mail.outcome": "drafted" }),
-		item("t2", "i6", REPLY, "2026-12-03 10:00:02", {}),
-		item("t2", "i7", REPLY, "2026-12-03 10:00:03", { "error.type": "httpx.ReadTimeout" }, { failed: true }),
-		run("t3", OTHER_JOB, "2026-12-03 11:00:00"),
-		item("t3", "i8", "acme_custom.orders.push_order", "2026-12-03 11:00:01", { "acme.mail.outcome": "drafted" }, { operation: OTHER_JOB }),
-	];
-	duck = await duckWith(spans);
-
-	// Two job runs: one the scheduler started (a CONSUMER span), one enqueued that failed, from a file older than the
-	// calls (an INTERNAL span). Four API calls (SERVER spans): with an API key and an item, a guest refused with a 403,
-	// an OAuth call that failed with a 503, and a Desk click on a method an app lists.
+	// Two job runs: one the scheduler started, one enqueued that failed. Four API calls (SERVER spans): with an API key and
+	// an item, a guest refused with a 403, an OAuth call that failed with a 503, and a Desk click on a method an app lists.
 	mixed = await duckWith([
-		span({ trace: "j1", operation: JOB, kind: 5, start: "2026-12-02 09:00:00", attributes: { "hub_core.job.scheduled": "true", "hub_core.job.wait_us": "210000" } }),
-		span({ trace: "j2", operation: OTHER_JOB, kind: 1, start: "2026-12-03 09:00:00", status: 2, errorType: "ValidationError", attributes: { "hub_core.job.scheduled": "false", "hub_core.job.wait_us": "90000" } }),
+		run("j1", JOB, "2026-12-02 09:00:00", { kind: 5, attributes: { "hub_core.job.scheduled": "true", "hub_core.job.wait_us": "210000" } }),
+		run("j2", OTHER_JOB, "2026-12-03 09:00:00", { kind: 5, status: 2, errorType: "ValidationError", attributes: { "hub_core.job.scheduled": "false", "hub_core.job.wait_us": "90000" } }),
 		call("c1", "2026-12-02 10:00:00", { auth: "token", status: 200 }),
-		item("c1", "c1-1", "acme_custom.orders.order", "2026-12-02 10:00:00", { "acme.orders.outcome": "created" }, { operation: ORDERS }),
+		item("c1", "c1-1", "acme_custom.orders.order", "2026-12-02 10:00:00", { "acme.orders.outcome": "created" }),
 		call("c2", "2026-12-03 10:00:00", { auth: "guest", method: "GET", status: 403, operation: "acme_custom.api.ping" }),
 		call("c3", "2026-12-03 11:00:00", { auth: "bearer", status: 503, failed: true }),
 		call("c4", "2026-12-03 12:00:00", { auth: "session", status: 200 }),
 	]);
 });
 
-const ORDERS = "acme_custom.api.orders";
+const counted = async (held) => {
+	const [row] = await held.rows(`
+		SELECT count(*)::DOUBLE AS runs, count(*) FILTER (WHERE erp_kind = 'job')::DOUBLE AS job_runs, count(*) FILTER (WHERE erp_kind = 'call')::DOUBLE AS calls
+		FROM runs`);
+	return row;
+};
+
+const pick = (row, keys) => Object.fromEntries(keys.map((key) => [key, row[key]]));
+
+// Each test starts its own DuckDB, about a second, so a busy run of the whole suite gets more than the 5 s default.
+describe("the spans the page holds", { timeout: 20_000 }, () => {
+	it("adds a chunk's day files at once, and leaves out a file it cannot read", async () => {
+		const held = await duckWith([]);
+		const refused = await held.addDayFiles([
+			{ day: "2026-12-02", bytes: await dayFile([run("t1", JOB, "2026-12-02 10:00:00", { kind: 5 }), item("t1", "i1", REPLY, "2026-12-02 10:00:01", {})]) },
+			{ day: "2026-12-03", bytes: new TextEncoder().encode("not a Parquet file") },
+			{ day: "2026-12-04", bytes: await dayFile([call("c1", "2026-12-04 10:00:00", { auth: "token", status: 200 })]) },
+		]);
+
+		expect(refused).toEqual(["2026-12-03"]);
+		expect(await counted(held)).toEqual({ runs: 2, job_runs: 1, calls: 1 });
+	});
+
+	it("counts the runs again each time the spans change", async () => {
+		const held = await duckWith([]);
+		expect(await counted(held)).toEqual({ runs: 0, job_runs: 0, calls: 0 });
+
+		await held.addDayFiles([{ day: "2026-12-02", bytes: await dayFile([run("t1", JOB, "2026-12-02 10:00:00", { kind: 5 })]) }]);
+		expect(await counted(held)).toEqual({ runs: 1, job_runs: 1, calls: 0 });
+
+		await held.setLive([liveCall("c9", "2026-12-03 10:00:00")]);
+		expect(await counted(held)).toEqual({ runs: 2, job_runs: 1, calls: 1 });
+
+		await held.setLive([]);
+		expect(await counted(held)).toEqual({ runs: 1, job_runs: 1, calls: 0 });
+
+		await held.clear();
+		expect(await counted(held)).toEqual({ runs: 0, job_runs: 0, calls: 0 });
+	});
+
+	it("keeps the runs and calls that start in the range, with their child spans", async () => {
+		const held = await duckWith([]);
+		await held.clear(RANGE);
+		await held.addDayFiles([
+			{
+				day: "2026-12-04",
+				bytes: await dayFile([
+					run("t1", JOB, "2026-12-04 23:59:59", { kind: 5 }),
+					item("t1", "i1", REPLY, "2026-12-05 00:00:01", { "acme.mail.outcome": "drafted" }),
+				]),
+			},
+		]);
+		await held.setLive([liveCall("c9", "2026-12-05 10:00:00")]);
+
+		expect(await counted(held)).toEqual({ runs: 1, job_runs: 1, calls: 0 });
+		expect(await held.rows("SELECT trace_id, operation, item, attributes FROM items")).toEqual([
+			{ trace_id: "t1", operation: JOB, item: REPLY, attributes: '{"acme.mail.outcome":"drafted"}' },
+		]);
+		expect(await held.rows("SELECT trace_id FROM range_spans ORDER BY start_time")).toEqual([{ trace_id: "t1" }]);
+	});
+});
 
 describe("job runs and API calls together", () => {
-	const ids = async (filters) => (await mixed.runs({ range: RANGE, ...filters })).map((row) => row.trace_id).sort();
+	it("tells an ERP call (a SERVER span) from a job run, and says who started each and how a call answered", async () => {
+		const rows = await mixed.rows("SELECT * FROM runs ORDER BY start_time");
 
-	it("tells a call (a SERVER root span) from a job run, and says who started each and how a call answered", async () => {
-		const rows = await mixed.runs({ range: RANGE }, { sort: { id: "started", desc: false } });
-
-		expect(rows.map(({ trace_id, kind, started_by, http_method, http_status, refused, failed }) => ({ trace_id, kind, started_by, http_method, http_status, refused, failed }))).toEqual([
-			{ trace_id: "j1", kind: "job", started_by: "scheduler", http_method: null, http_status: null, refused: false, failed: false },
-			{ trace_id: "c1", kind: "call", started_by: "token", http_method: "POST", http_status: 200, refused: false, failed: false },
-			{ trace_id: "j2", kind: "job", started_by: "enqueued", http_method: null, http_status: null, refused: false, failed: true },
-			{ trace_id: "c2", kind: "call", started_by: "guest", http_method: "GET", http_status: 403, refused: true, failed: false },
-			{ trace_id: "c3", kind: "call", started_by: "bearer", http_method: "POST", http_status: 503, refused: false, failed: true },
-			{ trace_id: "c4", kind: "call", started_by: "session", http_method: "POST", http_status: 200, refused: false, failed: false },
+		expect(rows.map((row) => pick(row, ["trace_id", "kind", "erp_kind", "started_by", "http_method", "http_status", "refused", "failed"]))).toEqual([
+			{ trace_id: "j1", kind: 5, erp_kind: "job", started_by: "scheduler", http_method: null, http_status: null, refused: false, failed: false },
+			{ trace_id: "c1", kind: 2, erp_kind: "call", started_by: "token", http_method: "POST", http_status: 200, refused: false, failed: false },
+			{ trace_id: "j2", kind: 5, erp_kind: "job", started_by: "enqueued", http_method: null, http_status: null, refused: false, failed: true },
+			{ trace_id: "c2", kind: 2, erp_kind: "call", started_by: "guest", http_method: "GET", http_status: 403, refused: true, failed: false },
+			{ trace_id: "c3", kind: 2, erp_kind: "call", started_by: "bearer", http_method: "POST", http_status: 503, refused: false, failed: true },
+			{ trace_id: "c4", kind: 2, erp_kind: "call", started_by: "session", http_method: "POST", http_status: 200, refused: false, failed: false },
 		]);
-		expect(rows.find((row) => row.trace_id === "c1").request_id).toBe("c1-request");
-		expect(rows.find((row) => row.trace_id === "c1").wait_us).toBeNull();
 	});
 
-	it("keeps one kind", async () => {
-		expect(await ids({ kind: "job" })).toEqual(["j1", "j2"]);
-		expect(await ids({ kind: "call" })).toEqual(["c1", "c2", "c3", "c4"]);
-		expect(await ids({ kind: "all" })).toEqual(["c1", "c2", "c3", "c4", "j1", "j2"]);
+	it("gives the drawer a call's row and its spans, oldest first", async () => {
+		const { run: row, spans } = await mixed.run("c1");
+
+		expect(row).toMatchObject({ trace_id: "c1", kind: 2, erp_kind: "call", operation: ORDERS, request_id: "c1-request", wait_us: null, duration_us: 1e6, items: 1 });
+		expect(row.started).toBe(Date.parse("2026-12-02T10:00:00Z"));
+		expect(spans.map((one) => [one.span_id, one.attributes["acme.orders.outcome"] ?? null])).toEqual([
+			["c1", null],
+			["c1-1", "created"],
+		]);
 	});
 
-	it("keeps who started a run or a call: an enqueued job is never a call", async () => {
-		expect(await ids({ startedBy: "scheduler" })).toEqual(["j1"]);
-		expect(await ids({ startedBy: "enqueued" })).toEqual(["j2"]);
-		expect(await ids({ startedBy: "api_key" })).toEqual(["c1"]);
-		expect(await ids({ startedBy: "oauth" })).toEqual(["c3"]);
-		expect(await ids({ startedBy: "guest" })).toEqual(["c2"]);
-		expect(await ids({ startedBy: "session" })).toEqual(["c4"]);
+	it("gives no row for a trace it does not hold", async () => {
+		expect(await mixed.run("gone")).toEqual({ run: null, spans: [] });
 	});
+});
 
-	it("keeps the operations picked, of either kind", async () => {
-		expect(await ids({ operations: [JOB, ORDERS] })).toEqual(["c1", "c3", "c4", "j1"]);
-	});
+describe("spans another system sent", { timeout: 20_000 }, () => {
+	const REMOTE = "4bf92f3577b34da6a3ce929d0e0e4736";
+	const FAILED = "cccccccccccccccccccccccccccccccc";
 
-	it("counts runs and calls apart: a 4xx is refused, not failed, and the wait is the jobs' only", async () => {
-		const totals = await mixed.totals({ range: RANGE });
+	it("shows a trace whose first span has its parent in another system, with its child spans", async () => {
+		const held = await duckWith([
+			span({ trace: REMOTE, id: "b7ad6b7169203331", parent: "00f067aa0ba902b7", name: "orders process", kind: 5, start: "2026-12-03 09:00:00", service: "order-worker", scope: "io.opentelemetry.rabbitmq" }),
+			span({ trace: REMOTE, id: "c8be7c827a314442", parent: "b7ad6b7169203331", name: "orders insert", kind: 3, start: "2026-12-03 09:00:00", service: "order-worker", scope: "io.opentelemetry.jdbc" }),
+		]);
 
-		expect(totals).toMatchObject({
-			runs: 6,
-			job_runs: 2,
-			calls: 4,
-			failed: 2,
-			failed_runs: 1,
-			failed_calls: 1,
-			refused: 1,
-			operations: 4,
-			job_operations: 2,
-			call_operations: 2,
-			failing_operations: 2,
-			wait_max: 210000,
+		const [row] = await held.rows("SELECT * FROM runs");
+		expect(pick(row, ["trace_id", "span_id", "operation", "kind", "erp_kind", "started_by", "wait_us", "scheduled", "request_id", "items", "service_name"])).toEqual({
+			trace_id: REMOTE,
+			span_id: "b7ad6b7169203331",
+			operation: "orders process",
+			kind: 5,
+			erp_kind: null,
+			started_by: null,
+			wait_us: null,
+			scheduled: null,
+			request_id: null,
+			items: 1,
+			service_name: "order-worker",
 		});
+		expect(await held.rows("SELECT span_id, operation, item FROM items")).toEqual([{ span_id: "c8be7c827a314442", operation: "orders process", item: "orders insert" }]);
+		expect(await held.rows("SELECT span_id FROM range_spans ORDER BY span_id")).toEqual([{ span_id: "b7ad6b7169203331" }, { span_id: "c8be7c827a314442" }]);
 	});
 
-	it("counts job runs, calls and failures a day", async () => {
-		expect(await mixed.perPeriod({ range: RANGE }, "day")).toEqual([
-			{ period: "2026-12-02", jobs: 1, calls: 1, failed: 0, duration_p95: 1 },
-			{ period: "2026-12-03", jobs: 0, calls: 2, failed: 2, duration_p95: 1 },
-			{ period: "2026-12-04", jobs: 0, calls: 0, failed: 0, duration_p95: 0 },
+	it("gives a trace with two SERVER spans called from another system one row, the other spans its child spans", async () => {
+		const held = await duckWith([
+			span({ trace: REMOTE, id: "a1a1a1a1a1a1a1a1", parent: "00f067aa0ba902b7", name: "POST /orders", kind: 2, start: "2026-12-03 09:00:00", service: "orders" }),
+			span({ trace: REMOTE, id: "a2a2a2a2a2a2a2a2", parent: "a1a1a1a1a1a1a1a1", name: "orders insert", kind: 3, start: "2026-12-03 09:00:01", service: "orders" }),
+			span({ trace: REMOTE, id: "b1b1b1b1b1b1b1b1", parent: "11f067aa0ba902b7", name: "GET /orders", kind: 2, start: "2026-12-03 09:00:02", service: "orders" }),
 		]);
+
+		expect(await held.rows("SELECT span_id, items FROM runs")).toEqual([{ span_id: "a1a1a1a1a1a1a1a1", items: 2 }]);
+		expect(await held.rows("SELECT span_id, operation FROM items ORDER BY span_id")).toEqual([
+			{ span_id: "a2a2a2a2a2a2a2a2", operation: "POST /orders" },
+			{ span_id: "b1b1b1b1b1b1b1b1", operation: "POST /orders" },
+		]);
+		expect((await held.run(REMOTE)).run.span_id).toBe("a1a1a1a1a1a1a1a1");
 	});
 
-	it("lists the operations of both kinds", async () => {
-		expect((await mixed.options(RANGE)).operations).toEqual(["acme_custom.api.orders", "acme_custom.api.ping", JOB, OTHER_JOB]);
+	it("gives a failed CONSUMER root its error type from its exception event, and no ERP kind, starter or Error Log", async () => {
+		const held = await duckWith([]);
+		await held.setLive([
+			request(
+				[
+					{
+						trace: FAILED,
+						id: "d9cf8d938b425553",
+						name: "orders process",
+						kind: 5,
+						start: "2026-12-03 09:00:00",
+						status: 2,
+						events: [{ at: "2026-12-03 09:00:00", name: "exception", attributes: [{ key: "exception.type", value: { stringValue: "KeyError" } }] }],
+					},
+				],
+				{ service: "order-worker", scope: "io.opentelemetry.rabbitmq" }
+			),
+		]);
+
+		const { run: row, spans } = await held.run(FAILED);
+		expect(pick(row, ["kind", "erp_kind", "failed", "error_type", "started_by", "operation"])).toEqual({
+			kind: 5,
+			erp_kind: null,
+			failed: true,
+			error_type: "KeyError",
+			started_by: null,
+			operation: "orders process",
+		});
+		expect(errorLogId(row)).toBeNull();
+		expect(spans[0].events).toEqual([{ time: Date.parse("2026-12-03T09:00:00Z"), name: "exception", attributes: { "exception.type": "KeyError" } }]);
+	});
+
+	it("keeps an array or a map attribute as JSON text", async () => {
+		const held = await duckWith([]);
+		const array = { arrayValue: { values: [{ stringValue: "paid" }, { intValue: "2" }] } };
+		const map = { kvlistValue: { values: [{ key: "lines", value: { intValue: 2 } }, { key: "gift", value: { boolValue: false } }] } };
+		await held.setLive([
+			request(
+				[{ trace: REMOTE, name: "orders process", kind: 5, start: "2026-12-03 09:00:00", attributes: [{ key: "app.tags", value: array }, { key: "app.order", value: map }] }],
+				{ scope: "io.opentelemetry.rabbitmq" }
+			),
+		]);
+
+		expect(await held.rows("SELECT attributes FROM range_spans")).toEqual([{ attributes: '{"app.tags":"[\\"paid\\",2]","app.order":"{\\"lines\\":2,\\"gift\\":false}"}' }]);
 	});
 });
-
-describe("the items of an operation", () => {
-	it("lists the operations that have items", async () => {
-		expect((await duck.options(RANGE)).itemOperations).toEqual([JOB, OTHER_JOB]);
-	});
-
-	it("lists the operation's item names and the fields of each, with how many items have it, its values and the most common", async () => {
-		const found = await duck.itemFields({ range: RANGE }, JOB);
-
-		expect(found.kinds).toEqual([
-			{ item: REPLY, items: 6 },
-			{ item: FETCH, items: 1 },
-		]);
-		expect(found.fields).toEqual([
-			{ item: REPLY, field: "acme.mail.outcome", items: 4, values: 2, samples: ["drafted", "skipped"] },
-			{ item: REPLY, field: "acme.mail.mailbox", items: 3, values: 2, samples: ["box-0", "box-1"] },
-			{ item: REPLY, field: "error.type", items: 1, values: 1, samples: ["httpx.ReadTimeout"] },
-			{ item: FETCH, field: "acme.mail.mailbox", items: 1, values: 1, samples: ["box-0"] },
-		]);
-	});
-
-	it("counts one item name's items a day by a field's value, with (no value) and a day with none", async () => {
-		const shown = await duck.itemsPerPeriod({ range: RANGE }, "day", { operation: JOB, item: REPLY, field: "acme.mail.outcome" });
-
-		expect(shown.rows).toEqual([
-			{ period: "2026-12-02", bucket: "drafted", n: 2 },
-			{ period: "2026-12-02", bucket: "skipped", n: 1 },
-			{ period: "2026-12-03", bucket: NO_VALUE, n: 2 },
-			{ period: "2026-12-03", bucket: "drafted", n: 1 },
-			{ period: "2026-12-04", bucket: null, n: null },
-		]);
-		expect(shown.values).toBe(2);
-		expect(shown.top).toEqual(["drafted", "skipped"]);
-	});
-
-	it("counts by the item's result across every item name", async () => {
-		const shown = await duck.itemsPerPeriod({ range: RANGE }, "day", { operation: JOB, item: null, field: RESULT });
-
-		expect(shown.rows.filter((row) => row.bucket)).toEqual([
-			{ period: "2026-12-02", bucket: "ok", n: 4 },
-			{ period: "2026-12-03", bucket: "failed", n: 1 },
-			{ period: "2026-12-03", bucket: "ok", n: 2 },
-		]);
-	});
-
-	it("keeps the runs that have an item in a bucket", async () => {
-		const runsWith = async (bucket, top = []) =>
-			(await duck.runs({ range: RANGE, itemMatch: { operation: JOB, item: REPLY, field: "acme.mail.outcome", bucket, top } })).map((row) => row.trace_id).sort();
-
-		expect(await runsWith("skipped")).toEqual(["t1"]);
-		expect(await runsWith(NO_VALUE)).toEqual(["t2"]);
-		expect(await runsWith(OTHER, ["drafted"])).toEqual(["t1"]);
-	});
-});
-
-// A run's own span: a day file names it by its operation (traces/parquet.py).
-function run(trace, operation, start) {
-	return span({ trace, operation, start });
-}
-
-// An item span: its operation is its run's.
-function item(trace, id, name, start, attributes, { failed = false, operation = JOB } = {}) {
-	return span({ trace, id, parent: trace, name, kind: 1, start, attributes, status: failed ? 2 : 0, operation });
-}
-
-// An API call's span, as traces/convert.py writes it: SERVER kind, OpenTelemetry's HTTP attributes, and an error only
-// on a 5xx.
-function call(trace, start, { auth, status, method = "POST", failed = false, operation = ORDERS }) {
-	return span({
-		trace,
-		operation,
-		name: `${method} /api/method/${operation}`,
-		kind: 2,
-		start,
-		status: failed ? 2 : 0,
-		errorType: failed ? String(status) : null,
-		attributes: {
-			"code.function.name": operation,
-			"http.request.method": method,
-			"http.route": `/api/method/${operation}`,
-			"http.response.status_code": String(status),
-			"hub_core.request.auth": auth,
-			"hub_core.request_id": `${trace}-request`,
-		},
-	});
-}
-
-function span({ trace, id = trace, parent = null, name = null, kind = null, start, attributes = {}, status = 0, operation, errorType = null }) {
-	const text = (value) => (value === null ? "NULL" : `'${value}'`);
-	const map = Object.entries(attributes).map(([key, value]) => `${text(key)}: ${text(value)}`);
-	return `(${text(trace)}, ${text(id)}, ${text(parent)}, ${text(name ?? operation)}, ${kind ?? "NULL"}, TIMESTAMP ${text(start)}, TIMESTAMP ${text(start)} + INTERVAL 1 SECOND, ${status}, ${text(operation)}, ${text(errorType)}, CAST(MAP {${map.join(", ")}} AS MAP(VARCHAR, VARCHAR)))`;
-}

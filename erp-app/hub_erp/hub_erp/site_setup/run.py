@@ -1,4 +1,3 @@
-# License: MIT
 """Brings a site to the state the company app's hooks, `secrets/<env>.env` and `brand/` describe. Safe
 to run again.
 
@@ -11,7 +10,9 @@ asks for, so a second run changes nothing, and a site that has its apps but neve
 wizard gets the wizard.
 
 Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
-API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user. The setup script reads them and writes them into secrets/<env>.env.
+API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user. The last one is always there: `RUN_NOTE_KEY <key>`, the
+public key Agno checks the site's run notes with (ai_agents/run_note.py). The setup script reads them and writes them into
+secrets/<env>.env.
 """
 
 import os
@@ -30,7 +31,9 @@ from hub_erp.ai_agents.agent_users import (
 	turn_off_dropped_agents,
 )
 from hub_erp.ai_agents.first_rights import grant_first_rights, load_first_rights
+from hub_erp.ai_agents.run_note import public_key_line, site_key
 from hub_erp.ai_agents.shared_users import turn_off_shared_users
+from hub_erp.ask_ai.setup import apply_ask_ai
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
 from hub_erp.branding.brand_fields import problem_look_warning
@@ -59,8 +62,7 @@ from hub_erp.traces.bucket import RETENTION_DAYS, apply_traces_retention
 
 PAIR_MARKER = "HUB_API_PAIR"
 AI_AGENT_MARKER = "AI_AGENT_PAIR"
-# The company app's own steps: dotted paths of functions that take the environment and return a line
-# for the log, or None. They run after hub_erp's steps, in install order, then in the app's own order.
+RUN_NOTE_MARKER = "RUN_NOTE_KEY"
 STEPS_KEY = "hub_erp_setup_steps"
 
 
@@ -72,13 +74,12 @@ def run() -> None:
 		print(f"{PAIR_MARKER} {pairs.hub_api.key} {pairs.hub_api.secret}")
 	for agent, pair in pairs.ai_agents.items():
 		print(f"{AI_AGENT_MARKER} {agent} {pair.key} {pair.secret}")
+	print(f"{RUN_NOTE_MARKER} {public_key_line(site_key())}")
 
 
 def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user and of each AI
 	agent's user; a user that kept its pair has none."""
-	# Read and check every setting before the first change, so a typo in secrets/<env>.env or in the
-	# company app's hooks costs nothing.
 	company = load_company_settings()
 	brand = load_brand(environ)
 	external_apps = load_external_apps()
@@ -90,15 +91,12 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
 
-	# `bench execute` runs no before_request or before_job hook, so this runs its install here.
 	strip_object_acl()
 
 	if complete_setup_wizard(company):
 		_say(f"Setup wizard: done for {company.company_name}.")
 	else:
 		_say("Setup wizard: the site finished it already.")
-	# The seeds that hang under what the wizard makes (the root Customer Group, the root Supplier Group, the
-	# Item Group "Services") run here once, not in `after_install`, which runs before the wizard on a new site.
 	_say(f"Service: wrote {_names(seed_service())}.")
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
 	_say(f"Purchasing: set the defaults of {_names(apply_purchasing())}.")
@@ -117,6 +115,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	_say(f"Shared AI users: turned off {_names(turn_off_shared_users())}.")
 	agent_pairs = _set_agents(agents, first_rights)
+	_say(apply_ask_ai(environ))
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
 
@@ -125,7 +124,6 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 		if line:
 			_say(line)
 
-	# The new pairs must be on disk before the setup script writes them to secrets/<env>.env.
 	frappe.db.commit()
 	return NewPairs(pair, agent_pairs)
 

@@ -52,4 +52,4 @@ A waiting key moves only while the site's scheduler runs (`bench enable-schedule
 
 If the job queue Redis loses its list there is no catch-up and no sweep. Staff press **Reserve stock**, add the picture
 again, or book the visit from Needs a Person. That is why the job queue Redis must save to disk (see
-[Install](install.md#the-job-queue-redis-must-save-to-disk)).
+[Install](job-queue-redis.md)).

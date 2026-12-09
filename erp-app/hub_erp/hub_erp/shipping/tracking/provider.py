@@ -1,6 +1,6 @@
 # License: MIT
-"""What a tracking provider is. Hub Core ships one (providers/easypost.py); a company app adds its own by listing its
-class under `hub_erp_tracking_providers` in its hooks.py (registry.py), with no change here."""
+"""What a tracking provider is. Hub Core ships two (providers/easypost.py, providers/fedex.py); a company app adds its
+own by listing its class under `hub_erp_tracking_providers` in its hooks.py (registry.py), with no change here."""
 
 from abc import ABC, abstractmethod
 
@@ -14,6 +14,8 @@ class TrackingProvider(ABC):
 
 	# The name the answer gives as its `provider`, and the provider's name in Tracking Settings (settings.py).
 	name = ""
+	# True when the provider logs in with a key and a Secret Key (FedEx's API Key and Secret Key), so its row needs both.
+	needs_secret = False
 
 	@property
 	def key(self) -> str:
@@ -21,9 +23,21 @@ class TrackingProvider(ABC):
 		server."""
 		return settings.key_of(self.name)
 
+	@property
+	def secret(self) -> str:
+		"""The Secret Key of its row, for a provider that `needs_secret`; blank when the row has none. It never leaves
+		the server."""
+		return settings.secret_of(self.name)
+
+	@property
+	def sandbox(self) -> bool:
+		"""True when its row's Environment is Sandbox: the provider's test server, for test keys."""
+		return settings.is_sandbox(self.name)
+
 	def is_set_up(self) -> bool:
-		"""True when it may be asked. By default, when it has a key: no key, and the answer is the link only."""
-		return bool(self.key)
+		"""True when it may be asked. By default, when it has a key, and a Secret Key when it `needs_secret`: without
+		them, the answer is the link only."""
+		return bool(self.key) and (not self.needs_secret or bool(self.secret))
 
 	def tracks(self, carrier: Carrier | None) -> bool:
 		"""True when it can track a number of `carrier`. `carrier` is None when Hub Core found none: a provider

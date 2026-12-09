@@ -1,0 +1,16 @@
+# Production layer on top of compose.yaml. Use it through `just agno prod-*`, never alone. Differences
+# from local dev: the database URL is required with no default (set it in secrets/prod.env), and the
+# logs are capped.
+
+name: ${STACK_NAME:?run compose through the app's justfile}-agno-prod
+
+services:
+  agno:
+    environment:
+      AGNO_DATABASE_URL: ${DATABASE_URL:?AGNO_DATABASE_URL must be set in secrets/prod.env}
+    # Docker keeps each container's stdout in a file on the host. Without a cap it grows forever.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

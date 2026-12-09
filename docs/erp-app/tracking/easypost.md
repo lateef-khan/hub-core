@@ -1,6 +1,6 @@
 # EasyPost
 
-Hub Core's tracking provider (`providers/easypost.py`): EasyPost's Trackers API. It tracks USPS, UPS, FedEx and DHL
+Hub Core's EasyPost provider (`providers/easypost.py`): EasyPost's Trackers API. It tracks USPS, UPS, FedEx and DHL
 Express, under EasyPost's carrier texts `USPS`, `UPS`, `FedEx` and `DHLExpress`. A number whose carrier Hub Core did
 not find is not sent: its answer has no link and no status. EasyPost's facts below were read on 2026-12-02.
 
@@ -16,6 +16,7 @@ answer is its link only. The key goes as HTTP Basic, the key as the user and no 
 FedEx (and some other carriers) track only when the company has added its own FedEx account in EasyPost. Without it,
 EasyPost answers `TRACKER.NO_CARRIER_ACCOUNT`, which the card shows as "cannot track FedEx parcels"
 ([Understanding Trackers](https://support.easypost.com/hc/en-us/articles/360044353091-Understanding-Trackers)).
+Hub Core's [FedEx](fedex.md) provider tracks FedEx numbers without that account.
 
 ## What it costs, and the calls it makes
 

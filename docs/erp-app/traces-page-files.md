@@ -1,7 +1,7 @@
 # The Traces page: files and bucket rule
 
-What [the Traces page](traces-page.md) needs besides its own script: DuckDB's engine and add-ons, built next to it,
-and a CORS rule on the bucket, so the browser may download a day file.
+What [the Traces page](traces-page.md) needs besides its own script: DuckDB's engine and add-ons and Perspective's
+viewer, built next to it, and a CORS rule on the bucket, so the browser may download a day file.
 
 ## DuckDB's files
 
@@ -16,6 +16,12 @@ and a CORS rule on the bucket, so the browser may download a day file.
   (`custom_extension_repository`), so the browser calls no third party.
 
 When the npm package changes version, follow the steps in the header of `assets.mjs`.
+
+## Perspective's file
+
+`assets.mjs` also puts Perspective's viewer, `perspective-viewer.wasm` (2.09 MB, already compressed), from the pinned
+`@perspective-dev/viewer` npm package, in `public/frontend/traces/perspective/`. The page loads it once, when it first
+opens. Perspective's engine (`perspective-server.wasm`) is not needed: Perspective runs on the page's DuckDB.
 
 ## The bucket's CORS rule
 

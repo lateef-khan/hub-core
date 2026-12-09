@@ -16,8 +16,11 @@ Start here, then open only the area and the page you need.
 
 ## Areas
 
+- [CI](ci.md): what `.github/workflows/ci.yml` checks on the one shared runner, and how the Rust job keeps its build cache and stays under its memory limit
+- [Agno](agno/index.md): Agno's AgentOS server next to Open WebUI: its image, `agno-image/`, the company stack's optional `agno` app, and the company's own agents in `agno/agents/`
 - [The ERP app](erp-app/index.md): `hub_erp`, the framework app that makes the ERP the front door and sets up the company's site: sign-in, site setup, items, the shop, shipping, purchasing and service
 - [Open WebUI files](open-webui/index.md): the filters and tools Hub Core gives every company's Open WebUI, the doc router and the doc head format it reads
+- [Secrets](secrets/index.md): every key of Hub Core's `hub/secrets/hub.example.env`: who fills it or makes it, what it is for, and its dev default
 - [Rust](rust/index.md): the `hub-agents` program and its features (chat, phone, knowledge search, the call log, staff sign-in, setup), their settings and how each works
 
 How to write and split a doc is in [CLAUDE.md](CLAUDE.md).

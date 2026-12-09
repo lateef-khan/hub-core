@@ -1,6 +1,9 @@
 # License: MIT
 """A client of one Open WebUI agent: one question, the agent's final answer, with the agent's own tools run.
 
+TO BE DELETED when Open WebUI goes away: the Open WebUI path that the AI job switch (`ai_jobs/switch.py`) selects.
+A job's call to Agno is `ai_jobs/agno_runs.py`.
+
     with OpenWebUiAgent(url, token, model) as agent:
         reply = agent.ask("Where is order 1001?")
 
@@ -29,10 +32,10 @@ import requests
 from pydantic import ValidationError
 
 from hub_erp.external_api.open_webui.types.agent_model import AgentModel
-from hub_erp.external_api.open_webui.types.agent_reply import AgentReply
 from hub_erp.external_api.open_webui.types.created_chat import CreatedChat
 from hub_erp.external_api.open_webui.types.open_webui_error import OpenWebUiError
 from hub_erp.external_api.open_webui.types.saved_chat import SavedChat
+from hub_erp.external_api.types.agent_reply import AgentReply
 from hub_erp.shared.http import HttpSession
 
 NO_BACKGROUND_TASKS = {"title_generation": False, "tags_generation": False, "follow_up_generation": False}

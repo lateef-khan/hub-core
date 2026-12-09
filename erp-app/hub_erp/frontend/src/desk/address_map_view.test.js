@@ -6,33 +6,41 @@ import { flushPromises } from "@vue/test-utils";
 import L from "leaflet";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+// What the bundle reads as it loads: the Desk's `frappe.provide`, which adds `hub_erp.maps` to the window. The test's own
+// `hub_erp.data` and `frappe.listview_settings` are here too, because the bundle keeps the objects it was given. vi.hoisted
+// runs this before the imports below.
+const POINTS = vi.hoisted(() => {
+	// Two of the lab's visits (the maps design, section 5.1).
+	const points = [
+		{ name: "TASK-1", latitude: 40.0016458, longitude: -83.0197374, label: "Ohio Stadium" },
+		{ name: "TASK-2", latitude: 39.9596528, longitude: -83.0066678, label: "COSI" },
+	];
+	window.__ = (text) => text;
+	// The one door to the server (hub_data.bundle.js), which Desk loads before this bundle.
+	window.hub_erp = { data: { read: vi.fn(async () => points) } };
+	window.frappe = {
+		provide: (name) => name.split(".").reduce((parent, key) => (parent[key] = parent[key] || {}), window),
+		listview_settings: {},
+		utils: { escape_html: (text) => text, get_form_link: (doctype, name) => `<a>${name}</a>` },
+	};
+	return points;
+});
+
+// The bundle is a static import, so it loads while the file loads, which has no time limit. An import in beforeAll must
+// load the bundle and all it imports in the hook's 10 s, which is not sure while every test file of the run starts at once.
+import "../../../hub_erp/public/js/address_map_view.bundle.js";
 import { addLeafletPlugins } from "./leaflet_plugins.js";
 
 const SIZE = { clientWidth: 800, clientHeight: 600 };
 const jsdomSize = Object.fromEntries(Object.keys(SIZE).map((key) => [key, Object.getOwnPropertyDescriptor(Element.prototype, key)]));
 
-// Two of the lab's visits (the maps design, section 5.1).
-const POINTS = [
-	{ name: "TASK-1", latitude: 40.0016458, longitude: -83.0197374, label: "Ohio Stadium" },
-	{ name: "TASK-2", latitude: 39.9596528, longitude: -83.0066678, label: "COSI" },
-];
-
-beforeAll(async () => {
+beforeAll(() => {
 	for (const [key, value] of Object.entries(SIZE)) {
 		Object.defineProperty(Element.prototype, key, { get: () => value, configurable: true });
 	}
 
 	window.L = L;
 	addLeafletPlugins();
-	window.__ = (text) => text;
-	// The one door to the server (hub_data.bundle.js), which Desk loads before this bundle.
-	window.hub_erp = { data: { read: vi.fn(async () => POINTS) } };
-	window.frappe = {
-		provide: (name) => name.split(".").reduce((parent, key) => (parent[key] = parent[key] || {}), window),
-		listview_settings: {},
-		utils: { escape_html: (text) => text, get_form_link: (doctype, name) => `<a>${name}</a>` },
-	};
-	await import("../../../hub_erp/public/js/address_map_view.bundle.js");
 });
 
 afterAll(() => {

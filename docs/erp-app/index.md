@@ -8,13 +8,13 @@ has its own folder.
 
 - [What it adds](what-it-adds.md): The table of every folder of the app and what it does
 - [Upgrading](upgrading.md): What a company does by hand when a version of `hub_erp` changes data it already has
-- [Install it in the ERP image](install.md): The files-only image, the Dockerfile lines, a release and local development
+- [Install it in the ERP image](install.md): the image, its [PDFs](pdfs-and-chromium.md), [live updates](live-updates.md) and [job queue Redis](job-queue-redis.md)
 - [Run the front door](run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
   - [Setup keys](company-hooks-setup.md), [feature keys](company-hooks-features.md), [shipping keys](company-hooks-shipping.md) and [Ask first](company-hooks-ask-first.md)
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
-- [Traces](traces.md): Job runs, [API calls](traces-calls.md) and their items as OpenTelemetry spans, [shipped](traces-shipping.md) nightly, [read](traces-reading.md) by [the Traces page](traces-page.md) ([files](traces-page-files.md)) and its [Items card](traces-items.md)
+- [Traces](traces.md): Job runs, [API calls](traces-calls.md) and their items as OpenTelemetry spans, [shipped](traces-shipping.md) nightly, [read](traces-reading.md) by [the Traces page](traces-page.md) ([loading](traces-page-loading.md), [files](traces-page-files.md), [spans](traces-spans.md)) and its [views](traces-views.md)
 - [Phone numbers](phone.md): Every phone number saved in one form, the Phone control on each phone field, and its search
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent

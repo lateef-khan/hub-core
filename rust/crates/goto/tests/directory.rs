@@ -136,5 +136,49 @@ async fn line_owners_name_the_line_its_extension_and_its_user() {
     assert_eq!(owners[0].line_id, RINGING_LINE);
     assert_eq!(owners[0].extension, "8625");
     assert_eq!(owners[0].user_key, "2029402004371069196");
+    assert_eq!(owners[0].name.as_deref(), Some("Test Person 1"));
     assert_eq!(owners.len(), 2);
+}
+
+#[tokio::test]
+async fn every_call_queue_is_listed_with_its_name_and_extension() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/voice-admin/v1/call-queues"))
+        .and(query_param("accountKey", ACCOUNT_KEY))
+        .and(query_param("pageSize", "100"))
+        .respond_with(json_reply(200, fixture("voice_call_queues")))
+        .mount(&server)
+        .await;
+
+    let queues = client(&server).voice_admin().call_queues().await.unwrap();
+
+    assert_eq!(queues.len(), 2);
+    assert_eq!(queues[1].name.as_deref(), Some("Service - Premium"));
+    assert_eq!(queues[1].extension_number.as_deref(), Some("1106"));
+    assert_eq!(queues[1].kind.as_deref(), Some("BASIC"));
+}
+
+#[tokio::test]
+async fn each_company_number_is_listed_with_its_own_name() {
+    let server = MockServer::start().await;
+    mount_voice_admin(
+        &server,
+        fixture("voice_extensions"),
+        fixture("voice_phone_numbers"),
+    )
+    .await;
+
+    let numbers = client(&server).voice_admin().phone_numbers().await.unwrap();
+
+    let brand = numbers
+        .iter()
+        .find(|number| number.number.as_deref() == Some("+12025550111"))
+        .unwrap();
+    assert_eq!(brand.name.as_deref(), Some("BRAND"));
+    assert_eq!(
+        brand.route_id(),
+        Some("524f64a0-5291-4778-8957-d09642b1253e")
+    );
 }

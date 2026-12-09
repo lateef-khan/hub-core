@@ -1,5 +1,4 @@
-use super::{ReportSummary, ReportSummaryItem};
-use crate::page::Page;
+use super::{ReportSummary, ReportSummaryItemPage};
 
 /// One page of GoTo's call list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -10,15 +9,14 @@ pub struct ReportSummaryPage {
 }
 
 impl ReportSummaryPage {
-    pub(crate) fn from_page(page: Page<ReportSummaryItem>) -> Self {
-        let next_page_marker = page.next_page_marker().map(str::to_owned);
+    pub(crate) fn from_items(page: ReportSummaryItemPage) -> Self {
         Self {
             calls: page
                 .items
                 .into_iter()
                 .filter_map(ReportSummary::from_item)
                 .collect(),
-            next_page_marker,
+            next_page_marker: page.next_page_marker,
         }
     }
 }
