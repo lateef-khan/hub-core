@@ -41,12 +41,13 @@ The model never sees the note.
 [Hub Core's guard](own-roles.md) first lets the agent's own roles decide, as before. Then, when the request has a note:
 
 - **One record**: a read (`read`, `select`) holds only when the person may read the record too
-  (`frappe.has_permission(..., user=person)`), User Permissions and shares included.
+  (`frappe.has_permission(..., user=person)`), User Permissions and shares included. A print, email or share of a record
+  shows or hands out the record, so it too holds only when the person may read it.
 - **A list**: the agent's conditions and the person's conditions both hold. When a role of the person reads the DocType,
   the person's conditions are `build_match_conditions(doctype, user=person)`. When none does, they are the names of the
   records shared with the person, and no row when none is shared. A role that gives only Select does not count:
   Select lets a person pick a name in a link field, not read the record. A child table lists only rows of parent DocTypes that
-  a role of both reads.
+  a role of both reads, and of those only the rows under the parent records the person may list.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
 A call with no note, or with a job note, acts with the agent's own rights: a call from Open WebUI, or an ERP job's run.

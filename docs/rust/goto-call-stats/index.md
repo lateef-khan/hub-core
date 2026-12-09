@@ -27,7 +27,8 @@ the Access app, the tunnel row and each person's steps.
 
 Each tool takes local dates in the setting's zone. GoTo's call list takes at most 31 days per ask, so a
 longer range is read in parts. Each answer ends with `notes`, which say what the numbers hold and what may be
-missing: the last 15 minutes, calls GoTo could not report yet, a range read in parts.
+missing: the last 15 minutes, calls GoTo could not report yet, calls whose report GoTo sent in a shape that could not be read, a range
+read in parts.
 
 - `call_stats`: counts and talk time, as totals or in rows by day, week, month, weekday, hour, staff line,
   company line or direction. At most 92 days. Staff-to-staff calls are left out unless asked for.
@@ -37,6 +38,9 @@ missing: the last 15 minutes, calls GoTo could not report yet, a range read in p
 - `phone_directory`: staff lines, company numbers and queues, read at most once an hour.
 
 What each count means:
+
+- A call counts once, in the range, day and hour it **started**. GoTo lists a call by when it ended, so a
+  range is read up to 12 hours past its end to find calls that started in it and ended later.
 
 - An inbound call is **answered** when a staff line took part in it. GoTo's `callAnswered` is not used: the
   dial plan answers every call at once.

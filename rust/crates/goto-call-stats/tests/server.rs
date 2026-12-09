@@ -422,6 +422,92 @@ async fn queue_stats_reads_each_inbound_calls_report_without_the_cache() {
 }
 
 #[tokio::test]
+async fn a_call_counts_once_and_only_in_the_range_it_started_in() {
+    let mut page: Value = serde_json::from_str(&fixture("report_summaries_page1")).unwrap();
+    let taken = page["items"][0].clone();
+    let mut before = taken.clone();
+    before["conversationSpaceId"] = json!("started-the-day-before");
+    before["callCreated"] = json!("2026-09-29T23:55:00Z");
+    let mut inside = taken;
+    inside["conversationSpaceId"] = json!("listed-twice");
+    page["items"] = json!([before, inside.clone(), inside]);
+    page["nextPageMarker"] = Value::Null;
+    let server = goto().await;
+    mount_calls(&server, page.to_string(), String::new()).await;
+
+    let answer = call(
+        app(&server, chrono_tz::UTC),
+        "call_stats",
+        json!({ "from": "2026-09-30", "to": "2026-09-30" }),
+    )
+    .await;
+
+    assert_eq!(answer["totals"]["calls"], 1);
+}
+
+#[tokio::test]
+async fn a_blank_user_filter_counts_every_call() {
+    let server = goto().await;
+    mount_recorded_calls(&server).await;
+
+    let answer = call(
+        app(&server, chrono_tz::UTC),
+        "call_stats",
+        json!({ "from": "2026-09-30", "to": "2026-09-30", "user": "  " }),
+    )
+    .await;
+
+    assert_eq!(answer["totals"]["calls"], 6);
+}
+
+#[tokio::test]
+async fn a_report_goto_sends_in_a_shape_it_cannot_read_leaves_out_only_that_call() {
+    let server = goto().await;
+    mount_recorded_calls(&server).await;
+    Mock::given(method("GET"))
+        .and(path(
+            "/call-events-report/v1/reports/702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f",
+        ))
+        .respond_with(reply("{}"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/call-events-report/v1/reports/"))
+        .respond_with(reply(fixture("report_answered")))
+        .mount(&server)
+        .await;
+
+    let answer = call(
+        app(&server, chrono_tz::UTC),
+        "queue_stats",
+        json!({ "from": "2026-09-30", "to": "2026-09-30", "queue": " " }),
+    )
+    .await;
+
+    assert_eq!(answer["rows"][0]["queue"], "Service - Premium");
+    assert_eq!(answer["rows"][0]["offered"], 3);
+    let notes = answer["notes"].to_string();
+    assert!(notes.contains("could not be read for 1 calls"), "{notes}");
+}
+
+#[tokio::test]
+async fn a_call_list_goto_sends_in_a_shape_it_cannot_read_gives_one_plain_error() {
+    let server = goto().await;
+    mount_calls(&server, r#"{"items": 12015550100}"#.into(), String::new()).await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "call_stats", "arguments": { "from": "2026-09-30", "to": "2026-09-30" } },
+    });
+
+    let (_, answer) = post(app(&server, chrono_tz::UTC), Some(TOKEN), body).await;
+
+    assert_eq!(
+        answer["error"]["message"],
+        "GoTo did not answer. Try again later."
+    );
+}
+
+#[tokio::test]
 async fn a_range_longer_than_92_days_is_refused_with_what_to_do() {
     let server = goto().await;
     let body = json!({
