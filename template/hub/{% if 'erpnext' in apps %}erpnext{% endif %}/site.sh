@@ -61,10 +61,9 @@ export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
 if [ -f ../open-webui/agents.yaml ]; then
     AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth" | awk 'NF == 2' | sort -u)"
 fi
-export AGNO_URL="" ASK_AI_AGENT=""
-if [ -f ../agno/agents/__init__.py ]; then
+export AGNO_URL=""
+if [ -d ../agno ]; then
     AGNO_URL=http://agno:7777
-    ASK_AI_AGENT="$(cd ../agno && just ask-ai "$env")"
 fi
 agent_keys=()
 for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
@@ -76,7 +75,7 @@ done
 
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_ACCENT BRAND_GRAY
-    HUB_API_KEY HUB_API_SECRET OTEL_RECEIVER OTEL_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL ASK_AI_AGENT HUB_ERP_ENV
+    HUB_API_KEY HUB_API_SECRET OTEL_RECEIVER OTEL_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL HUB_ERP_ENV
     "${setup_keys[@]}")
 
 bench() {

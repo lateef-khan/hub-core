@@ -21,3 +21,4 @@ class AgentEntry(BaseModel):
 	schedule: str = ""
 	items: StrictBool = False
 	rights: dict[str, list[str]] = {}
+	chat: StrictBool = False

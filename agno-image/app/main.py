@@ -18,7 +18,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from sqlalchemy.engine import make_url
 
-from app.company_agents import AGENTS_DIR, build_agent_os, give_agent_keys, load
+from app.company_agents import APPS_DIR, MANIFEST, build_agent_os, give_agent_keys, load
 from app.run_note import keep_run_note
 from hub_agno import required_setting
 
@@ -66,7 +66,7 @@ if otlp_endpoint:
 		os.environ.get("OTEL_BASIC_AUTH_PASSWORD", ""),
 	)
 
-company = load(AGENTS_DIR)
+company = load(MANIFEST, APPS_DIR)
 give_agent_keys(company, os.environ)
 
 agent_os = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url)), [erp_key])

@@ -1,12 +1,11 @@
-"""The company's agents: the package at /srv/agno/agents (the company's agno/agents/, mounted read-only), its lists
-AGENTS, TEAMS and WORKFLOWS, its Ask AI agent ASK_AI, the rule that each agent sends only its own key, and the rules
-for a workflow the ERP runs by its id. Read agno-image/README.md.
+"""The company's agents: the entries of /srv/agno/agents.json (the ERP's `hub_erp_agents`, each with its app), their
+packages under /srv/agno/apps, the rule that each entry's keyed tools send only its own key, and the rules for a workflow
+the ERP runs by its name. Read agno-image/README.md.
 """
 
-import importlib.util
-import re
+import importlib
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,26 +18,33 @@ from agno.os.interfaces.agui import AGUI
 from agno.team import Team
 from agno.workflow import Condition, Loop, Parallel, Router, Step, Steps, Workflow
 from agno.workflow.types import OnError
+from pydantic import TypeAdapter, ValidationError
 
-from hub_agno import AgentKeyTools
+from app.types.manifest_entry import ManifestEntry
+from hub_agno.agent_key_tools import LOADING_ENTRY, AgentKeyTools
+from hub_agno.types.loading_entry import LoadingEntry
 
-AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
+HOME = Path(__file__).resolve().parent.parent
+MANIFEST = HOME / "agents.json"
+APPS_DIR = HOME / "apps"
 
-AGENT_ID = re.compile(r"[a-z0-9_-]+")
 AGENT_OS_ID = "hub-agno"
 RUN_NOTE_ALGORITHM = "EdDSA"
+ENTRIES = TypeAdapter(list[ManifestEntry])
+SERVED = {"agent": ("AGENT", Agent), "workflow": ("WORKFLOW", Workflow)}
+ITEMS = "ITEMS"
+ITEMS_SUFFIX = "-items"
+ONCE = 'Step(..., max_retries=0, human_review=HumanReview(on_error="fail"))'
 
 
 @dataclass
 class CompanyAgents:
 	agents: list[Agent]
-	teams: list[Team]
 	workflows: list[Workflow]
 	keyed_tools: list[AgentKeyTools]
-	ask_ai: Agent | None = None
 
 	def agent_keys(self, key_name: str | None = None) -> list[tuple[str, str]]:
-		"""Return (agent id, key variable) once for each agent's own key, of key_name or of every key name."""
+		"""Return (agent, key variable) once for each entry's own key, of key_name or of every key name."""
 		pairs = [
 			(toolkit.agent_id, key_variable(toolkit.key_name, toolkit.agent_id))
 			for toolkit in self.keyed_tools
@@ -52,101 +58,139 @@ def key_variable(key_name: str, agent_id: str) -> str:
 	return f"{key_name}_{agent_id.upper().replace('-', '_')}"
 
 
-def load(directory: Path) -> CompanyAgents:
-	"""Import the company's agents package and tie each keyed toolkit to its agent. No package: no agent."""
-	init = directory / "__init__.py"
+def read_manifest(manifest: Path) -> list[ManifestEntry]:
+	"""Return the entries of agents.json. No file: no entry."""
+	if not manifest.is_file():
+		return []
 
-	if not init.is_file():
-		return CompanyAgents([], [], [], [])
+	try:
+		return ENTRIES.validate_json(manifest.read_bytes())
+	except ValidationError as error:
+		problem = error.errors()[0]
+		where = ".".join(str(part) for part in problem["loc"])
+		raise SystemExit(f"{manifest} is not the ERP's list of agents: {where}: {problem['msg']}.") from None
 
-	for name in [name for name in sys.modules if name == "agents" or name.startswith("agents.")]:
-		del sys.modules[name]
 
-	spec = importlib.util.spec_from_file_location("agents", init, submodule_search_locations=[str(directory)])
-	package = importlib.util.module_from_spec(spec)
-	sys.modules["agents"] = package
-	spec.loader.exec_module(package)
+def load(manifest: Path, apps_dir: Path) -> CompanyAgents:
+	"""Import each entry's module while the entry is the one its keyed toolkits belong to, and serve only what the
+	entries name. No agents.json: an AgentOS with no agent."""
+	entries = read_manifest(manifest)
+	check_entries(entries)
+	forget_apps({entry.app for entry in entries})
 
-	company = CompanyAgents(
-		agents=listed(package, "AGENTS", Agent),
-		teams=listed(package, "TEAMS", Team),
-		workflows=listed(package, "WORKFLOWS", Workflow),
-		keyed_tools=[],
-		ask_ai=ask_ai_agent(package),
-	)
-	check_workflows(company.workflows)
-	tie_keyed_tools(company)
+	if str(apps_dir) in sys.path:
+		sys.path.remove(str(apps_dir))
+
+	sys.path.insert(0, str(apps_dir))
+	importlib.invalidate_caches()
+	company = CompanyAgents([], [], [])
+
+	for entry in entries:
+		served, keyed_tools = import_entry(entry)
+
+		for item in served:
+			if isinstance(item, Workflow):
+				check_steps(item)
+				company.workflows.append(item)
+			else:
+				company.agents.append(item)
+
+			check_own_tools(entry.name, item)
+
+		company.keyed_tools += keyed_tools
 
 	return company
 
 
-def listed(package: Any, name: str, kind: type) -> list:
-	items = getattr(package, name, [])
+def check_entries(entries: list[ManifestEntry]) -> None:
+	"""The rules of the list that the AgentOS needs, which the ERP checks too (docs/erp-app/ai-agents.md)."""
+	names: set[str] = set()
+	by_key: dict[str, str] = {}
 
-	if not isinstance(items, list) or not all(isinstance(item, kind) for item in items):
-		raise SystemExit(f"{name} in agents/__init__.py must be a list of {kind.__name__} (Agno's).")
+	for entry in entries:
+		if entry.name in names:
+			raise SystemExit(f"'{entry.name}' is in agents.json twice. Each agent has one entry.")
 
-	return items
+		names.add(entry.name)
+		suffix = key_variable("", entry.name)
+		other = by_key.setdefault(suffix, entry.name)
+
+		if other != entry.name:
+			raise SystemExit(
+				f"'{other}' and '{entry.name}' in agents.json give the same key names (<NAME>{suffix}). Rename one"
+				" of them in hub_erp_agents."
+			)
 
 
-def ask_ai_agent(package: Any) -> Agent | None:
-	"""Return ASK_AI, which must be one of AGENTS with an id the ERP can name, or None when the company names none."""
-	agent = getattr(package, "ASK_AI", None)
+def forget_apps(apps: Iterable[str]) -> None:
+	"""Drop the apps' modules that an earlier load imported, so each load imports its own files."""
+	for name in [name for name in sys.modules if name.split(".")[0] in set(apps)]:
+		del sys.modules[name]
 
-	if agent is None:
-		return None
 
-	if not isinstance(agent, Agent) or not any(agent is listed for listed in getattr(package, "AGENTS", [])):
-		raise SystemExit("ASK_AI in agents/__init__.py must be one of AGENTS (an Agno Agent).")
+def import_entry(entry: ManifestEntry) -> tuple[list[Agent | Workflow], list[AgentKeyTools]]:
+	"""Import the entry's module and return what it serves, with the keyed toolkits its import made. With `items`, the
+	module's ITEMS workflow, `<name>-items`, lists the inputs of a scheduled run (docs/erp-app/ai-agents.md)."""
+	loading = LoadingEntry(entry.name)
+	token = LOADING_ENTRY.set(loading)
 
-	if not agent.id or not AGENT_ID.fullmatch(agent.id):
+	try:
+		module = importlib.import_module(entry.module)
+	finally:
+		LOADING_ENTRY.reset(token)
+
+	variable, kind = SERVED[entry.kind]
+	served = [served_item(module, entry, variable, kind, entry.name)]
+
+	if entry.items:
+		served.append(served_item(module, entry, ITEMS, Workflow, f"{entry.name}{ITEMS_SUFFIX}"))
+
+	return served, loading.keyed_tools
+
+
+def served_item(
+	module: Any, entry: ManifestEntry, variable: str, kind: type, item_id: str
+) -> Agent | Workflow:
+	"""Return the module's `variable`, which must be an Agno `kind` with the id the ERP calls."""
+	item = getattr(module, variable, None)
+
+	if not isinstance(item, kind):
 		raise SystemExit(
-			f"The Ask AI agent {agent.id or agent.name!r} needs an id of lower-case letters, digits, - and _ only: the"
-			" ERP names it in the address of its chat."
+			f"{entry.module} must set {variable} to an Agno {kind.__name__}: hub_erp_agents lists '{entry.name}' as"
+			f" a {entry.kind}{' with items' if variable == ITEMS else ''}."
 		)
 
-	return agent
+	if item.id != item_id:
+		raise SystemExit(
+			f"{variable} of {entry.module} has the id {item.id!r}. Give it the id {item_id!r}: the ERP calls it by"
+			" that name."
+		)
+
+	return item
 
 
-ONCE = 'Step(..., max_retries=0, human_review=HumanReview(on_error="fail"))'
-
-
-def check_workflows(workflows: list[Workflow]) -> None:
-	"""Refuse a workflow the ERP cannot name, and a step that Agno would retry and then skip.
+def check_steps(workflow: Workflow) -> None:
+	"""Refuse a step that Agno would retry and then skip.
 
 	With Agno's defaults a step that fails runs 4 times, is skipped, and the run still ends COMPLETED, so the ERP would
 	take a failed run for a good one.
 	"""
-	ids: set[str] = set()
-
-	for workflow in workflows:
-		if not workflow.id or not AGENT_ID.fullmatch(workflow.id):
+	for step in each_step(workflow.steps):
+		if not isinstance(step, Step):
 			raise SystemExit(
-				f"The workflow {workflow.id or workflow.name!r} needs an id of lower-case letters, digits, - and _ only:"
-				" the ERP runs it by that id, written in its code."
+				f"The workflow {workflow.id!r} has a step that is not a Step ({type(step).__name__}): Agno would"
+				f" retry it and then skip it. Write it as {ONCE}."
 			)
 
-		if workflow.id in ids:
-			raise SystemExit(f"Two workflows have the id {workflow.id!r}. Give one of them another id.")
-
-		ids.add(workflow.id)
-
-		for step in each_step(workflow.steps):
-			if not isinstance(step, Step):
-				raise SystemExit(
-					f"The workflow {workflow.id!r} has a step that is not a Step ({type(step).__name__}): Agno would"
-					f" retry it and then skip it. Write it as {ONCE}."
-				)
-
-			if (
-				step.max_retries != 0
-				or step.skip_on_failure
-				or OnError(step.human_review.on_error) != OnError.fail
-			):
-				raise SystemExit(
-					f"The step {step.name!r} of the workflow {workflow.id!r} must run once and fail the run on an"
-					f" error, or Agno retries it, skips it and ends the run COMPLETED. Write it as {ONCE}."
-				)
+		if (
+			step.max_retries != 0
+			or step.skip_on_failure
+			or OnError(step.human_review.on_error) != OnError.fail
+		):
+			raise SystemExit(
+				f"The step {step.name!r} of the workflow {workflow.id!r} must run once and fail the run on an"
+				f" error, or Agno retries it, skips it and ends the run COMPLETED. Write it as {ONCE}."
+			)
 
 
 def each_step(steps: Any) -> Iterator[Any]:
@@ -169,66 +213,34 @@ def each_step(steps: Any) -> Iterator[Any]:
 		yield steps
 
 
-def every_agent(agents: list[Agent], teams: list[Team]) -> Iterator[Agent]:
-	"""Yield the agents of AGENTS, then the members of TEAMS and of their teams, each one once."""
-	seen: set[int] = set()
-
-	def members(team: Team) -> Iterator[Agent]:
-		for member in team.members if isinstance(team.members, list) else []:
-			if isinstance(member, Team):
-				yield from members(member)
-			elif isinstance(member, Agent):
-				yield member
-
-	for agent in [*agents, *(member for team in teams for member in members(team))]:
-		if id(agent) not in seen:
-			seen.add(id(agent))
-			yield agent
-
-
-def tie_keyed_tools(company: CompanyAgents) -> None:
-	"""Tie each keyed toolkit to the agent that uses it. Refuse what would let one agent send another's key."""
-	agent_of_variable: dict[str, Agent] = {}
-
-	for agent in every_agent(company.agents, company.teams):
-		toolkits = (
-			[tool for tool in agent.tools if isinstance(tool, AgentKeyTools)]
-			if isinstance(agent.tools, list)
-			else []
-		)
-
-		if not toolkits:
-			continue
-
-		if not agent.id or not AGENT_ID.fullmatch(agent.id):
-			raise SystemExit(
-				f"The agent {agent.id or agent.name!r} sends its own key ({toolkits[0].name} tools), so it needs an id"
-				" of lower-case letters, digits, - and _ only: the id names its key."
-			)
-
-		for toolkit in toolkits:
-			variable = key_variable(toolkit.key_name, agent.id)
-			other = agent_of_variable.setdefault(variable, agent)
-
-			if other is not agent:
+def check_own_tools(name: str, served: Agent | Workflow) -> None:
+	"""Refuse a keyed toolkit that the import of another entry made: it would send that entry's key."""
+	for holder in tool_holders(served):
+		for toolkit in holder.tools if isinstance(holder.tools, list) else []:
+			if isinstance(toolkit, AgentKeyTools) and toolkit.agent_id not in (None, name):
 				raise SystemExit(
-					f"The agents {other.id!r} and {agent.id!r} give the same key name {variable}."
-					" Give one of them another id."
+					f"{holder.id or holder.name!r} of '{name}' has {toolkit.name} tools that the module of"
+					f" '{toolkit.agent_id}' made, so they would send the key of '{toolkit.agent_id}'. Make them in"
+					f" the code of '{name}'."
 				)
 
-			if toolkit.agent_id not in (None, agent.id):
-				raise SystemExit(
-					f"One {toolkit.name} toolkit is in the tools of two agents, {toolkit.agent_id!r} and {agent.id!r}."
-					" Give each agent its own: it sends its one agent's key."
-				)
 
-			if toolkit.agent_id is None:
-				toolkit.agent_id = agent.id
-				company.keyed_tools.append(toolkit)
+def tool_holders(served: Agent | Team | Workflow) -> Iterator[Agent | Team]:
+	"""Yield the agent, or each agent and team that the workflow's steps run, with the members of each team."""
+	if isinstance(served, Team):
+		yield served
+
+		for member in served.members if isinstance(served.members, list) else []:
+			yield from tool_holders(member)
+	elif isinstance(served, Agent):
+		yield served
+	elif isinstance(served, Workflow):
+		for step in each_step(served.steps):
+			yield from tool_holders(step.agent or step.team)
 
 
 def give_agent_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
-	"""Give each keyed toolkit its agent's key, or stop and name each key that is not set."""
+	"""Give each keyed toolkit its entry's key, or stop and name each key that is not set."""
 	missing = [
 		f"{variable} (the agent {agent_id})"
 		for agent_id, variable in company.agent_keys()
@@ -248,22 +260,17 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by the ERP's run note.
 
 	Agno's own JWT check verifies every call but the public ones with `verification_keys`, the ERP's public key: only
-	the ERP signs, so a caller that holds no ERP key cannot run an agent. Each agent of AGENTS with an id the ERP can name
-	gets Agno's AG-UI route at /ask/<id>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds, also on a team or an agent only a workflow names. Such a
-	keyed toolkit has no agent Hub Core tied it to, so no key: the build stops.
+	the ERP signs, so a caller that holds no ERP key cannot run an agent. Each agent gets Agno's AG-UI route at
+	/ask/<name>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds; a keyed toolkit that no entry's import made has no key,
+	so the build stops.
 	"""
 	agent_os = AgentOS(
 		id=AGENT_OS_ID,
 		name="Hub AgentOS",
 		db=db,
 		agents=company.agents,
-		teams=company.teams,
 		workflows=company.workflows,
-		interfaces=[
-			AGUI(agent=agent, prefix=f"/ask/{agent.id}")
-			for agent in company.agents
-			if agent.id and AGENT_ID.fullmatch(agent.id)
-		],
+		interfaces=[AGUI(agent=agent, prefix=f"/ask/{agent.id}") for agent in company.agents],
 		authorization=Authorization(
 			verification_keys=verification_keys,
 			algorithm=RUN_NOTE_ALGORITHM,
@@ -278,8 +285,8 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 
 	if loose:
 		raise SystemExit(
-			f"The {loose[0]} tools are on a team, or on an agent that only a step of WORKFLOWS names. List that agent in"
-			" AGENTS too (or in a team of TEAMS): the tools send its own key, and the ERP's setup makes its user."
+			f"The {loose[0]} tools were made after the import of the entries' modules, so no entry's key is theirs."
+			" Make them when the module imports, as a value of the module."
 		)
 
 	return agent_os

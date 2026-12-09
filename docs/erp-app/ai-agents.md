@@ -33,6 +33,7 @@ hub_erp_agents = [
 | `schedule` | No | A cron line. Empty: the agent runs only when it is called by name or chatted with |
 | `items` | No | Only with a schedule. Each run first runs the module's workflow `<name>-items`, which lists the inputs, then the agent once for each ([Items](../agno/erp-schedule.md#items)) |
 | `rights` | No | The first rights of the agent's role, given once: `{DocType: [right, ...]}` ([First rights](ai-agent-rights/first-rights.md)) |
+| `chat` | No | `True`: the [Ask AI chat](ask-ai/agno.md) offers this agent first. One entry at most, and an agent, not a workflow |
 
 The framework gathers the key from every installed app (`frappe.get_hooks`), and the ERP keeps the app of each entry
 (`hub_erp/ai_agents/agent_list.py`). The shape is `AgentEntry` (`ai_agents/types/agent_entry.py`): Hub Core owns it, so
@@ -43,7 +44,8 @@ an unknown field stops setup. These stop setup and migrate too, with a message t
 - a `schedule` that is not a cron line (`croniter`, as the framework's Scheduled Job Type checks it);
 - `items` that is not `True` or `False`, or `items` with no `schedule`;
 - one name in two entries, even in two apps;
-- two names that give one key, such as `mail-drafter` and `mail_drafter`.
+- two names that give one key, such as `mail-drafter` and `mail_drafter`;
+- `chat` on a workflow, or on two entries.
 
 ## The AI Agent record
 
@@ -86,5 +88,6 @@ sets them in the ERP; no hooks list or setup step changes them.
 ## Runs
 
 The ERP runs an agent of the list on Agno by its name: on its schedule, from the **Run Now** button of its record,
-or from a company job ([The ERP runs an agent by name](../agno/erp-jobs.md)). The agent
-`agno/agents/` names as `ASK_AI` is only the one the chat offers first ([Ask AI: the agent in Agno](ask-ai/agno.md)).
+or from a company job ([The ERP runs an agent by name](../agno/erp-jobs.md)). The entry with `chat` is only the agent
+the chat offers first ([Ask AI: the agent in Agno](ask-ai/agno.md)). Agno serves the entries of its `agents.json`
+([agno-image/README.md](../../agno-image/README.md)); the build that writes that file from this list is not here yet.

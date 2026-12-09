@@ -124,23 +124,24 @@ expected="/v1/traces Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
     || fail "the collector did not get the trace with the sign-in: $(docker logs "$name-otlp" 2>&1 | tail -20)"
 pass "the trace reached /v1/traces with the Basic sign-in"
 
-step "agent-keys lists the agent that uses erp_tools, with no network, database or key"
+step "agent-keys lists each entry whose code uses erp_tools, with no network, database or key"
 model_env=(-e MODEL_BASE_URL=http://fake-model:8000/v1 -e MODEL_API_KEY=model-key -e MODEL_ID=fake)
-agents_mount=(-v "$test_dir/agents:/srv/agno/agents:ro")
+agents_mount=(-v "$test_dir/agents.json:/srv/agno/agents.json:ro" -v "$test_dir/apps:/srv/agno/apps:ro")
 keys="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.agent_keys ERPNEXT_AGENT_AUTH)"
-[ "$keys" = "test-agent ERPNEXT_AGENT_AUTH_TEST_AGENT" ] || fail "agent-keys: $keys"
+[ "$keys" = $'test-agent ERPNEXT_AGENT_AUTH_TEST_AGENT\ntest-flow ERPNEXT_AGENT_AUTH_TEST_FLOW' ] || fail "agent-keys: $keys"
 pass "$keys"
 
-step "ask-ai names the company's Ask AI agent, with no network, database or key"
-ask_ai="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.ask_ai)"
-[ "$ask_ai" = "test-agent" ] || fail "ask-ai: $ask_ai"
-pass "$ask_ai"
+step "The import check reads the agents' imports, with no network"
+imports="$(docker run --rm --network none "${agents_mount[@]}" "$image" python -m app.import_check)" \
+    || fail "python -m app.import_check with the test agents: $imports"
+[ "$imports" = "ok: the agents of acme_custom import no ERP code." ] || fail "app.import_check: $imports"
+pass "$imports"
 
 step "The check imports the agents and builds the app, with no network"
 check="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.check)" \
     || fail "python -m app.check with the test agents"
-[ "$check" = $'The AgentOS builds with 1 agents, 0 teams, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
-    || fail "app.check must name each agent and workflow by its id: $check"
+[ "$check" = $'The AgentOS builds with 1 agents, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
+    || fail "app.check must name each agent and workflow by its name: $check"
 pass "the app builds, and names test-agent and test-flow"
 
 step "A missing ERP key stops the start, and names it"
@@ -167,7 +168,8 @@ done
 docker run -d --name "$name-agents" --network "$name" "${agents_mount[@]}" "${model_env[@]}" \
     -e "JWT_VERIFICATION_KEY=$erp_public_key" -e "AGNO_DATABASE_URL=$database_url" \
     -e ERP_MCP_URL=http://fake-erp:8080/api/v2/mcp \
-    -e "ERPNEXT_AGENT_AUTH_TEST_AGENT=token t-key:t-secret" "$image" >/dev/null
+    -e "ERPNEXT_AGENT_AUTH_TEST_AGENT=token t-key:t-secret" -e "ERPNEXT_AGENT_AUTH_TEST_FLOW=token f-key:f-secret" \
+    "$image" >/dev/null
 for _ in $(seq 60); do
     if [ "$(get_from "$name-agents" /health 2>/dev/null | head -1)" = 200 ]; then break; fi
     sleep 1
@@ -252,3 +254,7 @@ pass "403 for an Ask AI note; with the job's note the workflow answers at once a
 [ "$(docker logs "$name-erp" 2>/dev/null | grep -c "^Tool call run note: $job_note\$")" = 2 ] \
     || fail "each workflow run's ERP call must send the job's note: $(docker logs "$name-erp" 2>&1 | tail -20)"
 pass "each workflow run's ERP call sent the job's note in X-Hub-Run-Note"
+[ "$(docker logs "$name-erp" 2>/dev/null | grep '^Authorization:' | sort -u)" \
+    = $'Authorization: token f-key:f-secret\nAuthorization: token t-key:t-secret' ] \
+    || fail "the workflow's inner agent must send the workflow's key: $(docker logs "$name-erp" 2>&1 | tail -20)"
+pass "the workflow's inner agent sent ERPNEXT_AGENT_AUTH_TEST_FLOW"

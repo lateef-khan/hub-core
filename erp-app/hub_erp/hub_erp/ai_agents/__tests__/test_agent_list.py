@@ -2,6 +2,8 @@
 """The ERP's list of Agno agents comes from `hub_erp_agents` in each installed app's hooks.py
 (docs/erp-app/ai-agents.md)."""
 
+import json
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -21,6 +23,7 @@ MAIL_DRAFTER = {
 	"rights": {"Customer": ["dealer_check"], "Delivery Note": ["tracking_lookup"]},
 }
 HELPER = {"name": "helper", "module": "acme_custom.agents.helper", "kind": "agent"}
+AGNO_TEST_LIST = Path(__file__).resolve().parents[5] / "agno-image" / "test" / "agents.json"
 
 
 def _load(hooks_by_app, folders=None):
@@ -69,7 +72,9 @@ def test_no_app_with_the_key_is_an_empty_list():
 	("entry", "message"),
 	[
 		pytest.param(
-			{**HELPER, "chat": True}, "'helper' in hub_erp_agents of acme_custom has chat", id="unknown field"
+			{**HELPER, "enabled": True},
+			"'helper' in hub_erp_agents of acme_custom has enabled",
+			id="unknown field",
 		),
 		pytest.param(
 			{"name": "helper", "kind": "agent"},
@@ -84,6 +89,11 @@ def test_no_app_with_the_key_is_an_empty_list():
 		pytest.param({**HELPER, "kind": "team"}, "must be agent or workflow, not 'team'", id="unknown kind"),
 		pytest.param(
 			{**HELPER, "rights": {"Customer": "read"}}, "rights of 'helper'", id="rights not a list"
+		),
+		pytest.param(
+			{**HELPER, "chat": "often"},
+			"The chat of 'helper'.*must be True or False",
+			id="chat not a bool",
 		),
 		pytest.param(
 			{**HELPER, "items": "yes"},
@@ -135,3 +145,38 @@ def test_two_names_that_give_one_key_stop():
 		match="'mail-drafter' and 'mail_drafter' .* give one key, ERPNEXT_AGENT_AUTH_MAIL_DRAFTER",
 	):
 		_load({"acme_custom": [MAIL_DRAFTER, mail_drafter_2]})
+
+
+def test_chat_on_a_workflow_stops():
+	with pytest.raises(
+		AgentListError, match="'mail-drafter' in hub_erp_agents of acme_custom is a workflow with chat"
+	):
+		_load({"acme_custom": [{**MAIL_DRAFTER, "chat": True}]})
+
+
+def test_chat_on_two_entries_stops():
+	with pytest.raises(AgentListError, match="'helper' and 'writer' in hub_erp_agents both have chat"):
+		_load(
+			{
+				"acme_custom": [
+					{**HELPER, "chat": True},
+					{**HELPER, "name": "writer", "module": "acme_custom.agents.writer", "chat": True},
+				]
+			}
+		)
+
+
+def test_the_agno_images_test_list_holds_whole_checked_entries_each_with_its_app():
+	"""agno-image/test/agents.json is the list the Agno loader's tests read: what the ERP writes for Agno, each entry of
+	hub_erp_agents whole, with its app."""
+	rows = json.loads(AGNO_TEST_LIST.read_text())
+	agents = [
+		ListedAgent(
+			row["app"], agent_list.entry_of(row["app"], {key: row[key] for key in row if key != "app"})
+		)
+		for row in rows
+	]
+
+	agent_list.check_agents(agents)
+
+	assert [{"app": agent.app, **agent.entry.model_dump()} for agent in agents] == rows

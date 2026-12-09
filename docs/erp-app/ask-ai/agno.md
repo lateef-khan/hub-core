@@ -12,14 +12,14 @@ because Agno runs Hub Core's image and the company's own agents.
 
 ## Turn it on
 
-1. The stack has the `agno` app. Agno serves each agent of `AGENTS` whose id is lower-case letters, digits, `-` and `_`
-   over AG-UI at `/ask/<id>/agui`. The company app lists the agent in `hub_erp_agents` ([AI agents](../ai-agents.md)),
-   so it has an AI Agent record, and an admin gives the record its Ask AI roles. The ERP image installs hub_erp with its
+1. The stack has the `agno` app. Agno serves each agent of its `agents.json` over AG-UI at `/ask/<name>/agui`. The
+   company app lists the agent in `hub_erp_agents` ([AI agents](../ai-agents.md)), so it has an AI Agent record, and
+   an admin gives the record its Ask AI roles. The ERP image installs hub_erp with its
    own Python packages, `agno` among them ([install.md](../install.md)); a company Dockerfile that still has
    `--no-deps` needs the edit in the ops kit README, "Agno", "Turn it on".
 2. `just erpnext setup <env>`. Site setup's "Agno" step (`hub_erp/ask_ai/setup.py`) writes the site config key
-   `hub_agno_url` (`http://agno:7777`). When `agno/agents/__init__.py` names one agent as `ASK_AI` (`just agno ask-ai`),
-   it also writes `hub_ask_ai_agent`: the chat offers that agent first. It writes the site's public key as
+   `hub_agno_url` (`http://agno:7777`). When one entry of `hub_erp_agents` has `"chat": True`, it also writes
+   `hub_ask_ai_agent`: the chat offers that agent first. It writes the site's public key as
    `AGNO_JWT_VERIFICATION_KEY` in `secrets/<env>.env`.
 3. `just agno up` (or `prod-up`), so Agno takes the key.
 

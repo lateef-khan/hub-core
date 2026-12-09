@@ -43,7 +43,7 @@ jobs:
         run: |
           declare -A patterns=(
             [image-scripts]='^(chatwoot|terminal|ms365-mail|postgres|open-webui|agno)-image/'
-            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$|agno-image/requirements\.in$|scripts/check-agno-pin\.sh$)'
+            [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$|agno-image/requirements\.in$|agno-image/test/agents\.json$|scripts/check-agno-pin\.sh$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'

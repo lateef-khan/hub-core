@@ -131,7 +131,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Shared AI users: turned off {_names(turn_off_shared_users())}.")
 	agent_pairs = _set_agents(agents, agent_list, first_rights)
 	sender_pair = _set_trace_sender(with_sender, known_sender_pair)
-	_say(apply_ask_ai(environ))
+	_say(apply_ask_ai(environ, agent_list))
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
 

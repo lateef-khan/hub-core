@@ -1,10 +1,8 @@
 """The Ask AI agent and the run note (agno-image/README.md, "Ask AI"): the AgentOS takes only the ERP's signed run note
-as a sign-in, serves each of the company's agents over AG-UI, and passes each request's note on with that agent's ERP
+as a sign-in, serves each agent of agents.json over AG-UI, and passes each request's note on with that agent's ERP
 calls. The note's claims are the ERP's (erp-app/hub_erp/hub_erp/ai_agents/run_note.py)."""
 
 import asyncio
-import io
-import textwrap
 import time
 from pathlib import Path
 
@@ -14,11 +12,13 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
-from app import ask_ai
 from app.company_agents import build_agent_os, load
 from app.run_note import keep_run_note
 from hub_agno import RUN_NOTE, erp_tools
 
+TEST_DIR = Path(__file__).resolve().parent
+MANIFEST = TEST_DIR / "agents.json"
+APPS = TEST_DIR / "apps"
 ERP_KEY = Ed25519PrivateKey.from_private_bytes(b"e" * 32)
 OTHER_KEY = Ed25519PrivateKey.from_private_bytes(b"o" * 32)
 
@@ -34,7 +34,7 @@ def public_line(key: Ed25519PrivateKey) -> str:
 def note(key: Ed25519PrivateKey = ERP_KEY, **changes) -> str:
 	claims = {
 		"sub": "alice@example.com",
-		"act": {"sub": "helper"},
+		"act": {"sub": "test-agent"},
 		"kind": "person",
 		"aud": "hub-agno",
 		"scopes": ["agents:run"],
@@ -52,59 +52,16 @@ def company_model_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.delenv("JWT_VERIFICATION_KEY", raising=False)
 
 
-def write_agents(directory: Path, init: str) -> Path:
-	agents = directory / "agents"
-	agents.mkdir()
-	(agents / "__init__.py").write_text(init)
-	return agents
-
-
-HELPER = textwrap.dedent("""
-	from agno.agent import Agent
-	from hub_agno import company_model, erp_tools
-
-	helper = Agent(id="helper", model=company_model(), tools=[erp_tools(["get_document"])])
-	writer = Agent(id="writer", model=company_model())
-	AGENTS = [helper, writer]
-""")
-
-
-def client(agents: Path) -> TestClient:
+def client() -> TestClient:
 	return TestClient(
-		build_agent_os(load(agents), db=None, verification_keys=[public_line(ERP_KEY)]).get_app()
+		build_agent_os(load(MANIFEST, APPS), db=None, verification_keys=[public_line(ERP_KEY)]).get_app()
 	)
 
 
-def test_each_agent_is_served_over_ag_ui_at_its_own_address(tmp_path: Path) -> None:
-	paths = client(write_agents(tmp_path, HELPER)).get("/openapi.json").json()["paths"]
+def test_each_agent_is_served_over_ag_ui_at_its_own_address() -> None:
+	paths = client().get("/openapi.json").json()["paths"]
 
-	assert {"/ask/helper/agui", "/ask/writer/agui"} <= set(paths)
-
-
-def test_an_agent_whose_id_the_erp_cannot_name_gets_no_ag_ui_address(tmp_path: Path) -> None:
-	agents = write_agents(tmp_path, HELPER + 'AGENTS.append(Agent(id="Big Helper", model=company_model()))\n')
-
-	paths = client(agents).get("/openapi.json").json()["paths"]
-
-	assert [path for path in paths if path.endswith("/agui")] == ["/ask/helper/agui", "/ask/writer/agui"]
-
-
-def test_an_ask_ai_agent_that_is_not_in_agents_is_refused(tmp_path: Path) -> None:
-	agents = write_agents(
-		tmp_path, HELPER + 'from agno.agent import Agent\nASK_AI = Agent(id="stray", model=company_model())\n'
-	)
-
-	with pytest.raises(SystemExit, match="ASK_AI .* one of AGENTS"):
-		load(agents)
-
-
-def test_ask_ai_prints_the_agent_the_company_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(ask_ai, "AGENTS_DIR", write_agents(tmp_path, HELPER + "ASK_AI = helper\n"))
-	out = io.StringIO()
-
-	ask_ai.main(out)
-
-	assert out.getvalue() == "helper\n"
+	assert "/ask/test-agent/agui" in paths
 
 
 @pytest.mark.parametrize(
@@ -118,12 +75,10 @@ def test_ask_ai_prints_the_agent_the_company_names(tmp_path: Path, monkeypatch: 
 		pytest.param(f"Bearer {note()}", 403, id="a good note, which may only run"),
 	],
 )
-def test_the_agentos_takes_only_the_erps_signed_note(
-	tmp_path: Path, authorization: str | None, status: int
-) -> None:
+def test_the_agentos_takes_only_the_erps_signed_note(authorization: str | None, status: int) -> None:
 	headers = {"Authorization": authorization} if authorization else {}
 
-	response = client(write_agents(tmp_path, HELPER + "ASK_AI = helper\n")).get("/agents", headers=headers)
+	response = client().get("/agents", headers=headers)
 
 	assert response.status_code == status
 

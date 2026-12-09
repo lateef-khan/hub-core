@@ -77,10 +77,10 @@ key stops working; its key, roles and records stay, and no later run turns it on
    those keys from `secrets/<env>.env` into the setup container, and gives the connection `erp-<agent>` the header
    `Authorization` with the value of `ERPNEXT_AGENT_AUTH_<AGENT>`. A missing value is a failed item that names the key, and only that agent's saved
    connection is kept as it is; the other agents go on.
-5. `just agno up` (or `prod-up`, `prod-update`) asks `just agno agent-keys <env>` (the agents of `agno/agents/` that
-   use `erp_tools`) the same way, and passes exactly
-   those keys from `secrets/<env>.env` into the AgentOS, where each agent's `erp_tools` sends its own. A missing
-   key stops the start and names it: an agent of `agno/agents/` gets its key only when `hub_erp_agents` lists it.
+5. `just agno up` (or `prod-up`, `prod-update`) asks `just agno agent-keys <env>` (the entries of `hub_erp_agents`
+   whose code uses `erp_tools`) the same way, and passes exactly
+   those keys from `secrets/<env>.env` into the AgentOS, where each entry's `erp_tools` sends its own. A missing
+   key stops the start and names it.
 
 Run `just erpnext setup` before `just open-webui setup` and `just agno up`. Setup owns the `ERPNEXT_AGENT_AUTH_<AGENT>` lines: do not
 edit them by hand.
