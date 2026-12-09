@@ -491,6 +491,23 @@ async fn a_report_goto_sends_in_a_shape_it_cannot_read_leaves_out_only_that_call
 }
 
 #[tokio::test]
+async fn a_call_list_goto_sends_in_a_shape_it_cannot_read_gives_one_plain_error() {
+    let server = goto().await;
+    mount_calls(&server, r#"{"items": 12015550100}"#.into(), String::new()).await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "call_stats", "arguments": { "from": "2026-09-30", "to": "2026-09-30" } },
+    });
+
+    let (_, answer) = post(app(&server, chrono_tz::UTC), Some(TOKEN), body).await;
+
+    assert_eq!(
+        answer["error"]["message"],
+        "GoTo did not answer. Try again later."
+    );
+}
+
+#[tokio::test]
 async fn a_range_longer_than_92_days_is_refused_with_what_to_do() {
     let server = goto().await;
     let body = json!({
