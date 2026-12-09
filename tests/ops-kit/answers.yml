@@ -1,8 +1,7 @@
-# A sample company for the ops kit's self-test (self-test.sh). `api` and `worker` are the company's own apps: `api` runs a stock image, `worker` has an image of its own.
 stack_name: acme
 apps: [postgres, chatwoot, erpnext, open-webui, agno, cloudflared, monitoring]
 image_registry: ghcr.io/acme
-stack_apps: postgres chatwoot erpnext open-webui agno api worker cloudflared monitoring
+stack_apps: postgres chatwoot erpnext open-webui api worker cloudflared monitoring
 server_host: acme-srv
 server_dir: acme
 server_extra_paths: api worker

@@ -14,7 +14,7 @@ What an AI agent's key may do in the ERP, what to do when it leaks, and how an a
 
 | Owner | What | Changed how |
 | --- | --- | --- |
-| `agents.yaml`, `hub_erp_agents`, `agno/agents/` (company repo) | Which agents exist, which sign in to the ERP, their MCP tools | A file edit, `just erpnext setup`, the app's `setup` or `up` |
+| `agents.yaml`, `hub_erp_agents`, the ERP app's `agents` package (company repo) | Which agents exist, which sign in to the ERP, their MCP tools | A file edit, `just erpnext setup`, the app's `setup` or `up` |
 | The ERP (an admin, live) | What each agent's role may do: its rows in Role Permissions Manager, the agent user's User Permissions, the user's Enabled box (the kill switch), and who may use the agent in Ask AI | Role Permissions Manager, User Permission list, User form, AI Agent record |
 | Hub Core | Making each agent's user, role and key when missing, and the key lines in `secrets/<env>.env` | A Hub Core release |
 

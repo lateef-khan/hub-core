@@ -77,18 +77,18 @@ key stops working; its key, roles and records stay, and no later run turns it on
    those keys from `secrets/<env>.env` into the setup container, and gives the connection `erp-<agent>` the header
    `Authorization` with the value of `ERPNEXT_AGENT_AUTH_<AGENT>`. A missing value is a failed item that names the key, and only that agent's saved
    connection is kept as it is; the other agents go on.
-5. `just agno up` (or `prod-up`, `prod-update`) asks `just agno agent-keys <env>` (the entries of `hub_erp_agents`
-   whose code uses `erp_tools`) the same way, and passes exactly
+5. `just erpnext up` (or `prod-up`, `prod-update`) starts Agno after setup. It asks the Agno image's `app.agent_keys`
+   for the entries of `hub_erp_agents` whose code uses `erp_tools`, and passes exactly
    those keys from `secrets/<env>.env` into the AgentOS, where each entry's `erp_tools` sends its own. A missing
    key stops the start and names it.
 
-Run `just erpnext setup` before `just open-webui setup` and `just agno up`. Setup owns the `ERPNEXT_AGENT_AUTH_<AGENT>` lines: do not
+Run `just erpnext setup` before `just open-webui setup`. Setup owns the `ERPNEXT_AGENT_AUTH_<AGENT>` lines: do not
 edit them by hand.
 
 To give one agent a new key, run `just erpnext agent-key-rotate <env> <agent>`. It runs the same site setup with
 `AI_AGENT_ROTATE=<agent>`: the agent's user gets a new pair, `site.sh` writes its line, and the old pair stops
-working at once. Then restart each app the agent is in, so it sends the new key: `just
-open-webui setup <env>`, and `just agno up` (or `prod-up`). An agent in neither list stops setup before any change.
+working at once. It restarts a running Agno, so it sends the new key; then run `just open-webui setup <env>` for an
+agent of `agents.yaml`. An agent in neither list stops setup before any change.
 A rotation changes only the key pair, not the agent user's password; for a leaked key, see
 [A leaked key](ai-agent-rights/index.md#a-leaked-key).
 

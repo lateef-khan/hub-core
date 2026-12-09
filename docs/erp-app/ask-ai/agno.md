@@ -3,16 +3,15 @@
 How the [Ask AI panel](index.md) talks to the company's agents in [Agno](../../agno/index.md). The browser never reaches
 Agno, which has no port on the host: the ERP's Ask AI route is between them.
 
-The ERP's backend reaches Agno on the stack's `ask-ai` Docker network (`<stack>-ask-ai`), which only the backend, the long
-queue worker (for the [agent runs](../../agno/erp-jobs.md)) and Agno join. The backend is not on the shared edge network, so
-no other app and not the tunnel can reach its port. The ERP's and Agno's recipes create the network, and no `down`
-deletes it. Gunicorn trusts every caller's forwarded headers (`FORWARDED_ALLOW_IPS: "*"`). Only three reach its port: the
-frontend, on the project's own network, and Agno and the ERP's own long queue worker, on `ask-ai`. That is accepted
-because Agno runs Hub Core's image and the company's own agents.
+Agno is a service of the ERP app, in the ERP's own compose project. The backend and the workers (for the
+[agent runs](../../agno/erp-jobs.md)) reach it at `http://agno:7777` on the project's own network. The backend is not on
+the shared edge network, so no other app and not the tunnel can reach its port. Gunicorn trusts every caller's forwarded
+headers (`FORWARDED_ALLOW_IPS: "*"`). Only the ERP's own containers and Agno reach its port. That is accepted because
+Agno runs Hub Core's image and the company's own agents.
 
 ## Turn it on
 
-1. The stack has the `agno` app. Agno serves each agent of its `agents.json` over AG-UI at `/ask/<name>/agui`. The
+1. The stack has Agno (`agno` in its apps). Agno serves each agent of its `agents.json` over AG-UI at `/ask/<name>/agui`. The
    company app lists the agent in `hub_erp_agents` ([AI agents](../ai-agents.md)), so it has an AI Agent record, and
    an admin gives the record its Ask AI roles. The ERP image installs hub_erp with its
    own Python packages, `agno` among them ([install.md](../install.md)); a company Dockerfile that still has
@@ -21,9 +20,9 @@ because Agno runs Hub Core's image and the company's own agents.
    `hub_agno_url` (`http://agno:7777`). When one entry of `hub_erp_agents` has `"chat": True`, it also writes
    `hub_ask_ai_agent`: the chat offers that agent first. It writes the site's public key as
    `AGNO_JWT_VERIFICATION_KEY` in `secrets/<env>.env`.
-3. `just agno up` (or `prod-up`), so Agno takes the key.
+3. `just erpnext up` (or `prod-up`) starts Agno after setup, so Agno takes the key.
 
-With no `agno` app, both keys leave the site config and the chat says "Not connected yet". The page's answer from
+With no Agno, both keys leave the site config and the chat says "Not connected yet". The page's answer from
 `hub_erp.ask_ai.api.agents` carries `connected`, which picks the chat's agent.
 
 ## One run

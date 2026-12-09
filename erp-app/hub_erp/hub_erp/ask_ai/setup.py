@@ -1,7 +1,7 @@
 """The "Agno" step of site setup: where the ERP finds the stack's AgentOS, and the agent the Ask AI chat offers first
 (docs/erp-app/ask-ai/agno.md, docs/agno/erp-jobs.md).
 
-The setup script passes the stack's Agno address (`AGNO_URL`, empty without the `agno` app). The agent offered first is
+The setup script passes the stack's Agno address (`AGNO_URL`, empty on a stack without Agno). The agent offered first is
 the entry of `hub_erp_agents` with `chat`. The address connects the ERP's agent runs and the Ask AI chat; with none,
 the chat says "Not connected yet". A key that is not there leaves the site config.
 """

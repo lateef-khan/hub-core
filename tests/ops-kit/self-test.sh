@@ -82,10 +82,10 @@ commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext open-webui agno cloudflared monitoring api worker; do
+for module in secrets server postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext open-webui agno cloudflared monitoring api worker; do
+for dir in secrets postgres chatwoot erpnext open-webui cloudflared monitoring api worker; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -134,7 +134,7 @@ for key in OPENWEBUI_PUBLIC_URL OPENWEBUI_S3_ENDPOINT_URL OPENWEBUI_S3_REGION_NA
     OPENWEBUI_S3_ACCESS_KEY_ID OPENWEBUI_S3_SECRET_ACCESS_KEY; do
     hub/secrets/set.sh prod "$key" sample
 done
-for app in postgres chatwoot erpnext agno; do
+for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
 printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal --profile ms365-mail config --quiet\n    {{prod}} --profile setup --profile terminal --profile ms365-mail config --quiet\n' >> open-webui/justfile
@@ -147,7 +147,7 @@ if just monitoring _compose-check 2>/dev/null; then fail "compose started monito
 hub/secrets/set.sh prod MONITORING_OTEL_ENDPOINT https://otlp-2.example.test/otlp
 hub/secrets/set.sh prod MONITORING_OTEL_USERNAME 654321
 hub/secrets/set.sh prod MONITORING_OTEL_PASSWORD monitoring-token
-for app in postgres chatwoot erpnext open-webui agno cloudflared api worker monitoring; do
+for app in postgres chatwoot erpnext open-webui cloudflared api worker monitoring; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
 just open-webui _compose-base || fail "docker compose config for open-webui and hub-agents without the features' keys"
@@ -344,11 +344,11 @@ printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     || fail "the ERP image: $(just erpnext _image)"
 printf '\n_backend-networks:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.networks[.services.backend.networks | keys[]].name] | sort'" >> erpnext/justfile
-[ "$(just erpnext _backend-networks)" = '["acme-ask-ai","acme-erpnext-prod_default"]' ] \
+[ "$(just erpnext _backend-networks)" = '["acme-erpnext-prod_default"]' ] \
     || fail "the ERP backend's networks: $(just erpnext _backend-networks)"
 printf '\n_queue-long-networks:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.networks[.services[\"queue-long\"].networks | keys[]].name] | sort'" >> erpnext/justfile
-[ "$(just erpnext _queue-long-networks)" = '["acme-ask-ai","acme-erpnext-prod_default"]' ] \
+[ "$(just erpnext _queue-long-networks)" = '["acme-erpnext-prod_default"]' ] \
     || fail "the ERP long queue worker's networks: $(just erpnext _queue-long-networks)"
 printf '\n_configurator:\n    {{prod}} config --format json | jq -r %s\n' \
     "'.services.configurator | [.environment.HUB_CHROMIUM_PATH, (.command | join(\" \"))] | join(\"|\")'" >> erpnext/justfile
@@ -647,13 +647,14 @@ chmod +x "$work/bin/docker"
 log="$work/docker.log"
 fake() { PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" "$@"; }
 count() { grep -c -- "$1" "$log" || true; }
+line_of() { grep -n -- "$1" "$log" | head -1 | cut -d: -f1; }
 logins() { grep -E '^(login|logout)' "$log" | tr '\n' '|'; }
 base="ghcr.io/acme/acme-erpnext-frappe:base-$(hub/erpnext/base-inputs-hash.sh erpnext/apps.json | cut -c1-12)"
 frappe_branch="$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' hub/erpnext/build.sh)"
 
 : > "$log"
 HUB_CORE_LOCAL=1 fake just erpnext _build dev
-[ "$(count '^build ')" = 2 ] || fail "a missing base image must give two docker builds: $(cat "$log")"
+[ "$(count '^build ')" = 3 ] || fail "a missing base image must give three docker builds, the base, the ERP and Agno: $(cat "$log")"
 grep -qF -- "image inspect $base" "$log" || fail "the base image is not <registry>/<stack>-erpnext-frappe:base-<hash>: $(cat "$log")"
 base_build="$(grep -E '^build --no-cache ' "$log")"
 for part in "--build-arg FRAPPE_BRANCH=$frappe_branch" '--secret id=apps_json,src=apps.json' "--tag $base"; do
@@ -663,10 +664,18 @@ app_build="$(grep -E '^build --build-context frappe=' "$log")"
 for part in "frappe=docker-image://$base" '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_ERP_SOURCE=local' '--tag ghcr.io/acme/acme-erpnext:local image'; do
     [[ "$app_build" == *"$part"* ]] || fail "the app build lacks $part: $app_build"
 done
+agno_build="$(grep -E '^build --build-context erp=' "$log")"
+for part in '--build-context erp=docker-image://ghcr.io/acme/acme-erpnext:local' '--build-arg HUB_CORE_VERSION=0.0.1' \
+    '--build-arg HUB_ERP_APPS=erpnext crm payments webshop erpnext_s3_integration hub_erp' \
+    '--file ../hub/erpnext/agno/Dockerfile --tag ghcr.io/acme/acme-erpnext-agno:local ../hub/erpnext/agno'; do
+    [[ "$agno_build" == *"$part"* ]] || fail "the Agno build lacks $part: $agno_build"
+done
+{ [ "$(line_of '^build --build-context frappe=')" -lt "$(line_of '^build --build-context erp=')" ]; } \
+    || fail "the Agno image is built after the ERP image it reads: $(cat "$log")"
 
 : > "$log"
 HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev
-[ "$(count '^build ')" = 1 ] || fail "an existing base image must give one docker build: $(cat "$log")"
+[ "$(count '^build ')" = 2 ] || fail "an existing base image must give two docker builds, the ERP and Agno: $(cat "$log")"
 
 : > "$log"
 HUB_CORE_LOCAL=1 fake just chatwoot _build dev
@@ -742,19 +751,27 @@ done
 echo 2026.11.1 > RELEASE
 [ "$(cd erpnext && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-erpnext:2026.11.1 ] || fail "the server's image is not the RELEASE file's"
 [ "$(cd chatwoot && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-chatwoot:2026.11.1 ] || fail "the server's Chatwoot image is not the RELEASE file's"
-line_of() { grep -n -- "$1" "$log" | head -1 | cut -d: -f1; }
 
 : > "$log"
+hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY '"ssh-ed25519 AAAA-site-key"'
 FAKE_DOCKER_TAGS="local 2026.9.9 2026.9.10 2026.10.1 2026.11.1 base-abc" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.10.1" fake just erpnext prod-update >/dev/null
-[ "$(logins)" = "login ghcr.io --username server-user --password-stdin token=server-token|logout ghcr.io|" ] || fail "the server's pull must log in to the company's host only: $(cat "$log")"
+[ "$(logins)" = "login ghcr.io --username server-user --password-stdin token=server-token|logout ghcr.io|login ghcr.io --username server-user --password-stdin token=server-token|logout ghcr.io|" ] \
+    || fail "the server's pulls must log in to the company's host only: $(cat "$log")"
 [ "$(count '^build ')" = 0 ] || fail "prod-update built an image: $(cat "$log")"
 pull="$(line_of '^pull ghcr.io/acme/acme-erpnext:2026.11.1$')"
+agno_pull="$(line_of '^pull ghcr.io/acme/acme-erpnext-agno:2026.11.1$')"
 backup="$(line_of 'bench --site erp backup --with-files')"
 migrate="$(line_of 'up --detach configurator migrate')"
+agno_up="$(line_of 'up --detach --wait --wait-timeout 300 agno$')"
 prune="$(line_of '^image ls ghcr.io/acme/acme-erpnext ')"
-{ [ -n "$pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ]; } \
-    || fail "prod-update must pull, back up, migrate, then prune (lines $pull $backup $migrate $prune): $(cat "$log")"
-{ [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log"; } || fail "the server must remove only 2026.9.9: $(cat "$log")"
+agno_prune="$(line_of '^image ls ghcr.io/acme/acme-erpnext-agno ')"
+{ [ -n "$pull" ] && [ -n "$agno_pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$agno_up" ] && [ -n "$prune" ] && [ -n "$agno_prune" ] \
+    && [ "$pull" -lt "$backup" ] && [ "$agno_pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$agno_up" ] \
+    && [ "$agno_up" -lt "$prune" ] && [ "$agno_up" -lt "$agno_prune" ]; } \
+    || fail "prod-update must pull both images, back up, migrate, start Agno, then prune: $(cat "$log")"
+{ [ "$(count '^rmi ')" = 2 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log" && grep -qxF 'rmi ghcr.io/acme/acme-erpnext-agno:2026.9.9' "$log"; } \
+    || fail "the server must remove only 2026.9.9 of each image: $(cat "$log")"
+hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY ""
 
 : > "$log"
 FAKE_DOCKER_TAGS="2026.7.1 2026.8.1 2026.9.1 2026.10.1 2026.11.1" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.8.1" fake hub/registry/prune-images.sh ghcr.io/acme/acme-erpnext 3 >/dev/null
@@ -898,6 +915,7 @@ current_base="base-$(hub/erpnext/base-inputs-hash.sh erpnext/apps.json | cut -c1
 mkdir "$work/api"
 ids_for "$releases" > "$work/api/acme-chatwoot.json"
 ids_for "$releases" > "$work/api/acme-erpnext.json"
+ids_for "$releases" > "$work/api/acme-erpnext-agno.json"
 ids_for "$releases" > "$work/api/acme-worker.json"
 ids_for "$(version_json 21 "[\"$current_base\"]"),$(version_json 22 '["base-111111111111"]'),$(version_json 23 '["base-222222222222"]')" > "$work/api/acme-erpnext-frappe.json"
 cat > "$work/bin/curl" <<'FAKE'
@@ -925,20 +943,22 @@ ghcr.io/acme/acme-erpnext:2026.7.1 base-111111111111"
 
 : > "$log"; : > "$curl_log"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release v2026.11.1 >/dev/null
-[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
     || fail "images-release logins: $(cat "$log")"
 chatwoot_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-chatwoot:0.0.1$')"
 erp_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-erp:0.0.1$')"
+agno_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-agno:0.0.1$')"
 company_login="$(line_of '^login ghcr.io --username ci-user ')"
 first_build="$(line_of '^build ')"
 first_push="$(line_of '^push ')"
-{ [ -n "$chatwoot_pull" ] && [ -n "$erp_pull" ] && [ -n "$company_login" ] && [ -n "$first_build" ] && [ -n "$first_push" ] \
-    && [ "$chatwoot_pull" -lt "$company_login" ] && [ "$erp_pull" -lt "$company_login" ] \
+{ [ -n "$chatwoot_pull" ] && [ -n "$erp_pull" ] && [ -n "$agno_pull" ] && [ -n "$company_login" ] && [ -n "$first_build" ] && [ -n "$first_push" ] \
+    && [ "$chatwoot_pull" -lt "$company_login" ] && [ "$erp_pull" -lt "$company_login" ] && [ "$agno_pull" -lt "$company_login" ] \
     && [ "$company_login" -lt "$first_build" ] && [ "$first_build" -lt "$first_push" ]; } \
-    || fail "images-release must pull hub-chatwoot and hub-erp with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
-[ "$(count '^pull ghcr.io/lateef-khan/')" = 2 ] || fail "images-release pulls exactly hub-chatwoot and hub-erp: $(cat "$log")"
+    || fail "images-release must pull hub-chatwoot, hub-erp and hub-agno with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
+[ "$(count '^pull ghcr.io/lateef-khan/')" = 3 ] || fail "images-release pulls exactly hub-chatwoot, hub-erp and hub-agno: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-agno:0.0.1" "$log" || fail "the pulled hub-agno image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-chatwoot:0.0.1" "$log" || fail "the pulled hub-chatwoot image is not removed from the machine: $(cat "$log")"
-[ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERP base, the ERP and the worker: $(cat "$log")"
+[ "$(count '^build ')" = 5 ] || fail "images-release must build Chatwoot, the ERP base, the ERP, Agno and the worker: $(cat "$log")"
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
@@ -948,6 +968,11 @@ for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.op
     [[ "$erpnext_build" == *"$part"* ]] || fail "the ERP build lacks $part: $erpnext_build"
 done
 [[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERP build does not label its base: $erpnext_build"
+agno_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext-agno:2026.11.1 ' "$log")"
+for part in '--label org.opencontainers.image.version=2026.11.1' '--label hub-core.version=0.0.1' \
+    '--build-context erp=docker-image://ghcr.io/acme/acme-erpnext:2026.11.1' '--build-arg HUB_CORE_VERSION=0.0.1'; do
+    [[ "$agno_build" == *"$part"* ]] || fail "the Agno build lacks $part: $agno_build"
+done
 worker_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-worker:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
     '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' \
@@ -962,17 +987,20 @@ erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
 { [ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ]; } || fail "the new base is pushed before the image on it: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwoot image is not pushed: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-worker:2026.11.1' "$log" || fail "the worker image is not pushed: $(cat "$log")"
-[ "$(count '^push ')" = 4 ] || fail "images-release pushes exactly Chatwoot, the base, the ERP and the worker: $(cat "$log")"
+agno_push="$(line_of '^push ghcr.io/acme/acme-erpnext-agno:2026.11.1$')"
+{ [ -n "$agno_push" ] && [ "$erpnext_push" -lt "$agno_push" ]; } || fail "the Agno image is pushed after the ERP image: $(cat "$log")"
+[ "$(count '^push ')" = 5 ] || fail "images-release pushes exactly Chatwoot, the base, the ERP, Agno and the worker: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext-agno:2026.11.1" "$log" || fail "the built Agno image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-worker:2026.11.1" "$log" || fail "the built worker image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERP image is not removed from the machine: $(cat "$log")"
 for id in 11 12; do
-    for image in acme-chatwoot acme-erpnext acme-worker; do
+    for image in acme-chatwoot acme-erpnext acme-erpnext-agno acme-worker; do
         grep -qF -- "--request DELETE https://api.github.com/orgs/acme/packages/container/$image/versions/$id" "$curl_log" || fail "version $id of $image is not deleted: $(cat "$curl_log")"
     done
 done
 grep -qF -- '--request DELETE https://api.github.com/orgs/acme/packages/container/acme-erpnext-frappe/versions/23' "$curl_log" || fail "the base no kept image uses is not deleted: $(cat "$curl_log")"
-[ "$(grep -c -- '--request DELETE' "$curl_log")" = 7 ] || fail "images-release deletes exactly 7 versions: $(cat "$curl_log")"
+[ "$(grep -c -- '--request DELETE' "$curl_log")" = 9 ] || fail "images-release deletes exactly 9 versions: $(cat "$curl_log")"
 grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry API is called without the token"
 
 : > "$log"; : > "$curl_log"
@@ -983,7 +1011,7 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKE
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
 grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
 { [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
-{ [ "$(count '^build ')" = 3 ] && [ "$(count '^push ')" = 3 ]; } || fail "a release builds and pushes Chatwoot, the ERP and the worker: $(cat "$log")"
+{ [ "$(count '^build ')" = 4 ] && [ "$(count '^push ')" = 4 ]; } || fail "a release builds and pushes Chatwoot, the ERP, Agno and the worker: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
 
 # shellcheck disable=SC2016
@@ -1055,7 +1083,8 @@ sed -i 's/^FRAPPE_BRANCH=.*/FRAPPE_BRANCH="v16.0.0"/' "$hash_dir/build.sh"
 expect_hash different "FRAPPE_BRANCH"
 sed -i 's|\(frappe_docker.git#\)[0-9a-f]*|\10000000000000000000000000000000000000000|' "$hash_dir/build.sh"
 expect_hash different "the frappe_docker pin"
-sed -i 's/^# The one definition.*/# Another comment./; s/^base=.*/base=other/' "$hash_dir/build.sh"
+sed -i '1a # A comment.' "$hash_dir/build.sh"
+sed -i 's/^base=.*/base=other/' "$hash_dir/build.sh"
 expect_hash same "a comment and the base image's name in build.sh"
 
 step "The checks pass on a fresh copy"
@@ -1109,19 +1138,18 @@ echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerf
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
 git checkout --quiet -- chatwoot/Dockerfile
 
-step "Agno runs with the ERP's public key, on the inside networks only"
-if output="$(just agno prod-up 2>&1)"; then fail "prod-up started Agno without the ERP's public key"; fi
-[[ "$output" == *"AGNO_JWT_VERIFICATION_KEY in secrets/prod.env. The ERP's setup writes it first: just erpnext setup prod"* ]] \
+step "Agno is a service of the ERP app: its own image, the ERP's public key, its agents' keys, the inside networks"
+if output="$(just erpnext _agno prod 2>&1)"; then fail "Agno started without the ERP's public key"; fi
+[[ "$output" == *"AGNO_JWT_VERIFICATION_KEY in secrets/prod.env, which the ERP's setup writes: just erpnext setup prod"* ]] \
     || fail "the refusal does not name AGNO_JWT_VERIFICATION_KEY: $output"
-just agno _compose-check || fail "docker compose config for agno without its key"
 agno_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVycC1zaXRlLXB1YmxpYy1rZXktZm9yLXRoZS10ZXN0"
 hub/secrets/set.sh prod AGNO_JWT_VERIFICATION_KEY "\"$agno_key\""
 hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://erp-otlp:4318
-printf '\n_agno:\n    {{prod}} config --format json | jq -c %s\n' \
-    "'[.name, .services.agno.image, ([.networks[.services.agno.networks | keys[]].name] | sort), .services.agno.networks.edge.aliases, .services.agno.networks.\"ask-ai\".aliases, (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT])]'" >> agno/justfile
+printf '\n_agno-config:\n    {{prod}} config --format json | jq -c %s\n' \
+    "'[.name, .services.agno.image, .services.agno.pull_policy, ([.networks[.services.agno.networks | keys[]].name] | sort), (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT, .OTEL_SERVICE_NAME])]'" >> erpnext/justfile
 agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
-expected='["acme-agno-prod","ghcr.io/lateef-khan/hub-agno:0.0.2",["acme-ask-ai","acme-db","acme-edge"],["agno"],["agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://erp-otlp:4318"]]'
-[ "$(just agno _agno)" = "$expected" ] || fail "Agno's production compose settings: $(just agno _agno)"
+expected='["acme-erpnext-prod","ghcr.io/acme/acme-erpnext-agno:local","never",["acme-db","acme-edge","acme-erpnext-prod_default"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://erp-otlp:4318","agno"]]'
+[ "$(just erpnext _agno-config)" = "$expected" ] || fail "Agno's production compose settings: $(just erpnext _agno-config)"
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \
     || fail "postgres/databases.tsv has no row for Agno: $(cat postgres/databases.tsv)"
 agno_bin="$work/agno-bin"
@@ -1134,27 +1162,31 @@ case " $* " in
 esac
 FAKE
 chmod +x "$agno_bin/docker"
-agno_keys() { PATH="$agno_bin:$PATH" FAKE_DOCKER_LOG="$work/agno.log" FAKE_AGNO_AGENT_KEYS="$1" just agno _agent-keys-file dev 2>&1; }
-hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_MAIL_DRAFTER '"token m-key:m-secret"'
-hub/secrets/set.sh dev ERPNEXT_AGENT_AUTH_OTHER '"token o-key:o-secret"'
-if output="$(agno_keys $'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER')"; then
-    fail "the start went on without order-reader's ERP key"
+agno_start() { PATH="$agno_bin:$PATH" FAKE_DOCKER_LOG="$work/agno.log" FAKE_AGNO_AGENT_KEYS="$1" just erpnext _agno prod 2>&1; }
+hub/secrets/set.sh prod ERPNEXT_AGENT_AUTH_MAIL_DRAFTER '"token m-key:m-secret"'
+hub/secrets/set.sh prod ERPNEXT_AGENT_AUTH_OTHER '"token o-key:o-secret"'
+if output="$(agno_start $'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER')"; then
+    fail "Agno started without order-reader's ERP key"
 fi
-[[ "$output" == *"The agent order-reader sends its own key ERPNEXT_AGENT_AUTH_ORDER_READER, which is not set in secrets/dev.env"* ]] \
+[[ "$output" == *"The agent order-reader sends its own key ERPNEXT_AGENT_AUTH_ORDER_READER, which is not set in secrets/prod.env"* ]] \
     || fail "the refusal does not name ERPNEXT_AGENT_AUTH_ORDER_READER: $output"
-agno_keys 'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' >/dev/null || fail "the agent key file with mail-drafter's key"
-grep -q -- '--profile tools run --rm -T tools python -m app.agent_keys' "$work/agno.log" \
-    || fail "agent-keys must run the image's app.agent_keys in the tools service: $(cat "$work/agno.log")"
-hub/secrets/set.sh dev AGNO_ERP_MCP_URL http://erp.example.test/api/v2/mcp
-printf '\n_agno-agents:\n    {{dev}} --profile tools config --format json | jq -c %s\n' \
-    "'[(.services.agno.environment | .ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, .ERPNEXT_AGENT_AUTH_OTHER, .ERP_MCP_URL), (.services.agno, .services.tools | .volumes[0] | [(.source | endswith(\"/agno/agents\")), .target, .read_only]), .services.tools.network_mode]'" >> agno/justfile
-expected='["token m-key:m-secret",null,"http://erp.example.test/api/v2/mcp",[true,"/srv/agno/agents",true],[true,"/srv/agno/agents",true],"none"]'
-[ "$(just agno _agno-agents)" = "$expected" ] || fail "Agno's agents mount and ERP keys: $(just agno _agno-agents)"
+grep -q ' up ' "$work/agno.log" && fail "Agno started with a key missing: $(cat "$work/agno.log")"
+agno_start 'mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER' >/dev/null || fail "Agno with mail-drafter's key"
+grep -q -- '--profile tools run --rm -T agno-tools python -m app.agent_keys$' "$work/agno.log" \
+    || fail "the agents' keys must come from the Agno image's app.agent_keys: $(cat "$work/agno.log")"
+grep -q -- ' up --detach --wait --wait-timeout 300 agno$' "$work/agno.log" || fail "Agno is not started: $(cat "$work/agno.log")"
+hub/secrets/set.sh prod AGNO_ERP_MCP_URL http://erp.example.test/api/v2/mcp
+printf '\n_agno-agents:\n    {{prod}} --profile tools config --format json | jq -c %s\n' \
+    "'[(.services.agno.environment | .ERPNEXT_AGENT_AUTH_MAIL_DRAFTER, .ERPNEXT_AGENT_AUTH_OTHER, .ERP_MCP_URL), .services.\"agno-tools\".network_mode]'" >> erpnext/justfile
+expected='["token m-key:m-secret",null,"http://erp.example.test/api/v2/mcp","none"]'
+[ "$(just erpnext _agno-agents)" = "$expected" ] || fail "Agno's agents' keys: $(just erpnext _agno-agents)"
 for key in ERPNEXT_AGENT_AUTH_MAIL_DRAFTER ERPNEXT_AGENT_AUTH_OTHER; do
-    hub/secrets/unset.sh dev "$key"
+    hub/secrets/unset.sh prod "$key"
 done
-hub/secrets/set.sh dev AGNO_ERP_MCP_URL ""
-rm -f -- agno/.agent-keys.secrets.env */.secrets.env
+for key in AGNO_ERP_MCP_URL AGNO_JWT_VERIFICATION_KEY AGNO_OTEL_ENDPOINT; do
+    hub/secrets/set.sh prod "$key" ""
+done
+rm -f -- erpnext/.agent-keys.secrets.env */.secrets.env */.agno.secrets.env
 
 step "A stack with only the tunnel and monitoring"
 small="$work/small"

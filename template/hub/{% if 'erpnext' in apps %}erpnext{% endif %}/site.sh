@@ -62,7 +62,7 @@ if [ -f ../open-webui/agents.yaml ]; then
     AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth" | awk 'NF == 2' | sort -u)"
 fi
 export AGNO_URL=""
-if [ -d ../agno ]; then
+if [ -f "$hub/erpnext/agno/compose.yaml" ]; then
     AGNO_URL=http://agno:7777
 fi
 agent_keys=()
@@ -143,10 +143,10 @@ if [ -n "$sender_pair" ]; then
 fi
 
 run_note_key="$(sed -n 's/^RUN_NOTE_KEY //p' <<<"$output")"
-if [ -d ../agno ] && [ -n "$run_note_key" ]; then
+if [ -n "$AGNO_URL" ] && [ -n "$run_note_key" ]; then
     if [ "$(secret_of AGNO_JWT_VERIFICATION_KEY)" != "\"$run_note_key\"" ]; then
         "$hub/secrets/set.sh" "$env" AGNO_JWT_VERIFICATION_KEY "\"$run_note_key\""
-        echo "Agno: wrote the site's run note key to AGNO_JWT_VERIFICATION_KEY in secrets/$env.env. Restart Agno to use it: just agno $([ "$env" = prod ] && echo prod-up || echo up)."
+        echo "Agno: wrote the site's run note key to AGNO_JWT_VERIFICATION_KEY in secrets/$env.env. The ERP's up and prod-up start Agno with it."
     fi
 fi
 

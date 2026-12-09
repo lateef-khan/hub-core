@@ -68,11 +68,12 @@ Each run gets its own [run note](../erp-app/ai-agent-rights/run-note.md), of kin
 
 ## The stack
 
-- Site setup writes the site config key `hub_agno_url` (`http://agno:7777`) when the stack has the company's
-  `agno/agents/` ([environment keys](../erp-app/environment-keys.md)).
-- The ERP's long queue worker is on the stack's private `ask-ai` network with Agno, as the backend is. The short queue
-  worker is not, so a company job that calls `call_agent` runs on the `long` queue. A job of `scheduler_events` gets
-  the `long` queue only from a `*_long` event (`hourly_long`, `daily_long`, `cron_long`, and so on).
+- Site setup writes the site config key `hub_agno_url` (`http://agno:7777`) when the stack has Agno
+  ([environment keys](../erp-app/environment-keys.md)).
+- Agno is a service of the ERP's compose project, so every container of the ERP reaches it on the project's own
+  network. A run waits up to its time limit, so a company job that calls `call_agent` runs on the `long` queue. A job
+  of `scheduler_events` gets the `long` queue only from a `*_long` event (`hourly_long`, `daily_long`, `cron_long`,
+  and so on).
 - No new secret: the note is signed with the site's key, and Agno checks it with the public key it already has.
 
 ## Time limits
