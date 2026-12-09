@@ -38,6 +38,9 @@ missing: the last 15 minutes, calls GoTo could not report yet, a range read in p
 
 What each count means:
 
+- A call counts once, in the range, day and hour it **started**. GoTo lists a call by when it ended, so a
+  range is read up to 12 hours past its end to find calls that started in it and ended later.
+
 - An inbound call is **answered** when a staff line took part in it. GoTo's `callAnswered` is not used: the
   dial plan answers every call at once.
 - An inbound call no staff line took is **missed**, **voicemail** or **abandoned in queue** by GoTo's outcome
