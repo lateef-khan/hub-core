@@ -19,7 +19,8 @@ Perspective names each column in words, in the user's language (`lib/columns.js`
 "Trace ID". A value the page already names is in words too: a kind is OpenTelemetry's span kind, "Server", "Consumer"
 and so on, an ERP kind is "Job run" or "API call", and who started an ERP run is "Scheduler", "API key", and so on. An
 entry span's `span_id` is left out of `shown_runs`. A saved view keeps each column by its key, the name its table gives it
-(`operation`, `start_time`), and opens with the names of the user's language now.
+(`operation`, `start_time`), and opens with the names of the user's language now. A filter on a value in words keeps
+the value's key too. An older view keeps the word, so it filters only in its own language.
 
 | View | What it shows |
 | --- | --- |

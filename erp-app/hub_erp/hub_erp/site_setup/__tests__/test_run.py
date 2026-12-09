@@ -2,6 +2,9 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.ai_agents.types.agent_entry import AgentEntry
+from hub_erp.ai_agents.types.agent_list_error import AgentListError
+from hub_erp.ai_agents.types.listed_agent import ListedAgent
 from hub_erp.external_apps.types.app_list_error import AppListError
 from hub_erp.external_apps.types.external_app import ExternalApp
 from hub_erp.hub_api.types.api_pair import ApiPair
@@ -48,6 +51,7 @@ STEPS = (
 	"ensure_agent_users",
 	"turn_off_dropped_agents",
 	"grant_first_rights",
+	"sync_agent_records",
 	"apply_ask_ai",
 	"apply_module_access",
 	"apply_s3_settings",
@@ -55,6 +59,7 @@ STEPS = (
 )
 READS = (
 	"load_company_settings",
+	"load_agent_list",
 	"load_agents",
 	"load_first_rights",
 	"load_external_apps",
@@ -170,21 +175,27 @@ def test_a_new_hub_api_pair_is_returned_for_the_setup_script_to_write(steps):
 
 
 def test_the_agents_and_their_pairs_in_secrets_are_handed_to_the_ai_agents_step(steps):
-	steps.load_agents.return_value = {"guest": ApiPair("k", "s"), "mail-drafter": None}
+	drafter = ListedAgent(
+		"acme_custom",
+		AgentEntry(name="mail-drafter", module="acme_custom.agents.mail_drafter", kind="workflow"),
+	)
+	steps.load_agent_list.return_value = [drafter]
+	steps.load_agents.return_value = {"mail-drafter": None, "guest": ApiPair("k", "s")}
 	steps.ensure_agent_users.return_value = {"mail-drafter": ApiPair("new-key", "new-secret")}
 	steps.load_first_rights.return_value = {"guest": {"Spoken Serial": ["read"]}}
-	environ = {
-		**DEV,
-		"AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER",
-	}
+	environ = {**DEV, "AI_AGENTS": "guest ERPNEXT_AGENT_AUTH_GUEST"}
 
-	assert run.setup_site(environ).ai_agents == {"mail-drafter": ApiPair("new-key", "new-secret")}
+	pairs = run.setup_site(environ)
 
-	steps.load_agents.assert_called_once_with(environ)
-	agents = {"guest": ApiPair("k", "s"), "mail-drafter": None}
+	assert pairs.ai_agents == {"mail-drafter": ApiPair("new-key", "new-secret")}
+	assert pairs.agents == ["mail-drafter", "guest"]
+	steps.load_agents.assert_called_once_with(environ, ["mail-drafter"])
+	steps.load_first_rights.assert_called_once_with([drafter])
+	agents = {"mail-drafter": None, "guest": ApiPair("k", "s")}
 	steps.ensure_agent_users.assert_called_once_with(agents)
 	steps.turn_off_dropped_agents.assert_called_once_with(agents)
 	steps.grant_first_rights.assert_called_once_with({"guest": {"Spoken Serial": ["read"]}}, agents)
+	steps.sync_agent_records.assert_called_once_with([drafter], agents)
 
 
 def test_without_an_agent_list_every_agent_user_is_left_as_it_is(steps, capsys):
@@ -192,10 +203,22 @@ def test_without_an_agent_list_every_agent_user_is_left_as_it_is(steps, capsys):
 
 	assert run.setup_site(DEV).ai_agents == {}
 
-	assert not {"ensure_agent_users", "turn_off_dropped_agents", "grant_first_rights"} & set(
-		_step_names(steps)
-	)
+	assert not {
+		"ensure_agent_users",
+		"turn_off_dropped_agents",
+		"grant_first_rights",
+		"sync_agent_records",
+	} & set(_step_names(steps))
 	assert "AI agents: no AI_AGENTS given; every agent user is left as it is.\n" in capsys.readouterr().err
+
+
+def test_a_bad_agent_list_stops_before_any_step_changes_the_site(steps):
+	steps.load_agent_list.side_effect = AgentListError(
+		"'helper' in hub_erp_agents of acme_custom has no module."
+	)
+	with pytest.raises(SetupError, match="has no module"):
+		run.setup_site(DEV)
+	assert _step_names(steps) == []
 
 
 def test_a_bad_first_right_stops_before_any_step_changes_the_site(steps):
@@ -236,10 +259,13 @@ def test_run_prints_the_new_pair_on_stdout_after_the_save(steps, capsys):
 	steps.ensure_hub_api_user.return_value = ApiPair("key", "secret")
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
-	assert capsys.readouterr().out == "HUB_API_PAIR key secret\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	assert capsys.readouterr().out == (
+		"HUB_API_PAIR key secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	)
 
 
-def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(steps, capsys):
+def test_run_prints_each_agents_new_pair_and_key_line_after_the_save_and_never_in_the_log(steps, capsys):
+	steps.load_agents.return_value = {"guest": None, "mail-drafter": None}
 	steps.ensure_agent_users.return_value = {
 		"guest": ApiPair("g-key", "g-secret"),
 		"mail-drafter": ApiPair("m-key", "m-secret"),
@@ -248,12 +274,24 @@ def test_run_prints_each_agents_new_pair_after_the_save_and_never_in_the_log(ste
 		run.run()
 	captured = capsys.readouterr()
 	assert captured.out == (
-		"AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+		"AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\n"
+		"AI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nAI_AGENT_KEY mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n"
+		"RUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
 	)
 	assert "secret" not in captured.err
 
 
-def test_run_prints_only_the_run_note_key_on_stdout_when_the_pair_is_kept(steps, capsys):
+def test_run_prints_only_the_key_lines_and_the_run_note_key_on_stdout_when_the_pairs_are_kept(steps, capsys):
+	with mock.patch.dict("os.environ", DEV, clear=True):
+		run.run()
+	assert (
+		capsys.readouterr().out
+		== "AI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	)
+
+
+def test_run_prints_no_key_line_when_no_agent_list_was_given(steps, capsys):
+	steps.load_agents.return_value = None
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
 	assert capsys.readouterr().out == "RUN_NOTE_KEY ssh-ed25519 AAAA-site\n"

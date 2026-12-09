@@ -1,36 +1,38 @@
 # License: MIT
 """The "AI agents" step of site setup: each AI agent's own ERP user, role and key (docs/erp-app/ai-agent-users.md).
 
-The setup script passes the agents of the company's `agents.yaml` that sign in to the ERP (`AI_AGENTS`, one
-`<agent> <variable>` line each) and, under each variable, the `token <key>:<secret>` line secrets/<env>.env holds
-for that agent. The ERP owns the rest: what the role may read and whether the user is on are set by an admin, live,
-and this step never resets them.
+The agents are the entries of the company apps' `hub_erp_agents` (agent_list.py) and the agents of the company's
+`agents.yaml` that sign in to the ERP, which the setup script passes (`AI_AGENTS`, one `<agent> <variable>` line each).
+The script also passes every `ERPNEXT_AGENT_AUTH_<AGENT>` line secrets/<env>.env holds, `token <key>:<secret>`. The ERP
+owns the rest: what the role may read and whether the user is on are set by an admin, live, and this step never resets
+them.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import frappe
 from frappe.utils.password import get_decrypted_password
 
 from hub_erp.access.roles import make_missing_roles
-from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX, agent_of, role_of, user_of
+from hub_erp.ai_agents.identity import USER_DOMAIN, USER_PREFIX, agent_of, key_of, role_of, user_of
 from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.shared.types.setup_error import SetupError
 
 AGENTS_KEY = "AI_AGENTS"
-# The one agent that gets a new key on this run (`just erpnext agent-key-rotate`). Blank on a plain setup.
 ROTATE_KEY = "AI_AGENT_ROTATE"
 
 
-def load_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
-	"""Each agent with the pair secrets/<env>.env holds for it, or None when it holds none. None when the setup
-	script passed no agent list at all, so a run by hand leaves every agent user as it is. The agent named for a
-	new key gets None, so the step makes it a new pair; one the list lacks stops setup before any change."""
-	agents = _read_agents(environ)
+def load_agents(environ: Mapping[str, str], listed: Iterable[str]) -> dict[str, ApiPair | None] | None:
+	"""Each agent, those of `hub_erp_agents` (`listed`) first, with the pair secrets/<env>.env holds for it, or None
+	when it holds none. None when the setup script passed no agent list at all, so a run by hand leaves every agent
+	user as it is. Two agents that give one key stop setup. The agent named for a new key gets None, so the step makes
+	it a new pair; one the list lacks stops setup before any change."""
+	agents = _read_agents(environ, listed)
 	rotate = environ.get(ROTATE_KEY, "").strip()
 	if rotate and rotate not in (agents or {}):
 		raise SetupError(
-			f"{ROTATE_KEY} names {rotate}, which is not an agent in agents.yaml that signs in to the ERP."
+			f"{ROTATE_KEY} names {rotate}, which is neither in hub_erp_agents nor an agent in agents.yaml that signs "
+			f"in to the ERP."
 		)
 
 	if rotate:
@@ -70,18 +72,32 @@ def turn_off_dropped_agents(agents: Mapping[str, object]) -> list[str]:
 	return dropped
 
 
-def _read_agents(environ: Mapping[str, str]) -> dict[str, ApiPair | None] | None:
+def _read_agents(environ: Mapping[str, str], listed: Iterable[str]) -> dict[str, ApiPair | None] | None:
 	lines = environ.get(AGENTS_KEY)
 	if lines is None:
 		return None
 
-	agents = {}
-	for line in lines.splitlines():
-		if line.strip():
-			agent, variable = line.split()
-			agents[agent] = ApiPair.from_token_line(environ.get(variable, ""))
+	open_webui = [line.split()[0] for line in lines.splitlines() if line.strip()]
+	source = dict.fromkeys(open_webui, "agents.yaml") | dict.fromkeys(listed, "hub_erp_agents")
+	agents = list(dict.fromkeys([*listed, *open_webui]))
+	_stop_on_a_shared_key(agents, source)
 
-	return agents
+	return {agent: ApiPair.from_token_line(environ.get(key_of(agent), "")) for agent in agents}
+
+
+def _stop_on_a_shared_key(agents: list[str], source: Mapping[str, str]) -> None:
+	"""Stop setup when two agents give one key name, and name every agent that gives it, with its list."""
+	by_key: dict[str, list[str]] = {}
+
+	for agent in agents:
+		by_key.setdefault(key_of(agent), []).append(agent)
+
+	for key, sharing in by_key.items():
+		if len(sharing) > 1:
+			named = " and ".join(f"the agent {agent} of {source[agent]}" for agent in sharing)
+			raise SetupError(
+				f"{named[0].upper()}{named[1:]} give the same key name {key}. Give one of them another name."
+			)
 
 
 def _make_user(agent: str) -> None:

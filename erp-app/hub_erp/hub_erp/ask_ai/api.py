@@ -1,9 +1,10 @@
 """The Ask AI chat's one route to the site's Ask AI agent in Agno (docs/erp-app/ask-ai/agno.md).
 
 The browser never reaches Agno: the AgentOS has no host port. This route takes the person from the Desk session, sets
-the run id itself, signs the run note (`ai_agents/run_note.py`) and relays Agno's AG-UI answer as it streams. The site
-is connected when its config has the Agno address (`hub_agno_url`) and the agent (`hub_ask_ai_agent`); site setup
-writes both. Until then the chat says "Not connected yet".
+the run id itself, signs the run note (`ai_agents/run_note.py`) and relays Agno's AG-UI answer as it streams. A person
+may ask only with one of the Ask AI roles an admin gave the agent on its AI Agent record. The site is connected when its
+config has the Agno address (`hub_agno_url`) and the agent (`hub_ask_ai_agent`); site setup writes both. Until then
+the chat says "Not connected yet".
 """
 
 import json
@@ -16,6 +17,7 @@ from frappe import _
 from pydantic import ValidationError
 from werkzeug.wrappers import Response
 
+from hub_erp.ai_agents.agent_records import AI_AGENT
 from hub_erp.ai_agents.identity import agent_of
 from hub_erp.ai_agents.run_note import make_person_note
 from hub_erp.ask_ai.types.run_input import RunInput
@@ -50,6 +52,14 @@ def run() -> Response:
 
 	agno_url, agent = settings
 
+	if not may_use(person, agent):
+		frappe.throw(
+			_(
+				"None of your roles may use the Ask AI agent {0}. An admin adds them on its AI Agent record."
+			).format(agent),
+			frappe.PermissionError,
+		)
+
 	try:
 		run_input = RunInput.model_validate_json(frappe.request.get_data())
 	except ValidationError:
@@ -59,6 +69,16 @@ def run() -> Response:
 	body = run_input.for_agno(person, str(uuid.uuid4()))
 
 	return _relay(f"{agno_url}/ask/{agent}/agui", body, note)
+
+
+def may_use(person: str, agent: str) -> bool:
+	"""Whether the person has one of the Ask AI roles of the agent's AI Agent record. No record, or no role on it:
+	nobody may."""
+	if not frappe.db.exists(AI_AGENT, agent):
+		return False
+
+	allowed = {row.role for row in frappe.get_cached_doc(AI_AGENT, agent).ask_ai_roles}
+	return bool(allowed.intersection(frappe.get_roles(person)))
 
 
 def _settings() -> tuple[str, str] | None:
