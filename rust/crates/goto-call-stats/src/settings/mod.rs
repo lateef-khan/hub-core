@@ -11,11 +11,13 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// A caller must send it as a bearer token. Call data is personal, so the feature is off
-    /// without it.
-    pub token: SecretString,
+    /// When set, a caller must send it as a bearer token. A Claude custom connector cannot, so it
+    /// is for another client; Cloudflare Access is what keeps people out.
+    #[serde(default)]
+    pub token: Option<SecretString>,
     /// The public host names the server answers to, separated by commas, such as
-    /// `calls.example.com`. The tunnel passes the name the caller used.
+    /// `call-stats.example.com`: only the host behind Cloudflare Access. The tunnel passes the
+    /// name the caller used, so a call on any other host is refused.
     pub allowed_hosts: String,
     /// The zone of the days and hours, an IANA name such as `America/Chicago`. UTC when not set.
     #[serde(default)]

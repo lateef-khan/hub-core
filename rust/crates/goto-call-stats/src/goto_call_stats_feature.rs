@@ -18,8 +18,8 @@ pub struct GoToCallStatsFeature;
 
 impl GoToCallStatsFeature {
     /// The MCP endpoint is `/mcp` on the public routes, so a person's Claude reaches it through
-    /// the tunnel; the bearer token is its proof. Off without the token, the host names or the
-    /// GoTo key.
+    /// the tunnel, on the host Cloudflare Access guards. Off without the host names or the GoTo
+    /// key.
     pub async fn start(_ctx: &HostContext) -> Result<Mount, StartError> {
         let settings = Settings::load()?;
         let goto_settings = GoToSettings::load()?;
@@ -36,7 +36,6 @@ impl GoToCallStatsFeature {
         if let Some(cache) = &cache
             && let Err(error) = cache.make_tables().await
         {
-            // The tools still answer without the cache; the job makes the table once it can.
             tracing::warn!(%error, "the queue cache's table could not be made yet");
         }
 
@@ -58,7 +57,7 @@ impl GoToCallStatsFeature {
         });
         let options = HttpOptions {
             allowed_hosts: settings.allowed_hosts(),
-            token: Some(settings.token),
+            token: settings.token,
         };
         Ok(Mount {
             public: Some(router(stats, options)),

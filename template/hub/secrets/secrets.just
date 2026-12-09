@@ -1,13 +1,3 @@
-# The secrets recipes. secrets/justfile imports this file: `just secrets <recipe>` from the repo
-# root. secrets/<env>.env holds every key of every app, in the layout of two example files: the
-# company's secrets/company.example.env, then Hub Core's hub/secrets/hub.example.env.
-#
-# The company's keys that `init` should generate go in the company's own `_init-company` recipe in
-# secrets/justfile, which replaces the empty one below:
-#
-#   _init-company env:
-#       ../hub/secrets/set.sh {{env}} MY_WEBHOOK_SECRET "$(openssl rand -hex 32)"
-
 # List the recipes.
 default:
     @just --list
@@ -23,7 +13,6 @@ init env="dev":
     fi
     umask 077
     { cat company.example.env; echo; cat ../hub/secrets/hub.example.env; } > "$file"
-    # Only a key the example files list: a stack without that app has none.
     generate() {
         if grep -q "^$1=" "$file"; then
             ../hub/secrets/set.sh {{env}} "$1" "$2"
@@ -35,15 +24,11 @@ init env="dev":
     generate ERPNEXT_ADMIN_PASSWORD "$(openssl rand -hex 16)"
     generate ERPNEXT_ENCRYPTION_KEY "$(openssl rand -base64 32 | tr '+/' '-_')"
     generate OPENWEBUI_WEBUI_SECRET_KEY "$(openssl rand -hex 32)"
-    # The two OAuth clients' secrets: `just erpnext front-door-setup` gives the same values to the clients.
     generate OPENWEBUI_OAUTH_CLIENT_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_DESK_CLIENT_SECRET "$(openssl rand -hex 24)"
     generate OPENWEBUI_CALLS_WEBHOOK_SECRET "$(openssl rand -hex 24)"
-    # The bearer token a person's Claude sends to the GoTo call stats tools.
-    generate OPENWEBUI_GOTO_CALL_STATS_TOKEN "$(openssl rand -hex 32)"
     generate OPENWEBUI_TERMINAL_API_KEY "$(openssl rand -hex 32)"
     generate OPENWEBUI_MS365_MAIL_API_KEY "$(openssl rand -hex 32)"
-    # The secret of the ERP OAuth Client at ERPNEXT_HUB_URL; `just erpnext front-door-setup` gives it to the client.
     generate ERPNEXT_HUB_CLIENT_SECRET "$(openssl rand -hex 24)"
     if [ "{{env}}" = "prod" ]; then
         generate POSTGRES_SERVER_SUPERUSER_PASSWORD "$(openssl rand -hex 24)"

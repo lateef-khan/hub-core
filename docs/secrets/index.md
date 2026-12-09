@@ -4,7 +4,9 @@ A company's `secrets/<env>.env` holds every key of every app. `just secrets init
 example files: the company's `secrets/company.example.env`, then Hub Core's `hub/secrets/hub.example.env`,
 which copier writes from `template/hub/secrets/hub.example.env.jinja` with only the keys of the stack's
 apps. Never edit `hub/secrets/hub.example.env`. It only names the keys; these pages say what each one is.
-`just secrets tidy <env>` rewrites an env file in the example files' order.
+`just secrets tidy <env>` rewrites an env file in the example files' order. A company's own keys that `init`
+should make go in an `_init-company env:` recipe in its `secrets/justfile`, which replaces Hub Core's empty
+one, such as `../hub/secrets/set.sh {{env}} MY_WEBHOOK_SECRET "$(openssl rand -hex 32)"`.
 
 Each key below has one of these labels:
 

@@ -1,31 +1,10 @@
-# Open WebUI (staff chat) and the Hub's one program, hub-agents, for local development. Every
-# setting and secret comes from .secrets.env, which each recipe writes from secrets/<env>.env
-# (hub/open-webui/env.sh). A setting with a local default is written ${NAME:-default} below.
-#
-# A feature's setting with no default is a bare name below, such as `CHATWOOT_URL:`. Compose passes
-# it as .secrets.env has it, and one that is not there stays unset in the container, so the feature
-# whose setting it is stays off and `/health` names the variable; the other features run. It is never
-# ${NAME:?}: that would stop compose, and with it every feature, for one missing key. Only Open WebUI's
-# own settings stop compose, because Open WebUI always starts.
-# Open WebUI keeps its data in PostgreSQL (the shared server in postgres/, which
-# `just open-webui up` starts), and its uploaded files on a local volume. Production keeps the files
-# in an S3 bucket instead (compose.prod.yaml).
-#
-# Names of the settings: Open WebUI v0.13.3's own (backend/open_webui/env.py and config.py, tag
-# v0.13.3). The Hub's are in rust/README.md and docs/rust/.
-
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 
-# Traces and metrics go to the same place for every program and for Open WebUI: OTEL_ENDPOINT, from
-# the company's OPENWEBUI_OTEL_ENDPOINT. Hub Core does not choose it: Grafana Cloud's OTLP gateway, the
-# monitoring app's OTLP receiver (http://alloy-otlp:4318, on the edge network), or any OTLP/HTTP
-# collector. Empty OTEL_ENDPOINT turns them off.
 x-otel: &otel
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_ENDPOINT:-}
   OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
   OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
 
-# The program is one image, `hub-agents`, at the Hub Core release in .copier-answers.yml (_commit).
 x-program: &program
   image: ghcr.io/lateef-khan/hub-agents:${HUB_CORE_VERSION:?run compose through the app's justfile}
   restart: unless-stopped
@@ -34,32 +13,15 @@ x-program: &program
 
 services:
   open-webui:
-    # Hub Core's Open WebUI: the stock v0.13.3 image plus LiteLLM for the doc router
-    # (open-webui-image/ in Hub Core), at the release in .copier-answers.yml.
     image: ghcr.io/lateef-khan/hub-open-webui:${HUB_CORE_VERSION:?run compose through the app's justfile}
-    # The sign-in button and the app name, when the brand has a name (env.sh). Without one the file is
-    # empty and Open WebUI keeps its own.
     env_file:
       - .brand.secrets.env
     environment:
       <<: *otel
-      # Signs everyone's session. From the secrets file only, never from the data volume: left to
-      # itself Open WebUI writes a key file into the volume, and every container replace would
-      # sign everyone out. Compose refuses to start without it.
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?OPENWEBUI_WEBUI_SECRET_KEY must be set in secrets/<env>.env}
       WEBUI_URL: ${PUBLIC_URL:-http://localhost:${HOST_PORT:-3080}}
-      # Browsers may call Open WebUI from the chat site and the Chatwoot desk, which share a sign-in.
-      # Origins are separated by `;`. Left unset, Open WebUI allows every origin (`*`) and logs a
-      # warning. Nothing else in a browser calls it: the hub program reaches it server to server,
-      # which CORS does not cover. The desk's default is Chatwoot's own (chatwoot/compose.yaml).
       CORS_ALLOW_ORIGIN: ${PUBLIC_URL:-http://localhost:${HOST_PORT:-3080}};${DESK_FRONTEND_URL:-http://desk.${STACK_NAME}.localhost:53000}
-      # PostgreSQL on the shared server. Not SQLite.
       DATABASE_URL: ${DATABASE_URL:-postgres://openwebui:openwebui@postgres:5432/openwebui}
-      # Staff sign in with the ERP (OAuth client `open-webui`, made by `just erpnext front-door-setup`).
-      # OAUTH_SCOPES is `all`, without `openid`: the ERP signs ID tokens HS256 and has no jwks_uri.
-      # The framework reads a Basic header as an API key, so the secret goes in the body.
-      # The public address, never OPENWEBUI_ERP_INTERNAL_URL: every address in the document is the
-      # public one (the issuer), so the container must reach ERPNEXT_HOST_NAME for sign-in to work.
       OPENID_PROVIDER_URL: ${ERP_URL:?ERPNEXT_HOST_NAME must be set in secrets/<env>.env}/.well-known/openid-configuration
       OAUTH_CLIENT_ID: open-webui
       OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?OPENWEBUI_OAUTH_CLIENT_SECRET must be set in secrets/<env>.env}
@@ -74,40 +36,15 @@ services:
       OAUTH_GROUPS_CLAIM: roles
       ENABLE_LOGIN_FORM: "false"
       ENABLE_SIGNUP: "false"
-      # The hub program signs in with an API key, which `just open-webui setup` makes. Off, Open WebUI
-      # refuses every key. A plain user still needs the API-key permission, and setup gives it only
-      # to its "Service accounts" group, so staff cannot make keys.
       ENABLE_API_KEYS: "true"
-      # How the Hub uses files. Open WebUI v0.13.0 reads these two only when it starts on an empty
-      # database; `just open-webui setup` writes the same values into a database that exists.
-      # Memories are not put into the system prompt of an agent, and an uploaded file is stored and
-      # read whole by the agent's grep tools: no embedding and no vector database. The embedding engine
-      # and model are the company's own (RAG_EMBEDDING_ENGINE, RAG_EMBEDDING_MODEL in secrets/<env>.env
-      # only if it wants a vector database for something else); nothing here sets them.
       ENABLE_MEMORY_SYSTEM_CONTEXT: "false"
       BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
-      # The most tool-call rounds Open WebUI makes for one answer. v0.13.0 raised it from 256 to 1024;
-      # a phone turn or a chat that loops on a tool could run up to four times as long, and spend up
-      # to four times as much, before it stopped. 256 is far more than any agent needs. This is one setting
-      # for every model: Open WebUI has none for one agent.
       CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "256"
-      # The model provider.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      # Hub Core's doc router (filters/doc_router.py): the decision model it asks through LiteLLM, the
-      # provider's address (blank: the provider's own) and key. Without a key the router is off.
       DOC_ROUTER_MODEL: ${DOC_ROUTER_MODEL:-openai/gpt-6-luna}
       DOC_ROUTER_API_BASE: ${DOC_ROUTER_API_BASE:-}
       DOC_ROUTER_API_KEY: ${DOC_ROUTER_API_KEY:-${OPENAI_API_KEY:-}}
-      # LiteLLM reads its model price list from the file it ships with, not from the internet, each
-      # time Open WebUI loads the router.
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
-      # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path
-      # is added here. ${VAR:+...} is empty when OTEL_ENDPOINT is empty, which leaves them off.
-      # Only agent data is sent: the traces of the answers (model calls, tool calls). Open WebUI's
-      # HTTP and system metrics are about 4,700 series sent every 10 seconds, none about an agent,
-      # and Grafana Cloud refuses them (429); so metrics stay off. The health check, the socket,
-      # the static files and the profile pictures are polled all day and say nothing about an
-      # agent; FastAPI's instrumentation leaves out the paths listed.
       ENABLE_OTEL: ${OTEL_ENDPOINT:+true}
       ENABLE_OTEL_TRACES: ${OTEL_ENDPOINT:+true}
       ENABLE_OTEL_METRICS: "false"
@@ -125,31 +62,18 @@ services:
       test: ["CMD-SHELL", "curl --silent --fail http://127.0.0.1:8080/health"]
       interval: 10s
       retries: 30
-    # db reaches the shared Postgres server as postgres:5432. edge lets the tunnel reach it as
-    # http://open-webui:8080, and hub-agents lives next to it.
     networks:
       default:
       db:
       edge:
         aliases: [open-webui]
-      # Reaches the Hub terminal (open-terminal) when it is on.
       terminal:
-      # Reaches the Microsoft 365 mail server (ms365-mail) when it is on.
       mail:
     restart: unless-stopped
 
-  # The Hub's one program: the chats, phone, knowledge search (kb), the call log
-  # (calls), GoTo call stats (goto-call-stats) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
-  # the rest run; `hub-agents health` (and /health on port 8801) names each one's state.
-  #
-  # Two ports. 8800 is public: the tunnel reaches it as http://hub-agents:8800 for OpenAI's phone
-  # webhook, GoTo's webhook, the staff sign-in and the GoTo call stats tools (bearer token). 8801 is for the containers on the edge network
-  # only (Open WebUI, Chatwoot's web and worker): the agent bot, the model's tools, the knowledge
-  # search and /health. They have no password, so the tunnel must never reach 8801.
   hub-agents:
     <<: *program
     command: ["serve"]
-    # A stop waits for live calls and answers, up to OPENWEBUI_HUB_DRAIN_SECONDS (50).
     stop_grace_period: 60s
     healthcheck:
       test: ["CMD", "hub-agents", "health"]
@@ -158,30 +82,19 @@ services:
     environment:
       <<: *otel
       OPENWEBUI_HUB_URL: ${HUB_URL:-http://open-webui:8080}
-      # The `hub` account's API key, which `just open-webui setup` writes. The chats and phone are off
-      # without it.
       OPENWEBUI_HUB_TOKEN:
-      # The same account's password, which setup writes too. The socket that carries the answers
-      # signs in with it. The chats and phone are off without it.
       OPENWEBUI_HUB_PASSWORD:
       OPENWEBUI_HUB_PUBLIC_PORT: "8800"
       OPENWEBUI_HUB_PRIVATE_PORT: "8801"
       OPENWEBUI_HUB_DRAIN_SECONDS: ${HUB_DRAIN_SECONDS:-50}
-      # The company's Chatwoot inboxes (chatwoot/inboxes.tsv, mounted below). The chats, the phone,
-      # the call log and staff sign-in find their inboxes in it by name.
       OPENWEBUI_HUB_INBOX_FILE: /config/inboxes.tsv
-      # Knowledge search.
       OPENWEBUI_KB_CONFIG: /config/kb.yaml
       OPENWEBUI_KB_TOKEN: ${KB_TOKEN:-}
       OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-hub-agents:8801}
       QDRANT_API_KEY:
       OPENAI_API_KEY:
-      # The chats. Chatwoot's agent bot posts to http://hub-agents:8801/chat/chatwoot, from Chatwoot's
-      # worker on the edge network. It answers only the inboxes the inbox file says `chat <model>`
-      # for, each with its model.
       OPENWEBUI_CHAT_CHAT_IDLE_MINUTES: ${CHAT_CHAT_IDLE_MINUTES:-60}
       OPENWEBUI_CHAT_ANSWER_WAIT_SECONDS: ${CHAT_ANSWER_WAIT_SECONDS:-120}
-      # Phone. OpenAI's GPT-Live answers the calls.
       OPENWEBUI_PHONE_MODEL: ${PHONE_MODEL:-phone}
       OPENWEBUI_PHONE_WEBHOOK_SECRET:
       OPENWEBUI_PHONE_FILE: /config/voice/phone.yaml
@@ -189,42 +102,31 @@ services:
       OPENWEBUI_PHONE_GREETING_FILE: /config/voice/greeting.txt
       OPENWEBUI_PHONE_FALLBACK_NUMBER:
       OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS: ${PHONE_ANSWER_WAIT_SECONDS:-120}
-      # Needed by the phone only when voice/phone.yaml says transfer mode goto; the call log reads
-      # the same keys.
       GOTO_CLIENT_ID:
       GOTO_CLIENT_SECRET:
       GOTO_PAT: ${GOTO_PERSONAL_ACCESS_TOKEN:-}
       GOTO_PERSONAL_ACCESS_TOKEN:
       GOTO_ACCOUNT_KEY:
-      # The call log and the GoTo webhook. The call log is off until OPENWEBUI_CALLS_ENABLED is true.
-      # The calls go to the inbox the inbox file says `phone` for.
       OPENWEBUI_CALLS_ENABLED: ${CALLS_ENABLED:-false}
       OPENWEBUI_CALLS_WEBHOOK_SECRET: ${CALLS_WEBHOOK_SECRET:-}
-      # https://<hub host>/calls: the tunnel sends the whole host to port 8800, and GoTo's events
-      # go to /calls/goto/webhook/<secret>.
       OPENWEBUI_CALLS_PUBLIC_URL: ${CALLS_PUBLIC_URL:-}
       OPENWEBUI_CALLS_CHANNEL_NICKNAME: ${CALLS_CHANNEL_NICKNAME:-}
       OPENWEBUI_CALLS_FALLBACK_TEAM_ID: ${CALLS_FALLBACK_TEAM_ID:-}
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
-      # GoTo call stats is off until ALLOWED_HOSTS names the public host the tunnel row gives it.
       OPENWEBUI_GOTO_CALL_STATS_TOKEN: ${GOTO_CALL_STATS_TOKEN:-}
       OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS: ${GOTO_CALL_STATS_ALLOWED_HOSTS:-}
       OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE: ${GOTO_CALL_STATS_TIME_ZONE:-UTC}
       OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL: ${GOTO_CALL_STATS_DATABASE_URL:-postgres://goto_call_stats:goto_call_stats@postgres:5432/goto_call_stats}
-      # Staff sign-in to Chatwoot with the ERP (OAuth client `desk`), and the sweep.
-      # OPENWEBUI_ERP_INTERNAL_URL, else ERPNEXT_HOST_NAME (env.sh).
       OPENWEBUI_DESK_ERP_URL:
       OPENWEBUI_DESK_ERP_PUBLIC_URL:
       OPENWEBUI_DESK_CLIENT_ID: desk
       OPENWEBUI_DESK_CLIENT_SECRET:
       OPENWEBUI_DESK_ROLE:
       OPENWEBUI_DESK_PUBLIC_URL:
-      # The ERP API user that `just erpnext setup` makes and writes.
       OPENWEBUI_DESK_ERP_API_KEY:
       OPENWEBUI_DESK_ERP_API_SECRET:
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}
-      # Shared by the chats, phone, the call log and staff sign-in.
       CHATWOOT_URL:
       CHATWOOT_ACCOUNT_ID:
       CHATWOOT_ADMIN_TOKEN:
@@ -234,39 +136,24 @@ services:
       - ./kb.yaml:/config/kb.yaml:ro
       - ./voice:/config/voice:ro
       - ../chatwoot/inboxes.tsv:/config/inboxes.tsv:ro
-    # db reaches the shared Postgres server, where GoTo call stats keeps its queue cache.
     networks:
       default:
       db:
       edge:
         aliases: [hub-agents]
 
-  # The Hub terminal: Open Terminal with the Hub's pinned Python packages, for the admin agent to make
-  # Excel files and chart reports. Off unless OPENWEBUI_TERMINAL_ENABLED is true and
-  # OPENWEBUI_TERMINAL_API_KEY is set in secrets/<env>.env (`just open-webui up` says which is
-  # missing). Only Open WebUI reaches it, on the terminal network; `just open-webui setup` adds it to
-  # Open WebUI's terminal connections for the groups of the agents that have `terminal: true` in
-  # agents.yaml. Read terminal-image/README.md in Hub Core.
-  #
-  # Nothing of the company is mounted: the one volume is its own home folder (rules, scratch folder,
-  # finished reports in outputs/). Its network reaches only the package index (the egress filter in
-  # the image), and it has memory, CPU and process limits.
   open-terminal:
     image: ghcr.io/lateef-khan/hub-terminal:${HUB_CORE_VERSION:?run compose through the app's justfile}
     profiles: [terminal]
     restart: unless-stopped
-    # The egress filter needs it. The image drops it before any command of the agent runs.
     cap_add: [NET_ADMIN]
     mem_limit: ${TERMINAL_MEMORY:-2g}
     cpus: ${TERMINAL_CPUS:-2}
     pids_limit: 512
     environment:
-      # Open WebUI's connection signs in with this key.
       OPEN_TERMINAL_API_KEY: ${TERMINAL_API_KEY:-}
-      # Process logs of the agent's commands: at most this many bytes each, kept 7 days.
       OPEN_TERMINAL_MAX_LOG_SIZE: "10000000"
       OPEN_TERMINAL_LOG_RETENTION: "604800"
-      # The hub-terminal image's own settings (terminal-image/README.md).
       HUB_TERMINAL_OUTPUT_DAYS: ${TERMINAL_OUTPUT_DAYS:-90}
       HUB_TERMINAL_RESET_HOUR: ${TERMINAL_RESET_HOUR:-3}
       HUB_TERMINAL_SCRATCH_MB: ${TERMINAL_SCRATCH_MB:-2048}
@@ -280,40 +167,22 @@ services:
     networks:
       terminal:
 
-  # The Microsoft 365 mail server: Softeria's ms-365-mcp-server in app mode, with the tools the company
-  # lists in OPENWEBUI_MS365_MAIL_TOOLS, or else three (read one folder's messages, read one message,
-  # make a reply draft), behind a bridge that gives it
-  # the Streamable HTTP address Open WebUI speaks (ms365-mail-image/README.md in Hub Core). It signs in to
-  # Microsoft with the company's own app registration and a client secret. Off unless
-  # OPENWEBUI_MS365_MAIL_ENABLED is true and OPENWEBUI_MS365_MAIL_TENANT_ID, OPENWEBUI_MS365_MAIL_CLIENT_ID,
-  # OPENWEBUI_MS365_MAIL_CLIENT_SECRET and OPENWEBUI_MS365_MAIL_API_KEY are set in secrets/<env>.env (`just
-  # open-webui up` says which is missing). Only Open WebUI reaches it, on the mail network, at
-  # http://ms365-mail:8000/mcp with the key as X-Api-Key: the company's agents.yaml has a `servers:`
-  # entry for it, and `just open-webui setup` makes the connection.
-  #
-  # Nothing of the company is mounted and it has no port on the host. Microsoft decides what it may
-  # read: the app's Exchange role is limited to the mailboxes the company chose, and has no right to send.
   ms365-mail:
     image: ghcr.io/lateef-khan/hub-ms365-mail:${HUB_CORE_VERSION:?run compose through the app's justfile}
     profiles: [ms365-mail]
     restart: unless-stopped
     init: true
-    # Each open session is one server process of about 100 MB; one closes 5 minutes after its last call.
     mem_limit: 1g
     cpus: 1
     pids_limit: 256
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      # Empty is allowed here: the container then stops at start and names the empty one.
       MS365_MCP_TENANT_ID: ${MS365_MAIL_TENANT_ID:-}
       MS365_MCP_CLIENT_ID: ${MS365_MAIL_CLIENT_ID:-}
       MS365_MCP_CLIENT_SECRET: ${MS365_MAIL_CLIENT_SECRET:-}
-      # Open WebUI's connection sends this as the X-Api-Key header.
       SUPERGATEWAY_API_KEY: ${MS365_MAIL_API_KEY:-}
-      # A list call returns at most this many messages.
       MS365_MCP_MAX_TOP: "25"
-      # The company's own tool list (OPENWEBUI_MS365_MAIL_TOOLS). Empty: the image's three.
       HUB_MS365_MAIL_TOOLS: ${MS365_MAIL_TOOLS:-}
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:8000/healthz"]
@@ -322,9 +191,6 @@ services:
     networks:
       mail:
 
-  # Makes Open WebUI match agents.yaml. Run once, by `just open-webui setup`; it prints the service
-  # accounts' keys on standard output. It gets the whole of .secrets.env, because agents.yaml names
-  # the header secrets of its MCP servers.
   setup:
     <<: *program
     profiles: [setup]
@@ -334,45 +200,29 @@ services:
       - .secrets.env
     environment:
       OPENWEBUI_SETUP_URL: ${SETUP_URL:-http://open-webui:8080}
-      # An Open WebUI administrator's API key.
       OPENWEBUI_SETUP_TOKEN:
-      # The password of the `hub` account from an earlier run. With it setup leaves the password
-      # alone; without it setup gives the account a new one and prints it.
       OPENWEBUI_HUB_PASSWORD:
       OPENWEBUI_SETUP_AGENTS: /config/agents.yaml
       OPENWEBUI_SETUP_HUB_DIR: /opt/hub/open-webui
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools
       OPENWEBUI_SETUP_COMPANY_FILTERS: /config/filters
-      # The brand logo is every agent's picture. Empty: Open WebUI's default picture.
       OPENWEBUI_SETUP_LOGO: ${SETUP_LOGO:-}
-      # Only an agent with `terminal: true` in agents.yaml uses these: the Hub terminal's address on
-      # the terminal network, and the key Open WebUI signs in with. env.sh writes the key only while
-      # OPENWEBUI_TERMINAL_ENABLED is true, so with the terminal off setup fails such an agent.
       OPENWEBUI_SETUP_TERMINAL_URL: http://open-terminal:8000
       OPENWEBUI_SETUP_TERMINAL_KEY: ${SETUP_TERMINAL_KEY:-}
     volumes:
       - .:/config:ro
       - ../brand:/brand:ro
 
-# Open WebUI's data folder: caches, its own vector store, and (in dev) uploads. `just open-webui
-# down` deletes it. Production keeps uploads in the bucket and everything else here.
 volumes:
   data:
-  # The Hub terminal's home folder: its rules, the reports in outputs/, and the scratch folder. Kept
-  # by `down` in production; the dev `down` deletes it.
   terminal-home:
 
-# Shared by every app and the tunnel. The recipes create it; no `down` deletes it.
 networks:
-  # Between Open WebUI and the Hub terminal only.
   terminal:
-  # Between Open WebUI and the Microsoft 365 mail server only. Not internal: the server must reach
-  # Microsoft (login.microsoftonline.com and graph.microsoft.com).
   mail:
   edge:
     external: true
     name: ${STACK_NAME}-edge
-  # Made by `just postgres up` or `prod-up`.
   db:
     external: true
     name: ${STACK_NAME}-db

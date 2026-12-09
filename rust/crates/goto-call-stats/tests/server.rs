@@ -65,7 +65,13 @@ async fn mount_recorded_calls(server: &MockServer) {
     .await;
 }
 
+const HOST: &str = "call-stats.example.test";
+
 fn app(server: &MockServer, zone: Tz) -> Router {
+    app_with(server, zone, None)
+}
+
+fn app_with(server: &MockServer, zone: Tz, token: Option<&str>) -> Router {
     let base = Url::parse(&server.uri()).unwrap();
     let goto = GoToClient::with_endpoints(
         GoToCredentials {
@@ -86,15 +92,19 @@ fn app(server: &MockServer, zone: Tz) -> Router {
     router(
         Arc::new(stats),
         HttpOptions {
-            token: Some(SecretString::from(TOKEN)),
-            allowed_hosts: vec!["localhost".into()],
+            token: token.map(SecretString::from),
+            allowed_hosts: vec![HOST.into()],
         },
     )
 }
 
 async fn post(app: Router, token: Option<&str>, body: Value) -> (StatusCode, Value) {
+    post_to(app, HOST, token, body).await
+}
+
+async fn post_to(app: Router, host: &str, token: Option<&str>, body: Value) -> (StatusCode, Value) {
     let mut request = Request::post("/mcp")
-        .header("host", "localhost")
+        .header("host", host)
         .header("content-type", "application/json")
         .header("accept", "application/json, text/event-stream");
     if let Some(token) = token {
@@ -120,19 +130,33 @@ async fn call(app: Router, tool: &str, arguments: Value) -> Value {
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": { "name": tool, "arguments": arguments },
     });
-    let (status, answer) = post(app, Some(TOKEN), body).await;
+    let (status, answer) = post(app, None, body).await;
     assert_eq!(status, StatusCode::OK);
     answer["result"]["structuredContent"].clone()
 }
 
 #[tokio::test]
-async fn only_a_caller_with_the_token_gets_in() {
+async fn only_a_call_on_the_access_host_gets_in() {
     let server = goto().await;
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
-    let (without, _) = post(app(&server, chrono_tz::UTC), None, body.clone()).await;
-    let (wrong, _) = post(app(&server, chrono_tz::UTC), Some("nope"), body.clone()).await;
-    let (right, _) = post(app(&server, chrono_tz::UTC), Some(TOKEN), body).await;
+    let (on_access_host, _) = post_to(app(&server, chrono_tz::UTC), HOST, None, body.clone()).await;
+    let (on_hub_host, _) =
+        post_to(app(&server, chrono_tz::UTC), "hub.example.test", None, body).await;
+
+    assert_eq!(on_access_host, StatusCode::OK);
+    assert_eq!(on_hub_host, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn when_a_token_is_set_only_a_caller_with_it_gets_in() {
+    let server = goto().await;
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let app = || app_with(&server, chrono_tz::UTC, Some(TOKEN));
+
+    let (without, _) = post(app(), None, body.clone()).await;
+    let (wrong, _) = post(app(), Some("nope"), body.clone()).await;
+    let (right, _) = post(app(), Some(TOKEN), body).await;
 
     assert_eq!(without, StatusCode::UNAUTHORIZED);
     assert_eq!(wrong, StatusCode::UNAUTHORIZED);
@@ -182,8 +206,6 @@ async fn call_stats_counts_the_recorded_calls() {
     )
     .await;
 
-    // Four inbound calls each reached a staff line; of the two outbound calls one connected.
-    // Talk: 280 + 516 + 18 (outbound) + 1918 + 282 seconds over 5 calls.
     assert_eq!(
         answer["totals"],
         json!({
@@ -288,7 +310,6 @@ async fn hours_are_in_the_company_time_zone() {
     )
     .await;
 
-    // 15:01 to 15:05 UTC is 10:01 to 10:05 in Chicago's daylight time.
     assert_eq!(answer["rows"][0]["group"], "10:00");
     assert_eq!(answer["rows"][0]["calls"], 6);
     assert_eq!(answer["rows"].as_array().unwrap().len(), 1);

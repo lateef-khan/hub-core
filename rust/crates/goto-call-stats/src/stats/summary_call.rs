@@ -6,7 +6,7 @@ use goto::models::{
 use crate::tools::{Direction, Outcome, StaffLine};
 
 /// One call of GoTo's call list, with this feature's meanings. The rules are written out in
-/// `docs/rust/goto-call-stats.md`.
+/// `docs/rust/goto-call-stats/index.md`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SummaryCall {
     pub(crate) id: String,
@@ -31,8 +31,6 @@ impl SummaryCall {
         let (direction, outcome, company_number, staff, outside_number) = match item.direction? {
             CallDirection::Inbound => {
                 let staff = staff_lines(item.participants.iter());
-                // The dial plan answers every inbound call at once, so `callAnswered` does not
-                // say a person did; a staff line among the participants does.
                 let outcome = if staff.is_empty() {
                     match item.caller_outcome {
                         Some(CallerOutcome::Missed) => Outcome::Missed,
@@ -45,7 +43,6 @@ impl SummaryCall {
                 };
                 let caller = item.caller.as_ref();
                 let company_number = caller.and_then(company_number);
-                // A caller that is not a company number's caller is a staff line: no one outside.
                 let outside = company_number.as_ref().and_then(|_| caller?.number.clone());
                 (Direction::Inbound, outcome, company_number, staff, outside)
             }

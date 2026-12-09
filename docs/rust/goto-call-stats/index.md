@@ -1,46 +1,27 @@
 # goto-call-stats
 
-An MCP server that counts the company's GoTo Connect calls, so a person can ask Claude Desktop for call
-reports. Four read-only tools: `call_stats`, `queue_stats`, `list_calls` and `phone_directory`. The counting
+An MCP server that counts the company's GoTo Connect calls, so a person can ask Claude (claude.ai, Desktop or
+mobile) for call reports. Four read-only tools: `call_stats`, `queue_stats`, `list_calls` and `phone_directory`. The counting
 is done in the program, so the numbers are exact. The feature is off until the company turns it on.
 
 ## Settings
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_GOTO_CALL_STATS_TOKEN` | The bearer token a caller must send (required). `just secrets init` makes it |
-| `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` | The public host names the server answers to, separated by commas, such as `hub.example.com` (required). The tunnel passes on the host the caller used. Leaving it blank keeps the feature off |
+| `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` | The feature's own public host, the one behind Cloudflare Access, such as `call-stats.example.com` (required; more than one is separated by commas). The tunnel passes on the host the caller used, so a call on any other host is refused. Leaving it blank keeps the feature off |
+| `OPENWEBUI_GOTO_CALL_STATS_TOKEN` | Optional. When set, a caller must also send it as a bearer token. A Claude custom connector cannot send one, so leave it empty for people; it is for another client |
 | `OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE` | The zone of the days and hours, an IANA name such as `America/Chicago`, `UTC` by default |
 | `OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL` | The feature's own database, `goto_call_stats`, on the shared Postgres server, for the queue cache. Without it the tools still answer, and `queue_stats` is slow |
-| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the same GoTo key as the call log ([calls](calls.md)) (required) |
+| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the same GoTo key as the call log ([calls](../calls.md)) (required) |
 
 The key needs the scopes `cr.v1.read`, `users.v1.lines.read` and `voice-admin.v1.read`, which the call log
 already needs. Its GoTo user must be an admin. Every 10 minutes the feature reads the scopes the key was
 granted, and `/health` names any that are missing.
 
-## Reach it from Claude Desktop
+## Reach it from Claude
 
-The endpoint is `/goto-call-stats/mcp` on the public port, 8800, so the tunnel reaches it. The `hub.<domain>`
-row already sends that whole host to port 8800; a company may give it a host of its own instead
-(`hub/cloudflared/cloudflared.just` lists the rows). Put the host in `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS`.
-
-Claude Desktop sends a bearer token through `mcp-remote` (Node.js must be installed). In Claude Desktop,
-open Settings, Developer, Edit Config, and add the server to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "goto-call-stats": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://hub.example.com/goto-call-stats/mcp",
-               "--header", "Authorization:${AUTH_HEADER}"],
-      "env": { "AUTH_HEADER": "Bearer <OPENWEBUI_GOTO_CALL_STATS_TOKEN>" }
-    }
-  }
-}
-```
-
-Restart Claude Desktop. Give the token only to the people who may see call reports: the reports name staff.
+On a host of its own behind Cloudflare Access, as a Claude custom connector: [connect.md](connect.md) has
+the Access app, the tunnel row and each person's steps.
 
 ## Tools
 

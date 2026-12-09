@@ -68,7 +68,7 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
 }
 
 /// GoTo call stats: the MCP endpoint at `/goto-call-stats/mcp` on the public port, so a person's
-/// Claude reaches it through the tunnel. Its bearer token is its proof.
+/// Claude reaches it through the tunnel, on a host of its own behind Cloudflare Access.
 pub(super) fn goto_call_stats(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     let slot = wiring.public_under("goto-call-stats", "/goto-call-stats");
     let ctx = ctx.clone();

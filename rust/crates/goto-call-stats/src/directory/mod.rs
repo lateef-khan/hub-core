@@ -75,7 +75,6 @@ impl Directory {
                     .and_then(|id| extension_names.get(id))
                     .cloned();
                 let number = phone.number?;
-                // GoTo names a number by itself when an admin gave it no name.
                 let name = phone
                     .name
                     .filter(|name| *name != number && !name.is_empty());

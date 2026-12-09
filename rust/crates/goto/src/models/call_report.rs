@@ -87,7 +87,6 @@ impl CallReport {
                     let connected = first_at(&firsts, participant_id, "CONNECTED");
                     outside = outside_party(phone, outbound, connected);
 
-                    // A hidden caller still tells which company line the call used.
                     if outside.is_some() || company_line.is_none() {
                         company_line.clone_from(&phone.number);
                     }

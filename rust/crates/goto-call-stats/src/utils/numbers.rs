@@ -10,7 +10,6 @@ pub(crate) fn rate(part: u32, whole: u32) -> Option<f64> {
 }
 
 /// The mean of `count` values that add up to `total`, to 1 place; `None` when there are none.
-// Totals here are seconds or milliseconds of calls, far below the 2^52 where f64 loses digits.
 #[expect(clippy::cast_precision_loss)]
 pub(crate) fn mean(total: u64, count: u32) -> Option<f64> {
     (count > 0).then(|| rounded(total as f64 / f64::from(count), 1))

@@ -76,7 +76,6 @@ mod tests {
 
     #[test]
     fn local_days_start_at_local_midnight_and_the_last_day_is_included() {
-        // Chicago is 5 hours behind UTC in September (daylight time).
         let range = day_range("2026-09-01", "2026-09-30", Chicago).unwrap();
 
         assert_eq!(
@@ -87,7 +86,6 @@ mod tests {
 
     #[test]
     fn a_day_the_clocks_go_back_is_25_hours() {
-        // 2026-11-01 is the day Chicago leaves daylight time.
         let (start, end) = day_range("2026-11-01", "2026-11-01", Chicago).unwrap();
 
         assert_eq!(end - start, TimeDelta::hours(25));

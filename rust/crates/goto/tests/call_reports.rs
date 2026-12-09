@@ -91,7 +91,6 @@ async fn next_page_is_read_with_its_marker() {
 async fn list_summaries_walks_every_page() {
     let server = MockServer::start().await;
     mount_token(&server).await;
-    // The marked request also fits the unmarked mock, so it is mounted first.
     mount_window(&server, Some("page-2"), "report_summaries_page2").await;
     mount_window(&server, None, "report_summaries_page1").await;
 

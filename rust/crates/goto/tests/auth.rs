@@ -37,7 +37,6 @@ async fn token_is_swapped_once_and_cached() {
 #[tokio::test]
 async fn token_inside_the_safety_margin_is_swapped_again() {
     let server = MockServer::start().await;
-    // 30 s left is under the minute kept in reserve, so the token is not used twice.
     Mock::given(method("POST"))
         .and(path("/oauth/token"))
         .respond_with(json_reply(

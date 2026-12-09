@@ -78,10 +78,10 @@ server. A bucket for Open WebUI only, and a key with read and write on it. Dev k
 
 ## GoTo call stats (goto-call-stats)
 
-- `OPENWEBUI_GOTO_CALL_STATS_TOKEN`: Generated. The bearer token Claude Desktop sends.
+- `OPENWEBUI_GOTO_CALL_STATS_TOKEN`: Optional. Empty for Claude custom connectors, which cannot send a token.
 - `OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL`: Generated in prod. Dev: empty for the `goto_call_stats` database.
 - `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` (blank keeps it off), `OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE`: in
-  [docs/rust/goto-call-stats.md](../rust/goto-call-stats.md).
+  [docs/rust/goto-call-stats/index.md](../rust/goto-call-stats/index.md).
 
 ## Chatwoot sign-in (desk)
 
