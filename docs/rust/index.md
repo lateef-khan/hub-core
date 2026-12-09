@@ -19,4 +19,5 @@ Each page holds one topic. Open only the one you need.
 | [setup](setup/index.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
 | [telemetry](telemetry.md) | Logs, traces and metrics settings |
 | [upgrading](upgrading.md) | Upgrading from the five programs |
+| [agno](agno.md) | The `agno` crate: the programs' client for the Hub's AgentOS, a run in a session, signed with the program's own key |
 | [sdk-crates](sdk-crates.md) | The rules for an SDK crate (`chatwoot`, `open-webui`, `goto`): resource groups, wire models, one `Error` enum, no app logic |

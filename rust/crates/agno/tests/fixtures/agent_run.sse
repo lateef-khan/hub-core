@@ -1,0 +1,24 @@
+event: RunStarted
+data: {"created_at":1765300000,"event":"RunStarted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","model":"gpt-5.4-mini","model_provider":"OpenAI"}
+
+event: ToolCallStarted
+data: {"created_at":1765300001,"event":"ToolCallStarted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","tool":{"tool_call_id":"call_1","tool_name":"find_order","tool_args":{"order":"1001"}}}
+
+event: ToolCallStarted
+data: {"created_at":1765300001,"event":"ToolCallStarted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","tool":{"tool_call_id":"call_1","tool_name":"find_order","tool_args":{"order":"1001"}}}
+
+event: ToolCallCompleted
+data: {"created_at":1765300002,"event":"ToolCallCompleted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","tool":{"tool_call_id":"call_1","tool_name":"find_order","result":"shipped"},"content":"shipped"}
+
+event: ToolCallStarted
+data: {"created_at":1765300002,"event":"ToolCallStarted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","tool":{"tool_call_id":"call_2","tool_name":"track_parcel","tool_args":{}}}
+
+event: RunContent
+data: {"created_at":1765300003,"event":"RunContent","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","content":"Order 1001 ","content_type":"str"}
+
+event: RunContent
+data: {"created_at":1765300003,"event":"RunContent","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","content":"shipped on Monday.","content_type":"str"}
+
+event: RunCompleted
+data: {"created_at":1765300004,"event":"RunCompleted","agent_id":"helper","agent_name":"Helper","run_id":"run-1","session_id":"session-1","content":"Order 1001 shipped on Monday.","content_type":"str"}
+
