@@ -13,7 +13,7 @@ It prints each problem as `file:line rule message`. Exit 1 means the branch adde
 
 - It scans the whole repository, less a fixed list of paths that are not Hub Core's code (`NOT_OUR_CODE`
   in the script). A new folder of code is scanned with no change to the script.
-- The skip list: `.claude/` (installed agent skills), `docs/` and every `*.md`, `node_modules/`, Rust
+- The skip list: `.claude/skills/` (installed agent skills), `docs/` and every `*.md`, `node_modules/`, Rust
   `target/`, `.sqlx/` query files, `dist/` and `build/` output, `__pycache__/`, `.venv/`, vendored script
   folders (`public/js/lib/`, the DuckDB extensions in `duckdb-ext/`), the templated scripts in `www/*.js`,
   `*.min.js`, `*.min.css`, `*.map`, `*.jinja` templates, lock files (`package-lock.json`, `Cargo.lock`,

@@ -29,7 +29,7 @@ WORK_DIR = CACHE_DIR / "work"
 LOCK_FILE = CACHE_DIR / "lock"
 
 NOT_OUR_CODE = (
-	".claude/**",
+	".claude/skills/**",
 	"docs/**",
 	"**/*.md",
 	"**/node_modules/**",
