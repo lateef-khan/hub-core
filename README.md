@@ -15,7 +15,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md). The developer docs start at [docs/index
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): the chats, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
 | `hub-open-webui` (image) | The Hub's Open WebUI on GHCR: the stock Open WebUI image plus LiteLLM for the doc router, so a new container downloads nothing; built from [open-webui-image/](open-webui-image/README.md) |
-| `hub-agno` (image) | The Hub's AgentOS on GHCR: Agno's server with no agent, telemetry off and a required key; the company stack's optional `agno` app runs it; built from [agno-image/](agno-image/README.md) |
+| `hub-agno` (image) | The Hub's AgentOS on GHCR: Agno's server with no agent, telemetry off and a required key; each company's ERP build makes its own image on it, with its agents, and runs it as a service of the ERP app; built from [agno-image/](agno-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the

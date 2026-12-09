@@ -4,7 +4,8 @@ Agno's AgentOS server (<https://docs.agno.com/>), a FastAPI app on port 7777, wi
 keeps its data (sessions, runs, memory, traces) in `agno_*` tables in the Postgres database at
 `AGNO_DATABASE_URL`. The release workflow pushes it as `ghcr.io/lateef-khan/hub-agno:<version>`, with no
 company's agents. The agents come in at `/srv/agno/agents.json` and `/srv/agno/apps/` (below).
-A company's stack runs it as the optional `agno` app (`template/hub/README.md`, "Agno"). What Agno is for
+A company's ERP build makes its own image on this one, with its agents, and runs it as a service of the ERP app
+(`template/hub/README.md`, "Agno"). What Agno is for
 in the Hub is in [docs/agno/index.md](../docs/agno/index.md).
 
 Why an image of our own: Agno ships no image, only a template that builds one from source. This one pins
@@ -232,5 +233,5 @@ cd agno-image && python -m pytest test
    with Agno's own client, and CI's `scripts/check-agno-pin.sh` fails when the two differ.
 4. Build the image and run `test/test.sh`.
 5. Company agent files call Agno directly. In the release notes, list each Agno change that breaks one
-   (Agno's v3 removed `MultiMCPTools`, for example). Each company runs `just agno check` after it takes the
+   (Agno's v3 removed `MultiMCPTools`, for example). Each company's ERP build checks its agents after it takes the
    release. A major version also needs Agno's database migration (<https://docs.agno.com/other/v3-migration>).

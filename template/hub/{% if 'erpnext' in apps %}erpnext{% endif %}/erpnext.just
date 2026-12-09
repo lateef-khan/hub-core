@@ -4,19 +4,31 @@ import '../just/hub-files.just'
 
 export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/build.sh`
 
-dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET && docker compose --project-directory . --file ../hub/erpnext/compose.yaml $(../hub/erpnext/profiles.sh)" + override + " --env-file .secrets.env"
-prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET && docker compose --project-directory . --file ../hub/erpnext/compose.yaml --file ../hub/erpnext/compose.prod.yaml $(../hub/erpnext/profiles.sh)" + override + " --env-file .secrets.env"
+export HUB_ERP_APPS := site_apps
+export HUB_AGNO_IMAGE := HUB_IMAGE_REGISTRY + "/" + STACK_NAME + "-erpnext-agno:" + image_tag
+agno := path_exists(source_directory() / "agno" / "compose.yaml")
+agno_files := if agno == "true" { " --file ../hub/erpnext/agno/compose.yaml" } else { "" }
+agno_prod_files := if agno == "true" { " --file ../hub/erpnext/agno/compose.prod.yaml" } else { "" }
+agno_env := if agno == "true" { " --env-file .agno.secrets.env" } else { "" }
+agno_dev_secrets := if agno == "true" { " && ../hub/secrets/export.sh dev AGNO_ .agno.secrets.env" } else { "" }
+agno_prod_secrets := if agno == "true" { " && ../hub/secrets/export.sh prod AGNO_ .agno.secrets.env" } else { "" }
+without_agno := if agno == "true" { " --scale agno=0" } else { "" }
+
+dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET" + agno_dev_secrets + " && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + agno_files + " $(../hub/erpnext/profiles.sh)" + override + agno_env + " --env-file .secrets.env"
+prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_SECRET" + agno_prod_secrets + " && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + agno_files + " --file ../hub/erpnext/compose.prod.yaml" + agno_prod_files + " $(../hub/erpnext/profiles.sh)" + override + agno_env + " --env-file .secrets.env"
 
 site := "erp"
 
-up: _edge _ask-ai-network (_build "dev")
-    {{dev}} up --detach
+up: _edge (_build "dev")
+    {{dev}} up --detach{{without_agno}}
     just setup dev
     just _wait "{{dev}}"
+    just _agno dev
     echo "The ERP is ready on http://localhost:$(grep -oP '^HOST_PORT=\K.+' .secrets.env || echo 53002)/login. User: Administrator."
 
 down:
     {{dev}} --profile otel down --volumes --remove-orphans
+    if [ "{{agno}}" = true ]; then cd ../postgres && just drop agno; fi
 
 logs:
     {{dev}} logs --follow --tail=100
@@ -36,20 +48,24 @@ setup env="dev":
 
 agent-key-rotate env agent:
     AI_AGENT_ROTATE={{quote(agent)}} just setup {{env}}
-    @echo "Next: restart each app the agent is in (just open-webui setup {{env}}; just agno up, or just agno prod-up in prod), so each sends its new key."
+    @if [ "{{agno}}" = true ] && [ -n "$({{ if env == "prod" { prod } else { dev } }} ps --quiet agno)" ]; then just _agno {{env}}; fi
+    @echo "Next: just open-webui setup {{env}} when the agent is in open-webui/agents.yaml, so it sends its new key."
 
 backup:
     {{prod}} exec backend bench --site {{site}} backup --with-files
 
-prod-up: _edge _ask-ai-network _pull
-    {{prod}} up --detach
+prod-up: _edge _pull _pull-agno
+    {{prod}} up --detach{{without_agno}}
     just setup prod
     just _wait "{{prod}}"
+    just _agno prod
 
-prod-update: _edge _ask-ai-network _pull backup
+prod-update: _edge _pull _pull-agno backup
     {{prod}} up --detach configurator migrate backend frontend websocket queue-short queue-long scheduler $(../hub/erpnext/profiles.sh services)
     just _wait "{{prod}}"
+    just _agno prod
     just _prune-images
+    if [ "{{agno}}" = true ]; then ../hub/registry/prune-images.sh "$HUB_IMAGE_REGISTRY/$STACK_NAME-erpnext-agno" "$HUB_IMAGE_KEEP"; fi
 
 prod-down:
     {{prod}} --profile otel down
@@ -140,3 +156,39 @@ _wait compose:
     done
     echo "The ERP never answered. Try the logs recipe." >&2
     exit 1
+
+_pull-agno:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{agno}}" = true ]; then
+        ../hub/registry/with-registry.sh prod --company-only docker pull "$HUB_AGNO_IMAGE"
+    fi
+
+_agno env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{agno}}" != true ]; then
+        exit 0
+    fi
+    grep -m1 '^AGNO_JWT_VERIFICATION_KEY=' ../secrets/{{env}}.env | grep -qvE "=([\"']{2})?\$" || { echo "Agno does not start without the ERP's public key AGNO_JWT_VERIFICATION_KEY in secrets/{{env}}.env, which the ERP's setup writes: just erpnext setup {{env}}" >&2; exit 1; }
+    if [ "{{env}}" = prod ]; then
+        compose='{{prod}}'
+        docker exec "$STACK_NAME-postgres" pg_isready --quiet --host=127.0.0.1 2>/dev/null || { echo "Agno keeps its data on the postgres app, which is not running. Start it first: just postgres prod-up" >&2; exit 1; }
+    else
+        compose='{{dev}}'
+        (cd ../postgres && just up)
+    fi
+    agents="$(bash -c "$compose --profile tools run --rm -T agno-tools python -m app.agent_keys")"
+    lines=""
+    while read -r agent variable; do
+        [ -n "${variable:-}" ] || continue
+        line="$(grep -m1 "^$variable=" ../secrets/{{env}}.env || true)"
+        value="${line#*=}"
+        if [ -z "$value" ] || [ "$value" = '""' ] || [ "$value" = "''" ]; then
+            echo "The agent $agent sends its own key $variable, which is not set in secrets/{{env}}.env. List it in hub_erp_agents, then run: just erpnext setup {{env}}" >&2
+            exit 1
+        fi
+        lines+="$line"$'\n'
+    done <<<"$agents"
+    (umask 077 && printf '%s' "$lines" > .agent-keys.secrets.env)
+    bash -c "$compose up --detach --wait --wait-timeout 300 agno"

@@ -1,23 +1,18 @@
-name: ${STACK_NAME:?run compose through the app's justfile}-agno
-
-x-agents: &agents
-  image: ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run compose through the app's justfile}
+x-agno: &agno
+  image: ${HUB_AGNO_IMAGE:?run compose through the app's justfile}
+  pull_policy: never
   env_file:
-    - .secrets.env
-  volumes:
-    - ./agents:/srv/agno/agents:ro
+    - .agno.secrets.env
 
 services:
   agno:
-    <<: *agents
+    <<: *agno
     env_file:
-      - .secrets.env
+      - .agno.secrets.env
       - path: .agent-keys.secrets.env
         required: false
     environment:
-      JWT_VERIFICATION_KEY: ${JWT_VERIFICATION_KEY:-}
       AGNO_DATABASE_URL: ${DATABASE_URL:-postgres://agno:agno@postgres:5432/agno}
-      ERP_MCP_URL: ${ERP_MCP_URL:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_ENDPOINT:-}
       OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
       OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
@@ -27,26 +22,18 @@ services:
       interval: 10s
       retries: 30
     networks:
-      db:
+      default:
       edge:
-        aliases: [agno]
-      ask-ai:
-        aliases: [agno]
+      db:
     restart: unless-stopped
 
-  tools:
-    <<: *agents
+  agno-tools:
+    <<: *agno
     profiles: [tools]
     network_mode: none
     restart: "no"
 
 networks:
-  edge:
-    external: true
-    name: ${STACK_NAME}-edge
-  ask-ai:
-    external: true
-    name: ${STACK_NAME}-ask-ai
   db:
     external: true
     name: ${STACK_NAME}-db

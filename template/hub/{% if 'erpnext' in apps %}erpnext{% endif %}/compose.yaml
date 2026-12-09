@@ -61,9 +61,6 @@ services:
     <<: [*erpnext, *after-migrate]
     environment:
       FORWARDED_ALLOW_IPS: "*"
-    networks:
-      default:
-      ask-ai:
 
   frontend:
     <<: [*erpnext, *after-migrate]
@@ -95,9 +92,6 @@ services:
   queue-long:
     <<: [*erpnext, *after-migrate]
     command: ["bench", "worker", "--queue", "long,default,short"]
-    networks:
-      default:
-      ask-ai:
 
   scheduler:
     <<: [*erpnext, *after-migrate]
@@ -157,6 +151,3 @@ networks:
   edge:
     external: true
     name: ${STACK_NAME}-edge
-  ask-ai:
-    external: true
-    name: ${STACK_NAME}-ask-ai

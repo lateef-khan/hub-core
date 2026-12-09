@@ -1,24 +1,9 @@
-# CI's recipe for the company's images: build one release, publish it, and clean up the registry.
-# hub/just/stack.just imports this file, so the root justfile has it: `just images-release 2026.11.1`.
-# The company's deploy.yml runs it when a release tag such as v2026.11.1 is pushed. Nothing else
-# builds an image for the server: the server only pulls (hub/README.md, "The images"). It builds the
-# image of every app that imports hub/just/app-image.just: Hub Core's Chatwoot and the ERP, and each
-# app of the company that adds one (hub/README.md, "Add an image to a company app").
-
 import '../settings.just'
 
-# How many releases of each image the registry keeps.
 registry_keep := "5"
 
-# A release is dotted numbers: tag v2026.11.1 is release 2026.11.1.
 release_pattern := '^[0-9]+(\.[0-9]+)+$'
 
-# Build, label, and push every company image as <image_registry>/<stack>-<app>:<version>. Two logins,
-# one after the other, because Docker keeps one login per host: first Hub Core's read-only key pulls
-# the Hub Core files images the builds copy from, then the company's key builds on those local
-# copies, pushes, and cleans up. The key names are in hub/registry/with-registry.sh: CI has no
-# secrets/ folder, so it takes them from the environment.
-# Build and publish the images of release <version> (the tag without its v), then drop old ones.
 images-release version:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -32,15 +17,18 @@ images-release version:
         exit 1
     fi
 
-    # The Hub Core images the builds start from: hub-chatwoot for Chatwoot, hub-erp for the ERP, and
-    # hub-postgres for the company's Postgres layer.
     hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
     image_apps="$(just _image-apps)"
     hub_core_images=()
     for app in $image_apps; do
         case "$app" in
             chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-chatwoot:$hub_core_version") ;;
-            erpnext) hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version") ;;
+            erpnext)
+                hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version")
+                if [ -f hub/erpnext/agno/Dockerfile ]; then
+                    hub_core_images+=("ghcr.io/lateef-khan/hub-agno:$hub_core_version")
+                fi
+                ;;
             postgres) hub_core_images+=("ghcr.io/lateef-khan/hub-postgres:$hub_core_version") ;;
         esac
     done
@@ -57,9 +45,6 @@ images-release version:
     done
     hub/registry/with-registry.sh ci --company-only just _images-release "$version"
 
-# An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
-# HUB_APP_IMAGE. Hub Core's Chatwoot and the ERP do, and so can any app of the company. An app that
-# also sets app_builds builds only when it is true: Postgres, when the company adds postgres/Dockerfile.
 _image-apps:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -75,12 +60,6 @@ _image-apps:
         echo "$app"
     done
 
-# The ERP base image is tagged with the hash of its inputs, not with the release: it is reused
-# from the registry when it is there, and pushed when this run had to build it. An image whose tag
-# is already in the registry is skipped, so a re-run of a tag never changes a release. Each image
-# the run built or pulled is removed from this machine at the end, because CI runners are shared.
-# A kept image is one of the newest registry_keep releases, or the release just built. The clean-up
-# works through GitHub's package API, so it runs only for a ghcr.io registry.
 _images-release version:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -102,7 +81,6 @@ _images-release version:
     hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
     revision="${GITHUB_SHA:-$(git rev-parse HEAD)}"
     labels="org.opencontainers.image.version=$version org.opencontainers.image.revision=$revision hub-core.version=$hub_core_version"
-    # The source label links a GHCR package to the repo that built it.
     if [ -n "${GITHUB_SERVER_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
         labels="$labels org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
     fi
@@ -132,7 +110,11 @@ _images-release version:
         app_labels="$labels"
         base=""
         base_is_new=""
+        agno_image=""
         if [ "$app" = erpnext ]; then
+            if [ -f hub/erpnext/agno/Dockerfile ]; then
+                agno_image="$(cd erpnext && HUB_IMAGE_TAG="$version" just --evaluate HUB_AGNO_IMAGE)"
+            fi
             inputs_hash="$(cd erpnext && just --evaluate BASE_INPUTS_HASH)"
             base_tag="base-${inputs_hash:0:12}"
             base="$HUB_IMAGE_REGISTRY/$STACK_NAME-erpnext-frappe:$base_tag"
@@ -148,11 +130,17 @@ _images-release version:
 
         HUB_IMAGE_TAG="$version" HUB_IMAGE_LABELS="$app_labels" just "$app" _build-script
         built+=("$image")
+        if [ -n "$agno_image" ]; then
+            built+=("$agno_image")
+        fi
 
         if [ -n "$base_is_new" ]; then
             docker push "$base"
         fi
         docker push "$image"
+        if [ -n "$agno_image" ]; then
+            docker push "$agno_image"
+        fi
     done
 
     registry_host="${HUB_IMAGE_REGISTRY%%/*}"
@@ -177,7 +165,6 @@ _images-release version:
             --header 'X-GitHub-Api-Version: 2022-11-28' "$@"
     }
 
-    # An organisation's packages and a user's are under different paths.
     owner_kind=orgs
     if ! api "$api_url/orgs/$owner" >/dev/null 2>&1; then
         owner_kind=users
@@ -201,8 +188,6 @@ _images-release version:
         printf '%s' "$all"
     }
 
-    # clean_up <package> <newest to keep> <managed tag regex> <more tags to keep, as a JSON array>
-    # Deletes the stale versions, and sets kept_tags to the managed tags that stay.
     clean_up() {
         local plan id
         plan="$(versions_of "$1" | jq -c --argjson count "$2" --arg managed "$3" --argjson keep "$4" -f hub/registry/stale-versions.jq)"
@@ -228,5 +213,9 @@ _images-release version:
             done
             bases+=("$base_tag")
             clean_up "$STACK_NAME-erpnext-frappe" 0 '^base-' "$(jq -cn '$ARGS.positional' --args "${bases[@]}")"
+
+            if [ -f hub/erpnext/agno/Dockerfile ]; then
+                clean_up "$STACK_NAME-erpnext-agno" "{{registry_keep}}" "$release_pattern" "$(jq -cn --arg tag "$version" '[$tag]')"
+            fi
         fi
     done
