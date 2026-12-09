@@ -269,7 +269,9 @@ def test_run_prints_the_trace_senders_new_pair_after_the_save_and_never_in_the_l
 	with mock.patch.dict("os.environ", {**DEV, "OTEL_RECEIVER": "true"}, clear=True):
 		run.run()
 	captured = capsys.readouterr()
-	assert captured.out == "TRACE_SENDER_PAIR t-key t-secret\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	assert captured.out == (
+		"TRACE_SENDER_PAIR t-key t-secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	)
 	assert "secret" not in captured.err
 
 
