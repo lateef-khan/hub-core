@@ -55,10 +55,12 @@ What each count means:
 ## The queue cache
 
 The queue of a call is only in its detailed report, one GoTo request per call. A report never changes once
-the call ends, so the feature keeps each call's queues in its database. It makes its table when it starts;
-the table is in `rust/crates/goto-call-stats/migrations/`. One ask reads at most 300 reports it does not
-hold; `notes` says how many were left. The job `goto-call-stats.queue-cache` reads the last two hours'
-calls every 10 minutes and deletes calls older than 13 months, the history GoTo keeps. Without the database,
+the call ends, so the feature keeps each call's queues in its database. The table is in
+`rust/crates/goto-call-stats/migrations/`. One ask reads at most 300 reports it does not hold; `notes` says
+how many were left. The job `goto-call-stats.queue-cache` runs as soon as the feature starts and then every
+10 minutes: it makes the table when it is missing, reads the last two hours' calls, and deletes calls older
+than 13 months, the history GoTo keeps. The start never waits for the database, and `/health` names a
+database that does not answer. Without the database,
 or when it does not answer, `queue_stats` reads every report from GoTo, and `notes` says so.
 
 The database is a row of `postgres/databases.tsv`. Copier does not update that file in a company repo, so a

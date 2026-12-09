@@ -33,11 +33,6 @@ impl GoToCallStatsFeature {
                     "OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL is not valid: {error}"
                 ))
             })?;
-        if let Some(cache) = &cache
-            && let Err(error) = cache.make_tables().await
-        {
-            tracing::warn!(%error, "the queue cache's table could not be made yet");
-        }
 
         let goto = GoToClient::new(goto_settings.credentials());
         let clock = system_clock();
