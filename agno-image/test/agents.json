@@ -1,0 +1,22 @@
+[
+	{
+		"app": "acme_custom",
+		"name": "test-agent",
+		"title": "Test agent",
+		"module": "acme_custom.agents.test_agent",
+		"kind": "agent",
+		"schedule": "",
+		"rights": {"Customer": ["read"]},
+		"chat": true
+	},
+	{
+		"app": "acme_custom",
+		"name": "test-flow",
+		"title": "Test flow",
+		"module": "acme_custom.agents.test_flow",
+		"kind": "workflow",
+		"schedule": "*/15 7-17 * * *",
+		"rights": {},
+		"chat": false
+	}
+]

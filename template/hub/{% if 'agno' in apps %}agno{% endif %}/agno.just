@@ -38,9 +38,6 @@ prod-logs:
 agent-keys env="dev" name="":
     @just _tools {{env}} tools python -m app.agent_keys {{name}}
 
-ask-ai env="dev":
-    @just _tools {{env}} tools python -m app.ask_ai
-
 check env="dev":
     @just _tools {{env}} tools python -m app.check
 

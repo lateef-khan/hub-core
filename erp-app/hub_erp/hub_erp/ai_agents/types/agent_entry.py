@@ -20,3 +20,4 @@ class AgentEntry(BaseModel):
 	kind: Literal["agent", "workflow"]
 	schedule: str = ""
 	rights: dict[str, list[str]] = {}
+	chat: bool = False

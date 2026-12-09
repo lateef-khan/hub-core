@@ -31,6 +31,7 @@ hub_erp_agents = [
 | `kind` | Yes | `agent` or `workflow` |
 | `schedule` | No | A cron line. Empty: the agent runs only when it is called by name or chatted with |
 | `rights` | No | The first rights of the agent's role, given once: `{DocType: [right, ...]}` ([First rights](ai-agent-rights/first-rights.md)) |
+| `chat` | No | `True`: the [Ask AI chat](ask-ai/agno.md) talks to this agent. One entry at most, and an agent, not a workflow |
 
 The framework gathers the key from every installed app (`frappe.get_hooks`), and the ERP keeps the app of each entry
 (`hub_erp/ai_agents/agent_list.py`). The shape is `AgentEntry` (`ai_agents/types/agent_entry.py`): Hub Core owns it, so
@@ -40,7 +41,8 @@ an unknown field stops setup. These stop setup and migrate too, with a message t
 - a `module` outside `<app>.agents`, or one whose folder the app does not have;
 - a `schedule` that is not a cron line (`croniter`, as the framework's Scheduled Job Type checks it);
 - one name in two entries, even in two apps;
-- two names that give one key, such as `mail-drafter` and `mail_drafter`.
+- two names that give one key, such as `mail-drafter` and `mail_drafter`;
+- `chat` on a workflow, or on two entries.
 
 ## The AI Agent record
 
@@ -79,5 +81,6 @@ ERP, and no hooks list or setup step changes them.
 ## Not here yet
 
 Nothing in the ERP runs an agent on its schedule yet: Schedule and Paused are shown and kept. The ERP background jobs
-that call Agno still pick Open WebUI or Agno in AI Job Settings ([An ERP job calls Agno](../agno/erp-jobs.md)), and
-the Ask AI agent is still the one `agno/agents/` names as `ASK_AI` ([Ask AI: the agent in Agno](ask-ai/agno.md)).
+that call Agno still pick Open WebUI or Agno in AI Job Settings ([An ERP job calls Agno](../agno/erp-jobs.md)). Agno
+serves the entries of its `agents.json` ([agno-image/README.md](../../agno-image/README.md)); the build that writes that
+file from this list is not here yet.

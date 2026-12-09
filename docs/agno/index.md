@@ -34,7 +34,7 @@ What Hub Core has today:
   at once while it moves from one to the other: it stays one ERP user with one key. See
   [AI agent users](../erp-app/ai-agent-users.md).
 
-- The ERP's Ask AI chat talks to the one agent the company names as `ASK_AI`, through the ERP, with read
+- The ERP's Ask AI chat talks to the one entry of `hub_erp_agents` with `chat`, through the ERP, with read
   tools only, and that agent reads only what the person who asks may read. See
   [Ask AI: the agent in Agno](../erp-app/ask-ai/agno.md).
 

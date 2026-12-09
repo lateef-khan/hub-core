@@ -51,6 +51,7 @@ def check_agents(agents: Sequence[ListedAgent]) -> None:
 	one."""
 	names: set[str] = set()
 	by_key: dict[str, str] = {}
+	chat: list[str] = []
 
 	for app, entry in agents:
 		if not entry.module.startswith(f"{app}.agents."):
@@ -75,6 +76,19 @@ def check_agents(agents: Sequence[ListedAgent]) -> None:
 				f"'{other}' and '{entry.name}' in {KEY} give one key, {key_of(entry.name)}. Rename one of them."
 			)
 
+		if entry.chat and entry.kind != "agent":
+			raise AgentListError(
+				f"'{entry.name}' in {KEY} of {app} is a workflow with chat. The Ask AI chat talks to an agent."
+			)
+
+		if entry.chat:
+			chat.append(entry.name)
+
+	if len(chat) > 1:
+		raise AgentListError(
+			f"'{chat[0]}' and '{chat[1]}' in {KEY} both have chat. The Ask AI chat talks to one agent: keep chat on one."
+		)
+
 
 def _what_to_change(app: str, entry, error: ValidationError) -> str:
 	if not isinstance(entry, Mapping):
@@ -98,6 +112,9 @@ def _what_to_change(app: str, entry, error: ValidationError) -> str:
 
 	if field == "kind":
 		return f"The kind of {where} must be agent or workflow, not {entry.get('kind')!r}."
+
+	if field == "chat":
+		return f"The chat of {where} must be True or False, not {entry.get('chat')!r}."
 
 	if field == "rights":
 		return f"The rights of {where} must be a dict of DocType to a list of rights, such as {{'Customer': ['read']}}."

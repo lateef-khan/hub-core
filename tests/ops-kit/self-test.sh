@@ -545,7 +545,6 @@ case " $* " in
     *" ps --quiet backend "*) echo backend-id ;;
     *" setup agent-keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "$FAKE_AGENT_KEYS" ;;
     *" python -m app.agent_keys ERPNEXT_AGENT_AUTH "*) printf '%s\n' "${FAKE_AGNO_AGENT_KEYS:-}" ;;
-    *" python -m app.ask_ai "*) printf '%s\n' "${FAKE_ASK_AI:-}" ;;
     *" backend bash -c "*)
         case "${*: -1}" in
             *encryption_key*) echo "$ENCRYPTION_KEY" ;;
@@ -553,7 +552,7 @@ case " $* " in
             *site_setup.run.run*)
                 echo "rotate=${AI_AGENT_ROTATE:-}" "agents=$(tr '\n' ',' <<<"$AI_AGENTS")" >> "$FAKE_DOCKER_LOG"
                 echo "keys=$(grep -oE -- '-e ERPNEXT_AGENT_AUTH[A-Za-z0-9_]*' <<<"$*" | cut -c4- | tr '\n' ',')" >> "$FAKE_DOCKER_LOG"
-                echo "ask_ai=${ASK_AI_AGENT:-} at ${AGNO_URL:-}" >> "$FAKE_DOCKER_LOG"
+                echo "agno=${AGNO_URL:-}" >> "$FAKE_DOCKER_LOG"
                 printf '%s' "${FAKE_SITE_SETUP:-}" ;;
         esac ;;
 esac
@@ -597,11 +596,9 @@ grep -qx 'ERPNEXT_AGENT_AUTH_ORDER_READER="token r-key:r-secret"' secrets/dev.en
 
 : > "$erp_log"
 erp setup dev
-grep -qx 'ask_ai= at http://agno:7777' "$erp_log" \
-    || fail "with no ASK_AI, site setup must get Agno's address for the AI jobs and no Ask AI agent: $(cat "$erp_log")"
+grep -qx 'agno=http://agno:7777' "$erp_log" || fail "with the agno app, site setup must get Agno's address: $(cat "$erp_log")"
 : > "$erp_log"
-FAKE_ASK_AI=order-reader FAKE_SITE_SETUP="$kept"$'\nRUN_NOTE_KEY ssh-ed25519 AAAA-site-key' erp setup dev
-grep -qx 'ask_ai=order-reader at http://agno:7777' "$erp_log" || fail "site setup must get the ASK_AI agent and Agno's address: $(cat "$erp_log")"
+FAKE_SITE_SETUP="$kept"$'\nRUN_NOTE_KEY ssh-ed25519 AAAA-site-key' erp setup dev
 grep -qx 'AGNO_JWT_VERIFICATION_KEY="ssh-ed25519 AAAA-site-key"' secrets/dev.env || fail "setup did not write the site's run note key for Agno"
 grep -q 'wrote the site'"'"'s run note key to AGNO_JWT_VERIFICATION_KEY' "$work/erp.out" || fail "setup did not say it wrote Agno's key"
 : > "$work/erp.out"

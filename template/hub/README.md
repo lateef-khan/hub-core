@@ -561,8 +561,8 @@ An agent can use only the packages of the image. Then:
    its key, `ERPNEXT_AGENT_AUTH_<AGENT>`. `just agno agent-keys <env>` lists the agents that send a key.
 4. `just agno up` (or `prod-up`) passes in each listed agent's key, and stops and names a missing one.
 
-To let the ERP's Ask AI chat talk to an agent, name it in `agno/agents/__init__.py`: `ASK_AI = helper`, one
-of `AGENTS`. Then `just erpnext setup <env>` connects the chat. An admin picks who may use it: the Ask AI Roles of
+To let the ERP's Ask AI chat talk to an agent, give its `hub_erp_agents` entry `"chat": True` (one agent, not a
+workflow). Then `just erpnext setup <env>` connects the chat. An admin picks who may use it: the Ask AI Roles of
 its AI Agent record. The agent reads and lists only what both its
 own role and the person who asks may read (Hub Core's `docs/erp-app/ask-ai/agno.md`).
 
