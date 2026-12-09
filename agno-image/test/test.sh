@@ -207,10 +207,9 @@ pass "401 with no note; with the ERP's note the run streams the ERP tool's answe
 [ "$(docker logs "$name-model" 2>/dev/null | sort -u)" = "Tools: get_document" ] \
     || fail "the model must be offered get_document only: $(docker logs "$name-model" 2>&1 | tail -20)"
 pass "the model is offered only the tool erp_tools names"
-[ "$(docker logs "$name-erp" 2>/dev/null | grep '^Authorization:' | sort -u)" \
-    = $'Authorization: token f-key:f-secret\nAuthorization: token t-key:t-secret' ] \
-    || fail "every ERP call must send the key of its entry: $(docker logs "$name-erp" 2>&1 | tail -20)"
-pass "every ERP call sent ERPNEXT_AGENT_AUTH_TEST_AGENT or ERPNEXT_AGENT_AUTH_TEST_FLOW"
+[ "$(docker logs "$name-erp" 2>/dev/null | grep '^Authorization:' | sort -u)" = "Authorization: token t-key:t-secret" ] \
+    || fail "every ERP call must send the agent's key: $(docker logs "$name-erp" 2>&1 | tail -20)"
+pass "every ERP call sent ERPNEXT_AGENT_AUTH_TEST_AGENT"
 [ "$(docker logs "$name-erp" 2>/dev/null | grep '^Tool call run note:' | sort -u)" = "Tool call run note: $run_note" ] \
     || fail "the tool call must send the run's note: $(docker logs "$name-erp" 2>&1 | tail -20)"
 pass "the tool call sent the run's note in X-Hub-Run-Note"
@@ -255,3 +254,7 @@ pass "403 for an Ask AI note; with the job's note the workflow answers at once a
 [ "$(docker logs "$name-erp" 2>/dev/null | grep -c "^Tool call run note: $job_note\$")" = 2 ] \
     || fail "each workflow run's ERP call must send the job's note: $(docker logs "$name-erp" 2>&1 | tail -20)"
 pass "each workflow run's ERP call sent the job's note in X-Hub-Run-Note"
+[ "$(docker logs "$name-erp" 2>/dev/null | grep '^Authorization:' | sort -u)" \
+    = $'Authorization: token f-key:f-secret\nAuthorization: token t-key:t-secret' ] \
+    || fail "the workflow's inner agent must send the workflow's key: $(docker logs "$name-erp" 2>&1 | tail -20)"
+pass "the workflow's inner agent sent ERPNEXT_AGENT_AUTH_TEST_FLOW"
