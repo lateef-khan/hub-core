@@ -1,35 +1,4 @@
 #!/usr/bin/env python3
-"""Fail when this branch adds a SonarQube problem on a line it changed.
-
-The no-mistakes lint step runs this (see .no-mistakes.yaml and scripts/pipeline-lint.sh). It scans the
-branch's changed files with the local SonarQube, keeps the problems on the lines the branch added or
-changed, and prints each one as `file:line rule message`. Exit 1 means the branch added a problem.
-
-SonarQube Community Build cannot compare a branch with main, so "changed" comes from git: the lines in
-the added or changed hunks of `git diff --unified=0 <merge-base of the base and HEAD>`, plus every line
-of a new untracked file. Uncommitted edits count, so a fix round sees its own fix.
-
-It scans into its own project, `hub-core-check`, so the main `hub-core` dashboard keeps the full scan.
-That project must exist and use the "Hub Core" Python and HTML quality profiles, the same as `hub-core`.
-When it does not exist, or uses other profiles (the default "Sonar way"), the check skips before the scan,
-so the scanner never creates the project and the rules Hub Core turned off never block a branch.
-One-time set-up, with the admin user token:
-    curl -u "$TOKEN:" -X POST localhost:9000/api/projects/create -d project=hub-core-check -d name=...
-    curl -u "$TOKEN:" -X POST localhost:9000/api/qualityprofiles/add_project \
-        -d project=hub-core-check -d language=py -d 'qualityProfile=Hub Core'   # and language=web
-
-The check only works on the laptop that runs SonarQube. It skips with a warning, and exits 0, when it
-cannot do its job: no SonarQube answer, no token, no Docker, no set-up check project, a failed scan, or a
-GitHub Actions runner.
-A skip never blocks the work.
-
-The token comes from SONAR_TOKEN. When it is not set, or the server rejects it, and ~/.local/bin/kp-run
-exists, the script runs itself again under kp-run with the vault entry "Secret/SonarQube token". The
-token is never printed.
-
-Run it by hand from the repository root:
-    scripts/sonar-new-code.py [--base origin/main]
-"""
 
 import argparse
 import fcntl
@@ -45,12 +14,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from base64 import b64encode
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HOST = os.environ.get("SONAR_HOST_URL", "http://localhost:9000")
 PROJECT = "hub-core-check"
 HUB_CORE_PROFILES = {"py": "Hub Core", "web": "Hub Core"}
-SETUP_NOTE = "do the one-time set-up at the top of scripts/sonar-new-code.py"
+SETUP_NOTE = "do the one-time set-up in docs/sonarqube.md"
 KP_RUN = Path.home() / ".local/bin/kp-run"
 KP_ENTRY = "Secret/SonarQube token:Password"
 SCANNER_IMAGE = "sonarsource/sonar-scanner-cli"
@@ -59,31 +28,49 @@ SCANNER_CACHE = CACHE_DIR / "scanner"
 WORK_DIR = CACHE_DIR / "work"
 LOCK_FILE = CACHE_DIR / "lock"
 
-# The same scope as the hub-core dashboard scan (sonar-project.properties of that scan).
-SOURCE_DIRS = ("erp-app", "rust")
-EXCLUSIONS = ",".join(
-	[
-		"**/node_modules/**",
-		"**/target/**",
-		"**/dist/**",
-		"**/build/**",
-		"**/__pycache__/**",
-		"**/.venv/**",
-		"**/public/js/lib/**",
-		"**/*.min.js",
-		"**/package-lock.json",
-		"**/Cargo.lock",
-		"**/tests/fixtures/**",
-		"**/__tests__/**",
-		"**/*.test.*",
-		"**/*.spec.*",
-		"**/test_*.py",
-		"rust/crates/*/tests/**",
-		"**/www/*.js",
-	]
+NOT_OUR_CODE = (
+	".claude/**",
+	"docs/**",
+	"**/*.md",
+	"**/node_modules/**",
+	"**/target/**",
+	"**/.sqlx/**",
+	"**/dist/**",
+	"**/build/**",
+	"**/__pycache__/**",
+	"**/.venv/**",
+	"**/public/js/lib/**",
+	"**/duckdb-ext/**",
+	"**/www/*.js",
+	"**/*.min.js",
+	"**/*.min.css",
+	"**/*.map",
+	"**/*.jinja",
+	"**/package-lock.json",
+	"**/Cargo.lock",
+	"**/uv.lock",
+	"skills-lock.json",
+	"**/tests/fixtures/**",
+	"**/tests/audio/**",
+	"**/*.png",
+	"**/*.jpg",
+	"**/*.jpeg",
+	"**/*.gif",
+	"**/*.svg",
+	"**/*.ico",
+	"**/*.webp",
+	"**/*.woff",
+	"**/*.woff2",
+	"**/*.ttf",
+	"**/*.wasm",
+	"**/*.pcm",
+	"**/*.pem",
+	"**/*.xlsx",
 )
-TEST_INCLUSIONS = "**/__tests__/**,**/*.test.*,**/*.spec.*,**/test_*.py,rust/crates/*/tests/**"
-TEST_EXCLUSIONS = "**/node_modules/**,**/target/**,**/tests/fixtures/**"
+TEST_FILES = ("**/__tests__/**", "**/*.test.*", "**/*.spec.*", "**/test_*.py", "rust/crates/*/tests/**")
+EXCLUSIONS = ",".join(NOT_OUR_CODE + TEST_FILES)
+TEST_INCLUSIONS = ",".join(TEST_FILES)
+TEST_EXCLUSIONS = ",".join(NOT_OUR_CODE)
 
 SCAN_TIMEOUT = 20 * 60
 TASK_TIMEOUT = 15 * 60
@@ -93,7 +80,7 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
 class Skip(Exception):
-	"""The check cannot run here; warn and pass."""
+	pass
 
 
 def warn_skip(reason):
@@ -117,12 +104,10 @@ def resolve_base(base):
 
 
 def in_scope(path):
-	return path.split("/", 1)[0] in SOURCE_DIRS
+	return not any(PurePosixPath(path).full_match(pattern) for pattern in NOT_OUR_CODE)
 
 
 def changed_lines(merge_base):
-	"""Map each changed file in scope to the set of its added or changed line numbers."""
-	# Fixed prefixes, so a user's diff.noprefix or diff.mnemonicPrefix setting cannot change the paths.
 	options = ["--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"]
 	diff = git("diff", *options, "--diff-filter=AMR", merge_base, "--")
 	lines = {}
@@ -179,7 +164,6 @@ def token_is_valid(token):
 
 
 def require_hub_core_profiles(token):
-	"""Skip unless the check project exists and uses the Hub Core profiles; this call never creates it."""
 	try:
 		found = api("qualityprofiles/search", token, {"project": PROJECT})["profiles"]
 	except urllib.error.HTTPError as error:
@@ -205,23 +189,20 @@ def copy_sources(files, dest):
 
 
 def scan(src):
-	sources = ",".join(d for d in SOURCE_DIRS if (src / d).is_dir())
 	SCANNER_CACHE.mkdir(parents=True, exist_ok=True)
 	properties = {
 		"sonar.host.url": HOST,
 		"sonar.projectKey": PROJECT,
 		"sonar.projectName": "Hub Core new-code check",
-		"sonar.sources": sources,
-		"sonar.tests": sources,
+		"sonar.sources": ".",
+		"sonar.tests": ".",
 		"sonar.exclusions": EXCLUSIONS,
 		"sonar.test.inclusions": TEST_INCLUSIONS,
 		"sonar.test.exclusions": TEST_EXCLUSIONS,
 		"sonar.python.version": "3.14",
 		"sonar.sourceEncoding": "UTF-8",
 		"sonar.scm.disabled": "true",
-		# The scanner image keeps its work folder outside the mount unless told.
 		"sonar.working.directory": "/usr/src/.scannerwork",
-		# The lint step runs cargo clippy itself; the scan does not need its report.
 		"sonar.rust.clippy.enabled": "false",
 	}
 	command = [
@@ -318,7 +299,7 @@ def check(base, token):
 
 	lines = changed_lines(resolve_base(base))
 	if not lines:
-		print("sonar-new-code: no changed files in erp-app/ or rust/; nothing to scan.")
+		print("sonar-new-code: no changed code files; nothing to scan.")
 		return 0
 
 	require_hub_core_profiles(token)
@@ -355,10 +336,7 @@ def check(base, token):
 
 
 def run_under_kp_run():
-	"""Run this script again with the token from the vault; skip when the vault cannot give it."""
 	with tempfile.TemporaryDirectory(prefix="sonar-new-code.") as tmp:
-		# kp-run exits 1 or 2 before it starts the script when the vault or keyring is not available,
-		# which looks the same as "found problems"; the child touches this file to show it started.
 		started = Path(tmp) / "started"
 		env = {**os.environ, "SONAR_NEW_CODE_STARTED": str(started)}
 		command = [str(KP_RUN), "-e", f"SONAR_TOKEN={KP_ENTRY}", "--", sys.executable, *sys.argv]
@@ -372,7 +350,9 @@ def run_under_kp_run():
 
 
 def main():
-	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+	parser = argparse.ArgumentParser(
+		description="Fail when this branch adds a SonarQube problem on a line it changed."
+	)
 	parser.add_argument("--base", default="origin/main", help="branch to compare with (default origin/main)")
 	args = parser.parse_args()
 
