@@ -4,25 +4,20 @@ import '../just/hub-files.just'
 dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/ms365-mail-profile.sh)"
 prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh) $(../hub/open-webui/ms365-mail-profile.sh)"
 
-# Local dev: start the shared database server, then Open WebUI and the hub program.
 up: _edge
     cd ../postgres && just up
     just _up dev
 
-# Local dev: stop everything and delete Open WebUI's data, its database, the GoTo call stats database and the Hub terminal's home folder.
 down:
     {{dev}} --profile setup --profile terminal --profile ms365-mail down --volumes --remove-orphans
     cd ../postgres && just drop openwebui && just drop goto_call_stats
 
-# Local dev: show the containers.
 status:
     {{dev}} ps
 
-# Local dev: follow the logs.
 logs:
     {{dev}} logs --follow --tail=100
 
-# Make or update the service accounts, groups, models, tool connections and Python tools.
 setup env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -54,7 +49,6 @@ setup env="dev":
     fi
     exit "$status"
 
-# List the agents that send their own key for NAME.
 agent-keys env="dev" name="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -65,11 +59,9 @@ agent-keys env="dev" name="":
         bash -c '{{dev}} --profile setup run --rm --no-deps -T setup agent-keys {{name}}'
     fi
 
-# Check the docs and agents.yaml against the doc head format.
 docs-check:
     python3 ../hub/open-webui/docs_check.py agents.yaml
 
-# Check that Open WebUI and each feature of the hub program answer.
 check env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -82,11 +74,9 @@ check env="dev":
     CHECK_API_KEY="$(grep -m1 '^OPENWEBUI_SETUP_TOKEN=' ../secrets/{{env}}.env | cut -d= -f2- || true)"
     ../hub/open-webui/check.sh "$compose"
 
-# Production: start Open WebUI and the hub program. Needs `just postgres prod-up` first.
 prod-up: _edge _db
     ../hub/registry/with-registry.sh prod --hub-core-only just _up prod
 
-# Production: pull the images again, restart, and remove the old image versions that no container uses.
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
@@ -98,19 +88,15 @@ prod-update: _edge _db
         | awk -v now="$HUB_CORE_VERSION" '$2 != now { print $1 ":" $2 }' \
         | xargs -r docker rmi >/dev/null 2>&1 || true
 
-# Production: stop everything. Keeps the data volumes, also the Hub terminal's.
 prod-down:
     {{prod}} --profile setup --profile terminal --profile ms365-mail down
 
-# Production: show the containers.
 prod-status:
     {{prod}} ps
 
-# Production: follow the logs.
 prod-logs:
     {{prod}} logs --follow --tail=100
 
-# Start Open WebUI and the hub program, and say which features of the program are off and why.
 _up env:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -145,6 +131,5 @@ _up env:
         jq -r '.features | to_entries[] | select(.value.state != "running") | "hub-agents: \(.key) is \(.value.state): \(.value.reason // "not started yet")"' <<<"$health" >&2 || true
     fi
 
-# Production: the shared database server must answer first.
 _db:
     @docker exec "$STACK_NAME-postgres" pg_isready --quiet --host=127.0.0.1 2>/dev/null || { echo "The database is not running. Start it first: just postgres prod-up" >&2; exit 1; }

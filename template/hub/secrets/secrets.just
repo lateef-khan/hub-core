@@ -1,8 +1,6 @@
-# List the recipes.
 default:
     @just --list
 
-# Make secrets/<env>.env from the example files and fill the values that are generated. Never overwrites.
 init env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -41,10 +39,8 @@ init env="dev":
     just _init-company {{env}}
     echo "Wrote secrets/$file. Fill in the empty values you need."
 
-# Rewrite secrets/<env>.env in the example files' layout. Keeps a backup as <env>.env.bak.
 tidy env="dev":
     ../hub/secrets/tidy.sh {{env}}
 
-# The company's generated keys. Empty here; the company's secrets/justfile replaces it.
 _init-company env:
     @true
