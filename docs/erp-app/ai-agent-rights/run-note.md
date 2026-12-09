@@ -46,7 +46,7 @@ The model never sees the note.
   the person's conditions are `build_match_conditions(doctype, user=person)`. When none does, they are the names of the
   records shared with the person, and no row when none is shared. A role that gives only Select does not count:
   Select lets a person pick a name in a link field, not read the record. A child table lists only rows of parent DocTypes that
-  a role of both reads.
+  a role of both reads, and of those only the rows under the parent records the person may list.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
 A call with no note, or with a job note, acts with the agent's own rights: a call from Open WebUI, or an ERP job's run.

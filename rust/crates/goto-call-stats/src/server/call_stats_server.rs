@@ -103,14 +103,13 @@ impl CallStatsServer {
 )]
 impl ServerHandler for CallStatsServer {}
 
-/// An ask that cannot be answered says what to change. GoTo's error goes to the log; it never
-/// holds a tool's answer or an outside number, because no tool sends one to GoTo.
+/// An ask that cannot be answered says what to change. GoTo's error goes only to the log.
 fn to_error(error: StatsError) -> ErrorData {
     match error {
         StatsError::Ask(text) => ErrorData::invalid_params(text, None),
         StatsError::GoTo(error) => {
             tracing::warn!(%error, "GoTo did not answer a call stats tool");
-            ErrorData::internal_error(format!("GoTo did not answer: {error}"), None)
+            ErrorData::internal_error("GoTo did not answer. Try again later.", None)
         }
     }
 }

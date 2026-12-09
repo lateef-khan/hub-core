@@ -5,7 +5,7 @@ mod queue_tally;
 mod stats_error;
 mod summary_call;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use calls::Clock;
@@ -48,6 +48,9 @@ const REPORT_READS_PER_ASK: usize = 300;
 /// GoTo lists a call only once it ends, and the call log waits up to two and a half minutes
 /// for a late report; this much of the newest calls may still be missing.
 const RECENT: TimeDelta = TimeDelta::minutes(15);
+/// GoTo lists a call by when it ended and this feature counts it by when it started, so a range
+/// is read this much past its end to find the calls that started in it and ended after it.
+const LONGEST_CALL: TimeDelta = TimeDelta::hours(12);
 
 const TALK_NOTE: &str = "Talk time runs from when GoTo answered the call to its end. GoTo's phone system answers an inbound call at once, so on an inbound call it also holds the time in the menu and the queue.";
 
@@ -166,7 +169,11 @@ impl Stats {
         let mut notes = self.list_notes(&list, end);
         let visits = self.queue_visits(&inbound, &mut notes).await?;
 
-        let wanted = ask.queue.as_deref().map(str::trim);
+        let wanted = ask
+            .queue
+            .as_deref()
+            .map(str::trim)
+            .filter(|wanted| !wanted.is_empty());
         let rows = inbound
             .iter()
             .flat_map(|call| {
@@ -339,7 +346,7 @@ impl Stats {
         }
         let mut keeping = self.cache.as_ref().filter(|_| cached.is_some());
         let mut visits = cached.unwrap_or_default();
-        let (mut read, mut not_ready, mut not_read) = (0, 0, 0);
+        let (mut read, mut not_ready, mut not_read, mut unreadable) = (0, 0, 0, 0);
         let missing: Vec<&SummaryCall> = calls
             .iter()
             .copied()
@@ -352,9 +359,18 @@ impl Stats {
             }
             read += 1;
             self.limiter.until_ready().await;
-            let Some(report) = self.goto.call_reports().get(&call.id).await? else {
-                not_ready += 1;
-                continue;
+            let report = match self.goto.call_reports().get(&call.id).await {
+                Ok(Some(report)) => report,
+                Ok(None) => {
+                    not_ready += 1;
+                    continue;
+                }
+                Err(error @ (goto::Error::Malformed(_) | goto::Error::Json(_))) => {
+                    tracing::warn!(%error, "GoTo sent a call report that could not be read");
+                    unreadable += 1;
+                    continue;
+                }
+                Err(error) => return Err(error.into()),
             };
             let call_visits: Vec<QueueVisit> = report.queues.iter().map(QueueVisit::from).collect();
             if let Some(cache) = keeping
@@ -374,6 +390,11 @@ impl Stats {
         if not_ready > 0 {
             notes.push(format!(
                 "GoTo had no report yet for {not_ready} calls, so they are not counted."
+            ));
+        }
+        if unreadable > 0 {
+            notes.push(format!(
+                "GoTo sent a report that could not be read for {unreadable} calls, so they are not counted."
             ));
         }
         Ok(visits)
@@ -403,7 +424,8 @@ impl Stats {
         }
     }
 
-    /// Every call GoTo lists between `start` and `end`, read in windows of at most 31 days.
+    /// Every call that started between `start` and `end`, each once, read in windows of at most
+    /// 31 days.
     async fn read_calls(
         &self,
         start: DateTime<Utc>,
@@ -412,10 +434,14 @@ impl Stats {
     ) -> Result<CallList, goto::Error> {
         let filters = SummaryFilters { scope };
         let mut list = CallList::default();
-        for (from, to) in windows(start, end) {
+        let read_end = (end + LONGEST_CALL).min((self.clock)()).max(end);
+        for (from, to) in windows(start, read_end) {
             list.windows += 1;
             self.read_window(from, to, &filters, &mut list).await?;
         }
+        let mut seen = HashSet::new();
+        list.calls
+            .retain(|call| (start..end).contains(&call.created) && seen.insert(call.id.clone()));
         Ok(list)
     }
 
@@ -530,6 +556,7 @@ fn ids(calls: &[&SummaryCall]) -> Vec<String> {
 
 fn fits_user(call: &SummaryCall, user: Option<&str>) -> bool {
     user.map(str::trim)
+        .filter(|user| !user.is_empty())
         .is_none_or(|user| call.staff.iter().any(|line| line.extension == user))
 }
 

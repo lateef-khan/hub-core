@@ -43,8 +43,11 @@ RUN apt-get update \
 USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
-# pip also installs the Python packages that hub_erp's pyproject.toml lists and the framework lacks.
-RUN ./env/bin/pip install --no-cache-dir -e apps/hub_erp
+# pip also installs the Python packages that hub_erp's pyproject.toml lists and the framework lacks. The packages
+# already in the image are held at their versions, so a clash with the framework's pins fails the build.
+RUN ./env/bin/pip list --format=freeze --exclude-editable > /tmp/installed.txt \
+    && ./env/bin/pip install --no-cache-dir -c /tmp/installed.txt -e apps/hub_erp \
+    && rm /tmp/installed.txt
 
 # The company app, which names hub_erp in required_apps.
 COPY --chown=frappe:root acme_custom apps/acme_custom
