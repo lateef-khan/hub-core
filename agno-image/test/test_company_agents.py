@@ -203,7 +203,7 @@ def test_a_list_or_a_module_the_agentos_cannot_serve_is_refused(
 
 
 def test_an_entry_with_items_serves_its_items_workflow_whose_tools_send_its_key(tmp_path: Path) -> None:
-	source = HELPER + textwrap.dedent("""
+	source = textwrap.dedent(HELPER) + textwrap.dedent("""
 		from agno.workflow import HumanReview, Step, StepOutput, Workflow
 
 		erp = erp_tools(["list_documents"])
