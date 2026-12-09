@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: &runner ${{ (github.event.repository.visibility == 'public' || vars.CI_RUNNER == 'github') && 'ubuntu-latest' || fromJSON('["self-hosted", "hubcore-lab"]') }}
     outputs:
       image-scripts: ${{ steps.areas.outputs.image-scripts }}
       erp-app: ${{ steps.areas.outputs.erp-app }}
@@ -65,7 +65,7 @@ jobs:
   image-scripts:
     needs: changes
     if: needs.changes.outputs.image-scripts == 'true'
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder
@@ -104,7 +104,7 @@ jobs:
   erp-app:
     needs: changes
     if: needs.changes.outputs.erp-app == 'true'
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder
@@ -190,7 +190,7 @@ jobs:
   rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder
@@ -244,7 +244,7 @@ jobs:
   open-webui-python:
     needs: changes
     if: needs.changes.outputs.open-webui-python == 'true'
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder
@@ -275,7 +275,7 @@ jobs:
   ops-kit:
     needs: changes
     if: needs.changes.outputs.ops-kit == 'true'
-    runs-on: [self-hosted, hubcore-lab]
+    runs-on: *runner
 
     steps:
       - name: Keep tool state in the job temp folder

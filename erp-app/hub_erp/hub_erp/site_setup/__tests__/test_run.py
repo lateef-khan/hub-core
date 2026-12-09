@@ -52,6 +52,7 @@ STEPS = (
 	"turn_off_dropped_agents",
 	"grant_first_rights",
 	"sync_agent_records",
+	"turn_off_sender",
 	"apply_ask_ai",
 	"apply_module_access",
 	"apply_s3_settings",
@@ -78,7 +79,15 @@ def steps():
 		calls.frappe = frappe
 		patches = {
 			name: mock.patch.object(run, name)
-			for name in (*STEPS, *READS, "site_modules", "unmapped_modules", "site_key", "public_key_line")
+			for name in (
+				*STEPS,
+				*READS,
+				"ensure_sender",
+				"site_modules",
+				"unmapped_modules",
+				"site_key",
+				"public_key_line",
+			)
 		}
 		mocks = {name: patch.start() for name, patch in patches.items()}
 		for name, step in mocks.items():
@@ -91,6 +100,8 @@ def steps():
 		mocks["ensure_hub_api_user"].return_value = None
 		mocks["load_agents"].return_value = {"guest": None}
 		mocks["ensure_agent_users"].return_value = {}
+		mocks["ensure_sender"].return_value = None
+		mocks["turn_off_sender"].return_value = False
 		mocks["load_first_rights"].return_value = {}
 		mocks["apply_ask_ai"].return_value = "Ask AI: not connected."
 		mocks["public_key_line"].return_value = "ssh-ed25519 AAAA-site"
@@ -233,6 +244,35 @@ def test_a_bad_first_right_stops_before_any_step_changes_the_site(steps):
 def test_the_pair_in_secrets_is_handed_to_the_hub_api_step(steps):
 	run.setup_site({**DEV, "HUB_API_KEY": "key", "HUB_API_SECRET": "secret"})
 	steps.ensure_hub_api_user.assert_called_once_with(ApiPair("key", "secret"))
+
+
+def test_with_the_erps_alloy_on_the_trace_sender_is_kept_with_the_pair_in_secrets_in_place_of_turned_off(
+	steps,
+):
+	run.setup_site({**DEV, "OTEL_RECEIVER": "true", "OTEL_AUTH": "token key:secret"})
+
+	steps.ensure_sender.assert_called_once_with(ApiPair("key", "secret"))
+	assert "turn_off_sender" not in _step_names(steps)
+
+
+def test_with_the_erps_alloy_off_the_trace_sender_is_turned_off(steps, capsys):
+	steps.turn_off_sender.return_value = True
+
+	assert run.setup_site(DEV).trace_sender is None
+
+	steps.ensure_sender.assert_not_called()
+	assert "Trace sender hub-traces@erp.invalid: turned off.\n" in capsys.readouterr().err
+
+
+def test_run_prints_the_trace_senders_new_pair_after_the_save_and_never_in_the_log(steps, capsys):
+	steps.ensure_sender.return_value = ApiPair("t-key", "t-secret")
+	with mock.patch.dict("os.environ", {**DEV, "OTEL_RECEIVER": "true"}, clear=True):
+		run.run()
+	captured = capsys.readouterr()
+	assert captured.out == (
+		"TRACE_SENDER_PAIR t-key t-secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	)
+	assert "secret" not in captured.err
 
 
 def test_a_bad_setting_stops_before_any_step_changes_the_site(steps):

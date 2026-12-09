@@ -26,8 +26,8 @@ returned as `shipped_on`, each only where the unit has none.
 
 **The end customer registers the unit** (the Register a serial dialog): a unit owned by a dealer is taken over by the customer, the
 dealer moves to `dealer` when that is empty, and the coverage starts on the day the customer says (see [Service: the pickers of the
-case](pickers.md#service-the-pickers-of-the-case)). The dialog's unit area says "Sold through" and "Shipped on" as soon as the serial is typed, and warns, without refusing, when Bought on is before Shipped on.
+case](pickers/index.md#service-the-pickers-of-the-case)). The dialog's unit area says "Sold through" and "Shipped on" as soon as the serial is typed, and warns, without refusing, when Bought on is before Shipped on.
 
 **Preferred contractors** are the Customer's section "Preferred Contractors", on every Customer, a dealer or not. A visit uses its
 own customer's first when one of that customer's rows holds for the visit's postal code or territory; else it falls back to the
-unit's `dealer` (see [Service: contractors](contractors.md#service-contractors)).
+unit's `dealer` (see [Service: contractors](contractors/setup.md#setup-fields-starting-setup-labor-pricing-and-skills)).

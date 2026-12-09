@@ -34,10 +34,11 @@ What Hub Core has today:
   at once while it moves from one to the other: it stays one ERP user with one key. See
   [AI agent users](../erp-app/ai-agent-users.md).
 
-- The ERP's Ask AI chat talks to the one entry of `hub_erp_agents` with `chat`, through the ERP, with read
+- The ERP's Ask AI chat talks to each agent an admin opened to the person's roles, through the ERP, with read
   tools only, and that agent reads only what the person who asks may read. See
   [Ask AI: the agent in Agno](../erp-app/ask-ai/agno.md).
 
-- An ERP background job runs an Agno workflow or asks an Agno agent by its id, with a job note, and a Desk
-  switch per job picks Open WebUI or Agno while the company moves: [An ERP job calls Agno](erp-jobs.md). The
-  client under it, and the Agno traps it handles: [The ERP's Agno client](erp-client.md).
+- The ERP runs an agent of `hub_erp_agents` on Agno by its name, with a job note, and the Runs On switch of its AI
+  Agent record picks Open WebUI or Agno while the company moves: [The ERP runs an agent by name](erp-jobs.md). Its
+  schedule, Run Now, items and last run: [The ERP's agent schedule](erp-schedule.md). The client under it, and the
+  Agno traps it handles: [The ERP's Agno client](erp-client.md).

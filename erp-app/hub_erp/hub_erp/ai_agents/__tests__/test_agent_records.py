@@ -19,6 +19,7 @@ DRAFTER = ListedAgent(
 		module="acme_custom.agents.mail_drafter",
 		kind="workflow",
 		schedule="*/15 7-17 * * *",
+		items=True,
 	),
 )
 HELPER = ListedAgent(
@@ -87,6 +88,7 @@ def test_setup_writes_an_agno_record_for_each_entry_and_an_open_webui_record_for
 			"app": "acme_custom",
 			"module": "acme_custom.agents.mail_drafter",
 			"schedule": "*/15 7-17 * * *",
+			"items": True,
 		},
 		"helper": {
 			"agent_name": "helper",
@@ -100,6 +102,7 @@ def test_setup_writes_an_agno_record_for_each_entry_and_an_open_webui_record_for
 			"app": "acme_custom",
 			"module": "acme_custom.agents.helper",
 			"schedule": "",
+			"items": False,
 		},
 		"guest": {
 			"agent_name": "guest",
@@ -113,6 +116,7 @@ def test_setup_writes_an_agno_record_for_each_entry_and_an_open_webui_record_for
 			"app": "",
 			"module": "",
 			"schedule": "",
+			"items": False,
 		},
 	}
 

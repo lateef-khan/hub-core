@@ -46,7 +46,7 @@ the provider has now.
 
 `public/js/delivery_note_tracking.js` puts the card at the top of the Delivery Note's first tab, under the title
 Tracking, when the note has a tracking number. The card is a UI-kit app (`frontend/src/pages/tracking_card/`,
-see [The framework UI kit pages](../frappe-ui-pages.md)). It asks `track` with the number and the note's Transporter
+see [The framework UI kit pages](../frappe-ui-pages/index.md)). It asks `track` with the number and the note's Transporter
 when the form opens, and shows the carrier and the number, a status badge, the estimated delivery, the last update,
 "All events", "Open on <carrier>" (a new tab) and Refresh, which asks `track` again. A link-only answer says live status is not set up, and a
 failure shows its message.

@@ -12,12 +12,21 @@
   "app",
   "module",
   "schedule",
+  "items",
   "column_break_switches",
   "enabled",
   "paused",
+  "runs_on",
   "listed",
   "user",
   "role",
+  "section_last_run",
+  "last_run",
+  "last_outcome",
+  "last_run_id",
+  "column_break_last_run",
+  "last_error",
+  "last_scheduled",
   "section_ask_ai",
   "ask_ai_roles"
  ],
@@ -75,6 +84,13 @@
    "description": "A cron line, from hub_erp_agents. Empty: the agent runs only when it is called by name or chatted with."
   },
   {
+   "fieldname": "items",
+   "fieldtype": "Check",
+   "label": "Items",
+   "read_only": 1,
+   "description": "On each run of its schedule or Run Now, the agent's <name>-items workflow lists the inputs first, and the agent runs once for each."
+  },
+  {
    "fieldname": "column_break_switches",
    "fieldtype": "Column Break"
   },
@@ -90,6 +106,16 @@
    "fieldtype": "Check",
    "label": "Paused",
    "description": "Stops only the agent's schedule. Calls by name and the chat still work."
+  },
+  {
+   "fieldname": "runs_on",
+   "fieldtype": "Select",
+   "label": "Runs On",
+   "options": "Open WebUI\nAgno",
+   "default": "Open WebUI",
+   "depends_on": "eval:doc.service==='Agno'",
+   "in_list_view": 1,
+   "description": "TO BE DELETED when Open WebUI goes away. Open WebUI: the schedule and Run Now leave the agent alone, and a company job takes its Open WebUI path. Agno: they run it on Agno. A change works from the next run, with no deploy."
   },
   {
    "fieldname": "listed",
@@ -114,6 +140,49 @@
    "description": "What the agent may read and do: change the role's rights in Role Permissions Manager."
   },
   {
+   "fieldname": "section_last_run",
+   "fieldtype": "Section Break",
+   "label": "Last Run",
+   "depends_on": "eval:doc.service==='Agno'"
+  },
+  {
+   "fieldname": "last_run",
+   "fieldtype": "Datetime",
+   "label": "Last Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_outcome",
+   "fieldtype": "Select",
+   "label": "Last Outcome",
+   "options": "\nCompleted\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_run_id",
+   "fieldtype": "Data",
+   "label": "Last Run Id",
+   "read_only": 1,
+   "description": "Agno's id of the run."
+  },
+  {
+   "fieldname": "column_break_last_run",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_scheduled",
+   "fieldtype": "Datetime",
+   "label": "Last Scheduled Start",
+   "read_only": 1,
+   "description": "When the schedule last started the agent. Its next run is the schedule's next time after this."
+  },
+  {
    "fieldname": "section_ask_ai",
    "fieldtype": "Section Break",
    "label": "Ask AI"
@@ -128,7 +197,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-09 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "AI Agent",

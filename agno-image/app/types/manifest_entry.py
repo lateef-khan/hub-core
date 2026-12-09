@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 NAME_PATTERN = r"^[a-z0-9_-]+$"
 
@@ -17,5 +17,6 @@ class ManifestEntry(BaseModel):
 	module: str
 	kind: Literal["agent", "workflow"]
 	schedule: str = ""
+	items: StrictBool = False
 	rights: dict[str, list[str]] = {}
-	chat: bool = False
+	chat: StrictBool = False

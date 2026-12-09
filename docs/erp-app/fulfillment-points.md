@@ -13,7 +13,7 @@ partner's point, from the start.
 | Partner | A partner ships with our stock and tells us when it ships | Awaiting payment, Back ordered, On hold, **With partner**, Shipped |
 
 A Partner point's work is **With partner** where a Ship point's would be Ready or Picking: the stock is ours and held
-for the order, and the partner picks it. The rest of the rules are the ship queue's (see [Ship queue](ship-queue.md)).
+for the order, and the partner picks it. The rest of the rules are the ship queue's (see [Ship queue](ship-queue/index.md)).
 "Print pick sheets" makes a pick sheet only for work in Ready, so a person never makes one for a Partner point's work:
 the partner send makes its draft Delivery Note (see **Sending work to a partner** below). The stock leaves when the
 integration submits that note, with the tracking number, and the work moves to Shipped.
@@ -23,7 +23,7 @@ part scanned), and **Collected** where a Ship point's is Shipped. The stages are
 The stock leaves at **Hand over**, not when the sheet is packed: the pick sheet is a draft Delivery Note that waits, and
 Hand over (the button on the note, or Actions > Hand over in the list) submits it when the buyer collects the goods. The
 ship flow's auto finish never submits it, and it asks for no tracking. A buyer who never comes needs no return: the
-stock was never booked out. See [Ship queue](ship-queue.md#ship-queue) for the pick sheet and the scan.
+stock was never booked out. See [Ship queue](ship-queue/index.md#ship-queue) for the pick sheet and the scan.
 
 ## The Fulfillment Point record
 

@@ -1,0 +1,47 @@
+otelcol.receiver.otlp "stack" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.filter.no_metrics.input]
+    traces  = [otelcol.processor.batch.erp.input]
+  }
+}
+
+otelcol.processor.filter "no_metrics" {
+  metrics {
+    metric = ["true"]
+  }
+
+  output {
+    metrics = [otelcol.exporter.otlphttp.erp.input]
+  }
+}
+
+otelcol.processor.batch "erp" {
+  send_batch_size     = 512
+  send_batch_max_size = 1024
+  timeout             = "5s"
+
+  output {
+    traces = [otelcol.exporter.otlphttp.erp.input]
+  }
+}
+
+otelcol.exporter.otlphttp "erp" {
+  client {
+    endpoint    = "http://erpnext:8080"
+    compression = "none"
+    headers     = {
+      "Authorization" = sys.env("ERP_AUTH"),
+    }
+  }
+
+  traces_endpoint = "http://erpnext:8080/api/method/hub_erp.traces.receive"
+  encoding        = "json"
+
+  retry_on_failure {
+    max_elapsed_time = "30m"
+  }
+}

@@ -3,9 +3,9 @@
 
 It is a JWT with the claim names of OAuth token exchange (RFC 8693): `sub` is the person or `job:<job method>`, `act.sub`
 the agent. Only the ERP makes it, with an Ed25519 key derived from the site's own encryption key, so there is no new
-secret: the Ask AI route signs a person note per request, and an AI job (`ai_jobs/`) a job note per run. Agno holds only
-the public key (its `JWT_VERIFICATION_KEY`): it checks the note as the run's sign-in, and passes it on, in the
-`X-Hub-Run-Note` header, with each of the agent's MCP calls. There the ERP checks it again (`check_request`, an
+secret: the Ask AI route signs a person note per request, and an agent run (`ai_agents/runs.py`) a job note per run.
+Agno holds only the public key (its `JWT_VERIFICATION_KEY`): it checks the note as the run's sign-in, and passes it on,
+in the `X-Hub-Run-Note` header, with each of the agent's MCP calls. There the ERP checks it again (`check_request`, an
 `auth_hooks` entry). The model never sees it.
 """
 
@@ -50,17 +50,28 @@ def public_key_line(key: Ed25519PrivateKey) -> str:
 	)
 
 
-def make_note(key: Ed25519PrivateKey, *, person: str, agent: str, thread: str, now: float) -> str:
-	"""Return a person note: `agent` works for `person` in the chat thread `thread`."""
+def make_note(
+	key: Ed25519PrivateKey,
+	*,
+	person: str,
+	agent: str,
+	thread: str | None,
+	now: float,
+	scopes: list[str] = SCOPES,
+) -> str:
+	"""Return a person note: `agent` works for `person`, in the chat thread `thread` when the note runs a chat, with
+	Agno's `scopes`."""
 	claims = {
 		"sub": person,
 		"act": {"sub": agent},
 		"kind": PERSON,
-		"thread": thread,
 		"aud": AUDIENCE,
-		"scopes": SCOPES,
+		"scopes": scopes,
 		"exp": int(now) + LIFETIME_SECONDS,
 	}
+
+	if thread:
+		claims["thread"] = thread
 
 	return jwt.encode(claims, key, algorithm=ALGORITHM)
 
@@ -117,8 +128,8 @@ def read_note(key: Ed25519PublicKey, note: str, agent: str) -> str | None:
 	)
 
 
-def make_person_note(person: str, agent: str, thread: str) -> str:
-	return make_note(site_key(), person=person, agent=agent, thread=thread, now=time.time())
+def make_person_note(person: str, agent: str, thread: str | None, scopes: list[str] = SCOPES) -> str:
+	return make_note(site_key(), person=person, agent=agent, thread=thread, now=time.time(), scopes=scopes)
 
 
 def make_running_job_note(agent: str, scopes: list[str], seconds: int) -> str:

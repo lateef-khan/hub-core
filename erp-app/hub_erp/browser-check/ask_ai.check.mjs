@@ -1,22 +1,4 @@
 // License: MIT
-// A headless-browser check of the Desk's Ask AI side panel (public/js/ask_ai.js, public/css/ask_ai.css) with the built chat
-// (frontend/src/pages/ask_ai/, built to public/frontend/ask_ai/ask_ai.js). See docs/erp-app/ask-ai/index.md.
-//
-// The page is a stand-in for one Desk page: the framework's own Desk stylesheet (desk.bundle.css, from DESK_CSS) and the Desk's
-// layout around a page (the sidebar and `.main-section`, as www/desk.html and the sidebar draw them), a page head with the
-// framework's top bar, the framework's read-only `Array.prototype.move` and `Object.prototype.setDefault` (frappe/utils/utils.js),
-// the framework's design tokens with stand-in values (light and dark), and, for a theme, Hub Core's real Desk theme
-// (public/css/hub_desk_theme.css) with the accent inputs set as branding/theme.py does. The checks open the panel, measure the page
-// beside it, read the chat's colors inside its shadow root and compare them with the tokens, send a message, and count every
-// request the page makes.
-//
-// DESK_CSS is the framework's built Desk stylesheet, of the version the ERP image pins. From the ERP's starter image:
-//
-//   docker run --rm --entrypoint sh <erp-image> -c 'cat apps/frappe/frappe/public/dist/css/desk.bundle.*.css' > /tmp/desk.bundle.css
-//   npm --prefix frontend run build -- ask_ai
-//   DESK_CSS=/tmp/desk.bundle.css npm run check:ask-ai
-//
-// Chrome is the browser: Google Chrome on the PATH's usual places, or CHROME_PATH.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -44,11 +26,8 @@ const deskCss = readFileSync(DESK_CSS, "utf8");
 
 const jquery = readFileSync(createRequire(import.meta.url).resolve("jquery/dist/jquery.min.js"), "utf8");
 const ORIGIN = "http://desk.test";
-// The theme inputs branding/theme.py sets for Accent iris (Radix's published step 9 and its text), light and dark.
 const THEME_INPUTS = ":root, [data-theme=\"light\"], [data-theme=\"dark\"] { --hub-accent-9: #5b5bd6; --hub-accent-contrast: #ffffff; }";
 
-// Stand-ins for the framework's tokens: the values do not matter, only that the chat shows these and no others. Dark is set on
-// <html data-theme="dark">, as the framework does.
 const TOKENS = `
 :root, [data-theme="light"] {
 	--surface-base: rgb(255, 255, 254); --radius-md: 8px;
@@ -73,12 +52,11 @@ body { margin: 0; font-family: var(--font-stack); color: var(--text-color); back
 .icon-sm { width: 14px; height: 14px; }
 `;
 
-// The framework's side of what ask_ai.js uses, with `frappe.require` loading a script as Desk's does.
 const FRAPPE = String.raw`
 Object.defineProperty(Array.prototype, "move", { value: function (from, to) { this.splice(to, 0, this.splice(from, 1)[0]); } });
 Object.defineProperty(Object.prototype, "setDefault", { value: function (key, value) { if (!(key in this)) this[key] = value; return this[key]; } });
 window.__ = (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text);
-window.hub_erp = {};
+window.hub_erp = { data: { read: () => Promise.resolve({ agents: [{ name: "helper", title: "Helper" }], desk: true, connected: false }) } };
 // The form model's documents, by DocType and name (the framework's provide.js makes this global).
 window.locals = {};
 window.frappe = {
@@ -142,7 +120,6 @@ async function openPanel(page) {
 	await page.waitForFunction(() => document.querySelector(".hub-ask-ai-chat-host")?.shadowRoot?.querySelector("textarea"));
 }
 
-// What a token is in the page, as the browser computes it (`rgb(...)`), read through a probe element.
 function token(page, name, property = "color") {
 	return page.evaluate(
 		([name, property]) => {
@@ -157,12 +134,9 @@ function token(page, name, property = "color") {
 	);
 }
 
-// The chat's own colors, after a message is typed (the send button is on): its surface, its text, the message box, the send
-// button and the font, read by CopilotKit's own test names.
 async function chatLook(page) {
 	await page.locator(".hub-ask-ai-chat-host textarea").pressSequentially("Hi");
 	await page.locator(".hub-ask-ai-chat-host [data-testid=copilot-chat-input-send]:enabled").waitFor();
-	// CopilotKit's colors fade in (`transition-colors`).
 	await page.waitForTimeout(400);
 	return page.evaluate(() => {
 		const root = document.querySelector(".hub-ask-ai-chat-host").shadowRoot;
@@ -259,7 +233,6 @@ await check("a message is answered in the browser: no request leaves the page", 
 
 await check("CopilotKit's styles stay in the chat's shadow root: the Desk's own elements keep their look", async () => {
 	const page = await open();
-	// `--hub-page-right` is ask_ai.css's own: it is the panel's width while the panel is open, on every element.
 	const look = () => page.evaluate(() => {
 		const style = getComputedStyle(document.querySelector("#small-search-button"));
 		return [...style].filter((property) => property !== "--hub-page-right").map((property) => `${property}: ${style.getPropertyValue(property)}`);
@@ -269,6 +242,18 @@ await check("CopilotKit's styles stay in the chat's shadow root: the Desk's own 
 	await openPanel(page);
 
 	assert.deepEqual(await look(), before);
+	await page.context().close();
+});
+
+await check("the expand button makes the panel the whole window, with the page under it held still", async () => {
+	const page = await open();
+	await openPanel(page);
+
+	await page.click(".hub-ask-ai-expand");
+
+	const panel = await page.locator(".hub-ask-ai-panel").boundingBox();
+	assert.deepEqual([panel.x, panel.width], [0, page.viewportSize().width]);
+	assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), "hidden");
 	await page.context().close();
 });
 

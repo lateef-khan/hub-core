@@ -72,7 +72,6 @@ def test_only_the_listed_agent_and_workflow_are_served_and_the_inner_agents_tool
 
 	assert [agent.id for agent in company.agents] == ["test-agent"]
 	assert [workflow.id for workflow in company.workflows] == ["test-flow"]
-	assert company.chat.id == "test-agent"
 	assert company.agent_keys() == [
 		("test-agent", "ERPNEXT_AGENT_AUTH_TEST_AGENT"),
 		("test-flow", "ERPNEXT_AGENT_AUTH_TEST_FLOW"),
@@ -98,7 +97,7 @@ def test_agent_keys_lists_each_entry_that_sends_its_own_key_of_that_name(
 def test_no_list_is_an_agentos_with_no_agent(tmp_path: Path) -> None:
 	company = load(tmp_path / "agents.json", tmp_path / "apps")
 
-	assert (company.agents, company.workflows, company.chat, company.agent_keys()) == ([], [], None, [])
+	assert (company.agents, company.workflows, company.agent_keys()) == ([], [], [])
 
 
 def test_a_toolkit_of_a_code_step_sends_the_key_of_its_workflow(tmp_path: Path) -> None:
@@ -170,16 +169,11 @@ def test_a_missing_key_stops_the_start_and_names_it() -> None:
 			id="twice",
 		),
 		pytest.param(
-			[entry("helper", chat=True), entry("other", chat=True)],
+			[entry("helper", schedule="0 * * * *", items=True)],
 			{"helper.py": HELPER},
-			"'helper' and 'other' both have chat",
-			id="two chat agents",
-		),
-		pytest.param(
-			[entry("helper", "workflow", chat=True)],
-			{"helper.py": HELPER},
-			"'helper' is a workflow with chat",
-			id="a chat workflow",
+			"acme_custom.agents.helper must set ITEMS to an Agno Workflow: hub_erp_agents lists 'helper' as an? agent"
+			" with items",
+			id="items with no ITEMS",
 		),
 		pytest.param(
 			[entry("helper", "workflow")],
@@ -206,6 +200,30 @@ def test_a_list_or_a_module_the_agentos_cannot_serve_is_refused(
 ) -> None:
 	with pytest.raises(SystemExit, match=message):
 		load(*write_app(tmp_path, entries, files))
+
+
+def test_an_entry_with_items_serves_its_items_workflow_whose_tools_send_its_key(tmp_path: Path) -> None:
+	source = HELPER + textwrap.dedent("""
+		from agno.workflow import HumanReview, Step, StepOutput, Workflow
+
+		erp = erp_tools(["list_documents"])
+
+		def new_emails(step_input):
+			return StepOutput(content={"items": []})
+
+		ITEMS = Workflow(
+			id="helper-items",
+			steps=[Step(name="list", executor=new_emails, max_retries=0, human_review=HumanReview(on_error="fail"))],
+		)
+	""")
+
+	company = load(
+		*write_app(tmp_path, [entry("helper", schedule="*/15 7-17 * * *", items=True)], {"helper.py": source})
+	)
+
+	assert [workflow.id for workflow in company.workflows] == ["helper-items"]
+	assert company.agent_keys() == [("helper", "ERPNEXT_AGENT_AUTH_HELPER")]
+	assert [toolkit.agent_id for toolkit in company.keyed_tools] == ["helper", "helper"]
 
 
 def test_a_toolkit_another_entrys_module_made_is_refused(tmp_path: Path) -> None:

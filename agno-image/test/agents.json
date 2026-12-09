@@ -6,6 +6,7 @@
 		"module": "acme_custom.agents.test_agent",
 		"kind": "agent",
 		"schedule": "",
+		"items": false,
 		"rights": {"Customer": ["read"]},
 		"chat": true
 	},
@@ -16,6 +17,7 @@
 		"module": "acme_custom.agents.test_flow",
 		"kind": "workflow",
 		"schedule": "*/15 7-17 * * *",
+		"items": false,
 		"rights": {},
 		"chat": false
 	}

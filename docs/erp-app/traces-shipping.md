@@ -1,8 +1,9 @@
 # Shipping traces
 
-A nightly job ships each site's spans of job runs and API calls ([Traces](traces.md)) to the site's S3 bucket
-(`erp-app/hub_erp/hub_erp/traces/ship.py`). It runs in the framework's `daily_long` event, once per site. It
-never edits the framework's live log: it rotates it, as logrotate does, ships the closed files, then deletes them.
+A nightly job ships each site's spans of job runs, API calls ([Traces](traces.md)) and
+[other programs](traces-outside.md#shipping-and-size-caps) to the site's S3 bucket
+(`erp-app/hub_erp/hub_erp/traces/ship.py`), once per site, in the framework's `daily_long` event. It never
+edits the framework's live log: it rotates it, as logrotate does, ships the closed files, then deletes them.
 
 ## The flow
 

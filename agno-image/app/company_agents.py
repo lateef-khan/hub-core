@@ -32,6 +32,8 @@ AGENT_OS_ID = "hub-agno"
 RUN_NOTE_ALGORITHM = "EdDSA"
 ENTRIES = TypeAdapter(list[ManifestEntry])
 SERVED = {"agent": ("AGENT", Agent), "workflow": ("WORKFLOW", Workflow)}
+ITEMS = "ITEMS"
+ITEMS_SUFFIX = "-items"
 ONCE = 'Step(..., max_retries=0, human_review=HumanReview(on_error="fail"))'
 
 
@@ -40,7 +42,6 @@ class CompanyAgents:
 	agents: list[Agent]
 	workflows: list[Workflow]
 	keyed_tools: list[AgentKeyTools]
-	chat: Agent | None = None
 
 	def agent_keys(self, key_name: str | None = None) -> list[tuple[str, str]]:
 		"""Return (agent, key variable) once for each entry's own key, of key_name or of every key name."""
@@ -87,17 +88,16 @@ def load(manifest: Path, apps_dir: Path) -> CompanyAgents:
 	for entry in entries:
 		served, keyed_tools = import_entry(entry)
 
-		if isinstance(served, Workflow):
-			check_steps(served)
-			company.workflows.append(served)
-		else:
-			company.agents.append(served)
+		for item in served:
+			if isinstance(item, Workflow):
+				check_steps(item)
+				company.workflows.append(item)
+			else:
+				company.agents.append(item)
 
-		check_own_tools(entry.name, served)
+			check_own_tools(entry.name, item)
+
 		company.keyed_tools += keyed_tools
-
-		if entry.chat:
-			company.chat = served
 
 	return company
 
@@ -121,14 +121,6 @@ def check_entries(entries: list[ManifestEntry]) -> None:
 				" of them in hub_erp_agents."
 			)
 
-		if entry.chat and entry.kind != "agent":
-			raise SystemExit(f"'{entry.name}' is a workflow with chat. The Ask AI chat talks to an agent.")
-
-	chat = [entry.name for entry in entries if entry.chat]
-
-	if len(chat) > 1:
-		raise SystemExit(f"'{chat[0]}' and '{chat[1]}' both have chat. The Ask AI chat talks to one agent.")
-
 
 def forget_apps(apps: Iterable[str]) -> None:
 	"""Drop the apps' modules that an earlier load imported, so each load imports its own files."""
@@ -136,8 +128,9 @@ def forget_apps(apps: Iterable[str]) -> None:
 		del sys.modules[name]
 
 
-def import_entry(entry: ManifestEntry) -> tuple[Agent | Workflow, list[AgentKeyTools]]:
-	"""Import the entry's module and return what it serves, with the keyed toolkits its import made."""
+def import_entry(entry: ManifestEntry) -> tuple[list[Agent | Workflow], list[AgentKeyTools]]:
+	"""Import the entry's module and return what it serves, with the keyed toolkits its import made. With `items`, the
+	module's ITEMS workflow, `<name>-items`, lists the inputs of a scheduled run (docs/erp-app/ai-agents.md)."""
 	loading = LoadingEntry(entry.name)
 	token = LOADING_ENTRY.set(loading)
 
@@ -147,21 +140,33 @@ def import_entry(entry: ManifestEntry) -> tuple[Agent | Workflow, list[AgentKeyT
 		LOADING_ENTRY.reset(token)
 
 	variable, kind = SERVED[entry.kind]
-	served = getattr(module, variable, None)
+	served = [served_item(module, entry, variable, kind, entry.name)]
 
-	if not isinstance(served, kind):
-		raise SystemExit(
-			f"{entry.module} must set {variable} to an Agno {kind.__name__}: hub_erp_agents lists '{entry.name}' as"
-			f" a {entry.kind}."
-		)
-
-	if served.id != entry.name:
-		raise SystemExit(
-			f"{variable} of {entry.module} has the id {served.id!r}. Give it the id {entry.name!r}, its name in"
-			" hub_erp_agents: the ERP calls it by that name."
-		)
+	if entry.items:
+		served.append(served_item(module, entry, ITEMS, Workflow, f"{entry.name}{ITEMS_SUFFIX}"))
 
 	return served, loading.keyed_tools
+
+
+def served_item(
+	module: Any, entry: ManifestEntry, variable: str, kind: type, item_id: str
+) -> Agent | Workflow:
+	"""Return the module's `variable`, which must be an Agno `kind` with the id the ERP calls."""
+	item = getattr(module, variable, None)
+
+	if not isinstance(item, kind):
+		raise SystemExit(
+			f"{entry.module} must set {variable} to an Agno {kind.__name__}: hub_erp_agents lists '{entry.name}' as"
+			f" a {entry.kind}{' with items' if variable == ITEMS else ''}."
+		)
+
+	if item.id != item_id:
+		raise SystemExit(
+			f"{variable} of {entry.module} has the id {item.id!r}. Give it the id {item_id!r}: the ERP calls it by"
+			" that name."
+		)
+
+	return item
 
 
 def check_steps(workflow: Workflow) -> None:
@@ -255,8 +260,8 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by the ERP's run note.
 
 	Agno's own JWT check verifies every call but the public ones with `verification_keys`, the ERP's public key: only
-	the ERP signs, so a caller that holds no ERP key cannot run an agent. The chat agent gets Agno's AG-UI route at
-	/ask/<name>/agui. Agno connects every MCP toolkit it finds; a keyed toolkit that no entry's import made has no key,
+	the ERP signs, so a caller that holds no ERP key cannot run an agent. Each agent gets Agno's AG-UI route at
+	/ask/<name>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds; a keyed toolkit that no entry's import made has no key,
 	so the build stops.
 	"""
 	agent_os = AgentOS(
@@ -265,7 +270,7 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 		db=db,
 		agents=company.agents,
 		workflows=company.workflows,
-		interfaces=[AGUI(agent=company.chat, prefix=f"/ask/{company.chat.id}")] if company.chat else [],
+		interfaces=[AGUI(agent=agent, prefix=f"/ask/{agent.id}") for agent in company.agents],
 		authorization=Authorization(
 			verification_keys=verification_keys,
 			algorithm=RUN_NOTE_ALGORITHM,

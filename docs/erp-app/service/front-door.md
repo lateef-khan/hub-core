@@ -3,13 +3,13 @@
 The first screen of the service side, and what a person types to find a customer. It is data and setup code: no logic
 beyond one `validate` hook. `service.desk.apply.apply_service_desk` runs on every install and migrate, and in site setup
 (`site_setup/run.py`); a second run changes nothing. The links and the search flags are made on install. The Service
-Desk Workspace and its home page are not: they read the company app's [role choices](../access.md#role-choices), which
+Desk Workspace and its home page are not: they read the company app's [role choices](../access/index.md#role-choices), which
 install after hub_erp, so site setup or a migrate makes them, once every app is installed.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
 to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts
 (Find a customer, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
-person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles of the `service_desk` row of the [role choices](../access.md#role-choices) see it
+person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles of the `service_desk` row of the [role choices](../access/index.md#role-choices) see it
 (default `Support Team` and `Maintenance User`), and it is the Home Page of each role of the `service_desk_home` row that has none
 (default `Support Team`), so a person with that role lands on it after sign-in, with a password or with
 the email link (the framework sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
@@ -18,9 +18,9 @@ whose role has a home page there). Opening `/login` when already signed in goes 
 Coverages have no unit (a plan sold with no unit, or with more than one; see [Drafts](warranty-coverage.md))
 and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
 the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). **Visits that need a
-person** counts the visits an assignment rule could not give to a contractor by itself (see [Offers](contractors.md))
+person** counts the visits an assignment rule could not give to a contractor by itself (see [Offers](contractors/offers.md))
 and opens that list. **Results to review** counts and opens the contractor jobs that wait for the office's review (see
-[Result review](contractors.md)).
+[Result review](contractors/result-review.md)).
 It is the Workspace of Quality
 Management, not Hub ERP: the framework opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
 Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,

@@ -1,6 +1,6 @@
 """The Ask AI agent and the run note (agno-image/README.md, "Ask AI"): the AgentOS takes only the ERP's signed run note
-as a sign-in, serves the entry of agents.json with chat over AG-UI, and passes each request's note on with that agent's
-ERP calls. The note's claims are the ERP's (erp-app/hub_erp/hub_erp/ai_agents/run_note.py)."""
+as a sign-in, serves each agent of agents.json over AG-UI, and passes each request's note on with that agent's ERP
+calls. The note's claims are the ERP's (erp-app/hub_erp/hub_erp/ai_agents/run_note.py)."""
 
 import asyncio
 import time
@@ -58,7 +58,7 @@ def client() -> TestClient:
 	)
 
 
-def test_the_chat_agent_is_served_over_ag_ui_at_its_own_address() -> None:
+def test_each_agent_is_served_over_ag_ui_at_its_own_address() -> None:
 	paths = client().get("/openapi.json").json()["paths"]
 
 	assert "/ask/test-agent/agui" in paths

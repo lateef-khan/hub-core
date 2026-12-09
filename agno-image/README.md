@@ -43,7 +43,8 @@ The company's agents live in its ERP app, and the ERP lists them in `hub_erp_age
 
 `app/company_agents.py` imports each entry's `module`. An `agent` entry's module sets `AGENT`, an Agno `Agent`; a
 `workflow` entry's module sets `WORKFLOW`, an Agno `Workflow`. Its `id` is the entry's `name`, the name the ERP
-calls. Only these are served: a workflow's inner agents are not served alone. The image keeps its lock at
+calls. An entry with `items` also sets `ITEMS`, the workflow `<name>-items` that lists the inputs of a scheduled run
+([docs/agno/erp-schedule.md](../docs/agno/erp-schedule.md)). Only these are served: a workflow's inner agents are not served alone. The image keeps its lock at
 `/srv/agno/requirements.txt`, so a company's own packages install with it as constraints and cannot move Agno's
 pins.
 
@@ -76,7 +77,8 @@ with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what is wr
 - `agents.json` has a field the ERP does not write, one name twice, or two names that give one key variable
   (`mail-drafter` and `mail_drafter`);
 - `chat` is on a workflow, or on two entries;
-- a module does not set `AGENT` or `WORKFLOW` as its kind says, or its id is not the entry's name;
+- a module does not set `AGENT` or `WORKFLOW` as its kind says (and `ITEMS` with `items`), or an id is not the
+  entry's name (`<name>-items` for `ITEMS`);
 - an entry's agent or team has a keyed toolkit that another entry's import made: it would send that entry's key;
 - a keyed toolkit was made after the imports, at run time: it has no entry's key;
 - at start, an entry's key is not set.
@@ -144,9 +146,10 @@ sessions (to poll its run, and delete it at the end). `python -m app.check` prin
 
 ## Ask AI
 
-The entry with `chat` is the one agent that the ERP's Ask AI chat talks to
-([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). The AgentOS serves it with Agno's AG-UI interface
-at `/ask/<name>/agui`. The ERP posts each run there with its run note as the sign-in.
+The AgentOS serves each agent of `agents.json` with Agno's AG-UI interface at `/ask/<name>/agui`. The ERP's Ask AI
+chat posts each run there with its run note as the sign-in, for the agents an admin opened to the person's roles
+([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). The entry with `chat` is the agent the chat offers
+first.
 
 `app/run_note.py` keeps each request's note (the token Agno has verified, read as Agno reads it: the first
 `Authorization` header, with or without `Bearer `) for that request, in
@@ -156,7 +159,8 @@ note (none today) sends the key alone.
 
 The note's scope, `agents:run`, is Agno's scope for running any agent: Agno has none for one agent at its
 AG-UI route. So a note can also run another agent through Agno's REST routes; that agent's ERP calls fail,
-because the note names the Ask AI agent. A note may not list agents or sessions (403).
+because the note names the agent it was made for. A run note may not list agents or sessions (403). The chat's
+old chats use a note with only `sessions:read`, and the ERP asks for the person's own sessions.
 
 ## Commands
 

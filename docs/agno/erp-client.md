@@ -2,8 +2,8 @@
 
 `hub_erp/external_api/agno/client.py`: a client of one agent or one workflow of the stack's AgentOS, by its id, on
 Agno's own client, `agno.client.AgentOSClient`. Like the other [external API clients](../erp-app/external-api.md), it
-reads no setting: the caller passes the address, the run note and the time limits. An ERP job uses it through
-[An ERP job calls Agno](erp-jobs.md), which makes the note.
+reads no setting: the caller passes the address, the run note and the time limits. The ERP uses it through
+[The ERP runs an agent by name](erp-jobs.md), which makes the note.
 
 ```python
 reply = AgnoAgent(url, note, "helper").ask("Where is order 1001?", output_schema=OrderAnswer)

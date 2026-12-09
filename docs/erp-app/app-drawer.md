@@ -26,7 +26,7 @@ A **Portal** tile (Lucide's `globe`, `public/images/app_drawer/portal.svg`) is t
 in `hooks.py`. It opens the ERP's own portal, `/portal`, whose menu has the "Field Service" row (see [Service: Field
 Service](service/field-service.md#service-field-service)). It is `/portal` and not `/me`: `/portal` is the portal home with the menu as its sidebar,
 and `/me` is the account page. A portal menu row shows by role only, so the tile shows to the same people as the Field Service row: the roles of the
-`field_service` row of the [role choices](access.md#role-choices) (default Projects User) and Supplier
+`field_service` row of the [role choices](access/index.md#role-choices) (default Projects User) and Supplier
 (`service/field_service.has_app_permission`). The framework's desk app list reads only the first entry an app lists, so this stays the only one.
 
 The drawer also shows the external apps the user may open, after the framework's own entries (see [External

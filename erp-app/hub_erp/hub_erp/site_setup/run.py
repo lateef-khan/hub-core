@@ -10,9 +10,10 @@ asks for, so a second run changes nothing, and a site that has its apps but neve
 wizard gets the wizard.
 
 Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
-API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user. Then `AI_AGENT_KEY <agent> <variable>` for each AI
-agent, the key line it keeps in secrets/<env>.env. The last one is always there: `RUN_NOTE_KEY <key>`, the public key Agno
-checks the site's run notes with (ai_agents/run_note.py). The setup script reads them and writes secrets/<env>.env.
+API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user, `TRACE_SENDER_PAIR <key> <secret>` for the trace
+sender (traces/sender.py). Then `AI_AGENT_KEY <agent> <variable>` for each AI agent, the key line it keeps in
+secrets/<env>.env. The last one is always there: `RUN_NOTE_KEY <key>`, the public key Agno checks the site's run notes
+with (ai_agents/run_note.py). The setup script reads them and writes secrets/<env>.env.
 """
 
 import os
@@ -63,11 +64,13 @@ from hub_erp.site_setup.company_settings import load_company_settings
 from hub_erp.site_setup.types.new_pairs import NewPairs
 from hub_erp.site_setup.wizard import complete_setup_wizard
 from hub_erp.traces.bucket import RETENTION_DAYS, apply_traces_retention
+from hub_erp.traces.sender import SENDER_USER, ensure_sender, load_sender_pair, sender_on, turn_off_sender
 
 PAIR_MARKER = "HUB_API_PAIR"
 AI_AGENT_MARKER = "AI_AGENT_PAIR"
 AI_AGENT_KEY_MARKER = "AI_AGENT_KEY"
 RUN_NOTE_MARKER = "RUN_NOTE_KEY"
+TRACE_SENDER_MARKER = "TRACE_SENDER_PAIR"
 STEPS_KEY = "hub_erp_setup_steps"
 
 
@@ -79,14 +82,16 @@ def run() -> None:
 		print(f"{PAIR_MARKER} {pairs.hub_api.key} {pairs.hub_api.secret}")
 	for agent, pair in pairs.ai_agents.items():
 		print(f"{AI_AGENT_MARKER} {agent} {pair.key} {pair.secret}")
+	if pairs.trace_sender:
+		print(f"{TRACE_SENDER_MARKER} {pairs.trace_sender.key} {pairs.trace_sender.secret}")
 	for agent in pairs.agents:
 		print(f"{AI_AGENT_KEY_MARKER} {agent} {key_of(agent)}")
 	print(f"{RUN_NOTE_MARKER} {public_key_line(site_key())}")
 
 
 def setup_site(environ: Mapping[str, str]) -> NewPairs:
-	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user and of each AI
-	agent's user (a user that kept its pair has none), and every AI agent."""
+	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user, of each AI agent's
+	user and of the trace sender (a user that kept its pair has none), and every AI agent."""
 	company = load_company_settings()
 	brand = load_brand(environ)
 	external_apps = load_external_apps()
@@ -95,6 +100,8 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	known_pair = load_known_pair(environ)
 	agent_list = load_agent_list()
 	agents = load_agents(environ, [agent.entry.name for agent in agent_list])
+	with_sender = sender_on(environ)
+	known_sender_pair = load_sender_pair(environ)
 	first_rights = load_first_rights(agent_list)
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
@@ -123,6 +130,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	_say(f"Shared AI users: turned off {_names(turn_off_shared_users())}.")
 	agent_pairs = _set_agents(agents, agent_list, first_rights)
+	sender_pair = _set_trace_sender(with_sender, known_sender_pair)
 	_say(apply_ask_ai(environ, agent_list))
 	_set_module_access(roles_modules)
 	_set_s3(with_s3, s3_settings)
@@ -133,7 +141,7 @@ def setup_site(environ: Mapping[str, str]) -> NewPairs:
 			_say(line)
 
 	frappe.db.commit()
-	return NewPairs(pair, agent_pairs, list(agents or ()))
+	return NewPairs(pair, agent_pairs, list(agents or ()), sender_pair)
 
 
 def _set_agents(
@@ -149,6 +157,16 @@ def _set_agents(
 	_say(f"AI agents: gave first rights to {_names(grant_first_rights(first_rights, agents))}.")
 	_say(f"AI agents: wrote the AI Agent records of {_names(sync_agent_records(agent_list, agents))}.")
 	return pairs
+
+
+def _set_trace_sender(on: bool, known: ApiPair | None) -> ApiPair | None:
+	if not on:
+		_say(f"Trace sender {SENDER_USER}: {'turned off' if turn_off_sender() else 'off'}.")
+		return None
+
+	pair = ensure_sender(known)
+	_say(f"Trace sender {SENDER_USER}: {'made a new key' if pair else 'kept its key'}.")
+	return pair
 
 
 def _set_module_access(roles_modules: dict[str, list[str]]) -> None:
