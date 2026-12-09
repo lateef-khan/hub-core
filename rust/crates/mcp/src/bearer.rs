@@ -6,7 +6,7 @@ use secrecy::{ExposeSecret, SecretString};
 use subtle::ConstantTimeEq;
 
 /// Lets a request through when no token is set, or when it carries the token as a bearer.
-pub(super) async fn require(
+pub(crate) async fn require(
     State(token): State<Option<SecretString>>,
     request: Request,
     next: Next,

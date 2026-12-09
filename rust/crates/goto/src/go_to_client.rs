@@ -90,6 +90,12 @@ impl GoToClient {
         Users::new(self)
     }
 
+    /// The scopes GoTo granted the key, as its token answer lists them; `None` when the answer
+    /// did not list them. Swaps the key for a token first when none is kept.
+    pub async fn granted_scopes(&self) -> Result<Option<Vec<String>>, Error> {
+        self.auth.scopes().await
+    }
+
     pub(crate) fn account_key(&self) -> Result<&str, Error> {
         self.account_key.as_deref().ok_or(Error::MissingAccountKey)
     }

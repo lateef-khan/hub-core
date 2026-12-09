@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM call_queues WHERE call_created < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "977b565fc5ab5cc4f1aee0beb7033155da07648e50dfdfb0ba1a20c598010feb"
+}
