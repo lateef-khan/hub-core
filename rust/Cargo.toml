@@ -13,6 +13,7 @@ publish = false
 chatwoot = { path = "crates/chatwoot" }
 goto = { path = "crates/goto" }
 hub-host = { path = "crates/host" }
+hub-mcp = { path = "crates/mcp" }
 hub-settings = { path = "crates/settings" }
 inbox-file = { path = "crates/inbox-file" }
 open-webui = { path = "crates/open-webui" }
@@ -30,6 +31,7 @@ reqwest-middleware = { version = "0.5", features = ["json"] }
 reqwest-retry = "0.9"
 regex = "1"
 retry-policies = "0.5"
+rmcp = { version = "3.7", features = ["transport-streamable-http-server"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

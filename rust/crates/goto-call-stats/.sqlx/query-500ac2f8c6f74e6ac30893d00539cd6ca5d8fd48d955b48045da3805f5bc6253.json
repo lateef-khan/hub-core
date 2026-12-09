@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT call_id, queues AS \"queues: Json<Vec<QueueVisit>>\"\n               FROM call_queues WHERE call_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "queues: Json<Vec<QueueVisit>>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "500ac2f8c6f74e6ac30893d00539cd6ca5d8fd48d955b48045da3805f5bc6253"
+}

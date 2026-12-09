@@ -68,8 +68,9 @@ fi
 AI_AGENTS="$(printf '%s\n%s\n' "$open_webui_agents" "$agno_agents" | awk 'NF == 2' | sort -u)"
 clash="$(awk '{ print $2 }' <<<"$AI_AGENTS" | sort | uniq -d | head -1)"
 if [ -n "$clash" ]; then
-    agent_of() { awk -v variable="$clash" '$2 == variable { print $1 }' <<<"$1"; }
-    echo "The agent $(agent_of "$open_webui_agents") of open-webui/agents.yaml and the agent $(agent_of "$agno_agents") of agno/agents/ give the same key name $clash. Give both the same id, or one another id." >&2
+    agents_of() { awk -v variable="$clash" -v source="$2" '$2 == variable { print "the agent " $1 " of " source }' <<<"$1"; }
+    named="$( { agents_of "$open_webui_agents" open-webui/agents.yaml; agents_of "$agno_agents" agno/agents/; } | awk 'NR > 1 { printf " and " } { printf "%s", $0 }')"
+    echo "${named^} give the same key name $clash. Give one of them another id." >&2
     exit 1
 fi
 export AGNO_URL="" ASK_AI_AGENT=""

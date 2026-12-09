@@ -1,0 +1,17 @@
+[package]
+name = "hub-mcp"
+description = "The HTTP side every MCP server of the hub shares: streamable HTTP, allowed host names and the bearer token"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+rmcp.workspace = true
+secrecy.workspace = true
+subtle.workspace = true
+
+[lints]
+workspace = true

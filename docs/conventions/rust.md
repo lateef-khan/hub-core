@@ -16,8 +16,8 @@
 - Comments: [template/hub/conventions/comments.md](../../template/hub/conventions/comments.md).
 - Settings are read with `figment` from the environment. A feature's setting is
   `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`CHAT`, `PHONE`, `KB`,
-  `CALLS`, `DESK`, `SETUP`); what the whole program shares is `OPENWEBUI_HUB_<NAME>`; a documented
-  shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is also fine. A blank value counts as not set.
+  `CALLS`, `GOTO_CALL_STATS`, `DESK`, `SETUP`); what the whole program shares is
+  `OPENWEBUI_HUB_<NAME>`; a documented shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is also fine. A blank value counts as not set.
   A feature whose required setting is missing is turned off, and the log and `/health` name the
   variable; the other features still start.
 - Secrets live only in `secrets/<env>.env`. Never log a token, a webhook URL that holds a secret, or

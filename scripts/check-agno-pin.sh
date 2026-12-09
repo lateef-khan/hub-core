@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
-# The ERP app calls the AgentOS with Agno's own client, so its Agno pin must be the image's (docs/agno/erp-client.md).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-image="$(grep -oP '^agno\[[^]]*\]==\K\S+' "$root/agno-image/requirements.in")"
-erp="$(grep -oP '^\s*"agno==\K[^"]+' "$root/erp-app/hub_erp/pyproject.toml")"
+image="$(grep -oP '^agno\[[^]]*\]==\K\S+' "$root/agno-image/requirements.in" || true)"
+pins="$(grep -oP '^\s*"agno(\[[^]]*\])?==\K[^"]+' "$root/erp-app/hub_erp/pyproject.toml" || true)"
 
-if [ "$image" != "$erp" ]; then
-    echo "Agno is $image in agno-image/requirements.in and $erp in erp-app/hub_erp/pyproject.toml. Pin both to one version." >&2
+if [ -z "$image" ]; then
+    echo "No Agno pin in agno-image/requirements.in." >&2
     exit 1
 fi
+
+if [ -z "$pins" ]; then
+    echo "No Agno pin in erp-app/hub_erp/pyproject.toml." >&2
+    exit 1
+fi
+
+while read -r erp; do
+    if [ "$image" != "$erp" ]; then
+        echo "Agno is $image in agno-image/requirements.in and $erp in erp-app/hub_erp/pyproject.toml. Pin every Agno line to one version." >&2
+        exit 1
+    fi
+done <<< "$pins"
 
 echo "Agno pin: $image in both"

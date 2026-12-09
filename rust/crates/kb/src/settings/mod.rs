@@ -32,12 +32,6 @@ impl Settings {
     }
 
     pub fn allowed_hosts(&self) -> Vec<String> {
-        self.allowed_hosts
-            .iter()
-            .flat_map(|hosts| hosts.split(','))
-            .map(str::trim)
-            .filter(|host| !host.is_empty())
-            .map(str::to_owned)
-            .collect()
+        hub_mcp::host_names(self.allowed_hosts.as_deref())
     }
 }

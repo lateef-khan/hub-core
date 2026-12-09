@@ -502,6 +502,11 @@ makes its prod database URL. A stack that runs already:
    AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno
    ```
 
+   Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
+   `--no-deps`, the ERP image has no `agno` package and every AI job fails. Replace the two `pip install` lines
+   after `COPY --from=hub-erp` with the line in Hub Core's `docs/erp-app/install.md`, which installs hub_erp's
+   own Python packages, and build the ERP image again.
+
 3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. In
    `secrets/prod.env`, set `AGNO_DATABASE_URL` to `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
 4. `just erpnext setup <env>` writes `AGNO_JWT_VERIFICATION_KEY`. Without it, `just agno up` and `prod-up`

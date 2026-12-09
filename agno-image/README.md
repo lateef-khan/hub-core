@@ -145,7 +145,8 @@ sessions (to poll its run, and delete it at the end). `python -m app.check` prin
 ERP can name; the loader stops otherwise. The AgentOS serves it with Agno's AG-UI interface at
 `/ask/<id>/agui`. The ERP posts each run there with its run note as the sign-in.
 
-`app/run_note.py` keeps each request's note (the `Bearer` token Agno has verified) for that request, in
+`app/run_note.py` keeps each request's note (the token Agno has verified, read as Agno reads it: the first
+`Authorization` header, with or without `Bearer `) for that request, in
 `hub_agno.RUN_NOTE`. `erp_tools` then sends it as `X-Hub-Run-Note` with each MCP call of that run, next to
 the agent's own key, and the ERP checks it again. Another `AgentKeyTools` does not send it. A run with no
 note (none today) sends the key alone.

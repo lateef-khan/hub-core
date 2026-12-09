@@ -7,7 +7,7 @@ has endpoints and hosted services.
 
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
-| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame) |
+| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame), `/goto-call-stats/mcp` (a person's Claude, on its own host behind Cloudflare Access) |
 | 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /chat/chatwoot` (the agent bot), `POST /chat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `POST /clock/open_now`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
@@ -32,6 +32,7 @@ All are run by the host.
 | `calls.call-log`, `calls.catch-up` | calls, only with `OPENWEBUI_CALLS_ENABLED=true` | for ever; the catch-up every `CATCH_UP_EVERY` |
 | `calls.channel-keeper` | calls, only with the public address, secret and nickname | for ever, every 10 minutes |
 | `desk.sweep` | desk | for ever, every `SWEEP_EVERY` minutes |
+| `goto-call-stats.queue-cache` | goto-call-stats | for ever, every 10 minutes |
 
 ## When something fails
 
@@ -67,8 +68,8 @@ Do not run two programs with `OPENWEBUI_CALLS_ENABLED=true` (a laptop and the se
 ## Shared settings
 
 A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`CHAT`,
-`PHONE`, `KB`, `CALLS`, `DESK`, `SETUP`). What the whole program shares is `OPENWEBUI_HUB_<NAME>`.
-A shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is read under that name. A blank value counts
+`PHONE`, `KB`, `CALLS`, `GOTO_CALL_STATS`, `DESK`, `SETUP`). What the whole program shares is
+`OPENWEBUI_HUB_<NAME>`. A shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is read under that name. A blank value counts
 as not set.
 
 | Setting | Meaning |

@@ -37,7 +37,6 @@ async fn token_is_swapped_once_and_cached() {
 #[tokio::test]
 async fn token_inside_the_safety_margin_is_swapped_again() {
     let server = MockServer::start().await;
-    // 30 s left is under the minute kept in reserve, so the token is not used twice.
     Mock::given(method("POST"))
         .and(path("/oauth/token"))
         .respond_with(json_reply(
@@ -146,4 +145,20 @@ async fn concurrent_callers_share_one_swap() {
         .filter(|request| request.url.path() == "/oauth/token")
         .count();
     assert_eq!(swaps, 1);
+}
+
+#[tokio::test]
+async fn the_scopes_the_token_answer_lists_are_kept() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+
+    let scopes = client(&server).granted_scopes().await.unwrap();
+
+    assert_eq!(
+        scopes.unwrap(),
+        [
+            "call-events.v1.notifications.manage",
+            "call-events.v1.events.read"
+        ]
+    );
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO call_queues (call_id, call_created, queues) VALUES ($1, $2, $3)\n             ON CONFLICT (call_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "84db1f6a994ec2235eb5e6c17ac3098da13c8be6fa380e6df22f5d2659808229"
+}

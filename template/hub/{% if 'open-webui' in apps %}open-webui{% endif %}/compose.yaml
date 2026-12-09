@@ -114,6 +114,10 @@ services:
       OPENWEBUI_CALLS_FALLBACK_TEAM_ID: ${CALLS_FALLBACK_TEAM_ID:-}
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
+      OPENWEBUI_GOTO_CALL_STATS_TOKEN: ${GOTO_CALL_STATS_TOKEN:-}
+      OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS: ${GOTO_CALL_STATS_ALLOWED_HOSTS:-}
+      OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE: ${GOTO_CALL_STATS_TIME_ZONE:-UTC}
+      OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL: ${GOTO_CALL_STATS_DATABASE_URL:-postgres://goto_call_stats:goto_call_stats@postgres:5432/goto_call_stats}
       OPENWEBUI_DESK_ERP_URL:
       OPENWEBUI_DESK_ERP_PUBLIC_URL:
       OPENWEBUI_DESK_CLIENT_ID: desk
@@ -134,6 +138,7 @@ services:
       - ../chatwoot/inboxes.tsv:/config/inboxes.tsv:ro
     networks:
       default:
+      db:
       edge:
         aliases: [hub-agents]
 

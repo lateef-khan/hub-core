@@ -109,3 +109,44 @@ def test_with_a_person_who_may_only_select_the_doctype_a_list_holds_no_row(monke
 	Site(monkeypatch, person=PERSON, person_rights={"select": 1})
 
 	assert own_rights.permission_query_conditions(AGENT_USER, NOTE) == own_rights.NO_ROW
+
+
+def _child_table_of_note(monkeypatch, person):
+	Site(monkeypatch, person=person)
+	frappe = own_rights.frappe
+	frappe.get_meta = lambda doctype: SimpleNamespace(
+		istable=doctype == "Note Seen By", permissions=[Row(role="Hub AI helper", permlevel=0, read=1)]
+	)
+	frappe.get_all = lambda doctype, filters=None, pluck=None: [NOTE] if doctype == "DocField" else []
+
+
+def test_with_a_person_a_child_table_list_holds_only_the_rows_under_the_person_parent_rows(monkeypatch):
+	_child_table_of_note(monkeypatch, PERSON)
+
+	assert own_rights.permission_query_conditions(AGENT_USER, "Note Seen By") == (
+		"((`tabNote Seen By`.`parenttype` = 'Note' and `tabNote Seen By`.`parent` in "
+		f"(select `name` from `tabNote` where {PERSON_ROWS})))"
+	)
+
+
+def test_alone_a_child_table_list_holds_the_rows_of_every_parent_its_own_role_reads(monkeypatch):
+	_child_table_of_note(monkeypatch, None)
+
+	assert (
+		own_rights.permission_query_conditions(AGENT_USER, "Note Seen By")
+		== "`tabNote Seen By`.`parenttype` in ('Note')"
+	)
+
+
+def test_with_a_person_the_agent_does_not_print_email_or_share_a_record_the_person_may_not_read(monkeypatch):
+	Site(monkeypatch, person=PERSON)
+	frappe = own_rights.frappe
+	frappe.get_meta = lambda doctype: SimpleNamespace(
+		istable=False,
+		permissions=[Row(role="Hub AI helper", permlevel=0, read=1, print=1, email=1, share=1)],
+	)
+
+	shares = ("print", "email", "share")
+
+	assert [own_rights.has_permission(note("NOTE-2"), ptype, AGENT_USER) for ptype in shares] == [False] * 3
+	assert [own_rights.has_permission(note("NOTE-1"), ptype, AGENT_USER) for ptype in shares] == [True] * 3

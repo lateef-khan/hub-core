@@ -47,13 +47,15 @@ def mail_key_header() -> dict[str, str]:
 
 def outlook_mail_tools(tools: list[str]) -> MCPTools:
 	"""Return the mail server's MCP tools of these names, for an agent. The mail server offers only the tools the
-	company lists in OPENWEBUI_MS365_MAIL_TOOLS."""
+	company lists in OPENWEBUI_MS365_MAIL_TOOLS. Each tool call opens its own session and closes it in the same task, so
+	a run leaves no mail server process behind."""
 	return MCPTools(
 		name="outlook_mail",
 		url=mail_url(),
 		transport="streamable-http",
 		include_tools=list(tools),
 		header_provider=mail_key_header,
+		refresh_connection=True,
 	)
 
 
