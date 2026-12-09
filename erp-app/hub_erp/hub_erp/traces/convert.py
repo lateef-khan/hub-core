@@ -1,4 +1,3 @@
-# License: MIT
 """Turns the framework's monitor log into OpenTelemetry spans, as OTLP JSON (docs/erp-app/traces.md).
 
 Used by the nightly job that ships the spans (ship.py) and by the page's live spans (live.py). Each background job line,
@@ -46,20 +45,16 @@ from hub_erp.traces.types.monitor_line import MonitorItem, MonitorLine
 SCOPE = "hub_erp.traces"
 DEFAULT_SERVICE_NAME = "hub-erp"
 JOB = "job"
-# A job's dotted method name. Any other name (a lambda's, say) is recorded as `UNNAMED_JOB`.
 METHOD = re.compile(r"[A-Za-z_][\w.]*")
 UNNAMED_JOB = "unnamed job"
 
-# The request ids the framework takes from a caller (frappe/monitor.py, `TRACE_ID_PATTERN`).
 REQUEST_ID_FORM = re.compile(r"[0-9a-fA-F-]{8,64}")
-# The HTTP methods OpenTelemetry names; any other is `_OTHER`.
 HTTP_METHODS = frozenset(
 	{"CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY", "TRACE"}
 )
 OTHER_METHOD = "_OTHER"
 SERVER_ERROR = 500
 
-# OTLP enums, as integers.
 SPAN_KIND_INTERNAL = 1
 SPAN_KIND_SERVER = 2
 SPAN_KIND_CONSUMER = 5
@@ -227,7 +222,7 @@ def _span(
 			"kind": kind,
 			"startTimeUnixNano": str(start),
 			"endTimeUnixNano": str(end),
-			"attributes": _attributes(attributes),
+			"attributes": otlp_attributes(attributes),
 			"status": {"code": status} if status else {},
 		}
 	)
@@ -238,14 +233,14 @@ def _request(resource: dict[str, str], spans: list[dict]) -> dict:
 	return {
 		"resourceSpans": [
 			{
-				"resource": {"attributes": _attributes(resource)},
+				"resource": {"attributes": otlp_attributes(resource)},
 				"scopeSpans": [{"scope": {"name": SCOPE, "version": hub_erp.__version__}, "spans": spans}],
 			}
 		]
 	}
 
 
-def _attributes(attributes: dict[str, object]) -> list[dict]:
+def otlp_attributes(attributes: dict[str, object]) -> list[dict]:
 	"""OTLP `KeyValue`s. A value that is not a text, a number or a yes/no, or that holds an email address, is left out."""
 	encoded = []
 

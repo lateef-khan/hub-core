@@ -130,6 +130,24 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction"]
     restart: unless-stopped
 
+  otel:
+    image: grafana/alloy:v1.22.0
+    profiles: [otel]
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/otel.alloy
+    environment:
+      ERP_AUTH: ${OTEL_AUTH:-}
+    volumes:
+      - ../hub/erpnext/otel.alloy:/etc/alloy/otel.alloy:ro
+    networks:
+      edge:
+        aliases: [erp-otlp]
+    restart: unless-stopped
+
 volumes:
   sites:
   logs:

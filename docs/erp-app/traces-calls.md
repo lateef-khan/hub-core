@@ -12,7 +12,9 @@ The framework's monitor writes a line for each request. A request line becomes a
 1. Its path is `/api/method/<name>` or `/api/v2/method/<name>`, where `<name>` is a dotted method name of at most 128
    characters. Any other path (`/api/resource/...`, `/app/...`, `/login`) can hold a document's name, and a User's
    name is an email address, so it is never kept.
-2. Its answer is not a 404, a probe of a method that does not exist.
+2. Its answer is not a 404, a probe of a method that does not exist, and it is not a call of
+   `hub_erp.traces.receive`: each batch of the stack's own programs' spans would be one more trace
+   ([Traces: the stack's own programs](traces-outside.md)).
 3. One of these:
    - the caller did not sign in with a Desk session: it used an API key, an OAuth bearer token, basic auth, or no
      sign-in (a guest);

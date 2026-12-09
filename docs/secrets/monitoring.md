@@ -16,10 +16,6 @@ Prod only. Grafana Alloy sends the server's disks, drives, containers and logs t
   (`metrics:write`, `logs:write`).
 - `MONITORING_SMART`: Optional. false turns off the SMART exporter, the drive health reader, such as on a
   virtual server whose disks have no SMART data. Empty: on.
-- `MONITORING_OTLP_RECEIVER`: Optional. true turns on the apps' OTLP receiver: the apps' containers may then
-  send their traces and metrics to `http://alloy-otlp:4318`, which sends them on with the keys above. An app
-  sends there only when its own endpoint says so (`OPENWEBUI_OTEL_ENDPOINT`, `AGNO_OTEL_ENDPOINT`). Empty: off.
-  The token must then also be allowed to write traces (`traces:write`).
 
 ### Dashboard and alerts
 

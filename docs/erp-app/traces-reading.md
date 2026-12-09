@@ -59,6 +59,8 @@ A link names the bucket's file, as a link must, so it is not logged.
   `traceId` and `spanId` it already has from a day file.
 - A request line is sent only when it is a kept API call, and never with its IP address
   ([API calls](traces-calls.md)).
+- After them come the site's spans from the stack's own programs not shipped yet, as the receive method cleaned
+  them, each span once ([Traces: the stack's own programs](traces-outside.md)).
 - The reply is cut at 20 MB of JSON, and `truncated` is then `true`. The runs sent are the oldest ones.
 
 The newest minutes can be missing. The framework keeps a job's line in Redis until its own scheduled flush

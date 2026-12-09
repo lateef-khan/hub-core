@@ -26,6 +26,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |
 | 9a | `ai_agents/shared_users.py` | The two old shared users, `hub-agent@erp.invalid` and `hub-ai@erp.invalid`, turned off when they are on; keys and roles left as they are (see [AI agent users](ai-agent-users.md#the-old-shared-users)) |
 | 9b | `ai_agents/` | With `AI_AGENTS`: each agent of it and of `hub_erp_agents`, its role, user and key, made when missing; its first rights, once; its [AI Agent record](ai-agents.md#the-ai-agent-record); the user of an agent no longer listed turned off. A role or user that is there keeps its rights, roles and Enabled box. Without `AI_AGENTS` (a run by hand): skipped, and it says so (see [AI agent users](ai-agent-users.md#setup)) |
+| 9c | `traces/sender.py` | The [trace sender](traces-outside.md#the-trace-sender): made with `OTEL_RECEIVER` true, else turned off |
 | 10 | `access/module_access.py` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
 | 11 | `s3/` | With the S3 app and `S3_BUCKET`: the bucket and its [traces rule](traces-shipping.md#retention-in-the-bucket). Without the app: skipped, with a note |
 | 12 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
@@ -37,8 +38,8 @@ what differs.
 
 A site that finished the wizard before it got this app needs no special case: `install-app` makes the fields, and the next site setup run makes the seeds.
 
-Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
-API user got a new key (the setup script writes it to the Hub's `OPENWEBUI_DESK_ERP_API_KEY` and
-`OPENWEBUI_DESK_ERP_API_SECRET`), and `AI_AGENT_PAIR <agent> <key> <secret>` and
-`AI_AGENT_KEY <agent> <variable>` for the AI agents' keys ([AI agent users](ai-agent-users.md#setup)). On any failure the run undoes its unsaved changes, prints the error and exits
+Progress goes to stderr. Stdout holds the new keys, which the setup script writes: `HUB_API_PAIR <key> <secret>`
+(`OPENWEBUI_DESK_ERP_API_KEY` and `OPENWEBUI_DESK_ERP_API_SECRET`), `AI_AGENT_PAIR <agent> <key> <secret>` and
+`AI_AGENT_KEY <agent> <variable>` ([AI agent users](ai-agent-users.md#setup)), and `TRACE_SENDER_PAIR <key> <secret>`
+(`ERPNEXT_OTEL_AUTH`). On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.

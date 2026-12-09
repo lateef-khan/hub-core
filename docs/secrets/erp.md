@@ -12,6 +12,15 @@ with `-` as `_`. It is the key of that agent's own ERP user `hub-ai-<agent>@erp.
 Setup owns these lines: it takes out the line of an agent no longer in `agents.yaml`, and
 `just erpnext agent-key-rotate <env> <agent>` gives one agent a new key. Do not edit them by hand.
 
+## The ERP's Alloy
+
+- `ERPNEXT_OTEL_RECEIVER`: Optional. true runs the ERP app's own Alloy, which takes the stack's own programs'
+  traces at `http://erp-otlp:4318` and hands them to the ERP's Traces page
+  ([docs/erp-app/traces-outside.md](../erp-app/traces-outside.md)). Empty: off, and setup turns the trace sender
+  off.
+- `ERPNEXT_OTEL_AUTH`: Set by `just erpnext setup` while the Alloy is on, in quotes: `"token <key>:<secret>"`, the
+  key of the trace sender `hub-traces@erp.invalid`. Alloy sends it to the ERP. Do not edit it by hand.
+
 ## Address and ports
 
 - `ERPNEXT_HOST_PORT`: Dev: empty for 53002. The port on this machine; prod has none.
