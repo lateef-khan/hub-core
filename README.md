@@ -24,7 +24,7 @@ files-only images `hub-chatwoot` (the Hub files for the company's Chatwoot image
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`. It builds each image, runs that image's checks, and
 pushes it only when they pass; it also keeps only the last 10 versions of each `hub-*` image on GHCR.
-CI on a pull request (`.github/workflows/ci.yml`) runs the fast checks and builds no image.
+CI on a pull request (`.github/workflows/ci.yml`) runs the fast checks and builds no image (see [docs/ci.md](docs/ci.md)).
 
 ## Develop Hub Core
 
