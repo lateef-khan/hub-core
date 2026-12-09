@@ -35,7 +35,7 @@ system's. No column needs a key only Hub Core writes. The columns keep OpenTelem
 | `service_name`, `service_namespace`, `service_version`, `deployment_environment_name` | Lifted from the resource, for fast filters |
 | `scope_name`, `scope_version` | The instrumentation scope. The ERP's own spans have `hub_erp.traces` |
 | `error_type` | `error.type`, else the `exception.type` of the span's first `exception` event |
-| `resource_attributes`, `attributes` | Every key, as a map of text. A text, number or yes/no is its text. An array or a map is JSON text, such as `["paid",2]`, three levels deep; deeper it keeps its OTLP JSON |
+| `resource_attributes`, `attributes` | Every key, as a map of text. A text, number or yes/no is its text. An array or a map is JSON text, such as `["paid",2]`, three levels deep; deeper it keeps its OTLP JSON. A key with no name is left out, and a key that repeats keeps its first value |
 | `events` | A list of each event's `time`, `name` and `attributes` (a map, as above) |
 | `links` | A list of each link's `trace_id` and `span_id` |
 
