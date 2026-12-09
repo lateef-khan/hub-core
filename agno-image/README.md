@@ -111,7 +111,7 @@ finally:
 
 ## Workflows
 
-The ERP runs a workflow of `WORKFLOWS` by its id, written in the ERP job's code
+The ERP runs a workflow of `WORKFLOWS` by its id, the name of its `hub_erp_agents` entry
 ([docs/agno/erp-jobs.md](../docs/agno/erp-jobs.md)). With Agno's defaults, a step that fails runs 4 times, is
 skipped, and the run still ends `COMPLETED`, so the ERP would take a failed run for a good one. The loader
 stops, naming the workflow or the step, when:

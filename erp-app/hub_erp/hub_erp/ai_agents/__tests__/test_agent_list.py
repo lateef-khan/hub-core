@@ -17,6 +17,7 @@ MAIL_DRAFTER = {
 	"module": "acme_custom.agents.mail_drafter",
 	"kind": "workflow",
 	"schedule": "*/15 7-17 * * *",
+	"items": True,
 	"rights": {"Customer": ["dealer_check"], "Delivery Note": ["tracking_lookup"]},
 }
 HELPER = {"name": "helper", "module": "acme_custom.agents.helper", "kind": "agent"}
@@ -50,6 +51,7 @@ def test_each_apps_entries_are_listed_with_their_app_in_install_order():
 				module="acme_custom.agents.mail_drafter",
 				kind="workflow",
 				schedule="*/15 7-17 * * *",
+				items=True,
 				rights={"Customer": ["dealer_check"], "Delivery Note": ["tracking_lookup"]},
 			),
 		),
@@ -83,6 +85,11 @@ def test_no_app_with_the_key_is_an_empty_list():
 		pytest.param(
 			{**HELPER, "rights": {"Customer": "read"}}, "rights of 'helper'", id="rights not a list"
 		),
+		pytest.param(
+			{**HELPER, "items": "yes"},
+			"The items of 'helper' .* must be True or False",
+			id="items not a bool",
+		),
 		pytest.param("helper", "must be a dict, not 'helper'", id="not a dict"),
 	],
 )
@@ -106,6 +113,13 @@ def test_a_module_whose_folder_the_app_does_not_have_stops():
 def test_a_schedule_that_is_not_a_cron_line_stops():
 	with pytest.raises(AgentListError, match="schedule of 'helper'.*'every hour'"):
 		_load({"acme_custom": [{**HELPER, "schedule": "every hour"}]})
+
+
+def test_items_without_a_schedule_stops():
+	with pytest.raises(
+		AgentListError, match="'helper' in hub_erp_agents of acme_custom has items but no schedule"
+	):
+		_load({"acme_custom": [{**HELPER, "items": True}]})
 
 
 def test_one_name_in_two_entries_stops_even_in_two_apps():

@@ -16,7 +16,7 @@ Stock, Quality Management, Setup and System. A Hub ERP screen opens inside the s
 | Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 | Integrations | after Webhook | Tax Service, Geolocation (the row for Geolocation Settings), Tracking (Tracking Settings) |
-| System | Jobs, after Scheduled Job Log | Traces, AI Jobs (AI Job Settings) |
+| System | Jobs, after Scheduled Job Log | Traces, AI Agents (AI Agent) |
 
 Support is retired in v16: the ERP hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.

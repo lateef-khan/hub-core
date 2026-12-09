@@ -392,7 +392,10 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 scheduler_events = {
 	"cron": {
 		"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"],
-		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
+		"* * * * *": [
+			"hub_erp.shared.merged_jobs.move_due_keys",
+			"hub_erp.ai_agents.schedule.enqueue_due",
+		],
 	},
 	"hourly": [
 		"hub_erp.service.offer_rules.runner.expire_offers",
