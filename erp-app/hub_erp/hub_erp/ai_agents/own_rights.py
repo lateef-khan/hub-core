@@ -18,8 +18,10 @@ For an agent user (`identity.agent_of`) this module takes both away:
   counts for it. The framework looks for a share after its hooks have said no, so a hook alone cannot refuse one.
 
 In an Ask AI run the agent also works for a person (`run_note.run_person`): a read of a record holds only when the
-person may read it too (`frappe.has_permission` as the person), and a list holds only the rows both may read (the
-person's own match conditions). A write follows the agent's own roles alone.
+person may read it too (`frappe.has_permission` as the person), a print, email or share of a record holds only when
+the person may read it, and a list holds only the rows both may read (the
+person's own match conditions; for a child table, only the rows under parent records the person may list). A write
+follows the agent's own roles alone.
 
 A hook can only refuse what the framework would allow, never grant. Any other user gets an answer at once, with no database
 read. A write that code makes with permission checks skipped is not checked at all, so a whitelisted method that
@@ -42,6 +44,7 @@ PARENTS_KEY = "hub_erp_child_table_parents"
 TABLE_FIELDS = ("Table", "Table MultiSelect")
 NO_ROW = "1=0"
 READS = ("read", "select")
+REVEALS = ("print", "email", "share")
 _MARK = "_hub_erp_no_shares_for_agents"
 
 
@@ -59,6 +62,8 @@ def has_permission(doc, ptype=None, user=None) -> bool:
 	person = run_person(user)
 	if person and ptype in READS:
 		return bool(frappe.has_permission(doc.doctype, ptype, doc, user=person))
+	if person and ptype in REVEALS:
+		return bool(frappe.has_permission(doc.doctype, "read", doc, user=person))
 
 	return True
 
@@ -81,7 +86,9 @@ def permission_query_conditions(user=None, doctype=None) -> str:
 		]
 		if not parents:
 			return NO_ROW
-		return f"`tab{doctype}`.`parenttype` in ({', '.join(frappe.db.escape(parent) for parent in parents)})"
+		if not person:
+			return f"`tab{doctype}`.`parenttype` in ({', '.join(frappe.db.escape(parent) for parent in parents)})"
+		return " or ".join(_child_rows(doctype, parent, person) for parent in parents).join("()")
 
 	own = _own_condition(doctype, user)
 	if not person or own == NO_ROW:
@@ -116,6 +123,16 @@ def _person_condition(doctype: str, person: str) -> str:
 		return NO_ROW
 
 	return f"`tab{doctype}`.`name` in ({', '.join(frappe.db.escape(name) for name in shared)})"
+
+
+def _child_rows(child: str, parent: str, person: str) -> str:
+	"""The rows of `child` under the records of `parent` the person may list: their owner rules, User Permissions and
+	other apps' hooks."""
+	rows = f"`tab{child}`.`parenttype` = {frappe.db.escape(parent)}"
+	theirs = build_match_conditions(parent, user=person)
+	if not theirs:
+		return rows
+	return f"({rows} and `tab{child}`.`parent` in (select `name` from `tab{parent}` where {theirs}))"
 
 
 def _person_role_reads(doctype: str, person: str) -> bool:

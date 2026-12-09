@@ -19,6 +19,8 @@ struct UserLine {
     id: Option<String>,
     /// The extension.
     number: Option<String>,
+    /// The name GoTo shows for the line.
+    name: Option<String>,
 }
 
 impl AccountUser {
@@ -29,6 +31,7 @@ impl AccountUser {
             Some(LineOwner {
                 line_id: line.id?,
                 extension: line.number.unwrap_or_default(),
+                name: line.name,
                 user_key: user_key.clone()?,
             })
         })

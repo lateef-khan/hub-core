@@ -68,7 +68,8 @@ const asText = (value) => `coalesce(
 	${value} ->> 'bytesValue',
 	CASE WHEN (${value} -> 'arrayValue') IS NOT NULL OR (${value} -> 'kvlistValue') IS NOT NULL THEN ${asJson(value)} END)`;
 
-const asMap = (keyValues) => `map_from_entries(list_transform(coalesce(${keyValues}, []), lambda a: {
+const asMap = (keyValues) => `map_from_entries(list_transform(list_filter(coalesce(${keyValues}, []), lambda a, i: a.key IS NOT NULL
+	AND list_position(list_transform(coalesce(${keyValues}, []), lambda b: b.key), a.key) = i), lambda a: {
 	'k': a.key,
 	'v': ${asText("a.value")}
 }))`;

@@ -53,10 +53,26 @@ def test_the_agents_of_hub_erp_agents_join_those_of_agents_yaml_each_once_with_t
 def test_an_agent_of_hub_erp_agents_and_one_of_agents_yaml_that_give_one_key_stop_setup():
 	environ = {"AI_AGENTS": "mail_drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n"}
 
-	with pytest.raises(
-		SetupError, match="mail-drafter and mail_drafter give one key, ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"
-	):
+	with pytest.raises(SetupError) as stopped:
 		agent_users.load_agents(environ, ["mail-drafter"])
+
+	assert str(stopped.value) == (
+		"The agent mail-drafter of hub_erp_agents and the agent mail_drafter of agents.yaml give the same key name "
+		"ERPNEXT_AGENT_AUTH_MAIL_DRAFTER. Give one of them another name."
+	)
+
+
+def test_two_agents_of_agents_yaml_that_give_one_key_are_both_named_as_agents_of_agents_yaml():
+	environ = {
+		"AI_AGENTS": "mail_drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\nmail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n"
+	}
+
+	with pytest.raises(SetupError) as stopped:
+		agent_users.load_agents(environ, [])
+
+	assert str(stopped.value).startswith(
+		"The agent mail_drafter of agents.yaml and the agent mail-drafter of agents.yaml give the same key name"
+	)
 
 
 def test_the_agent_named_for_a_new_key_loses_its_known_pair_so_the_step_makes_a_new_one():

@@ -1,16 +1,14 @@
-mod extension;
-mod phone_number;
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::client::Host;
+use crate::models::{CallQueue, Extension, PhoneNumber};
 use crate::{Error, GoToClient};
-use extension::Extension;
-use phone_number::PhoneNumber;
 
+/// The most items one page of extensions, numbers or queues holds.
 const PAGE_SIZE: &str = "100";
 
-/// The account's dial plans, phone numbers and extensions. Needs `voice-admin.v1.read`.
+/// The account's dial plans, phone numbers, extensions and call queues. Needs
+/// `voice-admin.v1.read`, and the key's user must be an admin.
 #[derive(Debug, Clone, Copy)]
 pub struct VoiceAdmin<'a> {
     client: &'a GoToClient,
@@ -42,13 +40,8 @@ impl<'a> VoiceAdmin<'a> {
             .filter_map(|extension| Some((extension.id?, extension.name?)))
             .collect();
 
-        let mut url = self
-            .client
-            .url(Host::Api, &["voice-admin", "v1", "phone-numbers"]);
-        self.add_account(&mut url)?;
         Ok(self
-            .client
-            .all_items::<PhoneNumber>(url)
+            .phone_numbers()
             .await?
             .into_iter()
             .filter_map(|number| {
@@ -58,10 +51,23 @@ impl<'a> VoiceAdmin<'a> {
             .collect())
     }
 
-    async fn extensions(&self) -> Result<Vec<Extension>, Error> {
-        let mut url = self
-            .client
-            .url(Host::Api, &["voice-admin", "v1", "extensions"]);
+    /// Every extension of the account: people, queues and dial plans.
+    pub async fn extensions(&self) -> Result<Vec<Extension>, Error> {
+        self.list("extensions").await
+    }
+
+    /// Every company number of the account, and what each rings.
+    pub async fn phone_numbers(&self) -> Result<Vec<PhoneNumber>, Error> {
+        self.list("phone-numbers").await
+    }
+
+    /// Every call queue of the account.
+    pub async fn call_queues(&self) -> Result<Vec<CallQueue>, Error> {
+        self.list("call-queues").await
+    }
+
+    async fn list<T: serde::de::DeserializeOwned>(&self, resource: &str) -> Result<Vec<T>, Error> {
+        let mut url = self.client.url(Host::Api, &["voice-admin", "v1", resource]);
         self.add_account(&mut url)?;
         self.client.all_items(url).await
     }

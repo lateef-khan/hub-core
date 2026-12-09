@@ -33,7 +33,7 @@ mod utils;
 mod voice_admin;
 mod web_calls;
 
-pub use call_reports::CallReports;
+pub use call_reports::{CallReports, SummaryFilters};
 pub use channels::Channels;
 pub use endpoints::Endpoints;
 pub use error::Error;

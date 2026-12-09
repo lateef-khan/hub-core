@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": "2fe22a57-512f-4631-8924-a9118f64be56",
+      "extensionNumber": "1101",
+      "name": "Sales",
+      "type": "BASIC"
+    },
+    {
+      "id": "70a92c2e-7534-4b1a-9923-25638bb8ab3a",
+      "extensionNumber": "1106",
+      "name": "Service - Premium",
+      "type": "BASIC"
+    }
+  ]
+}

@@ -78,18 +78,26 @@ def _read_agents(environ: Mapping[str, str], listed: Iterable[str]) -> dict[str,
 		return None
 
 	open_webui = [line.split()[0] for line in lines.splitlines() if line.strip()]
+	source = dict.fromkeys(open_webui, "agents.yaml") | dict.fromkeys(listed, "hub_erp_agents")
 	agents = list(dict.fromkeys([*listed, *open_webui]))
-	by_key: dict[str, str] = {}
-
-	for agent in agents:
-		other = by_key.setdefault(key_of(agent), agent)
-		if other != agent:
-			raise SetupError(
-				f"The agents {other} and {agent} give one key, {key_of(agent)}: one is in hub_erp_agents, the other in "
-				f"agents.yaml. Give both the same name, or one another name."
-			)
+	_stop_on_a_shared_key(agents, source)
 
 	return {agent: ApiPair.from_token_line(environ.get(key_of(agent), "")) for agent in agents}
+
+
+def _stop_on_a_shared_key(agents: list[str], source: Mapping[str, str]) -> None:
+	"""Stop setup when two agents give one key name, and name every agent that gives it, with its list."""
+	by_key: dict[str, list[str]] = {}
+
+	for agent in agents:
+		by_key.setdefault(key_of(agent), []).append(agent)
+
+	for key, sharing in by_key.items():
+		if len(sharing) > 1:
+			named = " and ".join(f"the agent {agent} of {source[agent]}" for agent in sharing)
+			raise SetupError(
+				f"{named[0].upper()}{named[1:]} give the same key name {key}. Give one of them another name."
+			)
 
 
 def _make_user(agent: str) -> None:

@@ -1,22 +1,25 @@
 use serde::Deserialize;
 
 /// One company number of `GET voice-admin/v1/phone-numbers`, and what it rings.
-#[derive(Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct PhoneNumber {
+pub struct PhoneNumber {
+    pub id: Option<String>,
     /// In E.164.
-    pub(super) number: Option<String>,
+    pub number: Option<String>,
+    /// The name an admin gave the number; GoTo gives the number itself when there is none.
+    pub name: Option<String>,
     route_to: Option<RouteTo>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct RouteTo {
     id: Option<String>,
 }
 
 impl PhoneNumber {
     /// The id of the extension the number rings.
-    pub(super) fn route_id(&self) -> Option<&str> {
+    pub fn route_id(&self) -> Option<&str> {
         self.route_to.as_ref()?.id.as_deref()
     }
 }

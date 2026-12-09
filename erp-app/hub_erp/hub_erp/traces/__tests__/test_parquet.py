@@ -179,3 +179,17 @@ def test_a_batch_sent_twice_on_a_days_first_write_is_kept_once(tmp_path):
 		("b7ad6b7169203331",),
 		("c8be7c827a314442",),
 	]
+
+
+def test_a_repeated_attribute_key_keeps_its_first_value_and_a_missing_key_is_dropped(tmp_path):
+	span = _span("b7ad6b7169203331", "orders process", 5)
+	span["attributes"] = [
+		{"key": "messaging.system", "value": {"stringValue": "rabbitmq"}},
+		{"value": {"stringValue": "no key"}},
+		{"key": "messaging.system", "value": {"stringValue": "kafka"}},
+		{"key": "app.retried", "value": {"boolValue": True}},
+	]
+
+	(attributes,) = _rows(day_file([_request(span)]), tmp_path, "SELECT attributes FROM day")[0]
+
+	assert attributes == {"messaging.system": "rabbitmq", "app.retried": "true"}

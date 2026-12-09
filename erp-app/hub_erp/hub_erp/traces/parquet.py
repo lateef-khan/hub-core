@@ -15,8 +15,6 @@ import os
 import tempfile
 from collections.abc import Iterable
 
-# The OTLP JSON shape of a request, for DuckDB's `read_json`. A value (`AnyValue`) can hold an array or a map of more
-# values, so it is read as JSON.
 KEY_VALUES = "STRUCT(key VARCHAR, value JSON)[]"
 EVENT = f"STRUCT(timeUnixNano VARCHAR, name VARCHAR, attributes {KEY_VALUES})"
 LINK = "STRUCT(traceId VARCHAR, spanId VARCHAR)"
@@ -29,7 +27,6 @@ REQUEST = (
 	f"STRUCT(resource STRUCT(attributes {KEY_VALUES}), "
 	f"scopeSpans STRUCT(scope STRUCT(name VARCHAR, version VARCHAR), spans {SPAN}[])[])[]"
 )
-# How deep an array or a map in a value is written as plain JSON. A value nested deeper keeps its OTLP JSON.
 JSON_DEPTH = 3
 
 
@@ -68,7 +65,9 @@ def _text(value: str) -> str:
 
 
 def _as_map(key_values: str) -> str:
-	return f"""map_from_entries(list_transform(coalesce({key_values}, []), lambda a: {{
+	"""SQL: OTLP attributes as a map. A NULL key is dropped, and a key that repeats keeps its first value."""
+	return f"""map_from_entries(list_transform(list_filter(coalesce({key_values}, []), lambda a, i: a.key IS NOT NULL
+		AND list_position(list_transform(coalesce({key_values}, []), lambda b: b.key), a.key) = i), lambda a: {{
 		'k': a.key,
 		'v': {_text("a.value")}
 	}}))"""
@@ -112,7 +111,6 @@ SELECT
 	resource_attributes['deployment.environment.name'] AS deployment_environment_name,
 	scope.name AS scope_name,
 	scope.version AS scope_version,
-	-- OpenTelemetry puts an error's type in `error.type`, or in the `exception.type` of an `exception` event.
 	coalesce(
 		attributes['error.type'],
 		list_filter(events, lambda e: e.name = 'exception')[1].attributes['exception.type']
@@ -124,9 +122,7 @@ SELECT
 FROM flat
 """
 
-# One row per span: a span already in the day's file is replaced by the same span shipped again, and a span sent twice
-# (a sender that retries) is kept once.
-ONCE = "QUALIFY row_number() OVER (PARTITION BY trace_id, span_id ORDER BY newest DESC) = 1"
+ONCE = "QUALIFY row_number() OVER (PARTITION BY trace_id, span_id ORDER BY newest DESC, end_time DESC) = 1"
 NEW = f"SELECT * EXCLUDE (newest) FROM (SELECT *, 1 AS newest FROM new_rows) {ONCE}"
 MERGE = f"""
 SELECT * EXCLUDE (newest) FROM (
@@ -141,7 +137,6 @@ SELECT * EXCLUDE (newest) FROM (
 def day_file(requests: Iterable[dict], existing: bytes | None = None) -> bytes:
 	"""The Parquet file of the spans in `requests` (OTLP JSON `ExportTraceServiceRequest`s), merged with `existing`,
 	the day's file as it is now in the bucket, when there is one."""
-	# Imported here, so a site without the duckdb wheel fails only the nightly ship, not every import of this module.
 	import duckdb
 
 	with tempfile.TemporaryDirectory(prefix="hub-traces-") as folder:

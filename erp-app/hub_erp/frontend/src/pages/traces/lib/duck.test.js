@@ -204,4 +204,29 @@ describe("spans another system sent", { timeout: 20_000 }, () => {
 
 		expect(await held.rows("SELECT attributes FROM range_spans")).toEqual([{ attributes: '{"app.tags":"[\\"paid\\",2]","app.order":"{\\"lines\\":2,\\"gift\\":false}"}' }]);
 	});
+
+	it("keeps the first value of a repeated attribute key and drops an attribute with no key", async () => {
+		const held = await duckWith([]);
+		await held.setLive([
+			request(
+				[
+					{
+						trace: REMOTE,
+						name: "orders process",
+						kind: 5,
+						start: "2026-12-03 09:00:00",
+						attributes: [
+							{ key: "messaging.system", value: { stringValue: "rabbitmq" } },
+							{ value: { stringValue: "no key" } },
+							{ key: "messaging.system", value: { stringValue: "kafka" } },
+							{ key: "app.retried", value: { boolValue: true } },
+						],
+					},
+				],
+				{ scope: "io.opentelemetry.rabbitmq" }
+			),
+		]);
+
+		expect(await held.rows("SELECT attributes FROM range_spans")).toEqual([{ attributes: '{"messaging.system":"rabbitmq","app.retried":"true"}' }]);
+	});
 });

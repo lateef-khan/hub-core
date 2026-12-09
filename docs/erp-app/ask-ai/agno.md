@@ -13,7 +13,9 @@ because Agno runs Hub Core's image and the company's own agents.
 ## Turn it on
 
 1. The stack has the `agno` app. In `agno/agents/__init__.py` the company names one agent of `AGENTS` as the chat's:
-   `ASK_AI = helper`. Its id must be lower-case letters, digits, `-` and `_`.
+   `ASK_AI = helper`. Its id must be lower-case letters, digits, `-` and `_`. The ERP image installs hub_erp with its
+   own Python packages, `agno` among them ([install.md](../install.md)); a company Dockerfile that still has
+   `--no-deps` needs the edit in the ops kit README, "Agno", "Turn it on".
 2. `just erpnext setup <env>`. It asks `just agno ask-ai` for the agent, and site setup's "Agno" step
    (`hub_erp/ask_ai/setup.py`) writes the site config keys `hub_agno_url` (`http://agno:7777`) and `hub_ask_ai_agent`. It
    also writes the site's public key as `AGNO_JWT_VERIFICATION_KEY` in `secrets/<env>.env`.
