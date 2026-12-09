@@ -72,11 +72,11 @@ def turn_user(user: str, enabled: int) -> None:
 
 
 def follow_user(user, _method=None) -> None:
-	"""`on_update` of User: an admin who turns an agent's user on or off in the User form turns its record too."""
+	"""`on_update` of User: an admin who turns an agent's user on or off in the User form turns its record too. It
+	writes the field alone, because the record only mirrors the user here and its own save would write the user back."""
 	agent = agent_of(user.name)
 
 	if agent and frappe.db.get_value(AI_AGENT, agent, "enabled") not in (None, user.enabled):
-		# The record only mirrors the user here; its own save would write the user back.
 		frappe.db.set_value(AI_AGENT, agent, "enabled", user.enabled)
 
 

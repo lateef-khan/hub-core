@@ -19,7 +19,6 @@ from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.shared.types.setup_error import SetupError
 
 AGENTS_KEY = "AI_AGENTS"
-# The one agent that gets a new key on this run (`just erpnext agent-key-rotate`). Blank on a plain setup.
 ROTATE_KEY = "AI_AGENT_ROTATE"
 
 

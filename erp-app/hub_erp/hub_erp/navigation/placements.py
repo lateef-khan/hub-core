@@ -45,10 +45,8 @@ class Placement(NamedTuple):
 	rows: tuple[Row, ...]
 
 
-# The sidebars are named by the Module Def that holds them. Each module's rows go in the order given.
 PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 	STOCK: (
-		# Beside Item, Stock Entry and the other main screens, ahead of the Reports section.
 		Placement(
 			"DocType",
 			"Delivery Note",
@@ -59,11 +57,9 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
-		# A fulfillment point is a kind of outbound work at a warehouse, so it goes beside Warehouse in Setup.
 		Placement("DocType", "Warehouse", True, (Row("DocType", "Fulfillment Point", "Fulfillment Point"),)),
 	),
 	QUALITY: (
-		# The service agent's home, at the top of the sidebar beside Quality's own workspace row.
 		Placement(
 			"Workspace", "Quality", False, (Row("Workspace", "Service Desk", "Service Desk", "headset"),)
 		),
@@ -108,11 +104,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 	),
-	# Tax Group beside Tax Rule in the Taxes section (v16's Accounts sidebar has no Tax Category row to sit by).
 	ACCOUNTS: (Placement("DocType", "Tax Rule", True, (Row("DocType", "Tax Group", "Tax Group"),)),),
-	# The tax service goes after the last of the framework's top-level rows, Webhook. Geolocation Settings, the other settings
-	# page of a provider that is picked from a list, goes right after Tax Service, so a site that has Tax Service
-	# already gets it in the same place. Tracking Settings, the third, goes right after Geolocation.
 	INTEGRATIONS: (
 		Placement(
 			"DocType",

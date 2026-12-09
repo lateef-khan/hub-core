@@ -359,7 +359,7 @@ configurator_command="${configurator_line#*|}"
 configurator_command="${configurator_command//\$\$/\$}"
 fake_bin="$work/configurator-bin"
 mkdir -p "$fake_bin"
-# shellcheck disable=SC2016 # the fake bench's $* and $FAKE_BENCH_LOG expand when it runs, not here
+# shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE_BENCH_LOG"\n' > "$fake_bin/bench"
 chmod +x "$fake_bin/bench"
 run_configurator() {
@@ -724,7 +724,7 @@ hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN server-token
 
 for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up" "worker prod-update" "worker prod-up"; do
     : > "$log"
-    # shellcheck disable=SC2086 # the recipe is the app and the recipe name: two words
+    # shellcheck disable=SC2086
     if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
     [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just $recipe did not say why: $out"
     { [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
@@ -801,7 +801,7 @@ prune="$(line_of '^image ls ghcr.io/lateef-khan/hub-postgres ')"
 
 for recipe in "_image prod" prod-up prod-update; do
     : > "$log"
-    # shellcheck disable=SC2086 # the recipe and its argument: one or two words
+    # shellcheck disable=SC2086
     if out="$(HUB_CORE_LOCAL=1 HUB_CORE_ROOT="$repo" fake just postgres $recipe 2>&1)"; then fail "just postgres $recipe ran with HUB_CORE_LOCAL=1"; fi
     [[ "$out" == *"The server never builds hub-postgres"* ]] || fail "just postgres $recipe did not say why: $out"
     { [ "$(count '^build ')" = 0 ] && [ "$(count '^pull ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just postgres $recipe touched docker with HUB_CORE_LOCAL=1: $(cat "$log")"

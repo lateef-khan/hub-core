@@ -22,7 +22,6 @@ from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.types.setup_error import SetupError
 
 HOOK = "hub_erp_agent_rights"
-# A site default: the rights given so far, one "<role>:<DocType>:<right>" per line.
 GRANTED = "hub_erp_agent_rights_granted"
 
 
