@@ -41,7 +41,8 @@ The model never sees the note.
 [Hub Core's guard](own-roles.md) first lets the agent's own roles decide, as before. Then, when the request has a note:
 
 - **One record**: a read (`read`, `select`) holds only when the person may read the record too
-  (`frappe.has_permission(..., user=person)`), User Permissions and shares included.
+  (`frappe.has_permission(..., user=person)`), User Permissions and shares included. A print, email or share of a record
+  shows or hands out the record, so it too holds only when the person may read it.
 - **A list**: the agent's conditions and the person's conditions both hold. When a role of the person reads the DocType,
   the person's conditions are `build_match_conditions(doctype, user=person)`. When none does, they are the names of the
   records shared with the person, and no row when none is shared. A role that gives only Select does not count:

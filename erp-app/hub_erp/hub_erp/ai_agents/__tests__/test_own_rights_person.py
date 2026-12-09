@@ -136,3 +136,17 @@ def test_alone_a_child_table_list_holds_the_rows_of_every_parent_its_own_role_re
 		own_rights.permission_query_conditions(AGENT_USER, "Note Seen By")
 		== "`tabNote Seen By`.`parenttype` in ('Note')"
 	)
+
+
+def test_with_a_person_the_agent_does_not_print_email_or_share_a_record_the_person_may_not_read(monkeypatch):
+	Site(monkeypatch, person=PERSON)
+	frappe = own_rights.frappe
+	frappe.get_meta = lambda doctype: SimpleNamespace(
+		istable=False,
+		permissions=[Row(role="Hub AI helper", permlevel=0, read=1, print=1, email=1, share=1)],
+	)
+
+	shares = ("print", "email", "share")
+
+	assert [own_rights.has_permission(note("NOTE-2"), ptype, AGENT_USER) for ptype in shares] == [False] * 3
+	assert [own_rights.has_permission(note("NOTE-1"), ptype, AGENT_USER) for ptype in shares] == [True] * 3

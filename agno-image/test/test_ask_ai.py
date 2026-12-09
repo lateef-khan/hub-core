@@ -163,3 +163,30 @@ def test_each_request_keeps_its_own_bearer_note_while_it_runs() -> None:
 	asyncio.run(both())
 
 	assert sorted(seen) == [("/a", "note-a"), ("/b", "note-b"), ("/c", "")]
+
+
+def test_the_note_is_read_as_agno_reads_it_from_the_first_header_with_or_without_bearer() -> None:
+	seen = []
+
+	async def inner(scope, receive, send) -> None:
+		seen.append((scope["path"], RUN_NOTE.get()))
+
+	app = keep_run_note(inner)
+
+	async def each() -> None:
+		await app(
+			{"type": "http", "path": "/bare", "headers": [(b"authorization", b"note-bare")]}, None, None
+		)
+		await app(
+			{
+				"type": "http",
+				"path": "/two",
+				"headers": [(b"authorization", b"Bearer note-first"), (b"authorization", b"x")],
+			},
+			None,
+			None,
+		)
+
+	asyncio.run(each())
+
+	assert seen == [("/bare", "note-bare"), ("/two", "note-first")]
