@@ -1,6 +1,6 @@
 # The run note: who an agent works for
 
-In an [Ask AI](../ask-ai/index.md) run the agent works for the person who asks; in an [ERP job's run](../../agno/erp-jobs.md)
+In an [Ask AI](../ask-ai/index.md) run the agent works for the person who asks; in an [agent run by name](../../agno/erp-jobs.md)
 it works for the job. The **run note** says who that is, and the ERP checks it on each of the agent's calls. With a
 person's note, a read or a list holds only what both the agent and the person may read. The code is
 `hub_erp/ai_agents/run_note.py`.

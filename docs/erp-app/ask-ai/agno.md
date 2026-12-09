@@ -4,7 +4,7 @@ How the [Ask AI side panel](index.md) talks to the company's agent in [Agno](../
 Agno, which has no port on the host: the ERP's Ask AI route is between them.
 
 The ERP's backend reaches Agno on the stack's `ask-ai` Docker network (`<stack>-ask-ai`), which only the backend, the long
-queue worker (for the [AI jobs](../../agno/erp-jobs.md)) and Agno join. The backend is not on the shared edge network, so
+queue worker (for the [agent runs](../../agno/erp-jobs.md)) and Agno join. The backend is not on the shared edge network, so
 no other app and not the tunnel can reach its port. The ERP's and Agno's recipes create the network, and no `down`
 deletes it. Gunicorn trusts every caller's forwarded headers (`FORWARDED_ALLOW_IPS: "*"`). Only three reach its port: the
 frontend, on the project's own network, and Agno and the ERP's own long queue worker, on `ask-ai`. That is accepted
@@ -22,7 +22,7 @@ because Agno runs Hub Core's image and the company's own agents.
 3. `just agno up` (or `prod-up`), so Agno takes the key.
 
 With no `agno` app, both keys leave the site config. With no `ASK_AI`, `hub_ask_ai_agent` does (`hub_agno_url` stays for
-the [AI jobs](../../agno/erp-jobs.md)). Either way the chat says "Not connected yet". The boot carries
+the [agent runs](../../agno/erp-jobs.md)). Either way the chat says "Not connected yet". The boot carries
 `hub_ask_ai_connected` (`ask_ai/api.py`, `extend_boot`), which picks the chat's agent.
 
 ## One run

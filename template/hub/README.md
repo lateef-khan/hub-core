@@ -477,7 +477,7 @@ on the shared Postgres server. It has no port on the host and no tunnel route: o
 containers reach it. The ERP's backend and its long queue worker reach it at `http://agno:7777` on the
 `<stack>-ask-ai` network, which only the three join, so nothing else on the edge network reaches them. It signs in
 only a run note the ERP signed, and checks it with the ERP's public key, `AGNO_JWT_VERIFICATION_KEY`, which
-`just erpnext setup` writes: the ERP's Ask AI chat and its AI jobs (Hub Core's `docs/agno/erp-jobs.md`) are its
+`just erpnext setup` writes: the ERP's Ask AI chat and its agent runs (Hub Core's `docs/agno/erp-jobs.md`) are its
 callers, so `agno` needs `erpnext`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
 `OPENWEBUI_OTEL_ENDPOINT`. What the image does is in Hub Core's `agno-image/README.md`.
 
@@ -504,7 +504,7 @@ makes its prod database URL. A stack that runs already:
    ```
 
    Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
-   `--no-deps`, the ERP image has no `agno` package and every AI job fails. Replace the two `pip install` lines
+   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Replace the two `pip install` lines
    after `COPY --from=hub-erp` with the line in Hub Core's `docs/erp-app/install.md`, which installs hub_erp's
    own Python packages, and build the ERP image again.
 

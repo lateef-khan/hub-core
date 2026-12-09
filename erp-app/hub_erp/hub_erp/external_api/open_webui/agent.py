@@ -1,8 +1,8 @@
 # License: MIT
 """A client of one Open WebUI agent: one question, the agent's final answer, with the agent's own tools run.
 
-TO BE DELETED when Open WebUI goes away: the Open WebUI path that the AI job switch (`ai_jobs/switch.py`) selects.
-A job's call to Agno is `ai_jobs/agno_runs.py`.
+TO BE DELETED when Open WebUI goes away: the Open WebUI path that the switch on each AI Agent record
+(`ai_agents/switch.py`) selects. A job's call to Agno is `ai_agents/runs.py`.
 
     with OpenWebUiAgent(url, token, model) as agent:
         reply = agent.ask("Where is order 1001?")
@@ -56,7 +56,6 @@ class OpenWebUiAgent:
 		self.answer_seconds = answer_seconds
 		self.call_seconds = call_seconds
 		self.http = HttpSession(_unreached(call_seconds), timeout=call_seconds)
-		# The streamed answer is one long POST that must run once: a second would ask the agent again.
 		self.once = HttpSession(_unreached(answer_seconds), timeout=answer_seconds, retries=0)
 		for http in (self.http, self.once):
 			http.headers["Authorization"] = f"Bearer {token}"
