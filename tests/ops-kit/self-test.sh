@@ -344,11 +344,11 @@ printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     || fail "the ERP image: $(just erpnext _image)"
 printf '\n_backend-networks:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.networks[.services.backend.networks | keys[]].name] | sort'" >> erpnext/justfile
-[ "$(just erpnext _backend-networks)" = '["acme-erpnext-prod_default"]' ] \
+[ "$(just erpnext _backend-networks)" = '["acme-erpnext-prod_agno","acme-erpnext-prod_default"]' ] \
     || fail "the ERP backend's networks: $(just erpnext _backend-networks)"
 printf '\n_queue-long-networks:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.networks[.services[\"queue-long\"].networks | keys[]].name] | sort'" >> erpnext/justfile
-[ "$(just erpnext _queue-long-networks)" = '["acme-erpnext-prod_default"]' ] \
+[ "$(just erpnext _queue-long-networks)" = '["acme-erpnext-prod_agno","acme-erpnext-prod_default"]' ] \
     || fail "the ERP long queue worker's networks: $(just erpnext _queue-long-networks)"
 printf '\n_configurator:\n    {{prod}} config --format json | jq -r %s\n' \
     "'.services.configurator | [.environment.HUB_CHROMIUM_PATH, (.command | join(\" \"))] | join(\"|\")'" >> erpnext/justfile
