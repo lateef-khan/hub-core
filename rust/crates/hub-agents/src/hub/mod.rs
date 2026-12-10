@@ -42,6 +42,13 @@ impl Hub {
             }
             Err(error) => tracing::info!(%error, "the chat sweep is off"),
         }
+        let agno = settings.agno();
+        if let Ok(client) = &agno {
+            host.run_job(
+                "agno",
+                ChatSweep::new(client.clone(), host.chat_rules()).job(),
+            );
+        }
 
         let mut wiring = Wiring {
             host: &host,
@@ -55,7 +62,6 @@ impl Hub {
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
         features::goto_mcp(&mut wiring, ctx);
-        let agno = settings.agno();
         features::chat(&mut wiring, ctx, &open_webui, &agno);
         features::phone(&mut wiring, ctx, &open_webui, &agno);
         Self {

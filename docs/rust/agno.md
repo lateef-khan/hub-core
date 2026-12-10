@@ -26,6 +26,7 @@ client.sessions().delete(&session).await?;
 | `workflows().run(workflow, ...)` | `POST /workflows/<workflow>/runs` | The workflow's answer, its last step's content |
 | `agents().cancel(agent, session, run_id)`, `workflows().cancel(...)` | `POST /<agents or workflows>/<id>/runs/<run>/cancel?session_id=` | Nothing |
 | `sessions().delete(session)` | `DELETE /sessions/<session>` | Nothing |
+| `sessions().sweep(prefix, idle)` | `GET /sessions?sort_by=updated_at&sort_order=asc`, then a delete for each | How many went |
 
 - **A session** is a `Session { id, user }`. `Session::start(user)` makes a new id and costs no call: Agno makes the
   session on its first run. A run with the same `Session` continues the conversation. Agno keeps `user` as the
@@ -53,12 +54,12 @@ Each call signs a new run note: a JWT, Ed25519 (`EdDSA`), with the claim names o
 
 | Claim | Value |
 | --- | --- |
-| `sub` | The session's user. Agno makes it the run's user |
+| `sub` | The session's user. Agno makes it the run's user. A sweep: the prefix |
 | `act.sub` | The agent or workflow the call runs or cancels. A session delete has none |
 | `kind` | `program`: a run a Hub program starts for a visitor or a caller, with the agent's own rights |
 | `aud` | `hub-agno` |
-| `scopes` | A run or a cancel: `agents:<agent>:run` or `workflows:<workflow>:run`, that one only. A delete: `sessions:delete` |
-| `exp` | A run: its wait and 60 seconds. A cancel or a delete: 60 seconds |
+| `scopes` | A run or a cancel: `agents:<agent>:run` or `workflows:<workflow>:run`, that one only. A delete: `sessions:delete`. A sweep: `sessions:read` and `sessions:delete` |
+| `exp` | A run: its wait and 60 seconds. A cancel, a delete or a sweep: 60 seconds |
 
 - `RunKey::from_pem` takes the private key as PKCS#8 PEM text, as `openssl genpkey -algorithm ed25519` writes it.
   It signs a note once at once, so a bad key fails at start. The program reads the text from its settings; the

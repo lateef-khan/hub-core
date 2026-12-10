@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 eventsource-stream = "0.2"
+chrono.workspace = true
 futures-util.workspace = true
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs", "use_pem"] }
 reqwest = { workspace = true, features = ["stream", "form", "query"] }

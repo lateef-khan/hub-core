@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{Method, RequestBuilder, Response};
+use serde::de::DeserializeOwned;
 use url::Url;
 
 use crate::run_key::RunNote;
@@ -104,6 +105,21 @@ impl AgnoClient {
             .query(query)
             .timeout(CALL_TIMEOUT);
         checked(request.send().await?).await.map(drop)
+    }
+
+    /// Gets the JSON answer of `url` with `query` on it.
+    pub(crate) async fn get_json<T: DeserializeOwned>(
+        &self,
+        url: Url,
+        note: &RunNote<'_>,
+        query: &[(&str, &str)],
+    ) -> Result<T, Error> {
+        let request = self
+            .signed(Method::GET, url, note)?
+            .query(query)
+            .timeout(CALL_TIMEOUT);
+        let body = checked(request.send().await?).await?.text().await?;
+        Ok(serde_json::from_str(&body)?)
     }
 
     fn signed(
