@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 use super::{
-    CallDirection, CallParticipant, CallState, IvrCallQueue, IvrSystem, IvrSystemType,
+    CallDirection, CallParticipant, CallState, IvrCallQueue, IvrSystem, IvrSystemType, LineLeg,
     LineParticipant, OutsideParty, ParticipantType, PhoneNumberParticipant, ReportStaff,
 };
 use crate::Error;
@@ -35,6 +35,8 @@ pub struct CallReport {
     pub queue_abandoned: bool,
     /// Whether a voicemail box took a message.
     pub voicemail: bool,
+    /// Each time a staff line was in the call, in the order they first appear.
+    pub lines: Vec<LineLeg>,
 }
 
 /// A `GET call-events-report/v1/reports/{id}` answer, as GoTo sends it.
@@ -75,6 +77,7 @@ impl CallReport {
         let ended = required_time(report.call_ended, "callEnded", &id)?;
         let outbound = report.direction == Some(CallDirection::Outbound);
         let firsts = first_times(&report.call_states, &id)?;
+        let lines = line_legs(&report.call_states, ended);
 
         let mut outside: Option<OutsideParty> = None;
         let mut company_line = None;
@@ -124,6 +127,7 @@ impl CallReport {
                     if box_.voicemail_status.as_deref() == Some("SUCCESS"))
             }),
             queues,
+            lines,
         })
     }
 }
@@ -188,6 +192,62 @@ fn required_time(
     call_id: &str,
 ) -> Result<DateTime<Utc>, Error> {
     at.ok_or_else(|| Error::Malformed(format!("GoTo call report {call_id} has no valid {field}.")))
+}
+
+/// The line legs of the call states, by participant id: GoTo gives each ring its own.
+fn line_legs(states: &[CallState], call_ended: DateTime<Utc>) -> Vec<LineLeg> {
+    let mut states: Vec<&CallState> = states.iter().collect();
+    states.sort_by_key(|state| state.sequence_number);
+
+    let mut legs: Vec<(String, LineLeg, usize)> = Vec::new();
+    for (index, state) in states.iter().enumerate() {
+        let Some(at) = state.timestamp else { continue };
+        for participant in &state.participants {
+            let (Some(id), ParticipantType::Line(line)) = (&participant.id, &participant.kind)
+            else {
+                continue;
+            };
+            let position = match legs.iter().position(|(seen, ..)| seen == id) {
+                Some(position) => position,
+                None => {
+                    let extension = line.extension_number.clone().unwrap_or_default();
+                    let name = line.name.clone().unwrap_or_else(|| extension.clone());
+                    let leg = LineLeg {
+                        name,
+                        extension,
+                        ringing: None,
+                        connected: None,
+                        ended: call_ended,
+                    };
+                    legs.push((id.clone(), leg, index));
+                    legs.len() - 1
+                }
+            };
+            let (_, leg, last) = &mut legs[position];
+            *last = index;
+            match participant
+                .status
+                .as_ref()
+                .map(|status| status.value.as_str())
+            {
+                Some("RINGING") => leg.ringing = leg.ringing.or(Some(at)),
+                Some("CONNECTED") => leg.connected = leg.connected.or(Some(at)),
+                Some("DISCONNECTING") if leg.ended == call_ended => leg.ended = at,
+                _ => {}
+            }
+        }
+    }
+
+    legs.into_iter()
+        .map(|(_, mut leg, last)| {
+            if leg.ended == call_ended
+                && let Some(after) = states.get(last + 1).and_then(|state| state.timestamp)
+            {
+                leg.ended = after;
+            }
+            leg
+        })
+        .collect()
 }
 
 /// When each participant first showed each status, over every call state.

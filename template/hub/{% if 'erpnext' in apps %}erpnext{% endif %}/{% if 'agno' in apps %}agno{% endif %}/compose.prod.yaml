@@ -1,0 +1,9 @@
+services:
+  agno:
+    environment:
+      AGNO_DATABASE_URL: ${DATABASE_URL:?AGNO_DATABASE_URL must be set in secrets/prod.env}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

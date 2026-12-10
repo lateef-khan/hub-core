@@ -19,10 +19,6 @@ pub(crate) use job::Job;
 pub(crate) use utils::queues::Queues;
 use utils::seed::seed_from;
 
-/// A chat's title is this and the Chatwoot conversation id. The program finds its chats again
-/// by title and keeps no list of them.
-pub(crate) const TITLE_PREFIX: &str = "chatwoot:";
-
 const SORRY: &str = "Sorry, something went wrong on our side. Please try again.";
 
 impl<A: Assistant> App<A> {
@@ -39,7 +35,8 @@ impl<A: Assistant> App<A> {
         }
     }
 
-    /// Answers the conversation's jobs one by one until none is left.
+    /// Answers the conversation's jobs one by one until none is left. Each runs on its own task,
+    /// so a panic in one answer cannot leave the line without a worker.
     async fn work(self: Arc<Self>, conversation: u64) {
         loop {
             let next = self
@@ -48,7 +45,6 @@ impl<A: Assistant> App<A> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .next(conversation);
             let Some(job) = next else { break };
-            // Run on its own task, so a panic in one answer cannot leave the line without a worker.
             let app = self.clone();
             if self
                 .tracker
@@ -110,28 +106,30 @@ impl<A: Assistant> App<A> {
         self.show_typing(job.conversation, false).await;
     }
 
+    /// Asks in the conversation's session. A visitor who comes back after the sweep closed the
+    /// session starts a new one that knows what was said before.
     async fn ask(&self, job: &Job) -> Result<String, AskError> {
-        let title = format!("{TITLE_PREFIX}{}", job.conversation);
-        let chat = match self.assistant.find_chat(&title).await? {
-            Some(chat) => chat,
+        let found = self
+            .assistant
+            .find_session(&job.answerer, job.conversation)
+            .await?;
+        let session = match found {
+            Some(session) => session,
             None => {
-                // A visitor who comes back after the sweep deleted the chat starts a new one
-                // that knows what was said before.
                 let earlier = self
                     .staff
                     .conversations()
                     .messages(job.conversation, Some(job.message))
                     .await?;
                 self.assistant
-                    .create_chat(&title, seed_from(&earlier))
+                    .start_session(&job.answerer, job.conversation, seed_from(&earlier))
                     .await?
             }
         };
         Ok(self
             .assistant
-            .ask(&chat, &job.model, &job.question)
-            .await?
-            .text)
+            .ask(&job.answerer, &session, &job.question)
+            .await?)
     }
 
     /// The typing dots are a courtesy: a failure is not worth failing the answer for.

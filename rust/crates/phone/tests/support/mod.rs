@@ -1,4 +1,4 @@
-#![allow(dead_code)] // each test file uses part of this
+#![allow(dead_code)]
 //! A call wired to a model, a phone line and a Chatwoot desk that fakes play.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -7,9 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use open_webui::Error;
-use open_webui::models::{Answer, ChatRef, ToolStarted};
-use phone::assistant::Assistant;
+use phone::assistant::{Answer, Assistant, AssistantError, SessionRef, ToolStarted};
 use phone::call::{Call, Leg, LegError};
 use phone::desk::DeskMessage;
 use phone::live::{Connection, LiveEvent, Outbox};
@@ -35,7 +33,7 @@ pub struct Reply {
     pub delay: Duration,
     /// Tools the model starts before it answers.
     pub tools: Vec<&'static str>,
-    pub result: Result<String, Error>,
+    pub result: Result<String, AssistantError>,
     /// The ask panics in place of an answer.
     pub panics: bool,
 }
@@ -62,11 +60,11 @@ impl Reply {
         self
     }
 
-    pub fn failing(error: Error) -> Self {
+    pub fn failing(error: impl Into<AssistantError>) -> Self {
         Self {
             delay: Duration::ZERO,
             tools: Vec::new(),
-            result: Err(error),
+            result: Err(error.into()),
             panics: false,
         }
     }
@@ -169,11 +167,11 @@ impl FakeAssistant {
 impl FakeAssistant {
     async fn answer(
         &self,
-        chat: &ChatRef,
+        chat: &SessionRef,
         after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    ) -> Result<Answer, AssistantError> {
         self.0
             .asked
             .lock()
@@ -207,7 +205,7 @@ impl FakeAssistant {
 }
 
 impl Assistant for FakeAssistant {
-    async fn open_chat(&self, title: &str) -> Result<ChatRef, Error> {
+    async fn open_session(&self, title: &str) -> Result<SessionRef, AssistantError> {
         self.0.opened.lock().unwrap().push(title.to_owned());
         let id = format!("chat-{}", title.trim_start_matches("call:"));
         self.0
@@ -215,16 +213,16 @@ impl Assistant for FakeAssistant {
             .lock()
             .unwrap()
             .insert(title.to_owned(), id.clone());
-        Ok(ChatRef { id })
+        Ok(SessionRef { id })
     }
 
     async fn ask(
         &self,
-        chat: &ChatRef,
+        chat: &SessionRef,
         after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    ) -> Result<Answer, AssistantError> {
         self.0.asked_agents.lock().unwrap().push(None);
         self.answer(chat, after, question, progress).await
     }
@@ -236,11 +234,11 @@ impl Assistant for FakeAssistant {
     async fn ask_as(
         &self,
         agent: &str,
-        chat: &ChatRef,
+        chat: &SessionRef,
         after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    ) -> Result<Answer, AssistantError> {
         self.0
             .asked_agents
             .lock()
@@ -251,12 +249,12 @@ impl Assistant for FakeAssistant {
 
     async fn ask_with_variables(
         &self,
-        chat: &ChatRef,
+        chat: &SessionRef,
         after: Option<&str>,
         question: &str,
         variables: &BTreeMap<String, String>,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    ) -> Result<Answer, AssistantError> {
         self.0.asked_with_variables.lock().unwrap().push((
             chat.id.clone(),
             question.to_owned(),
@@ -265,12 +263,12 @@ impl Assistant for FakeAssistant {
         self.answer(chat, after, question, progress).await
     }
 
-    async fn delete_chat(&self, chat: &ChatRef) -> Result<(), Error> {
+    async fn close_session(&self, chat: &SessionRef) -> Result<(), AssistantError> {
         self.0.deleted.lock().unwrap().push(chat.id.clone());
         Ok(())
     }
 
-    async fn title_of(&self, chat_id: &str) -> Result<String, Error> {
+    async fn title_of(&self, chat_id: &str) -> Result<String, AssistantError> {
         self.0
             .chats
             .lock()
@@ -278,10 +276,7 @@ impl Assistant for FakeAssistant {
             .iter()
             .find(|(_, id)| id.as_str() == chat_id)
             .map(|(title, _)| title.clone())
-            .ok_or_else(|| Error::Api {
-                status: 404,
-                body: "chat not found".into(),
-            })
+            .ok_or(AssistantError::NoSession)
     }
 }
 

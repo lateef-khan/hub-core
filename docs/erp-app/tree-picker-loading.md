@@ -14,7 +14,7 @@ Every tree loads the same way, whatever its size. One whitelisted call, `hub_erp
   replaces it, Hub Core's search router: see [Search](search.md#one-door)), for its first 50 rows (`SEARCH_LIMIT`), and sends
   them with the groups above them (the parent column, walked up). The groups open; the matches are marked.
 
-Every call goes through the shared data module (`public/js/data/`, see [Getting data](frappe-ui-pages.md#getting-data)), with
+Every call goes through the shared data module (`public/js/data/`, see [Getting data](frappe-ui-pages/getting-data.md#getting-data)), with
 the tree's DocType as the first part of its key:
 
 - The answers are kept in the page's one store. A page of a level is trusted for one minute (`PAGE_KEEP_MS`), so a form with

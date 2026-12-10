@@ -12,7 +12,7 @@ mod phone_number;
 use secrecy::SecretString;
 use std::path::PathBuf;
 
-use hub_settings::SettingsError;
+use hub_settings::{Answerer, SettingsError};
 use serde::Deserialize;
 
 pub use chatwoot_settings::ChatwootSettings;
@@ -21,8 +21,9 @@ pub use open_ai_settings::OpenAiSettings;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// The Open WebUI model that answers callers.
-    pub model: String,
+    /// Who answers callers: an Open WebUI model's id, or `agno:<agent>` for an agent of the
+    /// Hub's AgentOS.
+    pub model: Answerer,
     /// OpenAI's signing secret for the incoming-call webhook (`whsec_...`).
     pub webhook_secret: SecretString,
     /// The company's `voice/phone.yaml`.
@@ -37,8 +38,8 @@ pub struct Settings {
     /// How long one answer may take before the caller is told it failed.
     #[serde(default = "default_answer_wait_seconds")]
     pub answer_wait_seconds: u64,
-    /// The provider models, as a comma list, whose hidden copies of the `model` agent are asked
-    /// in this order when it fails. Setup makes the copies from the agent's `fallback_models` in
+    /// The provider models, as a comma list, whose hidden copies of the Open WebUI `model` are
+    /// asked in this order when it fails. Agno asks none. Setup makes the copies from the agent's `fallback_models` in
     /// `agents.yaml`; name the same models here. Blank: none are asked.
     #[serde(default, deserialize_with = "model_list::model_list")]
     pub fallback_models: Vec<String>,

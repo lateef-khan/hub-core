@@ -20,12 +20,12 @@ touches them again.
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
+| `erpnext/site.sh`, `build.sh`, `install_apps.py` and `package-overrides.toml` (the apps' Python packages), `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
-| `agno/agno.just`, `compose*.yaml`: Agno's AgentOS | `agno/compose.override.yaml` |
-| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `otlp.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
+| `erpnext/agno/`: Agno's AgentOS, a service of the ERP app: its `Dockerfile` and `compose*.yaml` | The agents, in the company's ERP app: its `agents` package and `hub_erp_agents` |
+| `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
 | `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
@@ -36,7 +36,7 @@ touches them again.
 `copier update --defaults --vcs-ref=:current: --data <question>=<value>`, then commit. The
 `--vcs-ref=:current:` keeps `hub/` at the pin; without it copier moves to the newest tag:
 
-- `stack_name` (`STACK_NAME`): the prefix of every Docker name: `<stack>-edge`, `<stack>-ask-ai`, `<stack>-db`,
+- `stack_name` (`STACK_NAME`): the prefix of every Docker name: `<stack>-edge`, `<stack>-db`,
   `<stack>-postgres`, the compose projects `<stack>-chatwoot` and `<stack>-chatwoot-prod`, and the
   images. Never change it on a running server: the volumes carry it.
 - `stack_apps`: every app on the server, in start order, the company's own included.
@@ -132,8 +132,7 @@ read, such as the built pages. Tests (`*.test.js`, `__tests__/`) and `node_modul
 ```
 
 A call with a real reason to stay direct carries `data-call-ok: <reason>` in a comment on its line, or on a
-comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages.md`,
-"Getting data".
+comment line just above it. The rule and its reasons are in Hub Core's `docs/erp-app/frappe-ui-pages/data-keys.md`.
 
 ### Moving from `BRAND_PRIMARY_COLOR`
 
@@ -223,7 +222,8 @@ the base is tagged with the hash of its inputs, so a new `apps.json`, framework 
 builds it again). Local dev (`just <app> up`) and CI run the same script. Compose only runs an image:
 it takes the name from `HUB_APP_IMAGE`, which is `<image_registry>/<stack>-<app>:<tag>`, and never
 builds or pulls. The tag is `local` for the laptop's build, the release for CI, and the release in
-`RELEASE` on the server.
+`RELEASE` on the server. With Agno, the ERP's build makes a second image, `<image_registry>/<stack>-erpnext-agno`,
+from the agents of the new ERP image ([Agno](#agno)).
 
 The build needs Docker's buildx plugin (`docker buildx version`; on Ubuntu,
 `sudo apt install docker-buildx`). Without it, `build.sh` stops at once and says so.
@@ -252,8 +252,8 @@ Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which r
 
 It logs in twice, one after the other, because Docker keeps one login per host. First
 `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`, the company's read-only key to Hub Core's
-packages, pull Hub Core's `hub-chatwoot` and `hub-erp` images at the pin (and `hub-postgres` for a
-company Postgres layer). Then `IMAGES_REGISTRY_USER` and
+packages, pull Hub Core's `hub-chatwoot` and `hub-erp` images at the pin (`hub-agno` for a stack with
+Agno, and `hub-postgres` for a company Postgres layer). Then `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN` (a token that writes and deletes the company's packages) build on those local
 copies, push, and clean up. The keys come from the environment: `deploy.yml` takes the Hub Core key
 from the repo secrets `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. For the company's, when
@@ -355,8 +355,8 @@ to log in and look. It is off until the company picks it. It runs two containers
 Both see the whole host, so both run privileged: Alloy reads `/proc`, `/sys`, the cgroups and the
 Docker and containerd sockets (read-only), and the SMART exporter opens the drives. They share the
 host's network and listen on its loopback only (Alloy on `127.0.0.1:12345`, the exporter on
-`127.0.0.1:9633`). A third container, the apps' OTLP receiver, runs only when the company turns it
-on ("Send the apps' traces through Alloy" below).
+`127.0.0.1:9633`). The apps' own traces do not go through it: they go to the ERP
+("Send the apps' traces to the ERP" below).
 
 In Grafana Cloud you get one dashboard, "Hub Core server" (folder Hub Core), with the server, the
 disks, the drives, the containers, the error lines and the database backups. You also get these
@@ -438,136 +438,225 @@ Each series carries the label `stack=<stack>`, and each log line the labels
 `service_namespace=<stack>` and `service_name=<container>`: in Grafana's Explore, the logs of one
 container are `{service_namespace="<stack>", service_name="<container>"}`.
 
-### Send the apps' traces through Alloy
+## Send the apps' traces to the ERP
 
-Hub Core does not choose where the apps send their own traces and metrics, or whether they send any.
-The hub program and Open WebUI send them to `OPENWEBUI_OTEL_ENDPOINT`, a key of their own: empty
-sends nothing, and a Grafana Cloud OTLP gateway gets them straight from the apps. A stack without the
-`monitoring` app works the same.
+The stack's own programs, the hub program, Open WebUI and Agno, can put their traces on the ERP's Traces page.
+They send them to the ERP app's own Alloy, which hands them to the ERP; the ERP cleans them with its privacy
+rules and keeps them with its own spans (Hub Core's `docs/erp-app/traces-outside.md`). The monitoring app has
+no part in it: it watches the server only. Hub Core does not choose where the apps send: each app's endpoint
+key can also name Grafana Cloud's OTLP gateway or any OTLP/HTTP collector, and an empty one sends nothing.
 
-A stack with the `monitoring` app can send them through Alloy instead, so they carry the label
-`stack=<stack>` and go out with the monitoring app's sign-in:
-
-1. Set `MONITORING_OTLP_RECEIVER=true`. The monitoring app then runs a second Alloy, the receiver,
-   on the stack's edge network. The apps' containers reach it at `http://alloy-otlp:4318`
-   (OTLP/HTTP); it publishes no port, so nothing outside the server does. It takes traces and
-   metrics, not logs. The Grafana Cloud token in `MONITORING_OTEL_PASSWORD` must also be allowed to
-   write traces (`traces:write`).
-2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://alloy-otlp:4318`, with
-   `OPENWEBUI_OTEL_USERNAME` and `OPENWEBUI_OTEL_PASSWORD` empty. Agno's keys are `AGNO_OTEL_*`, the same way.
-3. Ship and restart both apps:
+1. Set `ERPNEXT_OTEL_RECEIVER=true`. The ERP app then runs its Alloy, `otel`, on the stack's edge network.
+   The apps' containers reach it at `http://erp-otlp:4318` (OTLP/HTTP). It publishes no port and the tunnel has
+   no route to it, so nothing outside the server reaches it. It takes traces; metrics are taken and dropped.
+2. Point the apps at it: `OPENWEBUI_OTEL_ENDPOINT=http://erp-otlp:4318` for the hub program and Open WebUI,
+   and `AGNO_OTEL_ENDPOINT=http://erp-otlp:4318` for Agno, with their `_USERNAME` and `_PASSWORD` empty.
+3. Ship the keys, start the ERP's Alloy with setup's new key, and restart the apps:
 
    ```sh
    just server secrets
-   just server run monitoring prod-up
+   just server run erpnext prod-up
    just server run open-webui prod-up
    ```
 
-   If you set Agno's keys too, also run `just server run agno prod-up`.
+   `prod-up` runs `just erpnext setup prod`, which makes the trace sender, the ERP user Alloy signs in as, writes
+   its key to `ERPNEXT_OTEL_AUTH` in the server's `secrets/prod.env`, and restarts `otel` with it. Pull that file
+   back after it with `just server secrets-pull`, so the next `just server secrets` keeps the key.
 
-To go back, set `OPENWEBUI_OTEL_ENDPOINT` (and its sign-in) back and `MONITORING_OTLP_RECEIVER`
-empty, run `just server secrets`, then `prod-down` and `prod-up` for monitoring and `prod-up` for
-open-webui. While the receiver is off, an app that still points at it loses its traces.
+To go back, set `ERPNEXT_OTEL_RECEIVER` empty and the apps' endpoints back, run `just server secrets`, then
+`prod-down` and `prod-up` for erpnext and `prod-up` for the apps. Setup turns the trace sender off. While the ERP's
+Alloy is off, an app that still points at it loses its traces.
 
 ## Agno
 
-The `agno` app runs Agno's AgentOS (<https://docs.agno.com/>), Hub Core's `hub-agno` image at the pin, with
-the company's agents of `agno/agents/`. It is off until the company picks it. It keeps its data in its own database and role
-on the shared Postgres server. It has no port on the host and no tunnel route: only the stack's
-containers reach it. The ERP's backend and its long queue worker reach it at `http://agno:7777` on the
-`<stack>-ask-ai` network, which only the three join, so nothing else on the edge network reaches them. It signs in
-only a run note the ERP signed, and checks it with the ERP's public key, `AGNO_JWT_VERIFICATION_KEY`, which
-`just erpnext setup` writes: the ERP's Ask AI chat and its AI jobs (Hub Core's `docs/agno/erp-jobs.md`) are its
-callers, so `agno` needs `erpnext`. Its traces go to `AGNO_OTEL_ENDPOINT`, like Open WebUI's to
-`OPENWEBUI_OTEL_ENDPOINT`. What the image does is in Hub Core's `agno-image/README.md`.
+Agno's AgentOS (<https://docs.agno.com/>) runs as a service of the ERP app: the `agno` service of the ERP's compose
+project, from the files in `hub/erpnext/agno/`. It is off until the company picks `agno`, which needs `erpnext` and
+`postgres`. There is no `agno` app folder and no `just agno`: `just erpnext` runs it.
+
+- **Its image is the company's, built with the ERP's.** After the ERP image, `hub/erpnext/build.sh` builds
+  `<image_registry>/<stack>-erpnext-agno:<tag>` from `hub/erpnext/agno/Dockerfile`: Hub Core's `hub-agno` image at
+  the pin, plus the agents of the company's ERP apps. In the new ERP image, with no network, the build runs
+  `python -m hub_erp.ai_agents.export`, which reads `hub_erp_agents` from each app of `site_apps` and takes each such
+  app's `agents` package and the `agents` group of its `pyproject.toml`. It installs that group with Hub Core's Agno
+  lock as constraints, so an agent cannot move Agno's pins. Then, with no network, it checks the agents' imports and
+  builds the AgentOS app. A bad entry, an import of ERP code, or an agent that does not build stops the build.
+- **One release deploys both.** `just images-release` pushes the Agno image next to the ERP image, and
+  `prod-up` and `prod-update` pull both. So the ERP's list and Agno's code always match.
+- **Only the stack reaches it.** It has no port and no tunnel route. The ERP's backend and workers reach it at
+  `http://agno:7777` on the ERP project's own network. It joins the edge network to reach the ERP's MCP, the ERP's
+  Alloy and the mail server, and the Postgres network for its own database and role.
+- **It signs in only what the ERP signed:** a run note, checked with the ERP's public key,
+  `AGNO_JWT_VERIFICATION_KEY`, which `just erpnext setup` writes. The ERP's Ask AI chat and its agent runs (Hub Core's
+  `docs/agno/erp-jobs.md`) are its callers.
+- **`just erpnext up`, `prod-up` and `prod-update` start it** after the ERP is up, with the key of each agent that
+  sends one, `ERPNEXT_AGENT_AUTH_<AGENT>`. They stop and name a missing key. `just erpnext logs` shows its log. Its
+  settings are the `AGNO_` keys of `secrets/<env>.env` (Hub Core's `docs/secrets/agno.md`).
+
+What the image does is in Hub Core's `agno-image/README.md`.
 
 ### Turn it on
 
 A new stack picks `agno`, with `postgres` and `erpnext`, when copier asks for the apps; `just secrets init`
 makes its prod database URL. A stack that runs already:
 
-1. Add it to both answers, keeping the other apps, at the current pin. Put it after `postgres` in
-   `stack_apps`:
+1. Add it to the apps, keeping the others, at the current pin. `stack_apps` does not change: Agno is not an app
+   of its own.
 
    ```sh
    copier update --defaults --vcs-ref=:current: \
-     --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "agno", "cloudflared"]' \
-     --data stack_apps="postgres chatwoot erpnext open-webui agno cloudflared"
+     --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "agno", "cloudflared"]'
    ```
 
-2. Copier writes `hub/agno/` and the starter `agno/`. It never rewrites the company's own files, so add
-   these yourself: the line `mod agno` in the root `justfile`, and this row (tab-separated) in
-   `postgres/databases.tsv`:
+2. Copier writes `hub/erpnext/agno/` and `hub/agents/`. It never rewrites the company's own files, so add this row
+   (tab-separated) to `postgres/databases.tsv` yourself:
 
    ```text
    AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno
    ```
 
+   And add this line to the root `justfile`, for the `just agents` recipes ([Write an agent](#write-an-agent)):
+
+   ```just
+   mod agents 'hub/agents/agents.just'
+   ```
+
    Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
-   `--no-deps`, the ERP image has no `agno` package and every AI job fails. Replace the two `pip install` lines
-   after `COPY --from=hub-erp` with the line in Hub Core's `docs/erp-app/install.md`, which installs hub_erp's
-   own Python packages, and build the ERP image again.
+   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Install the apps with the ops kit's
+   recipe, as Hub Core's `docs/erp-app/upgrading.md` says.
 
 3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. In
    `secrets/prod.env`, set `AGNO_DATABASE_URL` to `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
-4. `just erpnext setup <env>` writes `AGNO_JWT_VERIFICATION_KEY`. Without it, `just agno up` and `prod-up`
-   refuse and name it.
-5. Ship and start it. The ERP's setup on the server writes the key into the server's `secrets/prod.env`, so
-   pull that file back after it. `prod-up` of Postgres makes the role and the database:
+4. `just erpnext up` builds both images and starts Agno. On the server, cut a release, then ship it. `prod-up` of
+   Postgres makes the role and the database. The ERP's setup on the server writes `AGNO_JWT_VERIFICATION_KEY` into
+   the server's `secrets/prod.env`, so pull that file back after it:
 
    ```sh
    just server secrets
    just server sync v2026.12.1
-   just server run erpnext setup prod
-   just server secrets-pull
    just server run postgres prod-up
-   just server run agno prod-up
+   just server run erpnext prod-up
+   just server secrets-pull
    ```
 
-A stack that set `AGNO_OS_SECURITY_KEY` before may delete that line: Agno does not use it, and only logs a
-warning while it is set.
+### Move from the agno app
+
+Before this release, Agno was an app of its own, `agno/`, with its agents in `agno/agents/`. A stack that ran it
+moves once. Agno's data stays in its Postgres database; only its container moves into the ERP's compose project.
+
+1. Move each agent of `agno/agents/` into the ERP app, and list it in `hub_erp_agents` ([Write an agent](#write-an-agent)).
+2. On the server, stop the old Agno while its recipes are still there: `just server run agno prod-down`.
+3. Take out the line `mod agno` of the root `justfile`, add the line `mod agents 'hub/agents/agents.just'`, and
+   delete the `agno/` folder.
+4. Take the release with `agno` out of `stack_apps` (`just hub-core-bump` keeps the old list), then check it:
+
+   ```sh
+   copier update --defaults --vcs-ref v<version> --data stack_apps="postgres chatwoot erpnext open-webui cloudflared"
+   hub/ci/check-version.sh
+   ```
+
+5. Commit, cut a release, and deploy it: `just server run erpnext prod-update` pulls both images and starts Agno on
+   the same database.
+6. Nothing uses the `<stack>-ask-ai` Docker network any more. Remove it on the server: `docker network rm <stack>-ask-ai`.
 
 ### Write an agent
 
-An agent is a Python file in `agno/agents/`, in plain Agno code
-(<https://docs.agno.com/agents/building-agents>). `agno/agents/__init__.py` lists the agents in `AGENTS`,
-and the teams and workflows in `TEAMS` and `WORKFLOWS`; its docstring has an example. The AgentOS imports
-the folder, read-only, at each start. What the image adds, `hub_agno`, and the rules it checks are in Hub
-Core's `agno-image/README.md`:
+An agent lives in the company's ERP app: one package of the app's `agents` package, such as
+`erpnext/image/acme_custom/acme_custom/agents/order_reader/`, in plain Agno code
+(<https://docs.agno.com/agents/building-agents>). Its `__init__.py` sets `AGENT`, an Agno `Agent`, or `WORKFLOW`, an
+Agno `Workflow`. Its `id` is the agent's name. `just agents new acme_custom order-reader` writes a new one and its
+test, and prints its `hooks.py` entry ([The agents recipes](#the-agents-recipes)):
 
-- `company_model()` is the company's model, any OpenAI-compatible server. Set `AGNO_MODEL_BASE_URL`,
-  `AGNO_MODEL_API_KEY` and `AGNO_MODEL_ID` in `secrets/<env>.env`.
+```python
+from agno.agent import Agent
+from hub_agno import company_model, erp_tools
+
+AGENT = Agent(
+    id="order-reader",
+    name="Order reader",
+    model=company_model(),
+    instructions=(
+        "Read the customer's orders, then answer. "
+        "When the person says 'this' or 'this record', read the record of the page they have open "
+        "(it is in your context) with your ERP tools."
+    ),
+    tools=[erp_tools(["list_documents", "get_document"])],
+)
+```
+
+The app's `hooks.py` lists it, and the ERP knows it by that entry (Hub Core's `docs/erp-app/ai-agents.md`):
+
+```python
+hub_erp_agents = [
+    {"name": "order-reader", "module": "acme_custom.agents.order_reader", "kind": "agent"},
+]
+```
+
+The app must be in `site_apps` of `erpnext/justfile`: the build reads only those apps. The agent's code runs in
+Agno, not in the ERP, so it imports no ERP code: not `frappe`, not the ERP's apps, and not its own app outside
+`agents`. It reaches the ERP only through its tools. The build stops on such an import, and names the file and the
+line. The agent's own Python packages go in an optional group of the app's `pyproject.toml`, which the ERP image
+does not install:
+
+```toml
+[project.optional-dependencies]
+agents = ["rapidfuzz"]
+```
+
+Its tests go in its package's `__tests__/`, in files named `test_<thing>.py`, as `unittest` test cases; the Agno
+image leaves them out. They run in the Agno image, not in the ERP's: `just agents test`. `fake_model("Done.")` of
+`hub_agno` is a fake of the company's model that answers each call with the next of its answers. The ERP's own test
+runners must not collect them, because the ERP image has no `agno`:
+
+- The app's pytest: add `addopts = "--ignore-glob=*/agents/*"` to `[tool.pytest.ini_options]` in its
+  `pyproject.toml`. `just agents new` says so when it is missing.
+- `bench run-tests --app <app>` walks every folder of the app. Run the ERP's tests with `--module` instead.
+
+What the image adds, `hub_agno`, and the rules it checks are in Hub Core's `agno-image/README.md`:
+
+- `company_model()` is the company's model: the OpenAI-compatible servers a System Manager lists on the ERP's
+  AI Settings page, tried in order, with the effort of the agent's AI Agent record (Hub Core's
+  `docs/erp-app/ai-settings.md`). The model keys live only there. `just erpnext setup` writes Agno's own key for
+  reading them, `AGNO_ERP_SIGNING_KEY`.
 - `erp_tools(["list_documents", "get_document"])` gives the agent those tools of the ERP. The agent reads
-  the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). It needs an `id` of lower-case
-  letters, digits, `-` and `_`. The agent file never names the ERP's address or key: they reach the stack's
-  ERP, or `AGNO_ERP_MCP_URL` when it is set.
+  the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). The agent file never names the ERP's
+  address or key: they reach the stack's ERP, or `AGNO_ERP_MCP_URL` when it is set.
 - `outlook_mail_tools(["list-shared-mailbox-folder-messages"])` gives the agent those tools of Hub Core's
   Microsoft 365 mail server for Outlook, and `Mailbox` lets a workflow step write to the mailbox in code. Copy
-  `OPENWEBUI_MS365_MAIL_API_KEY` into `AGNO_MS365_MAIL_API_KEY`, and put the mail server on the `agno`
-  container's network in the company's compose override (Hub Core's `agno-image/README.md`, "The Outlook
+  `OPENWEBUI_MS365_MAIL_API_KEY` into `AGNO_MS365_MAIL_API_KEY` (Hub Core's `agno-image/README.md`, "The Outlook
   mail server").
-- The company's own tools go in `agno/agents/tools/`, as plain Agno toolkits. An agent lists them next to
-  Hub Core's built-in ones.
+- The company's own tools go in the `agents` package too, such as `agents/tools/`, as plain Agno toolkits. An agent
+  lists them next to Hub Core's built-in ones.
 - A secret of the company's own, `AGNO_<NAME>` in `secrets/<env>.env`, reaches the agents as the
   environment variable `<NAME>`.
 
-An agent can use only the packages of the image. Then:
+Then `just erpnext up`: it builds both images, runs setup, which makes the agent's ERP user, its AI Agent record and
+its key `ERPNEXT_AGENT_AUTH_<AGENT>`, and starts Agno with that key. On the server, the agent ships with the release
+that has it.
 
-1. `just agno check <env>` imports every agent and builds the app, on no network. Run it after each change
-   and after each `copier update`, so a new Agno version is tried before a deploy.
-2. `just agno test <env>` runs `agno/tests/test_*.py` (Python's `unittest`) in the image.
-3. For an agent with `erp_tools`: `just erpnext setup <env>` makes its ERP user and writes its key,
-   `ERPNEXT_AGENT_AUTH_<AGENT>`. `just agno agent-keys <env>` lists those agents.
-4. `just agno up` (or `prod-up`) passes in each listed agent's key, and stops and names a missing one.
+### The agents recipes
 
-To let the ERP's Ask AI chat talk to an agent, name it in `agno/agents/__init__.py`: `ASK_AI = helper`, one
-of `AGENTS`. Then `just erpnext setup <env>` connects the chat. The agent reads and lists only what both its
+`just agents` works on the agents in `erpnext/image/<app>/<app>/agents/` of the apps of `site_apps`. `test`, `check`
+and `dev` run the Agno image that `just erpnext up` builds, so run that once first.
+
+| Recipe | What it does |
+| --- | --- |
+| `just agents new <app> <name> [agent\|workflow]` | Writes `agents/<package>/__init__.py`, an `AGENT` or a `WORKFLOW` with the id `<name>` on `company_model()`, its test `agents/<package>/__tests__/test_<package>.py` (a run on `fake_model`), and `agents/__init__.py` when it is missing. The package is the name with `_` for `-`. It prints the `hub_erp_agents` entry to add: it never changes `hooks.py` |
+| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. `company_model()` builds with no setting, so a test needs no model key |
+| `just agents check` | Checks the agents of `erpnext/image/` as the build does, with no network and no image build: the export in the ERP image, with the apps' folders as they are now, then the import check and `app.check` in the Agno image. A package new to the `agents` group reaches the image with the next `just erpnext up` |
+| `just agents dev` | Needs the local ERP: `just erpnext up`. Stops the `agno` service and runs it in its place with each app's `agents/` folder mounted, under `uvicorn --reload`: a saved change is served about 2 s later. The ERP reaches it at `http://agno:7777`, as always, with the agents' keys. A new entry, or a change to `hooks.py` or to the `agents` group: `just erpnext up`, then `dev` again. Ctrl-C stops it and starts the built image again |
+
+Agno's docs warn against a reload with MCP tools (<https://docs.agno.com/agent-os/mcp/tools>): uvicorn's reload
+starts a new process for each change, and the agents connect to the ERP again with their keys. Keep it to a laptop.
+
+The ERP's Ask AI chat can talk to any agent that `hub_erp_agents` lists. `just erpnext setup <env>` connects the
+chat. An admin picks who may use each agent: the Ask AI Roles of its AI Agent record. To offer one agent first, give
+its `hub_erp_agents` entry `"chat": True` (one agent, not a workflow). The agent reads and lists only what both its
 own role and the person who asks may read (Hub Core's `docs/erp-app/ask-ai/agno.md`).
 
-To move an agent from Open WebUI, give it the same id as in `open-webui/agents.yaml`: it keeps its ERP user,
-role, rights and key. It may stay in both apps while it moves, as one agent with one key; take it out of
-`agents.yaml` when the move is done. After `just erpnext agent-key-rotate`, restart each app the agent is
-in: `just open-webui setup <env>` and `just agno up` (or `prod-up`).
+To move an agent from Open WebUI, give its `hub_erp_agents` entry the same name as in `open-webui/agents.yaml`: it
+keeps its ERP user, role, rights and key. It may stay in both while it moves, as one agent with one key; take it out
+of `agents.yaml` when the move is done. `just erpnext agent-key-rotate` restarts Agno with the new key; then run
+`just open-webui setup <env>`.
 
 ## Local Hub Core
 

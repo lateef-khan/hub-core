@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The Ask AI side panel of the Desk (ask_ai.js), run as the browser does against a small fake of Desk: the button in each page's
-// top bar, the panel it opens, the page the panel is about, and what the browser remembers. The chat inside is the framework UI kit
-// part's, with its own tests (frontend/src/pages/ask_ai/); here it is a stand-in.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +7,8 @@ import $ from "jquery";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ask_ai.js");
+const CHAT = "/assets/hub_erp/frontend/ask_ai/ask_ai.js";
+const HELPER = { name: "helper", title: "Helper" };
 
 function deskPage() {
 	const page = document.createElement("div");
@@ -20,12 +19,60 @@ function deskPage() {
 	return page;
 }
 
-async function load({ route = ["Workspaces", "Home"], stored = {}, docs = {} } = {}) {
+function appsScreen() {
+	const header = document.createElement("header");
+	header.className = "desktop-navbar";
+	header.innerHTML = `<div class="flex"><button class="desktop-cloud-settings"></button>
+		<div class="desktop-notifications"></div><div class="desktop-avatar"></div></div>`;
+	document.body.append(header);
+	return header;
+}
+
+function websiteNavbar() {
+	const navbar = document.createElement("nav");
+	navbar.className = "navbar";
+	navbar.innerHTML = `<ul class="mr-auto navbar-nav"></ul><ul class="ml-auto navbar-nav"><li class="nav-item">Me</li></ul>`;
+	document.body.append(navbar);
+	return navbar;
+}
+
+async function settle() {
+	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+}
+
+async function load({
+	route = ["Workspaces", "Home"],
+	stored = {},
+	docs = {},
+	agents = [HELPER],
+	desk = true,
+	connected = true,
+	website = false,
+	narrow = false,
+	signedIn = true,
+} = {}) {
 	const storage = new Map(Object.entries(stored));
 	const shortcuts = {};
-	const chat = { destroy: vi.fn() };
+	const chat = { destroy: vi.fn(), setFull: vi.fn(), setPage: vi.fn() };
 	const mount = vi.fn(() => chat);
 	const routeChange = [];
+	const read = vi.fn(() => Promise.resolve({ agents, desk, connected }));
+	const frappe = {
+		utils: { icon: (name) => `<svg data-icon="${name}"></svg>`, is_mac: () => false },
+		is_user_logged_in: () => signedIn,
+		ui: {},
+	};
+	if (!website) {
+		Object.assign(frappe, {
+			get_route: () => route,
+			router: { on: (event, handler) => event === "change" && routeChange.push(handler) },
+			require: vi.fn(() => Promise.resolve()),
+		});
+		frappe.ui.keys = {
+			add_shortcut: (options) => (shortcuts[options.shortcut] = options),
+			get_shortcut_label: (key) => (key === "shift+ctrl+space" ? "Shift+Ctrl+Space" : key),
+		};
+	}
 	const sandbox = {
 		__: (text, args) => (args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text),
 		$,
@@ -36,57 +83,72 @@ async function load({ route = ["Workspaces", "Home"], stored = {}, docs = {} } =
 			getItem: (key) => (storage.has(key) ? storage.get(key) : null),
 			setItem: (key, value) => storage.set(key, String(value)),
 		},
-		matchMedia: () => ({ matches: false }),
-		hub_erp: { ask_ai: { mount } },
-		frappe: {
-			get_route: () => route,
-			router: { on: (event, handler) => event === "change" && routeChange.push(handler) },
-			require: vi.fn(() => Promise.resolve()),
-			utils: { icon: (name) => `<svg data-icon="${name}"></svg>`, is_mac: () => false },
-			ui: { keys: { add_shortcut: (options) => (shortcuts[options.shortcut] = options), get_shortcut_label: (key) => (key === "shift+ctrl+space" ? "Shift+Ctrl+Space" : key) } },
-		},
+		matchMedia: () => ({ matches: narrow, addEventListener: () => {} }),
+		hub_erp: { ask_ai: { mount }, data: { read } },
+		frappe,
+		_version_number: "v-1",
 	};
+	sandbox.window = sandbox;
 	vm.createContext(sandbox);
+	const page = website ? websiteNavbar() : deskPage();
 	vm.runInContext(readFileSync(SCRIPT, "utf8"), sandbox, { filename: SCRIPT });
-	const page = deskPage();
-	$(document).trigger("page-change", page);
-	await Promise.resolve();
-	await Promise.resolve();
+	if (!website) $(document).trigger("page-change", page);
+	await settle();
 
 	const go = async (next, { samePage = false } = {}) => {
 		route = next;
 		if (!samePage) $(document).trigger("page-change", page);
 		routeChange.forEach((handler) => handler());
-		await Promise.resolve();
+		await settle();
 	};
 	const show = (next) => go(next);
 	const move = (next) => go(next, { samePage: true });
-	return { page, storage, shortcuts, mount, chat, frappe: sandbox.frappe, console: sandbox.console, show, move };
+	return { page, storage, shortcuts, mount, chat, read, frappe, console: sandbox.console, show, move };
 }
 
 const panel = () => document.querySelector(".hub-ask-ai-panel");
-const button = (page) => page.querySelector(".hub-ask-ai-button");
-const isOpen = () => document.body.classList.contains("hub-ask-ai-open") && !panel().hidden;
+const button = (where = document) => where.querySelector(".hub-ask-ai-button");
+const isOpen = () => Boolean(panel()) && !panel().hidden;
+const isSidePanel = () => isOpen() && document.body.classList.contains("hub-ask-ai-open") && !panel().classList.contains("hub-ask-ai-full");
+const isFullPage = () => isOpen() && document.body.classList.contains("hub-ask-ai-full-open") && panel().classList.contains("hub-ask-ai-full");
+const expand = () => panel().querySelector(".hub-ask-ai-expand");
 
 async function click(element) {
 	element.click();
-	await Promise.resolve();
-	await Promise.resolve();
+	await settle();
+}
+
+async function loadChatScript() {
+	const script = document.head.querySelector(`script[src^="${CHAT}"]`);
+	script.dispatchEvent(new Event("load"));
+	await settle();
+	return script;
 }
 
 afterEach(() => {
 	$(document).off();
 	document.body.className = "";
 	document.body.innerHTML = "";
+	document.head.innerHTML = "";
 });
 
 describe("the Ask AI button", () => {
 	it("sits in the top bar of every Desk page, named Ask AI with its shortcut", async () => {
-		const { page } = await load();
+		const { page, read } = await load();
 
+		expect(read).toHaveBeenCalledWith("hub:ask-ai", "hub_erp.ask_ai.api.agents", {}, { silent: true, type: "GET" });
 		expect(button(page).getAttribute("aria-label")).toBe("Ask AI");
 		expect(button(page).title).toBe("Ask AI (Shift+Ctrl+Space)");
 		expect(button(page).nextElementSibling.id).toBe("small-search-button");
+	});
+
+	it("is not there for a person none of whose roles may use an agent", async () => {
+		const { page, shortcuts } = await load({ agents: [] });
+
+		shortcuts["shift+ctrl+space"].action();
+
+		expect(button(page)).toBeNull();
+		expect(panel()).toBeNull();
 	});
 
 	it("is added once, however often the page is shown", async () => {
@@ -121,6 +183,22 @@ describe("the Ask AI button", () => {
 
 		expect(button(next).hidden).toBe(true);
 	});
+
+	it("sits in the apps screen's bar, before the bell", async () => {
+		await load();
+		const header = appsScreen();
+
+		$(document).trigger("desktop_screen", { desktop: {} });
+
+		expect(button(header).nextElementSibling.classList.contains("desktop-notifications")).toBe(true);
+	});
+
+	it("sits in the website's top bar for a signed-in person", async () => {
+		const { page } = await load({ website: true });
+
+		expect(button(page).textContent.trim()).toBe("Ask AI");
+		expect(page.querySelector(".ml-auto").firstElementChild.contains(button(page))).toBe(true);
+	});
 });
 
 describe("the Ask AI panel", () => {
@@ -130,18 +208,20 @@ describe("the Ask AI panel", () => {
 		expect(isOpen()).toBe(false);
 	});
 
-	it("opens from the button, loads the chat once, and closes from its close button", async () => {
-		const { page, mount, frappe } = await load();
+	it("opens from the button, loads the chat once with the person's agents, and closes from its close button", async () => {
+		const agents = [HELPER, { name: "buyer", title: "Buyer" }];
+		const { page, mount, frappe } = await load({ agents });
 
 		await click(button(page));
 		await click(panel().querySelector(".hub-ask-ai-close"));
 		await click(button(page));
 
-		expect(isOpen()).toBe(true);
+		expect(isSidePanel()).toBe(true);
 		expect(frappe.require).toHaveBeenCalledTimes(1);
-		expect(frappe.require.mock.calls[0][0]).toEqual(["/assets/hub_erp/frontend/ask_ai/ask_ai.js"]);
+		expect(frappe.require.mock.calls[0][0]).toEqual([CHAT]);
 		expect(mount).toHaveBeenCalledTimes(1);
 		expect(panel().contains(mount.mock.calls[0][0])).toBe(true);
+		expect(mount.mock.calls[0][1]).toEqual({ agents, connected: true, full: false, page: "" });
 	});
 
 	it("tries to load the chat again on the next open when loading it failed", async () => {
@@ -162,7 +242,7 @@ describe("the Ask AI panel", () => {
 		const { shortcuts } = await load();
 
 		shortcuts["shift+ctrl+space"].action();
-		await Promise.resolve();
+		await settle();
 		expect(isOpen()).toBe(true);
 
 		shortcuts["shift+ctrl+space"].action();
@@ -192,14 +272,74 @@ describe("the Ask AI panel", () => {
 
 		expect(isOpen()).toBe(false);
 	});
+});
 
-	it("has a history button that does nothing yet and says so", async () => {
-		await load();
+describe("the full page", () => {
+	it("is what the side panel becomes when the person expands it, and the chat is told", async () => {
+		const { page, chat } = await load();
+		await click(button(page));
 
-		const history = panel().querySelector(".hub-ask-ai-history");
+		await click(expand());
 
-		expect(history.disabled).toBe(true);
-		expect(history.title).toBe("Chat history comes later");
+		expect(isFullPage()).toBe(true);
+		expect(expand().title).toBe("Side panel");
+		expect(chat.setFull).toHaveBeenLastCalledWith(true);
+	});
+
+	it("goes back to the side panel", async () => {
+		const { page, chat } = await load();
+		await click(button(page));
+		await click(expand());
+
+		await click(expand());
+
+		expect(isSidePanel()).toBe(true);
+		expect(chat.setFull).toHaveBeenLastCalledWith(false);
+	});
+
+	it("is kept after a reload when the person left it expanded", async () => {
+		const first = await load();
+		await click(button(first.page));
+		await click(expand());
+		document.body.innerHTML = "";
+		$(document).off();
+
+		const { mount } = await load({ stored: Object.fromEntries(first.storage) });
+		await settle();
+
+		expect(isFullPage()).toBe(true);
+		expect(mount.mock.calls[0][1].full).toBe(true);
+	});
+
+	it("is how the chat opens on a small screen, which has no side panel to go back to", async () => {
+		const { page, mount } = await load({ narrow: true });
+
+		await click(button(page));
+
+		expect(isFullPage()).toBe(true);
+		expect(expand().hidden).toBe(true);
+		expect(mount.mock.calls[0][1].full).toBe(true);
+	});
+
+	it("is how the chat opens for a person without the Desk, which has no side panel to go back to", async () => {
+		const { page, mount } = await load({ website: true, desk: false });
+
+		await click(button(page));
+		const script = await loadChatScript();
+
+		expect(isFullPage()).toBe(true);
+		expect(expand().hidden).toBe(true);
+		expect(script.getAttribute("src")).toBe(`${CHAT}?v=v-1`);
+		expect(mount.mock.calls[0][1]).toEqual({ agents: [HELPER], connected: true, full: true, page: "" });
+	});
+
+	it("is not forced on a person with the Desk who opens the chat on the website", async () => {
+		const { page } = await load({ website: true, desk: true });
+
+		await click(button(page));
+
+		expect(isSidePanel()).toBe(true);
+		expect(expand().hidden).toBe(false);
 	});
 });
 
@@ -275,5 +415,72 @@ describe("what the panel says it is about", () => {
 		await move(["Form", "Sales Order", "SO-0003"]);
 
 		expect(about().textContent).toBe("About: Sales Order SO-0003");
+	});
+});
+
+describe("what the panel tells the chat about the page", () => {
+	const open = async (options) => {
+		const loaded = await load(options);
+		await click(button(loaded.page));
+		return loaded;
+	};
+
+	it("gives the record's DocType and name when the chat opens on a form", async () => {
+		const { mount } = await open({ route: ["Form", "Sales Order", "SO-0123"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order SO-0123");
+	});
+
+	it("gives new and the DocType for a record that is not saved yet", async () => {
+		const { mount } = await open({ route: ["Form", "Sales Order", "new-sales-order-abcdef"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("new Sales Order");
+	});
+
+	it("gives the DocType and the view for a list", async () => {
+		const { mount } = await open({ route: ["List", "Sales Order", "List"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order List");
+	});
+
+	it("gives the DocType and the view for a report", async () => {
+		const { mount } = await open({ route: ["List", "Sales Order", "Report"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order Report");
+	});
+
+	it("gives the DocType and the view for a tree", async () => {
+		const { mount } = await open({ route: ["Tree", "Account"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Account Tree");
+	});
+
+	it("gives nothing on a page that is not about a DocType", async () => {
+		const { mount } = await open({ route: ["Workspaces", "Home"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("");
+	});
+
+	it("gives nothing on the website", async () => {
+		const { mount } = await open({ website: true });
+		await loadChatScript();
+
+		expect(mount.mock.calls[0][1].page).toBe("");
+	});
+
+	it("gives the next page to the open chat when the person moves", async () => {
+		const { show, chat } = await open({ route: ["List", "Sales Order", "List"] });
+
+		await show(["Form", "Customer", "CUST-0001"]);
+
+		expect(chat.setPage).toHaveBeenLastCalledWith("Customer CUST-0001");
+	});
+
+	it("gives nothing once the person moves to a page that is not about a DocType", async () => {
+		const { show, chat } = await open({ route: ["Form", "Sales Order", "SO-0123"] });
+
+		await show(["Workspaces", "Home"]);
+
+		expect(chat.setPage).toHaveBeenLastCalledWith("");
 	});
 });

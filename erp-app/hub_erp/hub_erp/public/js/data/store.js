@@ -1,5 +1,5 @@
 // License: MIT
-// The one TanStack Query store of the page (docs/erp-app/frappe-ui-pages.md, "Getting data"), shared by every tool on it: the Item
+// The one TanStack Query store of the page (docs/erp-app/frappe-ui-pages/data-keys.md), shared by every tool on it: the Item
 // Explorer's grid, a form's script and a dialog read the same kept answers. Each bundle that imports this file gets its own
 // copy of the code, so the store itself is kept on the page (`globalThis`), made by whichever copy runs first.
 //

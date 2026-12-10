@@ -43,8 +43,8 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
   go away does not loop. A key whose own work fails gets 4 tries and then goes to the Error Log (see Retry, later).
 - The job runs as Administrator.
 
-Users: address points ([Maps](maps.md#geocoding-geolocationgeocoding)), automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)),
-contractor offers ([Service: contractors](service/contractors.md)), and partner sends
+Users: address points ([Maps](maps/geocoding.md#geocoding-geolocationgeocoding)), automatic reserve ([Ship queue](ship-queue/reserve.md)), item picture thumbnails ([Item Explorer](item-explorer.md)),
+contractor offers ([Service: contractors](service/contractors/offers.md)), and partner sends
 ([Fulfillment points](fulfillment-points.md#sending-work-to-a-partner)), whose own scheduled job also picks up a call
 (an Integration Request) left Queued for 10 minutes.
 

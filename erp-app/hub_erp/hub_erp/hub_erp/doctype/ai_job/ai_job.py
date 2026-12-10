@@ -1,7 +1,0 @@
-# License: MIT
-
-from frappe.model.document import Document
-
-
-class AIJob(Document):
-	pass

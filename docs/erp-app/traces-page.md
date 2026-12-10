@@ -3,7 +3,7 @@
 The Desk page **Traces** (`/app/traces`, System sidebar, Jobs) shows the traces of the site it runs on: today its
 background job runs and [API calls](traces-calls.md). It reads the day files of the bucket and the spans not shipped yet with the two calls of [Reading traces](traces-reading.md),
 and queries them in the browser with DuckDB-WASM. It reads every span by OpenTelemetry's own data model and semantic
-conventions only, so a span of another system shows the same way as the ERP's ([Spans of any system](traces-spans.md)). It is a UI-kit page ([The UI-kit pages](frappe-ui-pages.md)):
+conventions only, so a span of another system shows the same way as the ERP's ([Spans of any system](traces-spans.md)). It is a UI-kit page ([The UI-kit pages](frappe-ui-pages/index.md)):
 `frontend/src/pages/traces/`, mounted by `hub_erp/page/traces/traces.js`.
 
 ## What it shows

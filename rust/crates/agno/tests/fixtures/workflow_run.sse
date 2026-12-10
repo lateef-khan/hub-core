@@ -1,0 +1,12 @@
+event: WorkflowStarted
+data: {"created_at":1765300000,"event":"WorkflowStarted","workflow_id":"mail-drafter","workflow_name":"Mail drafter","session_id":"session-1","run_id":"wf-run-1","nested_depth":0}
+
+event: StepStarted
+data: {"created_at":1765300000,"event":"StepStarted","workflow_id":"mail-drafter","session_id":"session-1","run_id":"wf-run-1","step_name":"draft","step_index":0}
+
+event: RunCompleted
+data: {"created_at":1765300002,"event":"RunCompleted","agent_id":"drafter","agent_name":"Drafter","run_id":"agent-run-1","session_id":"session-1","workflow_id":"mail-drafter","workflow_run_id":"wf-run-1","content":"Dear Ana,"}
+
+event: WorkflowCompleted
+data: {"created_at":1765300003,"event":"WorkflowCompleted","workflow_id":"mail-drafter","workflow_name":"Mail drafter","session_id":"session-1","run_id":"wf-run-1","nested_depth":0,"content":"Dear Ana, your order shipped.","content_type":"str","step_results":[{"step_name":"draft","success":true,"error":null,"content":"Dear Ana, your order shipped."}]}
+

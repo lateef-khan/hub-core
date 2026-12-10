@@ -1,10 +1,12 @@
 """The loader of the company's agents (app/company_agents.py), the agent-keys command and hub_agno's keyed tools.
 
-Each test writes a company agents/ package to a temporary folder. The key names and the id rule are the ones of
-Open WebUI's agents.yaml (docs/rust/setup/agent-headers.md).
+test/agents.json is the list the ERP's export writes (one test fixture with the ERP app's tests), and test/apps/ holds
+its packages. Other tests write a list and an app to a temporary folder. The key names are the ones of the ERP's agent
+users (docs/erp-app/ai-agent-users.md).
 """
 
 import io
+import json
 import textwrap
 from pathlib import Path
 
@@ -16,6 +18,9 @@ from app import agent_keys
 from app.company_agents import build_agent_os, give_agent_keys, load
 from hub_agno import erp_tools
 
+TEST_DIR = Path(__file__).resolve().parent
+MANIFEST = TEST_DIR / "agents.json"
+APPS = TEST_DIR / "apps"
 THROWAWAY_KEY = (
 	Ed25519PrivateKey.generate()
 	.public_key()
@@ -24,178 +29,226 @@ THROWAWAY_KEY = (
 )
 
 
-@pytest.fixture(autouse=True)
-def company_model_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setenv("MODEL_BASE_URL", "http://model.invalid/v1")
-	monkeypatch.setenv("MODEL_API_KEY", "model-key")
-	monkeypatch.setenv("MODEL_ID", "model")
+def entry(name: str, kind: str = "agent", **fields) -> dict:
+	return {"name": name, "module": f"acme_custom.agents.{name.replace('-', '_')}", "kind": kind, **fields}
 
 
-def write_agents(directory: Path, files: dict[str, str]) -> Path:
-	agents = directory / "agents"
-	agents.mkdir()
+def write_app(directory: Path, entries: list[dict], files: dict[str, str]) -> tuple[Path, Path]:
+	"""Write agents.json with these entries of the app acme_custom, and the files of its `agents` package. Returns the
+	list and the apps folder."""
+	apps = directory / "apps"
+	agents = apps / "acme_custom" / "agents"
+	agents.mkdir(parents=True)
+	(apps / "acme_custom" / "__init__.py").touch()
+	(agents / "__init__.py").touch()
 
 	for name, source in files.items():
 		(agents / name).write_text(textwrap.dedent(source))
 
-	return agents
+	manifest = directory / "agents.json"
+	manifest.write_text(json.dumps([{"app": "acme_custom", **item} for item in entries]))
+	return manifest, apps
 
 
-MAIL_DRAFTER = textwrap.dedent("""
+HELPER = """
 	from agno.agent import Agent
 	from hub_agno import company_model, erp_tools
 
-	mail_drafter = Agent(
-		id="mail-drafter", model=company_model(), tools=[erp_tools(["list_documents", "get_document"])]
-	)
-""")
+	AGENT = Agent(id="helper", model=company_model(), tools=[erp_tools(["get_document"])])
+"""
 
 
-def test_agent_keys_lists_each_agent_that_sends_its_own_key_of_that_name(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-	agents = write_agents(
-		tmp_path,
-		{
-			"mail_drafter.py": MAIL_DRAFTER,
-			"__init__.py": """
-				from agno.agent import Agent
-				from agno.team import Team
-				from agents.mail_drafter import mail_drafter
-				from hub_agno import AgentKeyTools, company_model, erp_tools
+def test_only_the_listed_agent_and_workflow_are_served_and_the_inner_agents_tools_send_the_workflows_key() -> (
+	None
+):
+	company = load(MANIFEST, APPS)
 
-				writer = Agent(id="writer", model=company_model())
-				order_reader = Agent(id="order-reader", model=company_model(), tools=[erp_tools(["get_document"])])
-				crm = AgentKeyTools(name="crm", url="http://crm.invalid/mcp", key_name="CRM_AGENT_AUTH", tools=["find"])
-				lead_finder = Agent(id="lead-finder", model=company_model(), tools=[crm])
-				AGENTS = [mail_drafter, writer, lead_finder]
-				TEAMS = [Team(id="desk", model=company_model(), members=[order_reader, mail_drafter])]
-			""",
-		},
-	)
-
-	monkeypatch.setattr(agent_keys, "AGENTS_DIR", agents)
-
-	erp, other, every = io.StringIO(), io.StringIO(), io.StringIO()
-	agent_keys.main(["ERPNEXT_AGENT_AUTH"], erp)
-	agent_keys.main(["OTHER_AUTH"], other)
-	agent_keys.main([], every)
-
-	assert erp.getvalue() == (
-		"mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\norder-reader ERPNEXT_AGENT_AUTH_ORDER_READER\n"
-	)
-	assert other.getvalue() == ""
-	assert every.getvalue() == (
-		"mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\nlead-finder CRM_AGENT_AUTH_LEAD_FINDER\n"
-		"order-reader ERPNEXT_AGENT_AUTH_ORDER_READER\n"
-	)
-
-
-def test_no_agents_package_is_an_agentos_with_no_agent(tmp_path: Path) -> None:
-	company = load(tmp_path / "agents")
-
-	assert (company.agents, company.teams, company.workflows, company.agent_keys()) == ([], [], [], [])
-
-
-def test_each_keyed_toolkit_sends_its_agents_key(tmp_path: Path) -> None:
-	company = load(write_agents(tmp_path, {"__init__.py": MAIL_DRAFTER + "AGENTS = [mail_drafter]\n"}))
-
-	give_agent_keys(company, {"ERPNEXT_AGENT_AUTH_MAIL_DRAFTER": "token m-key:m-secret"})
-
-	assert [toolkit.authorization() for toolkit in company.keyed_tools] == [
-		{"Authorization": "token m-key:m-secret"}
+	assert [agent.id for agent in company.agents] == ["test-agent"]
+	assert [workflow.id for workflow in company.workflows] == ["test-flow"]
+	assert company.agent_keys() == [
+		("test-agent", "ERPNEXT_AGENT_AUTH_TEST_AGENT"),
+		("test-flow", "ERPNEXT_AGENT_AUTH_TEST_FLOW"),
 	]
 
 
-def test_a_missing_key_stops_the_start_and_names_it(tmp_path: Path) -> None:
-	company = load(write_agents(tmp_path, {"__init__.py": MAIL_DRAFTER + "AGENTS = [mail_drafter]\n"}))
+def test_agent_keys_lists_each_entry_that_sends_its_own_key_of_that_name(
+	monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	monkeypatch.setattr(agent_keys, "MANIFEST", MANIFEST)
+	monkeypatch.setattr(agent_keys, "APPS_DIR", APPS)
 
-	with pytest.raises(SystemExit, match="ERPNEXT_AGENT_AUTH_MAIL_DRAFTER \\(the agent mail-drafter\\)"):
-		give_agent_keys(company, {"ERPNEXT_AGENT_AUTH_OTHER": "token o-key:o-secret"})
+	erp, other = io.StringIO(), io.StringIO()
+	agent_keys.main(["ERPNEXT_AGENT_AUTH"], erp)
+	agent_keys.main(["OTHER_AUTH"], other)
 
-
-def test_two_agents_that_give_the_same_key_name_are_refused(tmp_path: Path) -> None:
-	agents = write_agents(
-		tmp_path,
-		{
-			"__init__.py": MAIL_DRAFTER
-			+ 'copy = Agent(id="mail_drafter", model=company_model(), tools=[erp_tools(["get_document"])])\n'
-			+ "AGENTS = [mail_drafter, copy]\n",
-		},
+	assert erp.getvalue() == (
+		"test-agent ERPNEXT_AGENT_AUTH_TEST_AGENT\ntest-flow ERPNEXT_AGENT_AUTH_TEST_FLOW\n"
 	)
-
-	with pytest.raises(
-		SystemExit, match="'mail-drafter' and 'mail_drafter'.*ERPNEXT_AGENT_AUTH_MAIL_DRAFTER"
-	):
-		load(agents)
+	assert other.getvalue() == ""
 
 
-def test_an_agent_with_its_own_key_and_a_bad_id_is_refused(tmp_path: Path) -> None:
-	agents = write_agents(
-		tmp_path,
-		{
-			"__init__.py": """
-				from agno.agent import Agent
-				from hub_agno import company_model, erp_tools
+def test_no_list_is_an_agentos_with_no_agent(tmp_path: Path) -> None:
+	company = load(tmp_path / "agents.json", tmp_path / "apps")
 
-				AGENTS = [Agent(id="Mail Drafter", model=company_model(), tools=[erp_tools(["get_document"])])]
-			""",
-		},
-	)
-
-	with pytest.raises(SystemExit, match="'Mail Drafter' sends its own key \\(erp tools\\)"):
-		load(agents)
+	assert (company.agents, company.workflows, company.agent_keys()) == ([], [], [])
 
 
-def test_one_keyed_toolkit_in_two_agents_is_refused(tmp_path: Path) -> None:
-	agents = write_agents(
-		tmp_path,
-		{
-			"__init__.py": """
-				from agno.agent import Agent
-				from hub_agno import company_model, erp_tools
-
-				erp = erp_tools(["get_document"])
-				AGENTS = [Agent(id="a", model=company_model(), tools=[erp]), Agent(id="b", model=company_model(), tools=[erp])]
-			""",
-		},
-	)
-
-	with pytest.raises(SystemExit, match="two agents, 'a' and 'b'"):
-		load(agents)
-
-
-def test_a_keyed_toolkit_on_a_team_stops_the_build(tmp_path: Path) -> None:
+def test_a_toolkit_of_a_code_step_sends_the_key_of_its_workflow(tmp_path: Path) -> None:
 	company = load(
-		write_agents(
+		*write_app(
 			tmp_path,
+			[entry("drawings", "workflow")],
 			{
-				"__init__.py": """
-					from agno.agent import Agent
-					from agno.team import Team
-					from hub_agno import company_model, erp_tools
+				"drawings.py": """
+					from agno.workflow import HumanReview, Step, StepOutput, Workflow
+					from hub_agno import erp_tools
 
-					TEAMS = [
-						Team(
-							id="desk",
-							model=company_model(),
-							members=[Agent(id="writer", model=company_model())],
-							tools=[erp_tools(["get_document"])],
-						)
-					]
+					erp = erp_tools(["exploded_view_drawing"])
+
+					def find_drawing(step_input):
+						return StepOutput(content=erp.url)
+
+					WORKFLOW = Workflow(
+						id="drawings",
+						steps=[Step(name="find", executor=find_drawing, max_retries=0, human_review=HumanReview(on_error="fail"))],
+					)
 				""",
 			},
 		)
 	)
 
-	with pytest.raises(SystemExit, match="The erp tools are on a team"):
+	assert company.agent_keys() == [("drawings", "ERPNEXT_AGENT_AUTH_DRAWINGS")]
+
+
+def test_each_keyed_toolkit_sends_its_entrys_key() -> None:
+	company = load(MANIFEST, APPS)
+
+	give_agent_keys(
+		company,
+		{
+			"ERPNEXT_AGENT_AUTH_TEST_AGENT": "token a-key:a-secret",
+			"ERPNEXT_AGENT_AUTH_TEST_FLOW": "token f-key:f-secret",
+		},
+	)
+
+	assert [(toolkit.agent_id, toolkit.authorization()) for toolkit in company.keyed_tools] == [
+		("test-agent", {"Authorization": "token a-key:a-secret"}),
+		("test-flow", {"Authorization": "token f-key:f-secret"}),
+	]
+
+
+def test_a_missing_key_stops_the_start_and_names_it() -> None:
+	company = load(MANIFEST, APPS)
+
+	with pytest.raises(
+		SystemExit, match="Not set: ERPNEXT_AGENT_AUTH_TEST_FLOW \\(the agent test-flow\\)\\."
+	):
+		give_agent_keys(company, {"ERPNEXT_AGENT_AUTH_TEST_AGENT": "token a-key:a-secret"})
+
+
+@pytest.mark.parametrize(
+	("entries", "files", "message"),
+	[
+		pytest.param(
+			[entry("mail-drafter"), entry("mail_drafter", module="acme_custom.agents.helper")],
+			{"helper.py": HELPER},
+			"'mail-drafter' and 'mail_drafter' in agents.json give the same key names \\(<NAME>_MAIL_DRAFTER\\)",
+			id="two names that give one key",
+		),
+		pytest.param(
+			[entry("helper"), entry("helper")],
+			{"helper.py": HELPER},
+			"'helper' is in agents.json twice",
+			id="twice",
+		),
+		pytest.param(
+			[entry("helper", schedule="0 * * * *", items=True)],
+			{"helper.py": HELPER},
+			"acme_custom.agents.helper must set ITEMS to an Agno Workflow: hub_erp_agents lists 'helper' as an? agent"
+			" with items",
+			id="items with no ITEMS",
+		),
+		pytest.param(
+			[entry("helper", "workflow")],
+			{"helper.py": HELPER},
+			"acme_custom.agents.helper must set WORKFLOW to an Agno Workflow",
+			id="another kind",
+		),
+		pytest.param(
+			[entry("helper", module="acme_custom.agents.renamed")],
+			{"renamed.py": HELPER.replace('id="helper"', 'id="renamed"')},
+			"AGENT of acme_custom.agents.renamed has the id 'renamed'. Give it the id 'helper'",
+			id="an id that is not the name",
+		),
+		pytest.param(
+			[{**entry("helper"), "answer": 42}],
+			{"helper.py": HELPER},
+			"agents.json is not the ERP's list of agents: 0.answer",
+			id="a field the ERP does not write",
+		),
+	],
+)
+def test_a_list_or_a_module_the_agentos_cannot_serve_is_refused(
+	tmp_path: Path, entries: list[dict], files: dict[str, str], message: str
+) -> None:
+	with pytest.raises(SystemExit, match=message):
+		load(*write_app(tmp_path, entries, files))
+
+
+def test_an_entry_with_items_serves_its_items_workflow_whose_tools_send_its_key(tmp_path: Path) -> None:
+	source = textwrap.dedent(HELPER) + textwrap.dedent("""
+		from agno.workflow import HumanReview, Step, StepOutput, Workflow
+
+		erp = erp_tools(["list_documents"])
+
+		def new_emails(step_input):
+			return StepOutput(content={"items": []})
+
+		ITEMS = Workflow(
+			id="helper-items",
+			steps=[Step(name="list", executor=new_emails, max_retries=0, human_review=HumanReview(on_error="fail"))],
+		)
+	""")
+
+	company = load(
+		*write_app(tmp_path, [entry("helper", schedule="*/15 7-17 * * *", items=True)], {"helper.py": source})
+	)
+
+	assert [workflow.id for workflow in company.workflows] == ["helper-items"]
+	assert company.agent_keys() == [("helper", "ERPNEXT_AGENT_AUTH_HELPER")]
+	assert [toolkit.agent_id for toolkit in company.keyed_tools] == ["helper", "helper"]
+
+
+def test_a_toolkit_another_entrys_module_made_is_refused(tmp_path: Path) -> None:
+	writer = """
+		from agno.agent import Agent
+		from acme_custom.agents.helper import AGENT as helper
+		from hub_agno import company_model
+
+		AGENT = Agent(id="writer", model=company_model(), tools=helper.tools)
+	"""
+
+	with pytest.raises(
+		SystemExit, match="'writer' of 'writer' has erp tools that the module of 'helper' made"
+	):
+		load(
+			*write_app(
+				tmp_path, [entry("helper"), entry("writer")], {"helper.py": HELPER, "writer.py": writer}
+			)
+		)
+
+
+def test_a_keyed_toolkit_made_after_the_import_stops_the_build() -> None:
+	company = load(MANIFEST, APPS)
+	company.agents[0].tools.append(erp_tools(["get_document"]))
+
+	with pytest.raises(SystemExit, match="The erp tools were made after the import"):
 		build_agent_os(company, db=None, verification_keys=[THROWAWAY_KEY])
 
 
-def workflows(steps: str, workflow_id: str = "mail-flow") -> str:
-	"""An agents package with one workflow of these steps, and two step functions."""
-	return (
-		textwrap.dedent("""
+def workflow(steps: str) -> dict[str, str]:
+	"""The files of an entry `mail-flow`: a workflow of these steps, and two step functions."""
+	source = textwrap.dedent("""
 		from agno.workflow import Condition, HumanReview, Loop, Router, Step, StepOutput, Steps, Workflow
 
 		def read(step_input):
@@ -206,8 +259,7 @@ def workflows(steps: str, workflow_id: str = "mail-flow") -> str:
 
 		once = dict(max_retries=0, human_review=HumanReview(on_error="fail"))
 	""")
-		+ f"WORKFLOWS = [Workflow(id={workflow_id!r}, steps={steps})]\n"
-	)
+	return {"mail_flow.py": source + f'WORKFLOW = Workflow(id="mail-flow", steps={steps})\n'}
 
 
 def test_a_workflow_whose_steps_run_once_and_fail_the_run_on_an_error_loads(tmp_path: Path) -> None:
@@ -218,9 +270,9 @@ def test_a_workflow_whose_steps_run_once_and_fail_the_run_on_an_error_loads(tmp_
 		Router(selector=lambda step_input: [], choices=[Step(name="pick", executor=send, **once)]),
 	]"""
 
-	company = load(write_agents(tmp_path, {"__init__.py": workflows(steps)}))
+	company = load(*write_app(tmp_path, [entry("mail-flow", "workflow")], workflow(steps)))
 
-	assert [workflow.id for workflow in company.workflows] == ["mail-flow"]
+	assert [item.id for item in company.workflows] == ["mail-flow"]
 
 
 @pytest.mark.parametrize(
@@ -253,40 +305,7 @@ def test_a_workflow_step_that_agno_would_retry_and_skip_is_refused(
 	tmp_path: Path, steps: str, message: str
 ) -> None:
 	with pytest.raises(SystemExit, match=message):
-		load(write_agents(tmp_path, {"__init__.py": workflows(steps)}))
-
-
-@pytest.mark.parametrize("workflow_id", [None, "Mail Flow"])
-def test_a_workflow_the_erp_cannot_name_is_refused(tmp_path: Path, workflow_id: str | None) -> None:
-	with pytest.raises(SystemExit, match="needs an id of lower-case letters"):
-		load(
-			write_agents(
-				tmp_path,
-				{"__init__.py": workflows('[Step(name="read", executor=read, **once)]', workflow_id)},
-			)
-		)
-
-
-def test_two_workflows_with_one_id_are_refused(tmp_path: Path) -> None:
-	source = workflows('[Step(name="read", executor=read, **once)]') + "WORKFLOWS = WORKFLOWS * 2\n"
-
-	with pytest.raises(SystemExit, match="Two workflows have the id 'mail-flow'"):
-		load(write_agents(tmp_path, {"__init__.py": source}))
-
-
-def test_a_keyed_agent_that_only_a_workflow_names_stops_the_build_and_says_to_list_it(tmp_path: Path) -> None:
-	source = MAIL_DRAFTER + workflows('[Step(name="draft", agent=mail_drafter, **once)]')
-	company = load(write_agents(tmp_path, {"__init__.py": source}))
-
-	with pytest.raises(SystemExit, match="only a step of WORKFLOWS names.*List that agent in AGENTS"):
-		build_agent_os(company, db=None, verification_keys=[THROWAWAY_KEY])
-
-
-def test_company_model_needs_its_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-	monkeypatch.delenv("MODEL_ID")
-
-	with pytest.raises(SystemExit, match="MODEL_ID is not set"):
-		load(write_agents(tmp_path, {"__init__.py": MAIL_DRAFTER}))
+		load(*write_app(tmp_path, [entry("mail-flow", "workflow")], workflow(steps)))
 
 
 def test_erp_tools_reach_the_stacks_erp_unless_the_setting_moves_it(monkeypatch: pytest.MonkeyPatch) -> None:

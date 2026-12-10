@@ -1,5 +1,3 @@
-# License: MIT
-
 import json
 
 import pytest
@@ -17,7 +15,6 @@ def _line(**changes):
 		"job": {"method": "hub_erp.coverage.restamp_all", "scheduled": True, "wait": 4200},
 		"job_id": "abc",
 		"site": "erp",
-		# As Frappe v16.54.0's Monitor.store writes it: `str` of an aware UTC datetime.
 		"timestamp": "2026-12-02 22:00:00.250000+00:00",
 		"transaction_type": "job",
 		"uuid": UUID,
@@ -70,17 +67,13 @@ def test_a_job_line_is_one_otlp_request_with_the_job_run_as_its_root_span():
 		{"key": "service.namespace", "value": {"stringValue": "acme"}},
 	]
 	assert request["resourceSpans"][0]["scopeSpans"][0]["scope"]["name"] == "hub_erp.traces"
-	# OTLP JSON: a 16-byte trace id and an 8-byte span id in hex, enums as integers, 64-bit integers as strings.
 	assert run["traceId"] == "5b1c3e0a9f2d4c6b8a1e2f3d4c5b6a7e"
 	assert len(run["spanId"]) == 16 and int(run["spanId"], 16) >= 0
 	assert "parentSpanId" not in run
 	assert run["name"] == "hub_erp.coverage.restamp_all"
-	# A job takes its work from a queue: OpenTelemetry's CONSUMER kind.
 	assert run["kind"] == 5
-	# 2026-12-02 22:00:00 UTC is 1796248800 (date -u), plus 0.25 s; the run took 1.5 s.
 	assert run["startTimeUnixNano"] == "1796248800250000000"
 	assert run["endTimeUnixNano"] == "1796248801750000000"
-	# No exception in the line: the run's status is left unset, never OK.
 	assert run["status"] == {}
 	assert _attributes(run) == {
 		"code.function.name": {"stringValue": "hub_erp.coverage.restamp_all"},
@@ -114,7 +107,6 @@ def test_each_item_is_a_child_span_of_the_job_run():
 			"status": "ERROR",
 			"attributes": {"error.type": "TimeoutError"},
 		},
-		# An item the line was written during has no end: it ends with the run.
 		{"name": "acme_custom.mail.draft_reply", "start": 1796248800700000000, "attributes": {}},
 	]
 	(request,) = convert([_line(hub_core_items=items)], RESOURCE)
@@ -139,9 +131,7 @@ def test_each_item_is_a_child_span_of_the_job_run():
 @pytest.mark.parametrize(
 	("timestamp", "start"),
 	[
-		# v16.54.0 leaves out the fraction when it is 0.
 		("2026-12-02 22:00:00+00:00", "1796248800000000000"),
-		# Newer version-16 frappe writes the UTC time with no offset.
 		("2026-12-02 22:00:00.250000", "1796248800250000000"),
 	],
 )
@@ -165,11 +155,9 @@ def test_a_call_with_an_api_key_is_a_server_span_with_the_http_attributes_and_ne
 	(call,) = _spans(request)
 
 	assert call["name"] == "POST /api/method/acme_custom.api.orders"
-	# A call is OpenTelemetry's SERVER kind; a 200 leaves its status unset.
 	assert call["kind"] == 2
 	assert call["status"] == {}
 	assert "parentSpanId" not in call
-	# 2026-12-02 22:00:00.25 UTC is 1796248800.25 (date -u); the call took 0.42 s.
 	assert (call["startTimeUnixNano"], call["endTimeUnixNano"]) == (
 		"1796248800250000000",
 		"1796248800670000000",
@@ -203,7 +191,6 @@ def test_a_call_that_answers_5xx_failed_with_its_error_and_a_4xx_did_not():
 
 	assert crashed["status"] == {"code": 2}
 	assert _attributes(crashed)["error.type"] == {"stringValue": "frappe.exceptions.ValidationError"}
-	# With no error class, OpenTelemetry's `error.type` is the status code.
 	assert unavailable["status"] == {"code": 2}
 	assert _attributes(unavailable)["error.type"] == {"stringValue": "503"}
 	assert refused["status"] == {}
@@ -213,19 +200,17 @@ def test_a_call_that_answers_5xx_failed_with_its_error_and_a_4xx_did_not():
 @pytest.mark.parametrize(
 	("request_part", "changes", "listed"),
 	[
-		# Paths that can hold a document's name (a User's name is an email) are never kept.
 		({"path": "/api/resource/User/someone@example.com"}, {}, ()),
 		({"path": "/api/v2/document/User/someone"}, {}, ()),
 		({"path": "/app/user"}, {}, ()),
 		({"path": "/api/method/acme_custom.api.orders/someone"}, {}, ()),
 		({"path": "/api/method/" + "a" * 129}, {}, ()),
-		# A probe of a method that does not exist.
 		({"status_code": 404}, {}, ()),
-		# A Desk click, or a line written before the sign-in kind was added.
 		({}, {"hub_core_auth": "session"}, ()),
 		({}, {"hub_core_auth": None}, ()),
-		# A Desk click on a method no app lists.
 		({}, {"hub_core_auth": "session"}, ("acme_custom.reports.",)),
+		({"path": "/api/method/hub_erp.traces.receive"}, {"hub_core_auth": "token"}, ()),
+		({"path": "/api/method/hub_erp.traces.receive"}, {"hub_core_auth": "token"}, ("hub_erp.",)),
 	],
 )
 def test_a_request_line_is_not_kept_off_an_api_method_path_on_a_404_or_from_a_desk_session(
@@ -240,10 +225,8 @@ def test_a_request_line_is_not_kept_off_an_api_method_path_on_a_404_or_from_a_de
 		({"path": "/api/v2/method/acme_custom.api.orders"}, {"hub_core_auth": "bearer"}, ()),
 		({"method": "GET"}, {"hub_core_auth": "basic"}, ()),
 		({"status_code": 403}, {"hub_core_auth": "guest"}, ()),
-		# A Desk click on a method an app lists, by its full name or a prefix.
 		({}, {"hub_core_auth": "session"}, ("acme_custom.api.orders",)),
 		({}, {"hub_core_auth": "session"}, ("acme_custom.api.",)),
-		# A Desk click on a method that recorded an item.
 		(
 			{},
 			{
@@ -263,7 +246,6 @@ def test_a_call_from_outside_the_desk_one_with_items_or_of_a_listed_method_is_ke
 
 
 def test_a_call_that_sends_a_job_runs_uuid_as_its_request_id_takes_neither_its_ids_nor_its_place():
-	# The framework takes the caller's `X-Frappe-Request-Id` as the line's uuid.
 	spoofed = _call(uuid=UUID)
 
 	requests = list(

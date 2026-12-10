@@ -6,15 +6,15 @@ has its own folder.
 
 ## Start here
 
-- [What it adds](what-it-adds.md): The table of every folder of the app and what it does
+- [What it adds](what-it-adds/index.md): The table of every folder of the app and what it does
 - [Upgrading](upgrading.md): What a company does by hand when a version of `hub_erp` changes data it already has
-- [Install it in the ERP image](install.md): the image, its [PDFs](pdfs-and-chromium.md), [live updates](live-updates.md) and [job queue Redis](job-queue-redis.md)
+- [Install it in the ERP image](install.md): the image, its [Python packages](python-packages.md), [PDFs](pdfs-and-chromium.md), [live updates](live-updates.md) and [job queue Redis](job-queue-redis.md)
 - [Run the front door](run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
   - [Setup keys](company-hooks-setup.md), [feature keys](company-hooks-features.md), [shipping keys](company-hooks-shipping.md) and [Ask first](company-hooks-ask-first.md)
 - [Merged jobs](merged-jobs.md): One background job that many requests share, so a burst never fills the framework's queue
-- [Traces](traces.md): Job runs, [API calls](traces-calls.md) and their items as OpenTelemetry spans, [shipped](traces-shipping.md) nightly, [read](traces-reading.md) by [the Traces page](traces-page.md) ([loading](traces-page-loading.md), [files](traces-page-files.md), [spans](traces-spans.md)) and its [views](traces-views.md)
+- [Traces](traces.md): Job runs, [API calls](traces-calls.md), their items and [other programs' spans](traces-outside.md), [shipped](traces-shipping.md) nightly, [read](traces-reading.md) by [the Traces page](traces-page.md) ([loading](traces-page-loading.md), [files](traces-page-files.md), [spans](traces-spans.md)) and its [views](traces-views.md)
 - [Phone numbers](phone.md): Every phone number saved in one form, the Phone control on each phone field, and its search
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
@@ -36,7 +36,7 @@ has its own folder.
 - [External apps](external-apps.md): Apps the drawer opens in a frame inside the ERP
 - [Where the screens are](screens.md): Each Hub ERP screen as a row in the ERP sidebar
 - [Review Workflows](review-workflows.md): Where an AI agent's draft claim or Task waits for a person, and what holds a person's final say
-- [Role choices](access.md): The roles each Hub Core screen or action uses, and how the company app names its own
+- [Role choices](access/index.md): The roles each Hub Core screen or action uses, and how the company app names its own
 
 ## Items, shop and stock
 
@@ -47,14 +47,16 @@ has its own folder.
 - [Item Explorer](item-explorer.md): The Desk page that lists Items and BOM parts with stock and compare
 - [Exploded View](exploded-view.md): A machine drawing with hotspots, its importer and viewer
 - [Shop](shop/index.md): the framework's Webshop made ready to sell parts
-- [Ship queue](ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
+- [Ship queue](ship-queue/index.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Fulfillment points](fulfillment-points.md): Each order line's point (Ship, Pickup or Partner), its warehouse, Hand over, and sending work to a partner
 - [Tracking](tracking/index.md): A parcel's live status, on the Delivery Note and for AI agents
-- [Maps](maps.md): Address services, geocoding, tiles and the shared map
+- [Maps](maps/index.md): Address services, geocoding, tiles and the shared map
 - [Tree picker](tree-picker.md): The tree under every field that links to a tree
   - [Loading and rights](tree-picker-loading.md) and [the code](tree-picker-code.md)
-- [AI agent users](ai-agent-users.md): One ERP user, role and key per AI agent, its rights set live in the ERP by the agent's role
-- [AI agent rights](ai-agent-rights/index.md): What an AI agent's key may do (only what its own role allows), what to do when a key leaks, and how an admin changes a right
+- [AI agents](ai-agents.md): The ERP's list of Agno agents
+- [AI agent users](ai-agent-users.md): One ERP user, role and key per AI agent
+- [AI settings](ai-settings.md): The model servers Agno asks, in order
+- [AI agent rights](ai-agent-rights/index.md): What an agent's key may do (only what its role allows), a leaked key, and changing a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](workflow-guards.md): Two Workflow boxes that hold a plain Submit and an API edit, conditions that read other records, and an example approval
@@ -74,4 +76,4 @@ has its own folder.
 ## Service
 
 - [Service](service/index.md): The service side: warranty coverage, the claim, visits, dealers, contractors, parts and billing, RMA and their screens
-- [The framework UI kit pages](frappe-ui-pages.md): The `frontend/` project that builds the Vue pages
+- [The framework UI kit pages](frappe-ui-pages/index.md): The `frontend/` project that builds the Vue pages

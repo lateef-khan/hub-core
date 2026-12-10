@@ -8,8 +8,8 @@ server. The rest are in [open-webui.md](open-webui.md). Labels are in [index.md]
 Traces and metrics of the hub program, and traces of Open WebUI, go where the company says.
 
 - `OPENWEBUI_OTEL_ENDPOINT`: Empty turns them off. Grafana Cloud: the OTLP gateway, such as
-  `https://otlp-gateway-prod-us-east-3.grafana.net/otlp`. The monitoring app's OTLP receiver, when
-  `MONITORING_OTLP_RECEIVER` is true: `http://alloy-otlp:4318`, with the two keys below empty.
+  `https://otlp-gateway-prod-us-east-3.grafana.net/otlp`. The ERP's Traces page, when
+  `ERPNEXT_OTEL_RECEIVER` is true: `http://erp-otlp:4318`, with the two keys below empty.
 - `OPENWEBUI_OTEL_USERNAME`: You fill. Grafana Cloud: the instance id.
 - `OPENWEBUI_OTEL_PASSWORD`: You fill. Grafana Cloud: an access token that may write traces and metrics.
 

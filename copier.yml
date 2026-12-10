@@ -24,7 +24,6 @@ _skip_if_exists:
   - erpnext/apps.json
   - erpnext/image/Dockerfile
   - erpnext/image/.dockerignore
-  - agno/agents/__init__.py
 
 stack_name:
   type: str
@@ -38,13 +37,15 @@ stack_name:
 apps:
   type: str
   multiselect: true
-  help: The Hub Core apps this stack runs. Each gets hub/<app>/ and a starter <app>/ folder.
+  help: >-
+    The Hub Core apps this stack runs. Each gets hub/<app>/ and a starter <app>/ folder, except Agno,
+    which runs as a service of the ERP app, in hub/erpnext/agno/.
   choices:
     PostgreSQL (the shared database server): postgres
     Chatwoot (the Desk): chatwoot
     The ERP (the front door): erpnext
     Open WebUI (staff chat and AI programs): open-webui
-    Agno (the AgentOS server, with no agent yet): agno
+    Agno (the AgentOS server, a service of the ERP app that serves its agents): agno
     Cloudflare Tunnel (the way in from the internet): cloudflared
     Server monitoring (disks, drives, containers and backups, to Grafana Cloud): monitoring
   default: [postgres, chatwoot, erpnext, cloudflared]
@@ -58,7 +59,7 @@ stack_apps:
   help: >-
     Every app on the server, the company's own included, in start order. Each is a folder with a
     justfile. `just stack-down` stops them in the reverse order.
-  default: "{{ apps | join(' ') }}"
+  default: "{{ apps | reject('equalto', 'agno') | join(' ') }}"
 
 image_registry:
   type: str

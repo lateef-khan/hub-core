@@ -1,5 +1,3 @@
-# License: MIT
-
 import json
 from datetime import UTC, datetime, timedelta
 from typing import ClassVar
@@ -7,11 +5,11 @@ from unittest import mock
 
 import duckdb
 import pytest
+import time_machine
 
-from hub_erp.traces import monitor_log, ship
+from hub_erp.traces import monitor_log, outside_log, ship
 from hub_erp.traces.bucket import DayFiles
 
-# The nightly job runs just after midnight UTC on 2026-12-03.
 NIGHT = datetime(2026, 12, 3, 0, 5, tzinfo=UTC)
 SITE = "erp.acme.test"
 BUCKET = "acme-erp"
@@ -176,10 +174,8 @@ def test_the_live_file_is_rotated_shipped_per_day_and_the_closed_file_deleted(lo
 			[],
 		),
 		("hub_erp.service.coverage.restamp_all", "hub_erp.service.coverage.restamp_all", SITE, 0, None, []),
-		# The item is a child span: only its run's span names the job and the site.
 		("hub_core.demo.item", None, None, 1, None, []),
 	]
-	# The live file was moved away, so the framework's next flush starts a new one; the closed file is gone.
 	assert not log.exists()
 	assert _closed(log) == []
 	frappe.log_error.assert_not_called()
@@ -216,7 +212,6 @@ def test_a_file_has_the_open_telemetry_columns_and_is_zstd(log, frappe, tmp_path
 		tmp_path,
 		"SELECT trace_id, parent_span_id, kind, start_time, end_time, attributes['hub_core.job.wait_us'] FROM day",
 	)
-	# The trace id is the line's uuid; 2026-12-01 23:59:58.5 UTC plus the 1.5 s the job took.
 	assert row[:3] == ("11111111111141118111111111111111", None, 5)
 	assert row[3:5] == (datetime(2026, 12, 1, 23, 59, 58, 500000), datetime(2026, 12, 2))
 	assert row[5] == "4200"
@@ -231,7 +226,6 @@ def test_a_day_in_two_closed_files_is_merged_into_one_file_with_each_span_once(l
 	_close(log, DEC_2_FAILED, at=NIGHT - timedelta(hours=12))
 	ship.ship_site(SITE, NIGHT - timedelta(hours=12), DayFiles(s3, BUCKET, SITE), {SITE})
 
-	# The same line again (a Redis list flushed twice), and a later line of the same day, in the next closed file.
 	_close(log, DEC_2_FAILED, DEC_2_ITEMS)
 	ship.ship_site(SITE, NIGHT, DayFiles(s3, BUCKET, SITE), {SITE})
 
@@ -396,3 +390,138 @@ def test_a_file_closed_while_the_site_ships_waits_for_the_next_night(log, frappe
 	ship.ship_site(SITE, NIGHT + timedelta(minutes=2), DayFiles(s3, BUCKET, SITE), {SITE})
 
 	assert _closed(log) == ["monitor.json.log.2026-12-03T000600.000000Z"]
+
+
+def _outside(trace, span, parent, start, name="process order"):
+	"""One cleaned request as the receive method writes it (outside.py): a span of the stack's order worker."""
+	return {
+		"resourceSpans": [
+			{
+				"resource": {
+					"attributes": [{"key": "service.name", "value": {"stringValue": "order-worker"}}]
+				},
+				"scopeSpans": [
+					{
+						"scope": {"name": "orders", "version": "1.0.0"},
+						"spans": [
+							{
+								"traceId": trace,
+								"spanId": span,
+								**({"parentSpanId": parent} if parent else {}),
+								"name": name,
+								"kind": 5,
+								"startTimeUnixNano": str(start),
+								"endTimeUnixNano": str(start + 1_000_000),
+								"attributes": [],
+								"status": {"code": 2},
+								"events": [
+									{
+										"timeUnixNano": str(start),
+										"name": "exception",
+										"attributes": [
+											{"key": "exception.type", "value": {"stringValue": "OrderError"}}
+										],
+									}
+								],
+							}
+						],
+					}
+				],
+			}
+		]
+	}
+
+
+DEC_2_NS = 1796205600000000000
+DEC_1_LAST_NS = 1796169599999000000
+REMOTE = _outside("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "4444444444444444", "5555555555555555", DEC_2_NS)
+LATE = _outside(
+	"cccccccccccccccccccccccccccccccc", "6666666666666666", None, DEC_1_LAST_NS, name="nightly sync"
+)
+
+
+@pytest.fixture
+def outside(tmp_path, log):
+	"""The site's outside span log, next to the monitor log."""
+	with mock.patch.object(outside_log, "log_file", return_value=str(log)):
+		yield tmp_path / "otlp"
+
+
+def _sent(*requests):
+	for request in requests:
+		outside_log.append(SITE, json.dumps(request, separators=(",", ":")))
+
+
+def test_outside_spans_go_into_the_day_file_of_their_own_start_day_once_and_their_closed_file_is_deleted(
+	outside, log, frappe, tmp_path
+):
+	_close(log, DEC_2_FAILED)
+	_sent(REMOTE, LATE, REMOTE)
+	s3 = FakeS3()
+
+	with (
+		time_machine.travel(NIGHT + timedelta(minutes=1), tick=False),
+		mock.patch.object(ship, "site_day_files", return_value=DayFiles(s3, BUCKET, SITE)),
+		mock.patch.object(ship, "get_sites", return_value=[SITE]),
+	):
+		frappe.local.site = SITE
+		ship.ship()
+
+	assert sorted(s3.objects) == [_key("2026-12-01"), _key("2026-12-02")]
+	assert _rows(
+		s3.objects[_key("2026-12-02")],
+		tmp_path,
+		"SELECT trace_id, parent_span_id, name, kind, service_name, scope_name, error_type FROM day ORDER BY start_time",
+	) == [
+		(
+			"22222222222242228222222222222222",
+			None,
+			"hub_erp.service.coverage.restamp_all",
+			5,
+			"hub-erp",
+			"hub_erp.traces",
+			"ValidationError",
+		),
+		(
+			"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			"5555555555555555",
+			"process order",
+			5,
+			"order-worker",
+			"orders",
+			"OrderError",
+		),
+	]
+	assert _rows(s3.objects[_key("2026-12-01")], tmp_path, "SELECT name FROM day") == [("nightly sync",)]
+	assert list(outside.iterdir()) == []
+	frappe.log_error.assert_not_called()
+
+
+def test_outside_spans_wait_while_the_upload_fails_and_go_with_an_error_log_after_7_days(outside, frappe):
+	_sent(REMOTE)
+	s3 = FakeS3()
+	s3.fail = True
+
+	ship.ship_outside(SITE, NIGHT, DayFiles(s3, BUCKET, SITE))
+
+	assert len(outside_log.closed_files(SITE)) == 1
+	assert "2026-12-02" in frappe.log_error.call_args.kwargs["message"]
+
+	ship.ship_outside(SITE, NIGHT + timedelta(days=8), DayFiles(s3, BUCKET, SITE))
+
+	assert outside_log.closed_files(SITE) == []
+	assert frappe.log_error.call_args.kwargs["title"] == "Traces: unshipped outside spans dropped"
+
+
+def test_with_no_bucket_outside_spans_are_kept_2_days_for_the_page_then_deleted_with_no_error_log(
+	outside, frappe
+):
+	_sent(REMOTE)
+
+	ship.ship_outside(SITE, NIGHT, None)
+	ship.ship_outside(SITE, NIGHT + timedelta(days=1, hours=23), None)
+	assert len(outside_log.closed_files(SITE)) == 1
+
+	ship.ship_outside(SITE, NIGHT + timedelta(days=2, hours=1), None)
+	assert outside_log.closed_files(SITE) == []
+	frappe.log_error.assert_not_called()

@@ -1,0 +1,27 @@
+[package]
+name = "agno"
+description = "Agno SDK: run an agent or a workflow of the Hub's AgentOS in a session, signed with the program's own key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+eventsource-stream = "0.2"
+futures-util.workspace = true
+jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+reqwest = { workspace = true, features = ["stream", "form", "query"] }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true
+
+[lints]
+workspace = true

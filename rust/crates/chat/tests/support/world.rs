@@ -8,6 +8,7 @@ use axum::http::Request;
 use chat::app::{App, AppOptions, ChatInbox};
 use chat::webhook;
 use chatwoot::ChatwootClient;
+use hub_settings::Answerer;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use url::Url;
@@ -31,7 +32,6 @@ impl World {
     /// conversation; a test mounts the rest.
     pub async fn start(fake: FakeAssistant) -> Self {
         let chatwoot = MockServer::start().await;
-        // Below the default priority, so a test's own conversation answer wins.
         Mock::given(method("GET"))
             .and(path_regex(r"^/api/v1/accounts/7/conversations/\d+$"))
             .respond_with(json_reply(200, fixture("conversation_shown")))
@@ -69,11 +69,15 @@ impl World {
                 chats: vec![
                     ChatInbox {
                         inbox: CHAT_INBOX,
-                        model: "guest".to_owned(),
+                        answerer: Answerer::OpenWebUi {
+                            model: "guest".to_owned(),
+                        },
                     },
                     ChatInbox {
                         inbox: SHOP_INBOX,
-                        model: "shop-guest".to_owned(),
+                        answerer: Answerer::Agno {
+                            agent: "shop-helper".to_owned(),
+                        },
                     },
                 ],
             },

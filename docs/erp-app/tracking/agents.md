@@ -11,7 +11,7 @@ To let an agent track a parcel (see [AI agent rights](../ai-agent-rights/index.m
 
 1. Give the connection of the agent the ERP tool `call_method` (`agents.yaml`).
 2. Tick `tracking_lookup` for the agent's role, `Hub AI <agent>`, on Delivery Note in Role Permission Manager. A
-   company app may tick it in its own setup step instead; Hub Core's `hub_erp_agent_rights` gives only standard rights.
+   An Agno agent's entry of `hub_erp_agents` may name it in its `rights` instead ([First rights](../ai-agent-rights/first-rights.md)).
 3. Add a line to the agent's prompt, such as: "To track a parcel, call `call_method` with method
    `hub_erp.shipping.tracking.api.track` and args `{"tracking_number": "<the number>"}`. Say the `status`, the
    `estimated_delivery` and the `last_update`, and give the `link`. When there is a `failure`, say its `message`."

@@ -4,7 +4,7 @@
 their items, with the framework's monitor (`frappe.monitor`), as OpenTelemetry spans (`erp-app/hub_erp/hub_erp/traces/`).
 A span is one unit of work with a start, an end, and an OK or an error, in the OTLP JSON encoding. A nightly job ships
 them to the site's S3 bucket ([Shipping traces](traces-shipping.md)); a page reads them back
-([Reading traces](traces-reading.md)).
+([Reading traces](traces-reading.md)), with [other programs' spans](traces-outside.md).
 
 ## The monitor
 

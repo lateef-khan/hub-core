@@ -1,5 +1,5 @@
-//! The phone tools of the model, which an Open WebUI tool posts here as
-//! `{ chat_id, name, args }`. This door is for the private network only.
+//! The phone tools of the model or the agent, which an Open WebUI tool or an Agno agent's tool
+//! posts here as `{ chat_id, name, args }`. This door is for the private network only.
 
 mod tool;
 mod tool_answer;
@@ -50,7 +50,7 @@ async fn call<A: Assistant>(
 
 impl<A: Assistant> App<A> {
     async fn run_tool(&self, request: &ToolRequest) -> Result<String, ToolError> {
-        let call = self.call_of_chat(&request.chat_id).await?;
+        let call = self.call_of_session(&request.chat_id).await?;
         match &request.tool {
             Tool::Plan { text } => {
                 call.plan(plan_text(text.as_deref())?);
@@ -74,9 +74,9 @@ impl<A: Assistant> App<A> {
         }
     }
 
-    /// The call whose chat this is. The chat is titled `call:<key>`.
-    async fn call_of_chat(&self, chat_id: &str) -> Result<Arc<Call>, ToolError> {
-        let title = self.assistant.title_of(chat_id).await?;
+    /// The call whose session this is. The session is titled `call:<key>`.
+    async fn call_of_session(&self, session_id: &str) -> Result<Arc<Call>, ToolError> {
+        let title = self.assistant.title_of(session_id).await?;
         let key = title
             .strip_prefix(TITLE_PREFIX)
             .ok_or(ToolError::NotACall)?;

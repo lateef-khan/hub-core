@@ -1,22 +1,14 @@
-// Runs a part scan plug (`part_scan.js` and the plug's script, as `doctype_js` loads them) against a fake of the ERP's
-// scanner, so a test scans into the files that ship.
 import { vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// The route Desk was sent to, and where a test reads it.
 export const set_route = vi.fn();
 
-// The alerts Desk showed that were not the scanner's own (`frappe.show_alert`).
 export const show_alert = vi.fn();
 
-// The server of shipping/scan.py as far as the scripts call it. `calls` are the requests, in order. A test sets
-// `override[method]` to answer a call itself: the answer, a promise of it, or a thrown `Refusal` (what `frappe.throw` is).
 export const server = { calls: [], override: {} };
 
 export class Refusal extends Error {}
 
-// What the server answers when a test says nothing: the contract of shipping/scan.py `save_scan`, with the browser's
-// own count (the scanner counted it first) as the line's new count and the stock lines below their quantity as short.
 const defaults = (lines) => ({
 	"hub_erp.shipping.scan.save_scan": ({ row }) => {
 		const line = lines.find((l) => l.name === row);
@@ -31,7 +23,6 @@ export function short_lines(lines) {
 		.map((l) => l.name);
 }
 
-// The fake behind `hub_erp.data` (desk_script.js): a refusal rejects as data/call.js does, with the framework's answer in `answer`.
 function serverOf(lines) {
 	return (method, args) => {
 		server.calls.push({ method, args });
@@ -52,17 +43,15 @@ export function resetServer() {
 	show_alert.mockReset();
 }
 
-// The scripts a DocType loads, in the order hooks.py `doctype_js` gives them.
 const SHARED = { "Delivery Note": ["part_scan.js", "pack_finish.js"], "Pick List": ["part_scan.js", "pack_finish.js"] };
 
-// The ERP's scanner as far as the scripts use it (barcode_scanner.js of the ERP version 16.50): `update_table` takes the row
-// `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
 class BarcodeScanner {
 	static made = [];
 
 	constructor(opts) {
 		Object.assign(this, { frm: opts.frm, opts, qty_field: opts.qty_field, prompt_qty: opts.prompt_qty });
 		this.items_table_name = opts.items_table_name || "items";
+		this.scan_barcode_field = opts.frm.fields_dict?.[opts.scan_field_name];
 		this.has_last_scanned_warehouse = true;
 		this.show_alert = vi.fn();
 		this.clean_up = vi.fn();
@@ -70,6 +59,7 @@ class BarcodeScanner {
 	}
 
 	process_scan() {
+		this.scan_barcode_field?.set_value("");
 		return this.update_table(BarcodeScanner.next_scan);
 	}
 
@@ -87,10 +77,23 @@ class BarcodeScanner {
 	}
 }
 
-// The form handlers `plug_script` registers for `doctype`. A count the scanner sets lands on the row of `lines`.
-export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
-	const set_value = vi.fn((_doctype, name, field, value) => {
-		lines.find((row) => row.name === name)[field] = value;
+export function scanBox(frm, fieldname) {
+	const box = { doctype: frm.doctype, docname: frm.doc.name, df: { fieldname, fieldtype: "Data" }, $input: { focus: vi.fn() } };
+	box.set_model_value = (value) => {
+		frm.doc[fieldname] = value;
+		frm.doc.__unsaved = 1;
+		return Promise.resolve();
+	};
+	box.set_value = (value) => (frm.doc[fieldname] === value ? Promise.resolve() : box.set_model_value(value));
+	return box;
+}
+
+export function loadPlug(plug_script, doctype, { lines = [], prompted, frm } = {}) {
+	const set_value = vi.fn((_doctype, name, field, value, _fieldtype, skip_dirty_trigger) => {
+		const doc = lines.find((row) => row.name === name) || frm?.doc;
+		if (doc[field] === value) return Promise.resolve();
+		doc[field] = value;
+		if (frm && !skip_dirty_trigger) frm.doc.__unsaved = 1;
 		return Promise.resolve();
 	});
 	const { form_handlers } = runDeskScript([...SHARED[doctype], plug_script], {
@@ -111,15 +114,17 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 	return form_handlers[doctype];
 }
 
-// Scans `data` into the box `scan_field` of the form and returns the alerts the packer saw and the scanner. The write of
-// the scan (`save_scan`) has settled when it returns.
-export async function scanInto(plug_script, frm, scan_field, lines, data, { prompted } = {}) {
+export async function scanInto(plug_script, frm, scan_field, lines, data, { prompted, typed } = {}) {
 	BarcodeScanner.made = [];
 	set_route.mockReset();
 	BarcodeScanner.next_scan = data;
-	// A saved form, unless the test says it is new.
 	frm.is_new ||= () => false;
-	await loadPlug(plug_script, frm.doctype, { lines, prompted })[scan_field](frm);
+	const handlers = loadPlug(plug_script, frm.doctype, { lines, prompted, frm });
+	if (typed !== undefined) {
+		handlers.refresh(frm);
+		await frm.fields_dict[scan_field].set_value(typed);
+	}
+	await handlers[scan_field](frm);
 	await new Promise((resolve) => setTimeout(resolve));
 	const [scanner] = BarcodeScanner.made;
 	return { scanner, alerts: scanner ? scanner.show_alert.mock.calls : [] };

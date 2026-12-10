@@ -1,4 +1,3 @@
-// figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
 use figment::Jail;
@@ -61,7 +60,7 @@ fn a_malformed_address_loads_and_open_webui_names_the_variable() {
     });
 }
 
-// An API key joins no room on Open WebUI's socket, so the answers need the account's password.
+/// An API key joins no room on Open WebUI's socket, so the answers need the account's password.
 #[test]
 fn without_the_password_open_webui_names_the_variable() {
     Jail::expect_with(|jail| {

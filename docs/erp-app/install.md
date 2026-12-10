@@ -42,16 +42,19 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 USER frappe
 
-COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
-# pip also installs the Python packages that hub_erp's pyproject.toml lists and the framework lacks. The packages
-# already in the image are held at their versions, so a clash with the framework's pins fails the build.
-RUN ./env/bin/pip list --format=freeze --exclude-editable > /tmp/installed.txt \
-    && ./env/bin/pip install --no-cache-dir -c /tmp/installed.txt -e apps/hub_erp \
-    && rm /tmp/installed.txt
+# The S3 app at its pinned commit, the source only: the recipe below installs it.
+ARG ERPNEXT_S3_COMMIT=<commit>
+RUN mkdir apps/erpnext_s3_integration \
+    && curl -fsSL "https://github.com/Solufy-ERPNext-Apps/erpnext_s3_integration/archive/${ERPNEXT_S3_COMMIT}.tar.gz" \
+        | tar -xz --strip-components=1 -C apps/erpnext_s3_integration
 
+COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 # The company app, which names hub_erp in required_apps.
 COPY --chown=frappe:root acme_custom apps/acme_custom
-RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/acme_custom
+# Hub Core's recipe installs every app with the packages of its own pyproject.toml. The framework image's packages
+# keep their versions, except the ones on Hub Core's override list (docs/erp-app/python-packages.md).
+RUN --mount=type=bind,from=hub-erpnext,target=/opt/hub-erpnext \
+    ./env/bin/python /opt/hub-erpnext/install_apps.py apps/erpnext_s3_integration apps/hub_erp apps/acme_custom
 
 # frappe_docker wrote sites/apps.txt and built the assets before these apps were here. List every app
 # again, and run the framework's asset build per new app: it links the app's public folder into assets/.
@@ -69,10 +72,11 @@ The `npm ci` line and `ESBUILD_TARGET=es2020` are for the Item Explorer page's g
 them the bundle does not build. The ops kit's image Dockerfile has both. The same `bench build --app hub_erp` builds the
 Field Service page (see [Service: Field Service](service/field-service.md#service-field-service)): `yarn` and network must be there, as they are in frappe_docker's image.
 
+`hub-erpnext` is the ops kit's `hub/erpnext/` folder, a second build context that `hub/erpnext/build.sh` passes.
 Build it with the version:
 
 ```sh
-docker build --build-arg HUB_CORE_VERSION=<version> .
+docker build --build-arg HUB_CORE_VERSION=<version> --build-context hub-erpnext=../hub/erpnext .
 ```
 
 Then install the company app on the site. It brings `hub_erp` with it:
@@ -96,7 +100,7 @@ if [ -n "${HUB_CORE_LOCAL:-}" ]; then
 else
   set -- --build-arg HUB_CORE_VERSION=<version>
 fi
-docker build "$@" .
+docker build --build-context hub-erpnext=../hub/erpnext "$@" .
 ```
 
 Run it with `HUB_CORE_LOCAL=1` for the checkout. In Docker Compose, give the `build` section

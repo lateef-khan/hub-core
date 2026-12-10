@@ -3,6 +3,7 @@
 
     reply = AgnoAgent(url, note, "helper").ask("Where is order 1001?", output_schema=OrderAnswer)
     reply = AgnoWorkflow(url, note, "mail-drafter").run(EmailInput(...))
+    chats = AgnoChats(url, note, "helper", "alice@example.com").list(limit=30)
 
 The run note (`ai_agents/run_note.py`) is the sign-in; its scopes are `scopes(id)`. Each question is one run in a new
 session: it starts in the background, is polled, and is cancelled at the time limit, because a call that gives up does
@@ -15,20 +16,48 @@ import json
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
+from typing import ClassVar
 
 import httpx
 from agno.client import AgentOSClient
+from agno.db.base import SessionType
 from agno.exceptions import RemoteServerUnavailableError
 from agno.utils.http import aclose_default_clients
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from hub_erp.external_api.agno.types.agno_error import AgnoError
+from hub_erp.external_api.agno.types.chat_message import ChatMessage
+from hub_erp.external_api.agno.types.old_chat import OldChat
 from hub_erp.external_api.types.agent_reply import AgentReply
 
 POLL_SECONDS = 2.0
+AGENT_ANSWER_SECONDS = 240
+WORKFLOW_ANSWER_SECONDS = 300
 CANCEL_SECONDS = 20.0
 STARTED = ("PENDING", "RUNNING")
 SESSION_SCOPES = ["sessions:read", "sessions:delete"]
+
+
+def _call[T](make: Callable[[], Awaitable[T]]) -> T:
+	"""Make one call. Agno's client is async only, and keeps one connection pool per process that breaks in the next
+	event loop: the pool is closed at the end of each call."""
+
+	async def call() -> T:
+		try:
+			return await make()
+		finally:
+			await aclose_default_clients()
+
+	try:
+		return asyncio.run(call())
+	except RemoteServerUnavailableError:
+		raise AgnoError("Agno could not be reached, or did not answer in time") from None
+	except httpx.HTTPStatusError as error:
+		raise AgnoError(
+			f"Agno answered HTTP {error.response.status_code} to {error.request.method} {error.request.url.path}"
+		) from None
+	except httpx.HTTPError as error:
+		raise AgnoError(f"Agno could not be reached ({type(error).__name__})") from None
 
 
 class _AgnoRuns:
@@ -39,31 +68,10 @@ class _AgnoRuns:
 		self.headers = {"Authorization": f"Bearer {note}"}
 		self.answer_seconds = answer_seconds
 
-	def _call[T](self, make: Callable[[], Awaitable[T]]) -> T:
-		"""Make one call. Agno's client is async only, and keeps one connection pool per process that breaks in the
-		next event loop: the pool is closed at the end of each call."""
-
-		async def call() -> T:
-			try:
-				return await make()
-			finally:
-				await aclose_default_clients()
-
-		try:
-			return asyncio.run(call())
-		except RemoteServerUnavailableError:
-			raise AgnoError("Agno could not be reached, or did not answer in time") from None
-		except httpx.HTTPStatusError as error:
-			raise AgnoError(
-				f"Agno answered HTTP {error.response.status_code} to {error.request.method} {error.request.url.path}"
-			) from None
-		except httpx.HTTPError as error:
-			raise AgnoError(f"Agno could not be reached ({type(error).__name__})") from None
-
 	def _run(self, start: Callable[[str], Awaitable], cancel: Callable[[str], Awaitable]):
 		"""Start a run in a new session, wait for its end, and delete the session. Return the ended run."""
 		session_id = str(uuid.uuid4())
-		run_id = self._call(lambda: start(session_id)).run_id
+		run_id = _call(lambda: start(session_id)).run_id
 
 		try:
 			run = self._wait(session_id, run_id, cancel)
@@ -99,14 +107,14 @@ class _AgnoRuns:
 			time.sleep(POLL_SECONDS)
 
 	def _get_run(self, session_id: str, run_id: str):
-		return self._call(lambda: self.client.get_session_run(session_id, run_id, headers=self.headers))
+		return _call(lambda: self.client.get_session_run(session_id, run_id, headers=self.headers))
 
 	def _cancel(self, cancel: Callable[[str], Awaitable], session_id: str, run_id: str) -> None:
 		"""Ask Agno to stop the run, and wait up to CANCEL_SECONDS for its end. An agent stops at its next model turn;
 		a code step runs to its end and then saves its run and session again, so the session is deleted only after
 		that. A crashed AgentOS keeps the run RUNNING, so the wait ends at CANCEL_SECONDS."""
 		try:
-			self._call(lambda: cancel(run_id))
+			_call(lambda: cancel(run_id))
 		except AgnoError:
 			pass
 
@@ -123,14 +131,20 @@ class _AgnoRuns:
 
 	def _forget(self, session_id: str) -> None:
 		try:
-			self._call(lambda: self.client.delete_session(session_id, headers=self.headers))
+			_call(lambda: self.client.delete_session(session_id, headers=self.headers))
 		except AgnoError:
 			pass
 
 
 class AgnoAgent(_AgnoRuns):
 	def __init__(
-		self, url: str, note: str, agent_id: str, *, answer_seconds: float = 240, call_seconds: float = 30
+		self,
+		url: str,
+		note: str,
+		agent_id: str,
+		*,
+		answer_seconds: float = AGENT_ANSWER_SECONDS,
+		call_seconds: float = 30,
 	):
 		super().__init__(url, note, answer_seconds=answer_seconds, call_seconds=call_seconds)
 		self.agent_id = agent_id
@@ -158,7 +172,13 @@ class AgnoAgent(_AgnoRuns):
 
 class AgnoWorkflow(_AgnoRuns):
 	def __init__(
-		self, url: str, note: str, workflow_id: str, *, answer_seconds: float = 300, call_seconds: float = 30
+		self,
+		url: str,
+		note: str,
+		workflow_id: str,
+		*,
+		answer_seconds: float = WORKFLOW_ANSWER_SECONDS,
+		call_seconds: float = 30,
 	):
 		super().__init__(url, note, answer_seconds=answer_seconds, call_seconds=call_seconds)
 		self.workflow_id = workflow_id
@@ -187,6 +207,70 @@ class AgnoWorkflow(_AgnoRuns):
 				)
 
 		return _reply(run.content, [], round(time.monotonic() - started, 1), run.run_id)
+
+
+class AgnoChats:
+	"""A person's Ask AI chats with one agent. Agno keeps each chat as a session of the person, named by the chat's
+	thread. The Hub's AgentOS does not keep people apart (Agno's user isolation is off), so each call asks for the
+	person's own sessions and checks the answer: docs/erp-app/ask-ai/agno.md."""
+
+	SCOPES: ClassVar[list[str]] = ["sessions:read"]
+
+	def __init__(self, url: str, note: str, agent_id: str, person: str, *, call_seconds: float = 10):
+		self.client = AgentOSClient(url, timeout=call_seconds)
+		self.headers = {"Authorization": f"Bearer {note}"}
+		self.agent_id = agent_id
+		self.person = person
+
+	def list(self, *, limit: int) -> list[OldChat]:
+		"""The person's last `limit` chats with the agent, the last one used first."""
+		page = _call(
+			lambda: self.client.get_sessions(
+				session_type=SessionType.AGENT,
+				component_id=self.agent_id,
+				user_id=self.person,
+				limit=limit,
+				sort_by="updated_at",
+				sort_order="desc",
+				headers=self.headers,
+			)
+		)
+
+		return [
+			OldChat(id=session.session_id, title=session.session_name, updated=session.updated_at)
+			for session in page.data
+			if session.user_id == self.person and session.agent_id == self.agent_id
+		]
+
+	def messages(self, thread: str) -> list[ChatMessage]:
+		"""The person's questions and the agent's answers in the chat `thread`. A chat of another person or another
+		agent is refused."""
+		session = _call(
+			lambda: self.client.get_session(
+				thread, session_type=SessionType.AGENT, user_id=self.person, headers=self.headers
+			)
+		)
+
+		if session.user_id != self.person or session.agent_id != self.agent_id:
+			raise AgnoError(f"the chat {thread} is not the person's chat with {self.agent_id}")
+
+		return _shown(thread, session.chat_history or [])
+
+
+def _shown(thread: str, history: list[dict]) -> list[ChatMessage]:
+	"""The messages a person sees again: a question or an answer with text. Agno also keeps the system message, the
+	tool calls and their results."""
+	shown = []
+
+	for index, message in enumerate(history):
+		try:
+			shown.append(
+				ChatMessage.model_validate({**message, "id": message.get("id") or f"{thread}-{index}"})
+			)
+		except ValidationError:
+			continue
+
+	return shown
 
 
 def _steps(results: list[dict]) -> Iterator[dict]:

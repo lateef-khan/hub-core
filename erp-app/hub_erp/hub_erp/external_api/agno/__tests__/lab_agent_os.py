@@ -5,6 +5,7 @@ key signed (agno-image/app/company_agents.py, `build_agent_os`). Its database is
 The agent `helper` asks a fake OpenAI-compatible model, which calls the tool `order_status` once and then answers
 `ANSWER` as JSON. The workflows are the cases the client must tell apart: `echo` answers its input, `skipped` keeps
 Agno's default of skipping a failed step, `fails` fails its run, `slow` takes SLOW_SECONDS, `waits` waits for a yes.
+`echo-items` lists ITEMS, the inputs of the items runs of `echo`: the second is not JSON, so `echo` fails on it.
 """
 
 import asyncio
@@ -29,6 +30,7 @@ from hub_erp.ai_agents import run_note
 KEY = Ed25519PrivateKey.from_private_bytes(b"l" * 32)
 ANSWER = {"order": "1001", "status": "shipped"}
 SLOW_SECONDS = 4
+ITEMS = [{"order": "1"}, "not json", {"order": "3"}]
 
 
 def free_port() -> int:
@@ -80,6 +82,10 @@ def echo(step_input: StepInput) -> StepOutput:
 	return StepOutput(content={"you_sent": json.loads(step_input.input)})
 
 
+def list_items(step_input: StepInput) -> StepOutput:
+	return StepOutput(content={"items": ITEMS})
+
+
 def refuse(step_input: StepInput) -> StepOutput:
 	raise RuntimeError("the mail server said no")
 
@@ -97,7 +103,7 @@ def once(name: str, executor, **review) -> Step:
 
 
 class LabAgentOS:
-	def __init__(self, folder: Path):
+	def __init__(self, folder: Path, key: Ed25519PrivateKey = KEY):
 		self.model = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeModel)
 		threading.Thread(target=self.model.serve_forever, daemon=True).start()
 		helper = Agent(
@@ -109,6 +115,7 @@ class LabAgentOS:
 		)
 		workflows = [
 			Workflow(id="echo", name="echo", steps=[once("echo", echo)]),
+			Workflow(id="echo-items", name="echo-items", steps=[once("list", list_items)]),
 			Workflow(id="skipped", name="skipped", steps=[Step(name="send", executor=refuse)]),
 			Workflow(id="fails", name="fails", steps=[once("send", refuse)]),
 			Workflow(id="slow", name="slow", steps=[once("wait", wait)]),
@@ -120,7 +127,7 @@ class LabAgentOS:
 			agents=[helper],
 			workflows=workflows,
 			authorization=Authorization(
-				verification_keys=[run_note.public_key_line(KEY)],
+				verification_keys=[run_note.public_key_line(key)],
 				algorithm="EdDSA",
 				verify_audience=True,
 				audience="hub-agno",

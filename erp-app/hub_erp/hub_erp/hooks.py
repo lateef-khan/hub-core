@@ -52,6 +52,7 @@ doc_events = {
 			"hub_erp.usernames.apply.give_username",
 		],
 		"validate": "hub_erp.access.module_access.set_blocked_modules",
+		"on_update": "hub_erp.ai_agents.agent_records.follow_user",
 	},
 	"Item": {
 		"before_validate": "hub_erp.barcodes.item_barcode.add_item_code_barcode",
@@ -383,6 +384,7 @@ after_migrate = [
 	"hub_erp.access.module_access.apply_to_all_users",
 	"hub_erp.branding.brand_fields.apply_brand_fields",
 	"hub_erp.traces.apply.apply_monitor",
+	"hub_erp.ai_agents.agent_records.sync_from_hooks",
 ]
 
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
@@ -390,11 +392,15 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 scheduler_events = {
 	"cron": {
 		"*/10 * * * *": ["hub_erp.shipping.partner_send.retry_due"],
-		"* * * * *": ["hub_erp.shared.merged_jobs.move_due_keys"],
+		"* * * * *": [
+			"hub_erp.shared.merged_jobs.move_due_keys",
+			"hub_erp.ai_agents.schedule.enqueue_due",
+		],
 	},
 	"hourly": [
 		"hub_erp.service.offer_rules.runner.expire_offers",
 		"hub_erp.traces.monitor_log.check_size",
+		"hub_erp.traces.outside_log.check_size",
 	],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
@@ -478,6 +484,7 @@ web_include_js = [
 	"/assets/hub_erp/js/search/search_box.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 	"map_tiles.bundle.js",
+	"/assets/hub_erp/js/ask_ai.js",
 ]
 webform_include_js = {"Address": "public/js/address_web_form.js"}
 website_route_rules = [
@@ -492,6 +499,7 @@ web_include_css = [
 	"/assets/hub_erp/css/shop_finished_good_filter.css",
 	"/assets/hub_erp/css/shop_grid.css",
 	"/hub_web_theme.css",
+	"/assets/hub_erp/css/ask_ai.css",
 ]
 
 extend_bootinfo = [
@@ -500,7 +508,7 @@ extend_bootinfo = [
 	"hub_erp.layout_menu.groups.extend_boot",
 	"hub_erp.search.boot.extend_boot",
 	"hub_erp.ask_first.questions.extend_boot",
-	"hub_erp.ask_ai.api.extend_boot",
+	"hub_erp.item_explorer.boot.extend_boot",
 ]
 
 layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}

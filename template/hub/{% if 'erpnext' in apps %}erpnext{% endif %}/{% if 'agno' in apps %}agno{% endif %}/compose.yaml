@@ -1,0 +1,43 @@
+x-agno: &agno
+  image: ${HUB_AGNO_IMAGE:?run compose through the app's justfile}
+  pull_policy: never
+  env_file:
+    - .agno.secrets.env
+
+services:
+  frontend:
+    environment:
+      HUB_AGNO_URL: http://agno:7777
+
+  agno:
+    <<: *agno
+    env_file:
+      - .agno.secrets.env
+      - path: .agent-keys.secrets.env
+        required: false
+    environment:
+      AGNO_DATABASE_URL: ${DATABASE_URL:-postgres://agno:agno@postgres:5432/agno}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_ENDPOINT:-}
+      OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
+      OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
+      OTEL_SERVICE_NAME: agno
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7777/health', timeout=5)"]
+      interval: 10s
+      retries: 30
+    networks:
+      default:
+      edge:
+      db:
+    restart: unless-stopped
+
+  agno-tools:
+    <<: *agno
+    profiles: [tools]
+    network_mode: none
+    restart: "no"
+
+networks:
+  db:
+    external: true
+    name: ${STACK_NAME}-db

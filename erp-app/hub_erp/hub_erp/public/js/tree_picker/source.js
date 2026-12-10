@@ -1,6 +1,6 @@
 // License: MIT
 // Where the tree picker's rows come from: the server's `hub_erp.tree_picker.api.rows`, through the shared data module
-// (public/js/data/, docs/erp-app/frappe-ui-pages.md "Getting data"). `field` is the field's `{doctype, filters, reference_doctype}`.
+// (public/js/data/, docs/erp-app/frappe-ui-pages/getting-data.md). `field` is the field's `{doctype, filters, reference_doctype}`.
 //
 // Every answer is kept in the page's one store under a key whose first part is the tree's DocType, so a save of that
 // DocType anywhere (the framework's `list_update`, or "Create a new ...") clears it, and two fields with the same filters share it.

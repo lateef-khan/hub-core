@@ -12,7 +12,6 @@ function memoryStorage() {
 	};
 }
 
-// What Perspective's `viewer.save()` gives for a grid of the failed runs by operation.
 const FAILED = {
 	name: "Failed by operation",
 	config: {
@@ -142,5 +141,55 @@ describe("the views kept in this browser", () => {
 		} finally {
 			delete globalThis.__;
 		}
+	});
+
+	it("keeps a filter on a value in words when the language changes, and back", async () => {
+		const storage = memoryStorage();
+		const english = {
+			name: "Scheduled server spans",
+			config: {
+				plugin: "Datagrid",
+				table: RUNS,
+				columns: ["Operation"],
+				filter: [
+					["Kind", "==", "Server"],
+					["ERP kind", "==", "Job run"],
+					["Started by", "in", ["Scheduler", "OAuth"]],
+				],
+			},
+		};
+		const saved = await browserViews(storage, "erp.example.com", "jane@example.com").save(english);
+		const german = {
+			Operation: "Vorgang",
+			Kind: "Art",
+			Server: "Serverseitig",
+			"ERP kind": "ERP-Art",
+			"Job run": "Joblauf",
+			"Started by": "Gestartet von",
+			Scheduler: "Planer",
+		};
+		globalThis.__ = (text) => german[text] ?? text;
+		try {
+			const views = browserViews(storage, "erp.example.com", "jane@example.com");
+			const inGerman = await views.load(saved.id);
+			expect(inGerman.config.filter).toEqual([
+				["Art", "==", "Serverseitig"],
+				["ERP-Art", "==", "Joblauf"],
+				["Gestartet von", "in", ["Planer", "OAuth"]],
+			]);
+			await views.save(inGerman);
+		} finally {
+			delete globalThis.__;
+		}
+
+		expect((await browserViews(storage, "erp.example.com", "jane@example.com").load(saved.id)).config.filter).toEqual(english.config.filter);
+	});
+
+	it("opens a view kept before filter values were kept by key, as it was saved", async () => {
+		const storage = memoryStorage();
+		const old = { id: "old", name: "Server spans", updated: 1, config: { table: RUNS, filter: [["kind", "==", "Server"]] } };
+		storage.setItem("hub_erp.traces.views.erp.example.com.jane@example.com", JSON.stringify({ version: 2, views: [old] }));
+
+		expect((await browserViews(storage, "erp.example.com", "jane@example.com").load("old")).config.filter).toEqual([["Kind", "==", "Server"]]);
 	});
 });

@@ -14,6 +14,7 @@ settings.
 | `hub-mcp` (`crates/mcp`) | The HTTP side every MCP feature shares: streamable HTTP at `/mcp`, the host names it answers to, and the bearer token |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
+| `agno` | Agno SDK: runs an agent or a workflow of the Hub's AgentOS in a session, signed with the program's own key; nothing uses it yet ([docs/rust/agno.md](../docs/rust/agno.md)) |
 | `staff-note` | The private note a hand-off leaves in Chatwoot. The chats and phone post it the same way: the model's words as written, the hidden pair `hub_core_note: transfer`, and a blank note refused |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports, account users |
 | `inbox-file` | The company's inbox file (`chatwoot/inboxes.tsv`): reads it, and finds each listed inbox in Chatwoot by its name |
@@ -22,7 +23,7 @@ settings.
 | `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards. `kb.yaml` names the store (Qdrant) and the embeddings provider (OpenAI), the only ones built |
 | `phone` | Feature: answers a phone call through a voice provider (OpenAI's GPT-Live, the only one built), asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Feature: copies each ended GoTo call into the company's phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
-| `goto-call-stats` | Feature: an MCP server that counts the company's GoTo calls for reports in Claude, with four read-only tools; its queue cache is in Postgres ([docs/rust/goto-call-stats/](../docs/rust/goto-call-stats/index.md)) |
+| `goto-mcp` | Feature: an MCP server that counts the company's GoTo calls for reports in Claude, with four read-only tools; its queue cache is in Postgres ([docs/rust/goto-mcp/](../docs/rust/goto-mcp/index.md)) |
 | `desk` | Feature: signs staff in to Chatwoot with the ERP, puts them in the account and the company's inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
 | `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, skills, the Hub terminal's connection) and sets the Open WebUI defaults |
 

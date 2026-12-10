@@ -15,8 +15,8 @@ use crate::client::{Host, MAX_PAGES};
 use crate::page::Page;
 use crate::utils::json;
 use crate::{
-    CallReports, Channels, Endpoints, Error, GoToCredentials, Subscriptions, Users, VoiceAdmin,
-    WebCalls,
+    CallReports, Channels, ContactCenter, Endpoints, Error, GoToCredentials, Subscriptions, Users,
+    VoiceAdmin, WebCalls,
 };
 
 /// The client for one GoTo account. Cloning is cheap and shares the connections and the token.
@@ -90,6 +90,10 @@ impl GoToClient {
         Users::new(self)
     }
 
+    pub fn contact_center(&self) -> ContactCenter<'_> {
+        ContactCenter::new(self)
+    }
+
     /// The scopes GoTo granted the key, as its token answer lists them; `None` when the answer
     /// did not list them. Swaps the key for a token first when none is kept.
     pub async fn granted_scopes(&self) -> Result<Option<Vec<String>>, Error> {
@@ -124,6 +128,16 @@ impl GoToClient {
     pub(crate) async fn get_text(&self, url: Url) -> Result<String, Error> {
         self.execute(&self.reads, Method::GET, url, None::<&()>, None)
             .await
+    }
+
+    /// A POST that only reads, and the answer read into `T`. Sent once: the reports that read
+    /// this way allow about ten requests a minute, and a quick retry would spend them.
+    pub(crate) async fn post_read<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        url: Url,
+        body: &B,
+    ) -> Result<T, Error> {
+        json::parse(&self.write(Method::POST, url, Some(body), None).await?)
     }
 
     /// Every item of a GoTo list that pages with `pageMarker`, all pages.

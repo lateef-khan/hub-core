@@ -21,7 +21,7 @@ The visit's window is the Task's `exp_start_date` and `exp_end_date`; its time i
 **Make a visit**
 
 - **Warranty Claim**: the button **Book visit** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
-  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim that has no address or territory (the one made from an Issue has neither) gives the visit the customer's primary address and territory (`visits.customer_place`); a claim's own value wins. The ERP's **Maintenance Visit** button stays under Create, and the Issue's Create > Task is the ERP's. The Issue has a **Book visit** too: it opens the visit of the Issue's open claim. When the Issue has none, the visit is made from the Issue and its claim is made only when the visit is saved, in the same save, since a visit serves a claim; a visit closed without saving leaves nothing (`visits.make_task_of_issue`, `visits.claim_on_insert`; see [Service: the case path](case-path.md#service-the-case-path)). A claim can have many visits.
+  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim that has no address or territory (the one made from an Issue has neither) gives the visit the customer's primary address and territory (`visits.customer_place`); a claim's own value wins. The ERP's **Maintenance Visit** button stays under Create, and the Issue's Create > Task is the ERP's. The Issue has a **Book visit** too: it opens the visit of the Issue's open claim. When the Issue has none, the visit is made from the Issue and its claim is made only when the visit is saved, in the same save, since a visit serves a claim; a visit closed without saving leaves nothing (`visits.make_task_of_issue`, `visits.claim_on_insert`; see [Service: the case path](case-path/next-steps.md#service-the-case-path-next-steps)). A claim can have many visits.
   The claim's **Connections** list them. A part row's `task` can name only a visit of this claim.
 - **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
   planned visit for it (`visits.make_task_from_schedule`), dated on the row's scheduled date. A row has one open Task at a time,
@@ -36,7 +36,7 @@ status or one of the two links changed):
 | --- | --- |
 | Working | Work In Progress |
 | Completed, Partially Completed | Work In Progress |
-| Pending Review (a contractor's finished job, see [Result review](contractors.md)) | No change, except that Undo approval reopens (Work In Progress) a claim that this visit's approval closed |
+| Pending Review (a contractor's finished job, see [Result review](contractors/result-review.md)) | No change, except that Undo approval reopens (Work In Progress) a claim that this visit's approval closed |
 | Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue becomes Resolved when this was its last open claim (see [Service: the case screen](case-screen.md#service-the-case-screen)). |
 | Any other status, Cancelled included | No change |
 

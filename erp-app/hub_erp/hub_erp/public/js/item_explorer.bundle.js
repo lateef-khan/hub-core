@@ -106,6 +106,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 					partInfo: (item_codes) => read("Item", `${DRAWING_API}.get_part_info`, { item_codes }),
 					translate: __,
 					locale: frappe.boot.lang,
+					openButton: frappe.boot.hub_erp_item_explorer?.open_item !== false,
 				});
 			},
 			() => token === paneToken && closePane()

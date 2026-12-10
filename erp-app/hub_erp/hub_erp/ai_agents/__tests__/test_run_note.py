@@ -1,6 +1,6 @@
 """The run note of an Ask AI run: the ERP signs it for a person and one agent, Agno can check it with the public key
-alone, and the ERP refuses one that was changed, ran out, or names another agent
-(docs/erp-app/ai-agent-rights/run-note.md)."""
+alone, and the ERP refuses one that was changed, ran out, or names another agent. A Hub program's note is checked with
+the program's own key and gives the agent its own rights (docs/erp-app/ai-agent-rights/run-note.md)."""
 
 import base64
 import hashlib
@@ -18,6 +18,7 @@ from hub_erp.ai_agents.types.run_note_error import RunNoteError
 
 KEY = Ed25519PrivateKey.from_private_bytes(b"k" * 32)
 OTHER_KEY = Ed25519PrivateKey.from_private_bytes(b"x" * 32)
+PROGRAM_KEY = Ed25519PrivateKey.from_private_bytes(b"p" * 32)
 PERSON = "alice@example.com"
 AGENT = "helper"
 AGENT_USER = "hub-ai-helper@erp.invalid"
@@ -54,6 +55,14 @@ def test_a_note_ends_a_few_minutes_after_it_is_made():
 	claims = jwt.decode(a_note(now=1_000_000), options={"verify_signature": False, "verify_exp": False})
 
 	assert claims["exp"] == 1_000_000 + 300
+
+
+def test_a_note_for_one_chat_run_names_that_run_and_when_it_was_made():
+	claims = jwt.decode(
+		a_note(run="run-1", now=1_000_000), options={"verify_signature": False, "verify_exp": False}
+	)
+
+	assert (claims["run"], claims["iat"]) == ("run-1", 1_000_000)
 
 
 def test_a_good_note_gives_back_its_person():
@@ -178,10 +187,11 @@ def test_a_job_note_is_made_only_inside_a_background_job(monkeypatch):
 class Request:
 	"""The request as the auth hook reads it: the signed-in user and one header."""
 
-	def __init__(self, monkeypatch, user: str, note: str | None):
+	def __init__(self, monkeypatch, user: str, note: str | None, program_key: str | None = None):
 		self.local = SimpleNamespace()
 		frappe = mock.MagicMock()
 		monkeypatch.setattr(run_note, "frappe", frappe)
+		frappe.conf = {run_note.PROGRAM_KEY: program_key} if program_key else {}
 		frappe.session = SimpleNamespace(user=user)
 		frappe.local = self.local
 		frappe.get_request_header = lambda name, default=None: note if name == run_note.HEADER else default
@@ -247,3 +257,66 @@ def test_a_note_made_on_one_site_is_refused_on_a_site_with_another_encryption_ke
 		pytest.raises(RunNoteError),
 	):
 		run_note.read_note(run_note.site_key().public_key(), note, AGENT)
+
+
+def a_program_note(key: Ed25519PrivateKey = PROGRAM_KEY, **changes) -> str:
+	"""A note as the Hub program's `agno` crate signs it (docs/rust/agno.md): the visitor as `sub`, the agent as `act`."""
+	claims = {
+		"sub": "chatwoot:12",
+		"act": {"sub": AGENT},
+		"kind": "program",
+		"aud": "hub-agno",
+		"scopes": [f"agents:{AGENT}:run"],
+		"exp": int(time.time()) + 180,
+	}
+	claims.update(changes)
+	return jwt.encode(claims, key, algorithm="EdDSA")
+
+
+def test_a_good_program_note_gives_back_no_person_so_the_agent_keeps_its_own_rights():
+	assert run_note.read_note(KEY.public_key(), a_program_note(), AGENT, PROGRAM_KEY.public_key()) is None
+
+
+@pytest.mark.parametrize(
+	("note", "program_key"),
+	[
+		pytest.param(a_program_note(), None, id="the site has no program key"),
+		pytest.param(a_program_note(key=KEY), PROGRAM_KEY.public_key(), id="signed with the site's key"),
+		pytest.param(
+			a_program_note(act={"sub": "mail-drafter"}), PROGRAM_KEY.public_key(), id="for another agent"
+		),
+		pytest.param(a_program_note(exp=int(time.time()) - 60), PROGRAM_KEY.public_key(), id="ran out"),
+	],
+)
+def test_a_bad_program_note_is_refused(note, program_key):
+	with pytest.raises(RunNoteError):
+		run_note.read_note(KEY.public_key(), note, AGENT, program_key)
+
+
+def test_the_programs_key_cannot_sign_a_person_note():
+	note = a_note(key=PROGRAM_KEY)
+
+	with pytest.raises(RunNoteError):
+		run_note.read_note(KEY.public_key(), note, AGENT, PROGRAM_KEY.public_key())
+
+
+def test_an_agent_that_sends_a_program_note_works_alone_with_the_key_site_setup_wrote(monkeypatch):
+	Request(monkeypatch, AGENT_USER, a_program_note(), program_key=run_note.public_key_line(PROGRAM_KEY))
+
+	run_note.check_request()
+
+	assert run_note.run_person(AGENT_USER) is None
+
+
+def test_a_program_note_on_a_site_without_the_programs_key_is_refused(monkeypatch):
+	Request(monkeypatch, AGENT_USER, a_program_note())
+
+	with pytest.raises(run_note.frappe.AuthenticationError):
+		run_note.check_request()
+
+
+def test_a_program_key_that_is_not_a_key_line_refuses_the_note(monkeypatch):
+	Request(monkeypatch, AGENT_USER, a_program_note(), program_key="not a key")
+
+	with pytest.raises(run_note.frappe.AuthenticationError):
+		run_note.check_request()

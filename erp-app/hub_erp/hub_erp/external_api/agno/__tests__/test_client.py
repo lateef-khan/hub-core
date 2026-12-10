@@ -11,9 +11,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel
 
+from hub_erp.ai_agents import run_note
 from hub_erp.external_api.agno import client
 from hub_erp.external_api.agno.__tests__.lab_agent_os import ANSWER, SLOW_SECONDS, LabAgentOS, free_port
-from hub_erp.external_api.agno.client import AgnoAgent, AgnoWorkflow
+from hub_erp.external_api.agno.__tests__.lab_agent_os import KEY as LAB_KEY
+from hub_erp.external_api.agno.client import AgnoAgent, AgnoChats, AgnoWorkflow
 from hub_erp.external_api.agno.types.agno_error import AgnoError
 from hub_erp.external_api.types.external_api_error import ExternalApiError
 
@@ -90,7 +92,7 @@ def keep_sessions(monkeypatch) -> list[str]:
 
 def assert_gone(flow: AgnoWorkflow, session_id: str) -> None:
 	with pytest.raises(AgnoError, match="HTTP 404"):
-		flow._call(lambda: flow.client.get_session(session_id, headers=flow.headers))
+		client._call(lambda: flow.client.get_session(session_id, headers=flow.headers))
 
 
 def test_a_run_past_the_time_limit_is_cancelled_fails_the_call_and_is_gone_after_its_step_ends(
@@ -160,3 +162,65 @@ def test_an_agentos_that_is_down_fails_the_call_as_an_outside_service_error():
 
 	with pytest.raises(ExternalApiError, match="Agno could not be reached"):
 		down.run("{}")
+
+
+AGNO_TIME_STEP_SECONDS = 1.1
+
+
+def chat_as(lab: LabAgentOS, person: str, question: str) -> str:
+	"""Ask `helper` as `person`, as the Ask AI chat does, and return the chat's thread."""
+	thread = f"thread-{person}-{time.monotonic_ns()}"
+	note = run_note.make_note(
+		LAB_KEY, person=person, agent="helper", thread=thread, now=time.time(), scopes=["agents:helper:run"]
+	)
+	runs = client.AgentOSClient(lab.url, timeout=30)
+	client._call(
+		lambda: runs.run_agent(
+			"helper", question, session_id=thread, headers={"Authorization": f"Bearer {note}"}
+		)
+	)
+	return thread
+
+
+def chats_of(lab: LabAgentOS, person: str, agent: str = "helper") -> AgnoChats:
+	note = run_note.make_note(
+		LAB_KEY, person=person, agent=agent, thread=None, now=time.time(), scopes=AgnoChats.SCOPES
+	)
+	return AgnoChats(lab.url, note, agent, person)
+
+
+def test_a_persons_old_chats_are_their_own_chats_with_that_agent(lab):
+	first = chat_as(lab, "alice@example.com", "Where is order 1001?")
+	time.sleep(AGNO_TIME_STEP_SECONDS)
+	second = chat_as(lab, "alice@example.com", "And order 1002?")
+	chat_as(lab, "bob@example.com", "Where is order 1003?")
+
+	chats = chats_of(lab, "alice@example.com").list(limit=10)
+
+	assert [chat.id for chat in chats] == [second, first]
+	assert [chat.title for chat in chats] == ["And order 1002?", "Where is order 1001?"]
+
+
+def test_a_person_has_no_old_chats_with_an_agent_they_never_asked(lab):
+	chat_as(lab, "carol@example.com", "Where is order 1001?")
+
+	assert chats_of(lab, "carol@example.com", agent="writer").list(limit=10) == []
+
+
+def test_an_old_chat_shows_the_persons_questions_and_the_agents_answers(lab):
+	thread = chat_as(lab, "dave@example.com", "Where is order 1001?")
+
+	messages = chats_of(lab, "dave@example.com").messages(thread)
+
+	assert [(message.role, message.content) for message in messages] == [
+		("user", "Where is order 1001?"),
+		("assistant", json.dumps(ANSWER)),
+	]
+	assert len({message.id for message in messages}) == 2
+
+
+def test_another_persons_chat_cannot_be_opened(lab):
+	thread = chat_as(lab, "erin@example.com", "Where is order 1001?")
+
+	with pytest.raises(AgnoError):
+		chats_of(lab, "frank@example.com").messages(thread)

@@ -1,6 +1,7 @@
 //! The phone feature. A voice provider (`voice_provider`; OpenAI's GPT-Live is the only one built)
-//! answers a phone call and hands every question to this program, which asks an Open WebUI model in
-//! a saved chat per call, reads the answer back through the voice, and writes the call into
+//! answers a phone call and hands every question to this program, which asks whoever answers the
+//! line in one session per call (an Open WebUI model in a saved chat, or an agent of the Hub's
+//! AgentOS in an Agno session), reads the answer back through the voice, and writes the call into
 //! Chatwoot.
 
 pub mod app;

@@ -1,0 +1,3106 @@
+{
+ "items": [
+  {
+   "startTime": "2026-12-09T14:09:49.656Z",
+   "conversationSpaceIds": [
+    "7fca6e99-1e04-5f8f-9122-c9498a3c0321"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 846,
+   "duration": 886,
+   "waitTime": 40,
+   "agentRingTime": 4,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "e2759601-316d-56fa-9a5c-ffebdcd538ba",
+    "name": "CALLER NAME 00",
+    "number": "+12025557710"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T14:13:33.432Z",
+   "conversationSpaceIds": [
+    "787bac0f-a043-57cc-96c8-ed3c15bd4792"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 994,
+   "duration": 1002,
+   "waitTime": 8,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "41cb3d1f-2290-5d31-9265-4535a7e8b0ac",
+    "name": "CALLER NAME 01",
+    "number": "+12025554580"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T14:34:36.691Z",
+   "conversationSpaceIds": [
+    "25b3ac88-105a-5df0-ab3b-265dfbaa79b8"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 432,
+   "duration": 475,
+   "waitTime": 43,
+   "agentRingTime": 8,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "9f4d2d87-59cb-5ca6-8642-26b1e0ead609",
+    "name": "CALLER NAME 02",
+    "number": "+12025556960"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T14:50:24.472Z",
+   "conversationSpaceIds": [
+    "7de8d002-af76-5c23-9340-164d0f56eddd"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 857,
+   "duration": 862,
+   "waitTime": 5,
+   "agentRingTime": 5,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "14b8b2e9-3e35-5634-b9f9-7e9d32815d4b",
+    "name": "CALLER NAME 03",
+    "number": "+12025551865"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T15:16:31.881Z",
+   "conversationSpaceIds": [
+    "7dac0e61-c58a-5966-92f0-6ecffcdec7e5"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 695,
+   "duration": 699,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "f37efb46-a790-5747-a5bb-1335fa2ab075",
+    "name": "CALLER NAME 04",
+    "number": "+12025556153"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T15:28:39.428Z",
+   "conversationSpaceIds": [
+    "a97032d3-7f72-5847-84c2-59ca26188fcf"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 720,
+   "duration": 759,
+   "waitTime": 39,
+   "agentRingTime": 3,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "578914c2-c16f-5bbf-9bf6-2faed2457d72",
+    "name": "CALLER NAME 05",
+    "number": "+12025558551"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T15:33:46.104Z",
+   "conversationSpaceIds": [
+    "b02d4f83-9700-595b-94aa-ff488d605677"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 604,
+   "duration": 613,
+   "waitTime": 9,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "1159792b-babb-5112-b72f-62502b1c881a",
+    "name": "CALLER NAME 06",
+    "number": "+12025551975"
+   },
+   "queue": {
+    "id": "5b536fc3-f493-5ac8-b92c-df3fc200b6b4",
+    "name": "Sales"
+   },
+   "agent": {
+    "name": "Harper Quinn (on Harper Quinn)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T15:37:29.439Z",
+   "conversationSpaceIds": [
+    "259a6f9a-cc93-56ed-a7ed-8b80ad66261e"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 398,
+   "duration": 407,
+   "waitTime": 9,
+   "agentRingTime": 9,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "5b99c0a0-1dd0-5a50-ad76-58de0d4c455d",
+    "name": "CALLER NAME 07",
+    "number": "+12025551013"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T15:48:39.472Z",
+   "conversationSpaceIds": [
+    "ecfb5758-139b-5cc5-bea3-319b30da448b"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 228,
+   "duration": 233,
+   "waitTime": 5,
+   "agentRingTime": 4,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "4c4ef17e-f089-595b-b8a9-d7d8cb03c5ef",
+    "name": "CALLER NAME 08",
+    "number": "+12025559273"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:08:06.841Z",
+   "conversationSpaceIds": [
+    "40285b90-07e5-55d8-a86c-c4a590a28694"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 80,
+   "duration": 103,
+   "waitTime": 23,
+   "agentRingTime": 22,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "77ad97a5-7bf2-52a8-bff4-a58ed02a10eb",
+    "name": "CALLER NAME 09",
+    "number": "+12025556841"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:12:55.662Z",
+   "conversationSpaceIds": [
+    "d6d4ac32-ef41-53d7-896e-292b87db762f"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 596,
+   "duration": 600,
+   "waitTime": 4,
+   "agentRingTime": 4,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "2b5a09ea-c2bb-5245-8b51-b5b285199b81",
+    "name": "CALLER NAME 10",
+    "number": "+12025553669"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:18:57.110Z",
+   "conversationSpaceIds": [
+    "22597b82-0e10-56a8-8cc2-a53311565c26"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 104,
+   "duration": 108,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "b21556ae-a454-5075-bb5a-d9721944edc7",
+    "name": "CALLER NAME 11",
+    "number": "+12025557668"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:22:46.865Z",
+   "conversationSpaceIds": [
+    "d0542675-bf80-5eb3-8af0-0a8dd8641ac8"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 23,
+   "duration": 32,
+   "waitTime": 9,
+   "agentRingTime": 9,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "c1e64b3f-e9c5-5114-9754-f78dbcd8f55f",
+    "name": "CALLER NAME 12",
+    "number": "+12025551035"
+   },
+   "queue": {
+    "id": "5b536fc3-f493-5ac8-b92c-df3fc200b6b4",
+    "name": "Sales"
+   },
+   "agent": {
+    "name": "Harper Quinn (on Harper Quinn)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:23:55.616Z",
+   "conversationSpaceIds": [
+    "d0542675-bf80-5eb3-8af0-0a8dd8641ac8"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 422,
+   "duration": 435,
+   "waitTime": 13,
+   "agentRingTime": 12,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "c1e64b3f-e9c5-5114-9754-f78dbcd8f55f",
+    "name": "CALLER NAME 13",
+    "number": "+12025551035"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:24:47.772Z",
+   "conversationSpaceIds": [
+    "b69b8de0-c566-54e6-a6da-6ae126267d4e"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 464,
+   "duration": 469,
+   "waitTime": 5,
+   "agentRingTime": 4,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "269dab5b-0410-5797-a24b-34c1e0c1b90a",
+    "name": "CALLER NAME 14",
+    "number": "+12025558159"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:34:21.615Z",
+   "conversationSpaceIds": [
+    "ed519be9-db45-5d45-98fb-bc387505cea8"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1000,
+   "duration": 1002,
+   "waitTime": 2,
+   "agentRingTime": 2,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "a069e57f-e645-5345-85c5-dad857ef23a0",
+    "name": "CALLER NAME 15",
+    "number": "+12025553790"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:38:38.723Z",
+   "conversationSpaceIds": [
+    "b6b0950c-7243-500f-be5d-442bf15b0202"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 394,
+   "duration": 400,
+   "waitTime": 7,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "e02f622d-8d55-58ab-a1e1-a5da0f678d0a",
+    "name": "CALLER NAME 16",
+    "number": "+12025555803"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:42:27.727Z",
+   "conversationSpaceIds": [
+    "22481fb9-cde7-5e15-903a-4a2e6b3d4b00"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 19,
+   "waitTime": 19,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "2b9e2586-b6a2-52fc-ab36-04c11fc3a99d",
+    "name": "CALLER NAME 17",
+    "number": "+12025553934"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:43:26.185Z",
+   "conversationSpaceIds": [
+    "de44a0f5-bca1-5c5a-98f5-c25a05004711"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 103,
+   "duration": 118,
+   "waitTime": 15,
+   "agentRingTime": 14,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "dbf127a6-3b12-5655-8b92-c1cf4878dd75",
+    "name": "CALLER NAME 18",
+    "number": "+12025555031"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:43:33.298Z",
+   "conversationSpaceIds": [
+    "23c60c6f-92f9-5623-ab93-a60f9195d7ae"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 869,
+   "duration": 873,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "ae4654a1-8a59-574b-9b51-43e3130b9468",
+    "name": "CALLER NAME 19",
+    "number": "+12025559514"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:48:30.778Z",
+   "conversationSpaceIds": [
+    "25e37588-08d3-59e4-b115-53bb03d6aa33"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1110,
+   "duration": 1121,
+   "waitTime": 11,
+   "agentRingTime": 11,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "8982cf3e-2fba-556b-bc99-9db4bf925a2b",
+    "name": "CALLER NAME 20",
+    "number": "+12025557668"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:49:38.438Z",
+   "conversationSpaceIds": [
+    "3ac5d71e-50e4-538b-b0c0-e4003ae8567a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 338,
+   "duration": 348,
+   "waitTime": 10,
+   "agentRingTime": 9,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "0cdc7015-f99c-5c0a-b9b8-0e066610b5ca",
+    "name": "CALLER NAME 21",
+    "number": "+12025551720"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:50:20.685Z",
+   "conversationSpaceIds": [
+    "50f869fc-afad-5cb6-a3a4-3a76542b73fe"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 358,
+   "duration": 368,
+   "waitTime": 9,
+   "agentRingTime": 9,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "bfecba37-e8b5-59ab-a0a0-2e01196a6517",
+    "name": "CALLER NAME 22",
+    "number": "+12025556169"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:52:20.509Z",
+   "conversationSpaceIds": [
+    "544f0035-8ab8-5b75-ad72-302c7f047fe7"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1427,
+   "duration": 1447,
+   "waitTime": 20,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "9783013e-5476-5751-8194-1f673eb812a5",
+    "name": "CALLER NAME 23",
+    "number": "+12025558428"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:53:15.283Z",
+   "conversationSpaceIds": [
+    "7c5e9034-5a23-510f-bdb7-57462c9128b9"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 234,
+   "duration": 446,
+   "waitTime": 212,
+   "agentRingTime": 7,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "be4b7dba-b3f5-5272-b1d0-60882e058482",
+    "name": "CALLER NAME 24",
+    "number": "+12025552834"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:53:42.579Z",
+   "conversationSpaceIds": [
+    "ddbf0770-f5cd-58a5-afeb-cdf3fd21d737"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 181,
+   "duration": 433,
+   "waitTime": 252,
+   "agentRingTime": 2,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "f83b818f-984a-520a-80fd-504ff234c6df",
+    "name": "CALLER NAME 25",
+    "number": "+12025558444"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T16:56:03.633Z",
+   "conversationSpaceIds": [
+    "3b43662f-992a-52a2-8071-379767ea50c3"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 807,
+   "duration": 1024,
+   "waitTime": 217,
+   "agentRingTime": 4,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "66c01ab4-ee18-519a-87ec-63f5b611688e",
+    "name": "CALLER NAME 26",
+    "number": "+12025551025"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:01:06.175Z",
+   "conversationSpaceIds": [
+    "ca482fbd-2045-51f1-a005-7a546d855bea"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 2835,
+   "duration": 2844,
+   "waitTime": 8,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "83cd6fbb-afe5-51d3-b276-b80a18bf4586",
+    "name": "CALLER NAME 27",
+    "number": "+12025557946"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:05:28.246Z",
+   "conversationSpaceIds": [
+    "795f8688-4199-51c9-ba17-74156dd59dc4"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 163,
+   "duration": 167,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "de848c45-255e-5b21-b44a-2da7fa702f1f",
+    "name": "CALLER NAME 28",
+    "number": "+12025556304"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:09:06.019Z",
+   "conversationSpaceIds": [
+    "fa775b11-3fbd-5f2e-8621-53d4fc8ff693"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1495,
+   "duration": 1501,
+   "waitTime": 6,
+   "agentRingTime": 5,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "c30682cd-07ee-5563-b148-2abe43281bef",
+    "name": "CALLER NAME 29",
+    "number": "+12025558933"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:12:21.491Z",
+   "conversationSpaceIds": [
+    "b67e600b-02fa-59d9-9b65-c1a5d530289c"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 357,
+   "duration": 364,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "3e70616a-b769-5690-bce8-8d0f43ff13c6",
+    "name": "CALLER NAME 30",
+    "number": "+12025551897"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:13:58.475Z",
+   "conversationSpaceIds": [
+    "7433f619-09a1-5403-b9c7-a3986eb2f205"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 267,
+   "duration": 509,
+   "waitTime": 242,
+   "agentRingTime": 2,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "f0a1474d-d6fd-533a-8034-36e9c4d0dc40",
+    "name": "CALLER NAME 31",
+    "number": "+12025556930"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:14:48.569Z",
+   "conversationSpaceIds": [
+    "743ab450-ee58-5005-9eff-338a28ca55aa"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1026,
+   "duration": 1346,
+   "waitTime": 319,
+   "agentRingTime": 12,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "ba8e8812-5f34-5d41-a03b-47ea282a9842",
+    "name": "CALLER NAME 32",
+    "number": "+12025555543"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:17:10.618Z",
+   "conversationSpaceIds": [
+    "0f2eee71-aedd-5c75-9450-3a9dcebafc40"
+   ],
+   "callOutcome": "OUTFLOWED_SYSTEM",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "TIMEOUT",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 121,
+   "waitTime": 121,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "9e8742b6-c88c-535f-a869-2f359ee7ff7a",
+    "name": "CALLER NAME 33",
+    "number": "+12025556169"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:26:57.265Z",
+   "conversationSpaceIds": [
+    "ae2073e1-de95-5703-b391-89b8339582c1"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 98,
+   "waitTime": 98,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "76e08a7d-5c39-5f0f-9c54-981cc439978f",
+    "name": "CALLER NAME 34",
+    "number": "+12025554054"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:32:11.846Z",
+   "conversationSpaceIds": [
+    "37050714-6b55-5d5e-bda1-5fe88959f00f"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 233,
+   "duration": 240,
+   "waitTime": 8,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "fa73de3b-e35a-5a4e-b46b-cacd0e660fb0",
+    "name": "CALLER NAME 35",
+    "number": "+12025552044"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:35:40.721Z",
+   "conversationSpaceIds": [
+    "eaf9d4a4-5bdd-510c-ac90-aad7802b3949"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 196,
+   "duration": 203,
+   "waitTime": 7,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "0409677c-8228-58ca-b875-ac797c55bc6b",
+    "name": "CALLER NAME 36",
+    "number": "+12025556678"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:37:14.191Z",
+   "conversationSpaceIds": [
+    "35388c9c-7d71-5d7a-bb5b-55d3985650e6"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 134,
+   "duration": 164,
+   "waitTime": 30,
+   "agentRingTime": 2,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "7c3f061a-727a-5e27-8739-41ead0ad793b",
+    "name": "CALLER NAME 37",
+    "number": "+12025555545"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:38:02.221Z",
+   "conversationSpaceIds": [
+    "0a2ea4bc-f7b8-5151-b83b-e0c7338ce981"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 480,
+   "duration": 688,
+   "waitTime": 208,
+   "agentRingTime": 2,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "6a82f4cf-074a-52c6-8b01-0e67e8df567e",
+    "name": "CALLER NAME 38",
+    "number": "+12025558680"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:46:03.471Z",
+   "conversationSpaceIds": [
+    "672bc5e3-dec2-514d-b740-75d966c9050f"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 87,
+   "duration": 93,
+   "waitTime": 7,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "57a022ea-d44a-5101-918f-5c680d8e9992",
+    "name": "CALLER NAME 39",
+    "number": "+12025552139"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:46:12.370Z",
+   "conversationSpaceIds": [
+    "50c92c1d-f513-5401-aa8f-37c941ccbe8a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 414,
+   "duration": 420,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "208088c9-c8cc-541c-a44e-1ecaea5c5e74",
+    "name": "CALLER NAME 40",
+    "number": "+12025559655"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:46:58.149Z",
+   "conversationSpaceIds": [
+    "12817c34-c2a4-5a71-9f91-a3eb5998344c"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 390,
+   "duration": 534,
+   "waitTime": 144,
+   "agentRingTime": 15,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "9c02b8d6-b79c-5d02-a074-8480b0efdd23",
+    "name": "CALLER NAME 41",
+    "number": "+12025558933"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:48:36.848Z",
+   "conversationSpaceIds": [
+    "35a7bc8c-96b0-5e9a-933c-752c35c1f4c9"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 77,
+   "duration": 168,
+   "waitTime": 91,
+   "agentRingTime": 7,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "f7f1aa56-02e5-5917-b640-ab348f809bb0",
+    "name": "CALLER NAME 42",
+    "number": "+12025555495"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:55:35.136Z",
+   "conversationSpaceIds": [
+    "cd5e6625-9abb-50bd-9c2e-56cff2c4c104"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1542,
+   "duration": 1550,
+   "waitTime": 8,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "adbd426d-a08a-50e9-84f3-1bb86b47121e",
+    "name": "CALLER NAME 43",
+    "number": "+12025556237"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T17:57:19.084Z",
+   "conversationSpaceIds": [
+    "28622b8d-636b-5c3e-913c-8a1b8a8ce84d"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 898,
+   "duration": 904,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "499503f8-fb14-51a3-858a-21c320c0e4c0",
+    "name": "CALLER NAME 44",
+    "number": "+12025556844"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:02:56.975Z",
+   "conversationSpaceIds": [
+    "5b17acaa-185e-5578-b740-d331977f54cf"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 91,
+   "duration": 99,
+   "waitTime": 8,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "f6c09471-dd9b-57bc-aec1-2d5edf8702a1",
+    "name": "CALLER NAME 45",
+    "number": "+12025555088"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:08:40.210Z",
+   "conversationSpaceIds": [
+    "9389289b-3615-5cfa-a8bd-a0f7e806e94e"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 117,
+   "duration": 120,
+   "waitTime": 3,
+   "agentRingTime": 2,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "d313158f-a6fe-5860-b8f2-4cb199e43a5c",
+    "name": "CALLER NAME 46",
+    "number": "+12025555829"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:10:15.429Z",
+   "conversationSpaceIds": [
+    "780b13d9-53f2-540b-81fa-6eaf426ea328"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 34,
+   "waitTime": 34,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "ff28dcd2-2903-520b-b888-d8d4eed20d21",
+    "name": "CALLER NAME 47",
+    "number": "+12025559109"
+   },
+   "queue": {
+    "id": "5b536fc3-f493-5ac8-b92c-df3fc200b6b4",
+    "name": "Sales"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:11:59.330Z",
+   "conversationSpaceIds": [
+    "08758102-ef5e-5a7f-8a24-33d7204e4841"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 38,
+   "duration": 48,
+   "waitTime": 11,
+   "agentRingTime": 10,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "490d4814-b659-5138-b6f5-384cdaece823",
+    "name": "CALLER NAME 48",
+    "number": "+12025553158"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:15:07.839Z",
+   "conversationSpaceIds": [
+    "6e52d9b3-b768-53e6-a950-1a94fc9197b6"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 455,
+   "duration": 459,
+   "waitTime": 5,
+   "agentRingTime": 4,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "aece8060-1561-50ff-96a8-3fb0f36d7d36",
+    "name": "CALLER NAME 49",
+    "number": "+12025557860"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:16:16.173Z",
+   "conversationSpaceIds": [
+    "af92c8d9-b794-5a1e-b125-f803bf5fec86"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 981,
+   "duration": 984,
+   "waitTime": 2,
+   "agentRingTime": 2,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "bace8d88-327c-5434-be35-7c5da1db1149",
+    "name": "CALLER NAME 50",
+    "number": "+12025553158"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:16:42.730Z",
+   "conversationSpaceIds": [
+    "745f8d65-2721-56a0-904d-5118cfafe793"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 355,
+   "duration": 363,
+   "waitTime": 8,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "51b67eb6-3500-58fc-991a-8dc68bcae683",
+    "name": "CALLER NAME 51",
+    "number": "+12025552139"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:17:59.888Z",
+   "conversationSpaceIds": [
+    "c9222c48-cf6d-5b26-9888-6bdc71173b4a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1563,
+   "duration": 1863,
+   "waitTime": 300,
+   "agentRingTime": 5,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "80793d8c-6c71-586e-b3aa-264f77acdc54",
+    "name": "CALLER NAME 52",
+    "number": "+12025551079"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:36:36.437Z",
+   "conversationSpaceIds": [
+    "94da4c92-2bad-5fc7-b51c-3776fa6de627"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 500,
+   "duration": 507,
+   "waitTime": 7,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "aae6fcb3-1e56-5708-98dd-49eb453dd495",
+    "name": "CALLER NAME 53",
+    "number": "+12025557117"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:45:15.769Z",
+   "conversationSpaceIds": [
+    "5de86297-433d-573f-8053-55003f228c2a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 616,
+   "duration": 620,
+   "waitTime": 3,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "1352a1a4-ab85-5053-a7cd-e5573a8cccc6",
+    "name": "CALLER NAME 54",
+    "number": "+12025556821"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:51:52.704Z",
+   "conversationSpaceIds": [
+    "4b9a39df-e95d-5487-bf0e-d93f941a2541"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 388,
+   "duration": 401,
+   "waitTime": 12,
+   "agentRingTime": 11,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "790c2dc9-4351-5b80-9c38-bf5321afe7bc",
+    "name": "CALLER NAME 55",
+    "number": "+12025555806"
+   },
+   "queue": {
+    "id": "5b536fc3-f493-5ac8-b92c-df3fc200b6b4",
+    "name": "Sales"
+   },
+   "agent": {
+    "name": "Harper Quinn (on Harper Quinn)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:53:03.681Z",
+   "conversationSpaceIds": [
+    "9f12b88a-4532-554c-b5bb-15829126bbcf"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 200,
+   "duration": 226,
+   "waitTime": 26,
+   "agentRingTime": 25,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "9b2abe30-ad5e-59cf-aa6e-e91bcb194450",
+    "name": "CALLER NAME 56",
+    "number": "+12025558406"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:55:09.885Z",
+   "conversationSpaceIds": [
+    "ac2ae46c-e186-5824-a58f-7a08db05aab6"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 175,
+   "duration": 177,
+   "waitTime": 2,
+   "agentRingTime": 2,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "28d3c2c2-52f3-539e-bafc-c5749809efff",
+    "name": "CALLER NAME 57",
+    "number": "+12025559806"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T18:55:42.129Z",
+   "conversationSpaceIds": [
+    "79383eaa-09b3-592e-82e2-69936e9e0b1c"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1438,
+   "duration": 1447,
+   "waitTime": 8,
+   "agentRingTime": 8,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "c28a2569-86d5-5080-99c1-29160b3b8400",
+    "name": "CALLER NAME 58",
+    "number": "+12025557453"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:07:35.951Z",
+   "conversationSpaceIds": [
+    "0f952358-78fa-5b52-a15c-91c7e89fe0f2"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 291,
+   "duration": 297,
+   "waitTime": 6,
+   "agentRingTime": 5,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "343a0f11-cc3f-5e59-a4c5-723ae9e438fc",
+    "name": "CALLER NAME 59",
+    "number": "+12025553714"
+   },
+   "queue": {
+    "id": "446a2d2d-2742-5a18-b14f-9846266d87ee",
+    "name": "Support - Problems"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:11:06.106Z",
+   "conversationSpaceIds": [
+    "1587c265-7e6a-51e7-80b2-b78b42c3ca0b"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 129,
+   "duration": 139,
+   "waitTime": 10,
+   "agentRingTime": 10,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "7a969cbc-f9d7-560b-ab88-cfca6d72f22a",
+    "name": "CALLER NAME 60",
+    "number": "+12025555610"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:12:56.111Z",
+   "conversationSpaceIds": [
+    "cdb7001d-f371-5afb-bbd4-427aa84d7fc2"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 238,
+   "duration": 240,
+   "waitTime": 2,
+   "agentRingTime": 1,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "37294423-0abd-523c-89d0-8d230b31cc8c",
+    "name": "CALLER NAME 61",
+    "number": "+12025556680"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:19:44.591Z",
+   "conversationSpaceIds": [
+    "05ebfa05-1b76-5da3-a7bc-f3586f5b0b3e"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 5,
+   "waitTime": 5,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "2c2c5140-fcb2-5180-9a10-1d4114334156",
+    "name": "CALLER NAME 62",
+    "number": "+12025553804"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:20:06.259Z",
+   "conversationSpaceIds": [
+    "264c22b3-3ad2-5bca-a3af-7d9e10e61f83"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 28,
+   "waitTime": 28,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "1cf4f6c4-552a-5912-8f38-fa390c73b84f",
+    "name": "CALLER NAME 63",
+    "number": "+12025556267"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:20:53.151Z",
+   "conversationSpaceIds": [
+    "0a94d453-1d43-5908-87bf-5c97209c6733"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1650,
+   "duration": 1656,
+   "waitTime": 5,
+   "agentRingTime": 5,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "a10d71c2-a535-57d0-913f-08303b4471f8",
+    "name": "CALLER NAME 64",
+    "number": "+12025553804"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:24:30.825Z",
+   "conversationSpaceIds": [
+    "0d1a6874-b09e-5657-a8fb-c6a7547cfa37"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 289,
+   "duration": 292,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "b83babfb-31a5-598a-acf4-4128c5b9a4d1",
+    "name": "CALLER NAME 65",
+    "number": "+12025551123"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:36:35.033Z",
+   "conversationSpaceIds": [
+    "5cc36273-2d90-52e9-ab84-ade0ccf9b0e0"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1546,
+   "duration": 1568,
+   "waitTime": 22,
+   "agentRingTime": 21,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "bcda4284-b914-5124-8bf5-3fc2b8bac261",
+    "name": "CALLER NAME 66",
+    "number": "+12025553152"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:38:55.844Z",
+   "conversationSpaceIds": [
+    "100d1be7-ea12-519b-96e5-c6a52efb336e"
+   ],
+   "callOutcome": "OUTFLOWED_SYSTEM",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "JOINED_EMPTY",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 0,
+   "waitTime": 0,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "7e197f60-93b1-5ad9-94a2-0b2e1b3743de",
+    "name": "CALLER NAME 67",
+    "number": "+12025556730"
+   },
+   "queue": {
+    "id": "7485ed9d-2e51-5305-8fbd-042013b62b1c",
+    "name": "Brand - Customer Service"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:39:41.451Z",
+   "conversationSpaceIds": [
+    "8388690a-63b0-540d-ae5d-bd118582eb09"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 256,
+   "duration": 260,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "fd86b537-4588-55ce-9e8a-79c045d2ad6e",
+    "name": "CALLER NAME 68",
+    "number": "+12025557263"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:52:23.647Z",
+   "conversationSpaceIds": [
+    "35a74243-ed4b-5b65-b7d2-68268046604f"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 282,
+   "duration": 287,
+   "waitTime": 5,
+   "agentRingTime": 4,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "9d649353-8f00-521c-bc2e-b3c1e024aa52",
+    "name": "CALLER NAME 69",
+    "number": "+12025553477"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T19:56:47.245Z",
+   "conversationSpaceIds": [
+    "888434dd-9c93-59eb-a4e0-4bccc1a6e182"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1484,
+   "duration": 1499,
+   "waitTime": 14,
+   "agentRingTime": 14,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "719af8c6-3c0d-5eea-98c1-7e5195453f2c",
+    "name": "CALLER NAME 70",
+    "number": "+12025555410"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:00:15.404Z",
+   "conversationSpaceIds": [
+    "804ec409-9958-504a-a49c-5b6b607766d5"
+   ],
+   "callOutcome": "OUTFLOWED_SYSTEM",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "JOINED_EMPTY",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 0,
+   "waitTime": 0,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "c384a337-78e6-5fef-a5e2-747a2997f342",
+    "name": "CALLER NAME 71",
+    "number": "+12025556730"
+   },
+   "queue": {
+    "id": "7485ed9d-2e51-5305-8fbd-042013b62b1c",
+    "name": "Brand - Customer Service"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:01:29.656Z",
+   "conversationSpaceIds": [
+    "fadb998e-53e3-5afa-b19b-61c82a8d9dab"
+   ],
+   "callOutcome": "OUTFLOWED_SYSTEM",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "TIMEOUT",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 121,
+   "waitTime": 121,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "cf7bfb3a-6158-58ae-b3af-6aba2edc0a84",
+    "name": "CALLER NAME 72",
+    "number": "+12025556730"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:06:39.323Z",
+   "conversationSpaceIds": [
+    "c9fb2f57-c544-5bc6-81f4-6c075e71ad85"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 467,
+   "duration": 489,
+   "waitTime": 21,
+   "agentRingTime": 21,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "eb4361c1-f815-5793-9bf3-02f742732559",
+    "name": "CALLER NAME 73",
+    "number": "+12025557849"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:08:34.456Z",
+   "conversationSpaceIds": [
+    "03dc6e73-e705-52c6-96e6-3fd76a3ff523"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 603,
+   "duration": 642,
+   "waitTime": 39,
+   "agentRingTime": 4,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "ae24b527-aaf6-5101-a231-b2637c9b89f4",
+    "name": "CALLER NAME 74",
+    "number": "+12025558406"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:20:37.297Z",
+   "conversationSpaceIds": [
+    "3e1bc4bf-cc03-5223-b995-37f5a966af75"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 260,
+   "duration": 272,
+   "waitTime": 12,
+   "agentRingTime": 11,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "aa0c7a53-33f1-5640-a3e2-c4f4766153ea",
+    "name": "CALLER NAME 75",
+    "number": "+12025551786"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:23:14.034Z",
+   "conversationSpaceIds": [
+    "418aab73-dcd3-5f78-ba8a-fb5b7b4942d8"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 685,
+   "duration": 711,
+   "waitTime": 26,
+   "agentRingTime": 5,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "7a024249-24eb-59c1-a850-3531a163ef84",
+    "name": "CALLER NAME 76",
+    "number": "+12025551995"
+   },
+   "queue": {
+    "id": "54d5d250-d3e3-59d6-8179-e477b1ff3bd6",
+    "name": "Support - Partner "
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:23:43.195Z",
+   "conversationSpaceIds": [
+    "28c770a5-c2fa-5fd3-a02e-f7eb2490727a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 386,
+   "duration": 392,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "1ae4c21c-1dcc-513a-aee4-df2a18d09dfe",
+    "name": "CALLER NAME 77",
+    "number": "+12025552139"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:31:27.733Z",
+   "conversationSpaceIds": [
+    "901360fa-615a-556a-a3dc-ea13438e699a"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 508,
+   "duration": 549,
+   "waitTime": 41,
+   "agentRingTime": 6,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "c9940630-9a44-549b-adb9-e2c88eda0c88",
+    "name": "CALLER NAME 78",
+    "number": "+12025559775"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:40:25.238Z",
+   "conversationSpaceIds": [
+    "09159373-9461-5d39-9af3-fa1756a918a7"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 269,
+   "duration": 296,
+   "waitTime": 27,
+   "agentRingTime": 27,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "040bc844-db25-57f5-b3b4-8c006604a74d",
+    "name": "CALLER NAME 79",
+    "number": "+12025551778"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T20:41:09.845Z",
+   "conversationSpaceIds": [
+    "ef703a6c-9638-5620-af1a-5a8edfdbba3b"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 480,
+   "duration": 483,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "5423264e-c5e9-5347-9ee4-0c3cb8e2f65e",
+    "name": "CALLER NAME 80",
+    "number": "+12025551834"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:09:50.289Z",
+   "conversationSpaceIds": [
+    "07e3b181-f252-503c-a68a-7f8561b6af34"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 342,
+   "duration": 345,
+   "waitTime": 3,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "41527810-3ada-533e-a6ed-2e3e3c4f471c",
+    "name": "CALLER NAME 81",
+    "number": "+12025552139"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:11:10.355Z",
+   "conversationSpaceIds": [
+    "c50103ed-87d2-5894-b101-e7aff9f32ac2"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 364,
+   "duration": 381,
+   "waitTime": 17,
+   "agentRingTime": 16,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "139fa21d-9339-57d6-a893-193b09a6ef3e",
+    "name": "CALLER NAME 82",
+    "number": "+12025551075"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:35:51.137Z",
+   "conversationSpaceIds": [
+    "8d5e59e9-9b82-52f9-8b9d-3f46e96df771"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 185,
+   "duration": 187,
+   "waitTime": 2,
+   "agentRingTime": 2,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "47cb42d9-5b1e-53d0-bbcf-681b92494bf7",
+    "name": "CALLER NAME 83",
+    "number": "+12025551099"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:37:57.963Z",
+   "conversationSpaceIds": [
+    "ba3b66c7-aa2d-5dac-96f1-a8689c7f555e"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 248,
+   "duration": 254,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "8c5695f6-315d-5065-9877-2ad529286017",
+    "name": "CALLER NAME 84",
+    "number": "+12025553692"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:57:34.675Z",
+   "conversationSpaceIds": [
+    "542768b0-95a0-56ba-a8c6-843738c2f91d"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 261,
+   "duration": 264,
+   "waitTime": 4,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "2f024cef-b848-5078-8714-70260926296a",
+    "name": "CALLER NAME 85",
+    "number": "+12025558904"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T21:58:18.617Z",
+   "conversationSpaceIds": [
+    "b9f7ae7f-dd0d-5e61-a7ae-54b172b5b357"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 259,
+   "duration": 267,
+   "waitTime": 7,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "27d68cbf-235d-58fe-bb4b-bbc5563655ed",
+    "name": "CALLER NAME 86",
+    "number": "+12025557127"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:05:58.666Z",
+   "conversationSpaceIds": [
+    "a2e6ddf6-2821-5ebd-a8ec-489536bc6a72"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 441,
+   "duration": 456,
+   "waitTime": 14,
+   "agentRingTime": 14,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "9bfa5a59-3f53-535b-96e8-72fd46d43261",
+    "name": "CALLER NAME 87",
+    "number": "+12025558393"
+   },
+   "queue": {
+    "id": "604b060f-470f-53ea-8365-dbfc90a3fdea",
+    "name": "Support - Premium"
+   },
+   "agent": {
+    "name": "Emery Brooks (on Emery Brooks)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:09:32.752Z",
+   "conversationSpaceIds": [
+    "ac7b73c2-bf52-5e06-8ad7-e4b08b4fa0db"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 1324,
+   "duration": 1327,
+   "waitTime": 3,
+   "agentRingTime": 3,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "ac503c5f-1e26-5ce3-b25e-71ed77fa3e05",
+    "name": "CALLER NAME 88",
+    "number": "+12025551484"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Jordan Ellis (on Jordan Ellis)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:11:13.590Z",
+   "conversationSpaceIds": [
+    "4e40b350-98e0-519c-ace9-5c2cf2081db7"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 255,
+   "duration": 261,
+   "waitTime": 6,
+   "agentRingTime": 6,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "dbff449d-a2c5-5e9c-a31f-d6e3852c92d5",
+    "name": "CALLER NAME 89",
+    "number": "+12025551085"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Devon Hart (on Devon Hart)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:31:39.784Z",
+   "conversationSpaceIds": [
+    "812b052b-5fd7-56a0-8c6d-a92bccb506d6"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 418,
+   "duration": 457,
+   "waitTime": 39,
+   "agentRingTime": 3,
+   "metServiceLevel": "NO",
+   "caller": {
+    "legId": "e84bb956-0c58-5738-b1c7-142aba5fffbb",
+    "name": "CALLER NAME 90",
+    "number": "+12025556319"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Avery Stone (on Avery Stone)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:50:05.842Z",
+   "conversationSpaceIds": [
+    "93877c79-13d6-5209-9c43-e8738de3f514"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 267,
+   "duration": 275,
+   "waitTime": 8,
+   "agentRingTime": 7,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "617fc217-1328-5d82-8332-47fdfcb9c24c",
+    "name": "CALLER NAME 91",
+    "number": "+12025551117"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Kendall Price (on Kendall Price)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:55:37.855Z",
+   "conversationSpaceIds": [
+    "36ec99fa-97e6-50aa-8cfa-75f6c4fd1fe0"
+   ],
+   "callOutcome": "HANDLED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ANSWERED",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 18,
+   "duration": 28,
+   "waitTime": 9,
+   "agentRingTime": 9,
+   "metServiceLevel": "YES",
+   "caller": {
+    "legId": "8a66ae1a-e961-5a77-bfac-6287b09de897",
+    "name": "CALLER NAME 92",
+    "number": "+12025557105"
+   },
+   "queue": {
+    "id": "bf7c902d-4087-52a2-b3ef-a777179b723c",
+    "name": "Support - Registration"
+   },
+   "agent": {
+    "name": "Blake Rivera (on Blake Rivera)"
+   },
+   "tags": []
+  },
+  {
+   "startTime": "2026-12-09T22:57:31.781Z",
+   "conversationSpaceIds": [
+    "ee096cab-12b9-5b68-89a0-c06285eecc3a"
+   ],
+   "callOutcome": "ABANDONED",
+   "mediaType": "PHONE",
+   "direction": "INBOUND",
+   "callbackOffered": false,
+   "callbackRequested": false,
+   "leftQueueReason": "ABANDON",
+   "dialedNumber": "+18005550100",
+   "dialedNumberName": "+18005550100",
+   "smsSent": false,
+   "talkDuration": 0,
+   "duration": 80,
+   "waitTime": 80,
+   "agentRingTime": 0,
+   "metServiceLevel": "N/A",
+   "caller": {
+    "legId": "04b2e2bf-41af-5298-bc95-e1e2f512e418",
+    "name": "CALLER NAME 93",
+    "number": "+12025554313"
+   },
+   "queue": {
+    "id": "a6f4de45-14fa-5980-bbaa-e657629ea884",
+    "name": "Operator"
+   },
+   "agent": {
+    "name": ""
+   },
+   "tags": []
+  }
+ ]
+}

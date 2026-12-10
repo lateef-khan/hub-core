@@ -10,11 +10,11 @@ same name.
 Warehouse, BOM, Compare with, and the **Filter** button with its clear **x**, in one row, as a list view has them). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. Its scrolling part, with the paging, is the shared
-list `public/js/virtual_list/VirtualList.vue` (see [the UI-kit pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
+list `public/js/virtual_list/VirtualList.vue` (see [the UI-kit pages](frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
 which Field Service uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps the answers it has read in the page's one data store (see
-[Getting data](frappe-ui-pages.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
+[Getting data](frappe-ui-pages/getting-data.md#getting-data)): going back within 5 minutes to a filter, a sort or an open row seen before asks
 the server nothing. Refresh forgets them, and a saved change to an Item marks them old, so the rows on screen are read again. A column header sorts on the server, for the Item's own
 columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's CSS variables, so it follows light and dark mode. It
 does not use the framework's UI.
@@ -39,14 +39,15 @@ does not use the framework's UI.
   refused, and a part that is on two rows of the order is left alone and named. `hub_erp.item_explorer.make_order` is on
   the bundle for a page that picks parts. `hub_erp.item_explorer.add_to_table(frm, picks, {table_field, uom_field})` fills a form's
   table (a table with no UOM passes `uom_field: null`), and `hub_erp.item_explorer.pick({...})` opens the explorer in a dialog for the
-  case's item picker (see [Service: the pickers of the case](service/pickers.md#service-the-pickers-of-the-case)).
+  case's item picker (see [Service: the pickers of the case](service/pickers/send-items.md#send-items-and-pick-items)).
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`item-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
   of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
   is a plain button, several are a group of buttons, one for each, and the one in the pane is marked. The button opens the viewer (`hub_erp.exploded_view.mount`,
-  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's header
-  has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
+  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the viewer's header row
+  has the same close button and a link to the full-page viewer. A company app that sets `hub_erp_hide_drawing_open_item = True`
+  hides the part card's "Open the Item" button here (see [Feature keys](company-hooks-features.md)). A blue "This BOM has a drawing" hint stands beside the
   button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
   default BOM has a drawing (and a BOM line whose sub-BOM has one) has a drawing icon after its BOM pill: a click chooses
   that BOM and opens its first drawing (`Row.drawing`, set by `exploded_view.parts.boms_with_drawing` for the whole page in
@@ -57,12 +58,12 @@ does not use the framework's UI.
   in `public/js/item_explorer/drawing_link.js`, the DOM in `drawing_pane.js`.
   - *Click a callout:* the grid rows of that callout's lines are highlighted (blue, with a bar on the left) and the grid
     scrolls to the first. A row that is not loaded yet is looked for: the grid reads the next pages until it comes. When it
-    has all its rows and none is the part (text under a column heading, or an Item Group, hides it), the note above the drawing says so.
+    has all its rows and none is the part (text under a column heading, or an Item Group, hides it), a note on the drawing says so.
     When a next page fails to load, the grid stops looking and the note says the same.
   - *Tick a row:* the drawing flies to the row's callout and the row stays where it is. A row that has no callout on this
     drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
     several places, the drawing flies to the first.
-  - *Add from the drawing:* the panel's **Add to Picked** under each BOM line puts the part in the Picked tray, with
+  - *Add from the drawing:* the part card's **Add to Picked** under each BOM line puts the part in the Picked tray, with
     the line's BOM quantity in the part's stock UOM, as a tick on its row would; the button then reads
     **Picked** and is off, also after the tray takes the part out (it turns on again). The part's row shows the tick.
   The pane needs the right to read Exploded Views; without it the button and the icons never show.

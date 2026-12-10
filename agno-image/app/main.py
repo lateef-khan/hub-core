@@ -3,8 +3,10 @@ database at AGNO_DATABASE_URL.
 
 Agno has no auth by default and sends usage telemetry by default (https://docs.agno.com/telemetry.md), so
 this app refuses to start without JWT_VERIFICATION_KEY, the ERP's public key, and turns telemetry off: every call
-but the public ones signs in with a run note the ERP signed. Its traces go over OTLP/HTTP when
-OTEL_EXPORTER_OTLP_ENDPOINT is set, like the Hub's other apps. Read agno-image/README.md.
+but the public ones signs in with a run note the ERP signed, or the Hub program signed when
+PROGRAM_JWT_VERIFICATION_KEY holds the program's public key. With ERP_SIGNING_KEY it reads the company's model
+servers from the ERP every minute. An AG-UI run starts only as the run its note names (app/ask_runs.py). Its traces go
+over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set, like the Hub's other apps. Read agno-image/README.md.
 """
 
 import base64
@@ -18,9 +20,11 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from sqlalchemy.engine import make_url
 
-from app.company_agents import AGENTS_DIR, build_agent_os, give_agent_keys, load
-from app.run_note import keep_run_note
+from app.ask_runs import check_ask_runs
+from app.company_agents import APPS_DIR, MANIFEST, build_agent_os, give_agent_keys, load
+from app.run_note import keep_run_note, verification_keys
 from hub_agno import required_setting
+from hub_agno.model_servers import ERP_URL, signing_key, start_reading
 
 
 def psycopg_url(url: str) -> str:
@@ -66,8 +70,14 @@ if otlp_endpoint:
 		os.environ.get("OTEL_BASIC_AUTH_PASSWORD", ""),
 	)
 
-company = load(AGENTS_DIR)
+signing_seed = os.environ.get("ERP_SIGNING_KEY", "").strip()
+
+if signing_seed:
+	start_reading(os.environ.get("ERP_URL", "").strip() or ERP_URL, signing_key(signing_seed))
+
+company = load(MANIFEST, APPS_DIR)
 give_agent_keys(company, os.environ)
 
-agent_os = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url)), [erp_key])
-app = keep_run_note(agent_os.get_app())
+keys = verification_keys(erp_key, os.environ)
+agent_os = build_agent_os(company, PostgresDb(id="hub-agno-db", db_url=psycopg_url(database_url)), keys)
+app = keep_run_note(check_ask_runs(agent_os.get_app(), keys))

@@ -18,13 +18,13 @@ mod warm_up;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
-use open_webui::models::ChatRef;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
 use tracing::Span;
 
+use crate::assistant::SessionRef;
 use crate::desk::DeskMessage;
 use crate::ledger::{Line, Speaker};
 use crate::live::{AppendKind, Outbox};
@@ -40,7 +40,8 @@ pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 pub use warm_up::{CALLER_NUMBER_KEY, WARM_UP_TEXT};
 
-/// A call's chat in Open WebUI is titled this and the call's key.
+/// A call's session is titled this and the call's key: the Open WebUI chat's title, or the Agno
+/// session's user.
 pub const TITLE_PREFIX: &str = "call:";
 
 /// A line that has been quiet this long is over.
@@ -74,8 +75,8 @@ pub struct Call {
     acks: Notify,
     closed: watch::Sender<bool>,
     refer: watch::Sender<Refer>,
-    /// The call's chat in Open WebUI, made by the warm-up or the first question.
-    pub(crate) chat: tokio::sync::Mutex<Option<ChatRef>>,
+    /// The call's session, opened by the warm-up or the first question.
+    pub(crate) session: tokio::sync::Mutex<Option<SessionRef>>,
     /// One question at a time: each goes under the answer before it.
     pub(crate) ask_turn: tokio::sync::Mutex<()>,
 }
@@ -116,7 +117,7 @@ impl Call {
             acks: Notify::new(),
             closed: watch::Sender::new(false),
             refer: watch::Sender::new(Refer::NotSent),
-            chat: tokio::sync::Mutex::new(None),
+            session: tokio::sync::Mutex::new(None),
             ask_turn: tokio::sync::Mutex::new(()),
         })
     }
@@ -213,13 +214,10 @@ impl Call {
     /// Words of the caller's transcript.
     pub(crate) fn hear_caller(&self, delta: &str) {
         let mut state = self.state();
-        // The voice's line the caller cuts off is posted first, so these words start a new turn.
         let lines = state.ledger.hear(Speaker::Caller, delta);
         self.post(&mut state, lines);
 
         if std::mem::take(&mut state.voice_spoke_since_caller) {
-            // A new turn begins. When the turn before it asked for something, that is a new
-            // request, not thanks for the handed-over one.
             if !state.caller_turn.trim().is_empty() && !is_courtesy(&state.caller_turn) {
                 state.handed_over = false;
             }

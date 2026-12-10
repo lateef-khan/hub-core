@@ -1,10 +1,9 @@
-# License: MIT
-
 from unittest import mock
 
 import pytest
 
 from hub_erp.access import role_user
+from hub_erp.hub_api.types.api_pair import ApiPair
 
 USER = "hub-api@erp.invalid"
 ROLE = "Hub User Manager"
@@ -49,3 +48,24 @@ def test_a_disabled_user_or_one_with_other_roles_is_put_right(site):
 	user.set.assert_called_once_with("roles", [{"role": ROLE}])
 	assert user.enabled == 1
 	user.save.assert_called_once_with()
+
+
+@pytest.fixture
+def keyed(site):
+	frappe, user = site
+	user.api_key = "old-key"
+	frappe.generate_hash.side_effect = ["new-key", "new-secret"]
+	with mock.patch.object(role_user, "get_decrypted_password", return_value="old-secret"):
+		yield user
+
+
+def test_the_pair_in_secrets_that_is_the_users_stays_and_nothing_is_saved(keyed):
+	assert role_user.new_pair_unless_known(USER, ApiPair("old-key", "old-secret")) is None
+	keyed.save.assert_not_called()
+
+
+@pytest.mark.parametrize("known", [None, ApiPair("old-key", "wrong"), ApiPair("wrong", "old-secret")])
+def test_a_pair_that_is_not_the_users_is_replaced(keyed, known):
+	assert role_user.new_pair_unless_known(USER, known) == ApiPair("new-key", "new-secret")
+	assert (keyed.api_key, keyed.api_secret) == ("new-key", "new-secret")
+	keyed.save.assert_called_once_with()

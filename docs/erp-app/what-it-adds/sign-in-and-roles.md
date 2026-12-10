@@ -1,0 +1,14 @@
+# Sign-in, roles and AI agents
+
+| Folder | Does |
+| --- | --- |
+| `front_door/person_id.py` | Gives every user a UUID Person id in their `frappe` Social Logins row (`doc_events`, User `before_validate`) |
+| `front_door/setup.py` | `apply`: the roles, a UUID for each user that lacks one, the issuer, `host_name`, the OAuth Client and the site config keys `hub_url` and `desk_url`; with `open_webui_url` or `desk_program_url`, the OAuth Client of Open WebUI or of the desk program |
+| `front_door/email.py` | `apply_email`: the one outgoing Email Account and email-link sign-in |
+| `front_door/sign_in_link.py` | The email-link email carries `<site>/signin?key=...`. `templates/emails/login_with_email_link.html` and a `website_redirects` rule in `hooks.py` send `/signin` to the framework's `login_via_key`. `login_via_key` (an `override_whitelisted_methods` hook) lets the framework sign the person in, then sends a desk user whose role has a home page to it, as the password sign-in does; a bad or expired key goes to `/login?link=expired` while a company sign-in page is drawn |
+| `front_door/sign_in_page.py` | A company app's page at `/login` (`hub_erp_sign_in_page`): a `page_renderer` answers for `/login` with `www/hub_sign_in.html`, which runs the framework's `login.get_context` and hands the page its values; the company page draws every sign-in method the site turns on, and the framework's page stays only with no company page (see [The company's sign-in page](../sign-in-page.md)) |
+| `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
+| `access/` | The one owner of Hub Core's role and rights code. The [role choices](../access/index.md#role-choices): the roles each Hub Core screen or action uses, Hub Core's defaults and the company app's rows (`hub_erp_role_choices`). Hub Core's roles, their users and their rights (`hub_roles.py`: Hub User Manager), and the one way to make a role (`roles.py`), write a role's Custom DocPerm rows (`rights.py`) and keep a one-role service user (`role_user.py`). Also the Coverage Override rights (`override_rights.py`), and module access (rows below) |
+| `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its key; its role `Hub User Manager` and the role's rights are in `access/hub_roles.py` |
+| `ai_agents/` | One ERP user, role and key per AI agent, made when missing (`agent_users.py`), and the company app's first rights for each role, once (`first_rights.py`); the agent's role is the only control; the two old shared users turned off (`shared_users.py`) (see [AI agent users](../ai-agent-users.md)) |
+| `ai_settings/` | AI Settings, the model servers Agno asks in order with their keys, and the one method that gives them to Agno, signed with Agno's own key (`agno_key.py`) (see [AI settings](../ai-settings.md)) |
