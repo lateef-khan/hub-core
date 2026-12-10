@@ -26,7 +26,7 @@ client.sessions().delete(&session).await?;
 | `workflows().run(workflow, ...)` | `POST /workflows/<workflow>/runs` | The workflow's answer, its last step's content |
 | `agents().cancel(agent, session, run_id)`, `workflows().cancel(...)` | `POST /<agents or workflows>/<id>/runs/<run>/cancel?session_id=` | Nothing |
 | `sessions().delete(session)` | `DELETE /sessions/<session>` | Nothing |
-| `sessions().sweep(prefix, idle)` | `GET /sessions?sort_by=updated_at&sort_order=asc`, then a delete for each | How many went |
+| `sessions().sweep(prefix, idle, page)` | `GET /sessions?sort_by=updated_at&sort_order=asc`, at most 10 pages from `page`, and a delete for each stale session of the prefix | How many went, and the page the next pass starts at |
 
 - **A session** is a `Session { id, user }`. `Session::start(user)` makes a new id and costs no call: Agno makes the
   session on its first run. A run with the same `Session` continues the conversation. Agno keeps `user` as the

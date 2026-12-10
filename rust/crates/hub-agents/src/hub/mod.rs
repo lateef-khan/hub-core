@@ -12,7 +12,7 @@ use axum::routing::get;
 use hub_host::{Health, HealthReport, Host, HostContext};
 use tower_http::catch_panic::CatchPanicLayer;
 
-use crate::chat_sweep::ChatSweep;
+use crate::chat_sweep::{AgnoCleaner, ChatSweep};
 use crate::settings::HubSettings;
 
 mod features;
@@ -46,7 +46,7 @@ impl Hub {
         if let Ok(client) = &agno {
             host.run_job(
                 "agno",
-                ChatSweep::new(client.clone(), host.chat_rules()).job(),
+                ChatSweep::new(AgnoCleaner::new(client.clone()), host.chat_rules()).job(),
             );
         }
 

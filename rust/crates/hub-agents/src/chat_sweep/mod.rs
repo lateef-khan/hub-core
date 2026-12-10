@@ -12,7 +12,7 @@ use std::time::Duration;
 use hub_host::{ChatRules, Job};
 use tokio::time::{MissedTickBehavior, interval};
 
-pub use chat_cleaner::ChatCleaner;
+pub use chat_cleaner::{AgnoCleaner, ChatCleaner};
 
 const EVERY: Duration = Duration::from_secs(600);
 
