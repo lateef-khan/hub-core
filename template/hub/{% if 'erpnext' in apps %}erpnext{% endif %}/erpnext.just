@@ -20,6 +20,7 @@ prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env ERPNEXT_HUB_CLIENT_
 site := "erp"
 
 up: _edge (_build "dev")
+    if [ "{{agno}}" = true ]; then cd ../postgres && just up; fi
     {{dev}} up --detach{{without_agno}}
     just setup dev
     just _wait "{{dev}}"

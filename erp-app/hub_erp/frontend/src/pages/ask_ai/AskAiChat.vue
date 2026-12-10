@@ -17,6 +17,7 @@ const props = defineProps({
 
 const picked = ref(props.agents[0].name);
 const thread = ref(undefined);
+const fresh = ref(0);
 
 const notConnected = __("Not connected yet. Nothing was sent: the assistant is not set up on this site.");
 const chatAgents = Object.fromEntries(
@@ -48,6 +49,11 @@ const labels = props.connected
 			chatDisclaimerText: __("The assistant is not set up yet. What you type stays in this browser tab."),
 		};
 
+function startChat() {
+	thread.value = undefined;
+	fresh.value += 1;
+}
+
 function pick(name) {
 	picked.value = name;
 	thread.value = undefined;
@@ -58,7 +64,7 @@ function pick(name) {
 	<CopilotKitProvider :self-managed-agents="chatAgents" :enable-inspector="false">
 		<PageContext v-if="connected && page" :page="page" />
 		<div class="hub-ask-ai-layout" :class="{ 'hub-ask-ai-layout-full': showOldChats }">
-			<OldChats v-if="showOldChats" :agent="picked" :active="thread" @open="thread = $event" @start="thread = undefined" />
+			<OldChats v-if="showOldChats" :agent="picked" :active="thread" @open="thread = $event" @start="startChat" />
 			<div class="hub-ask-ai-conversation">
 				<label v-if="agents.length > 1" class="hub-ask-ai-agent-picker">
 					<span>{{ __("Agent") }}</span>
@@ -66,7 +72,7 @@ function pick(name) {
 						<option v-for="agent in agents" :key="agent.name" :value="agent.name">{{ agent.title }}</option>
 					</select>
 				</label>
-				<CopilotChat :key="picked" :agent-id="picked" :thread-id="thread" :labels="labels" />
+				<CopilotChat :key="`${picked}-${thread ?? fresh}`" :agent-id="picked" :thread-id="thread" :labels="labels" />
 			</div>
 		</div>
 	</CopilotKitProvider>

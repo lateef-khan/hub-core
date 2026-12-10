@@ -70,7 +70,7 @@ def run_scheduled(agent: str) -> None:
 
 
 def _inputs(agent: str) -> list[str]:
-	if not runnable(agent).items:
+	if not runnable(agent)["items"]:
 		return [EMPTY_INPUT]
 
 	reply = _run(agent, f"{agent}{ITEMS_SUFFIX}", WORKFLOW, EMPTY_INPUT)

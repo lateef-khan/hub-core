@@ -2,8 +2,6 @@
 """What the ERP checks before it runs an agent of `hub_erp_agents` on Agno (docs/agno/erp-jobs.md). It imports no Agno
 code, so the every-minute schedule and the Run Now button load fast."""
 
-from types import SimpleNamespace
-
 import frappe
 from frappe import _
 
@@ -19,7 +17,7 @@ def agno_url() -> str:
 	return (frappe.conf.get(URL_KEY) or "").strip().rstrip("/")
 
 
-def runnable(agent: str) -> SimpleNamespace:
+def runnable(agent: str) -> frappe._dict:
 	"""Return the AI Agent record of `agent` when the ERP may run it on Agno now. Raise AgentRunError otherwise."""
 	record = frappe.db.get_value(AI_AGENT, agent, FIELDS, as_dict=True)
 	refusal = refusal_of(agent, record)

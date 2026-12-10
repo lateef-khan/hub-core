@@ -78,7 +78,10 @@ class ClosedFile:
 				json.dump(sites, f)
 
 	def size(self) -> int:
-		return os.path.getsize(self.path)
+		try:
+			return os.path.getsize(self.path)
+		except FileNotFoundError:
+			return 0
 
 	def delete(self) -> None:
 		for path in (self.path, self.path + SITES_SUFFIX):
