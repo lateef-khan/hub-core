@@ -1,10 +1,12 @@
-"""Hub Core's kit for a company's Agno agents: the company's model, and Hub Core's built-in tools in tools/.
+"""Hub Core's kit for a company's Agno agents: the company's model, a fake of it for tests, and Hub Core's built-in
+tools in tools/.
 
 Everything else in an agent file is plain Agno (https://docs.agno.com/). An agent file never names an address or a
 key, so a key can only go to its own service. An import reads no key. Read agno-image/README.md.
 """
 
 from hub_agno.agent_key_tools import RUN_NOTE, RUN_NOTE_HEADER, AgentKeyTools
+from hub_agno.fake_model import fake_model
 from hub_agno.mcp_call import call_tool, mcp_client
 from hub_agno.model import company_model, required_setting
 from hub_agno.tools.erp import ERP_KEY_NAME, ERP_MCP_URL, erp_tools
@@ -38,6 +40,7 @@ __all__ = [
 	"call_tool",
 	"company_model",
 	"erp_tools",
+	"fake_model",
 	"find_folder",
 	"folder_id",
 	"get_categories",

@@ -63,6 +63,9 @@ the files inside may move:
     for Outlook ([ms365-mail-image/README.md](../ms365-mail-image/README.md)), cut to the named tools, at
     `MAIL_MCP_URL`. A Gmail tool would sit next to it, in its own file.
 - `agent_key_tools.py`: `AgentKeyTools`, below. `mcp_call.py` and `types/`: the code-step client below.
+- `fake_model.py`: `fake_model(*answers)`, for an agent's tests: a fake of the company's model, a server on
+  `127.0.0.1` that answers each call that does not stream with the next of its answers, and the last one again after
+  them. The test that `just agents new` writes runs its agent on it (`template/hub/README.md`, "The agents recipes").
 
 A company's own tools live in its own `agents` package, as plain Agno toolkits, and an agent lists them next to
 Hub Core's: `tools=[erp_tools([...]), order_notes_tools()]`.
@@ -173,6 +176,8 @@ An import reads no key, so three commands need no database, no ERP key, no ERP a
 - `python -m app.import_check` reads the imports of each app's `agents` package (below).
 - `python -m app.check` imports every entry and builds the app, with a throwaway key, then prints one
   `agent <name>` or `workflow <name>` line each, the names the ERP calls.
+
+A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.
 
 ## The import check
 

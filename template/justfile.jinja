@@ -8,3 +8,6 @@ mod server 'hub/server/server.just'
 {% for app in apps if app != 'agno' %}
 mod {{ app }}
 {%- endfor %}
+{% if 'agno' in apps %}
+mod agents 'hub/agents/agents.just'
+{% endif %}
