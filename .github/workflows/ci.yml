@@ -21,6 +21,7 @@ jobs:
       erp-app: ${{ steps.areas.outputs.erp-app }}
       rust: ${{ steps.areas.outputs.rust }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
+      framework-packages: ${{ steps.areas.outputs.framework-packages }}
       open-webui-python: ${{ steps.areas.outputs.open-webui-python }}
 
     steps:
@@ -46,6 +47,7 @@ jobs:
             [erp-app]='^(erp-app/|template/hub/ci/data_calls\.mjs$|agno-image/requirements\.in$|agno-image/test/agents\.json$|scripts/check-agno-pin\.sh$)'
             [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
+            [framework-packages]='^(erp-app/hub_erp/pyproject\.toml$|template/hub/[^/]*erpnext[^/]*/(install_apps\.py|package-overrides\.toml|build\.sh)$|template/[^/]*erpnext[^/]*/(apps\.json|image/Dockerfile)$|tests/framework-packages/)'
             [open-webui-python]='^(template/hub/[^/]*open-webui[^/]*/(filters/|docs_check\.py$)|tests/open-webui/)'
           )
           if [ "$EVENT" = pull_request ]; then
@@ -240,6 +242,36 @@ jobs:
       - name: Remove this job's container
         if: always()
         run: docker rm -f "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true
+
+  framework-packages:
+    needs: changes
+    if: needs.changes.outputs.framework-packages == 'true'
+    runs-on: *runner
+
+    steps:
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: uv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install uv==0.13.12
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: The framework and the ERP's apps at the ops kit's pins, then the S3 app and hub_erp through its recipe
+        run: tests/framework-packages/bench-env.sh "$RUNNER_TEMP/bench"
+
+      - name: Tests
+        run: '"$RUNNER_TEMP/bench/env/bin/python" -m pytest -q -p no:cacheprovider tests/framework-packages'
 
   open-webui-python:
     needs: changes
