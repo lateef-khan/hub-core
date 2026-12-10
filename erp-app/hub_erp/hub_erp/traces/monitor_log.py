@@ -9,6 +9,10 @@ the bench, so each site records in a small side file (`<closed file>.sites.json`
 
 `check_size`, an hourly job, rotates the live file early when it grows past `MAX_BYTES`, and deletes the oldest closed
 files when all of them together grow past `CLOSED_MAX_BYTES`.
+
+Hub Core's own `CLOSED_LOCK` guards the side files and the deletes of closed files, for the nightly jobs of a bench's
+sites. A closed file's name holds its rotation time in UTC (`STAMP`). A site records `SHIPPED` or `NO_BUCKET` about
+a closed file.
 """
 
 import json
@@ -25,21 +29,16 @@ from pydantic import ValidationError
 
 from hub_erp.traces.types.monitor_line import MonitorLine
 
-# The framework's own lock around a write to the live file (frappe/monitor.py, `flush`).
 LOCK = "monitor_flush"
 LOCK_TIMEOUT = 30
-# Hub Core's lock around the side files and the deletes of closed files, for the nightly jobs of a bench's sites.
 CLOSED_LOCK = "hub_core_traces"
 FOLDER = "traces"
 CLOSED_PREFIX = "monitor.json.log."
 SITES_SUFFIX = ".sites.json"
-# The rotation time in a closed file's name, in UTC.
 STAMP = "%Y-%m-%dT%H%M%S.%fZ"
-# The live file is rotated early past this size, and the closed files together hold at most `CLOSED_MAX_BYTES`.
 MAX_BYTES = 200 * 1024 * 1024
 CLOSED_MAX_BYTES = 1024 * 1024 * 1024
 
-# What a site records about a closed file.
 SHIPPED = "shipped"
 NO_BUCKET = "no bucket"
 
@@ -78,7 +77,10 @@ class ClosedFile:
 				json.dump(sites, f)
 
 	def size(self) -> int:
-		return os.path.getsize(self.path)
+		try:
+			return os.path.getsize(self.path)
+		except FileNotFoundError:
+			return 0
 
 	def delete(self) -> None:
 		for path in (self.path, self.path + SITES_SUFFIX):

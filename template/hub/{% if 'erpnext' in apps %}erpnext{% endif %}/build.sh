@@ -47,6 +47,11 @@ docker build \
 
 if [ -f ../hub/erpnext/agno/Dockerfile ]; then
     : "${HUB_AGNO_IMAGE:?run it through the erpnext recipes}" "${HUB_ERP_APPS:?run it through the erpnext recipes}"
+    if [ "${HUB_CORE_SOURCE:-registry}" = local ]; then
+        docker build --provenance=false --sbom=false \
+            --tag "ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run it through the erpnext recipes}" \
+            "${HUB_CORE_AGNO_DIR:?run it through the erpnext recipes}"
+    fi
     docker build \
         ${labels[@]+"${labels[@]}"} \
         --build-context "erp=docker-image://$HUB_APP_IMAGE" \

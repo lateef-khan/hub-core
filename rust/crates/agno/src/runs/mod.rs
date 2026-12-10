@@ -40,7 +40,8 @@ impl<'a> Runs<'a> {
     }
 
     /// Runs `id` with `message` in `session`, reads its event stream and gives the answer.
-    /// When `wait` runs out first, or the run waits for a person, the run is cancelled.
+    /// When `wait` runs out first, the run waits for a person, or the caller drops the future
+    /// before the run ends, the run is cancelled.
     pub(crate) async fn run(
         &self,
         id: &str,
@@ -68,15 +69,23 @@ impl<'a> Runs<'a> {
         }
         let url = self.client.url(&[self.kind.segment(), id, "runs"]);
 
-        let mut run_id = None;
+        let mut unfinished = Unfinished {
+            client: self.client.clone(),
+            kind: self.kind,
+            id: id.to_owned(),
+            session: session.clone(),
+            run_id: None,
+        };
         let listening = async {
             let response = self.client.start_run(url, &note, &form).await?;
-            self.listen(response, &mut run_id, progress.as_ref()).await
+            self.listen(response, &mut unfinished.run_id, progress.as_ref())
+                .await
         };
         let outcome = tokio::time::timeout(wait, listening)
             .await
             .unwrap_or(Err(Error::Timeout));
 
+        let run_id = unfinished.run_id.take();
         if matches!(outcome, Err(Error::Timeout | Error::Paused))
             && let Some(run_id) = &run_id
         {
@@ -145,5 +154,35 @@ impl<'a> Runs<'a> {
             }
         }
         Err(Error::StreamEnded)
+    }
+}
+
+/// A started run whose caller may drop [`Runs::run`] before the run ends. Dropped while it
+/// still holds the run's id, it asks Agno to cancel that run.
+struct Unfinished {
+    client: AgnoClient,
+    kind: Kind,
+    id: String,
+    session: Session,
+    run_id: Option<String>,
+}
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        let Some(run_id) = self.run_id.take() else {
+            return;
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let client = self.client.clone();
+        let kind = self.kind;
+        let id = std::mem::take(&mut self.id);
+        let session = self.session.clone();
+        runtime.spawn(async move {
+            let _ = Runs::new(&client, kind)
+                .cancel(&id, &session, &run_id)
+                .await;
+        });
     }
 }

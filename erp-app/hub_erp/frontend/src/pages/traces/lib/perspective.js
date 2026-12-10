@@ -69,26 +69,32 @@ function protoFields(bytes) {
 	while (at < bytes.length) {
 		const [key, afterKey] = readVarint(bytes, at);
 		if (afterKey === null) return null;
-		const field = Math.floor(key / 8);
-		const wire = key % 8;
-		at = afterKey;
-		if (wire === 0) {
-			const [value, next] = readVarint(bytes, at);
-			if (next === null) return null;
-			fields.set(field, value);
-			at = next;
-		} else if (wire === 2) {
-			const [length, next] = readVarint(bytes, at);
-			if (next === null || next + length > bytes.length) return null;
-			fields.set(field, bytes.subarray(next, next + length));
-			at = next + length;
-		} else if (wire === 1 || wire === 5) {
-			at += wire === 1 ? 8 : 4;
-		} else {
-			return null;
-		}
+		const read = readField(bytes, afterKey, key % 8);
+		if (read === null) return null;
+		const [value, next] = read;
+		if (value !== undefined) fields.set(Math.floor(key / 8), value);
+		at = next;
 	}
 	return at === bytes.length ? fields : null;
+}
+
+function readField(bytes, at, wire) {
+	if (wire === 0) return readVarintField(bytes, at);
+	if (wire === 2) return readBytesField(bytes, at);
+	if (wire === 1) return [undefined, at + 8];
+	if (wire === 5) return [undefined, at + 4];
+	return null;
+}
+
+function readVarintField(bytes, at) {
+	const [value, next] = readVarint(bytes, at);
+	return next === null ? null : [value, next];
+}
+
+function readBytesField(bytes, at) {
+	const [length, next] = readVarint(bytes, at);
+	if (next === null || next + length > bytes.length) return null;
+	return [bytes.subarray(next, next + length), next + length];
 }
 
 function readVarint(bytes, start) {

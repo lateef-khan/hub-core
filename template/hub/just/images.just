@@ -101,8 +101,12 @@ _images-release version:
     for app in "${apps[@]}"; do
         echo "== $app"
         image="$(cd "$app" && HUB_IMAGE_TAG="$version" just --evaluate HUB_APP_IMAGE)"
+        agno_image=""
+        if [ "$app" = erpnext ] && [ -f hub/erpnext/agno/Dockerfile ]; then
+            agno_image="$(cd erpnext && HUB_IMAGE_TAG="$version" just --evaluate HUB_AGNO_IMAGE)"
+        fi
 
-        if in_registry "$image"; then
+        if in_registry "$image" && { [ -z "$agno_image" ] || in_registry "$agno_image"; }; then
             echo "$image is already in the registry. Skipping it."
             continue
         fi
@@ -110,11 +114,7 @@ _images-release version:
         app_labels="$labels"
         base=""
         base_is_new=""
-        agno_image=""
         if [ "$app" = erpnext ]; then
-            if [ -f hub/erpnext/agno/Dockerfile ]; then
-                agno_image="$(cd erpnext && HUB_IMAGE_TAG="$version" just --evaluate HUB_AGNO_IMAGE)"
-            fi
             inputs_hash="$(cd erpnext && just --evaluate BASE_INPUTS_HASH)"
             base_tag="base-${inputs_hash:0:12}"
             base="$HUB_IMAGE_REGISTRY/$STACK_NAME-erpnext-frappe:$base_tag"

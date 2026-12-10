@@ -38,7 +38,8 @@ Telemetry is off in two places, because Agno sends usage events unless both are 
 The company's agents live in its ERP app, and the ERP lists them in `hub_erp_agents`
 ([docs/erp-app/ai-agents.md](../docs/erp-app/ai-agents.md)). The AgentOS reads two things:
 
-- `/srv/agno/agents.json`: the entries of `hub_erp_agents`, each whole with its `app`. The ERP checked them.
+- `/srv/agno/agents.json`: the entries of `hub_erp_agents`, each whole with its `app`. The ERP checked them (`chat` is
+  on one agent at most).
   `test/agents.json` is an example, and the ERP app's tests check it against the ERP's own shape. No file: an
   AgentOS with no agent.
 - `/srv/agno/apps/<app>/agents/`: the `agents` package of each app, with an empty `/srv/agno/apps/<app>/__init__.py`,
@@ -83,7 +84,6 @@ with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what is wr
 
 - `agents.json` has a field the ERP does not write, one name twice, or two names that give one key variable
   (`mail-drafter` and `mail_drafter`);
-- `chat` is on a workflow, or on two entries;
 - a module does not set `AGENT` or `WORKFLOW` as its kind says (and `ITEMS` with `items`), or an id is not the
   entry's name (`<name>-items` for `ITEMS`);
 - an entry's agent or team has a keyed toolkit that another entry's import made: it would send that entry's key;
@@ -176,13 +176,14 @@ old chats use a note with only `sessions:read`, and the ERP asks for the person'
 
 ## Commands
 
-An import reads no key, so three commands need no database, no ERP key, no ERP and no network:
+An import reads no key, so three commands need no database server, no ERP key, no ERP and no network:
 
 - `python -m app.agent_keys [NAME]` prints `<agent> <NAME>_<AGENT>` for each entry with a toolkit of key
   name `NAME`, or of any key name without `NAME`: the same lines as `hub-agents agent-keys [NAME]`. Only
   these lines go to stdout.
 - `python -m app.import_check` reads the imports of each app's `agents` package (below).
-- `python -m app.check` imports every entry and builds the app, with a throwaway key, then prints one
+- `python -m app.check` imports every entry and builds the app, with a throwaway key and an in-memory database
+  (Agno builds no app with no agent and no database), then prints one
   `agent <name>` or `workflow <name>` line each, the names the ERP calls.
 
 A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.

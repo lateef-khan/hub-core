@@ -12,7 +12,7 @@ use axum::routing::get;
 use hub_host::{Health, HealthReport, Host, HostContext};
 use tower_http::catch_panic::CatchPanicLayer;
 
-use crate::chat_sweep::ChatSweep;
+use crate::chat_sweep::{AgnoCleaner, ChatSweep};
 use crate::settings::HubSettings;
 
 mod features;
@@ -42,6 +42,13 @@ impl Hub {
             }
             Err(error) => tracing::info!(%error, "the chat sweep is off"),
         }
+        let agno = settings.agno();
+        if let Ok(client) = &agno {
+            host.run_job(
+                "agno",
+                ChatSweep::new(AgnoCleaner::new(client.clone()), host.chat_rules()).job(),
+            );
+        }
 
         let mut wiring = Wiring {
             host: &host,
@@ -55,7 +62,6 @@ impl Hub {
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
         features::goto_mcp(&mut wiring, ctx);
-        let agno = settings.agno();
         features::chat(&mut wiring, ctx, &open_webui, &agno);
         features::phone(&mut wiring, ctx, &open_webui, &agno);
         Self {

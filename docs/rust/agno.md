@@ -26,6 +26,7 @@ client.sessions().delete(&session).await?;
 | `workflows().run(workflow, ...)` | `POST /workflows/<workflow>/runs` | The workflow's answer, its last step's content |
 | `agents().cancel(agent, session, run_id)`, `workflows().cancel(...)` | `POST /<agents or workflows>/<id>/runs/<run>/cancel?session_id=` | Nothing |
 | `sessions().delete(session)` | `DELETE /sessions/<session>` | Nothing |
+| `sessions().sweep(prefix, idle, page)` | `GET /sessions?sort_by=updated_at&sort_order=asc`, at most 10 pages from `page`, and a delete for each stale session of the prefix | How many went, and the page the next pass starts at |
 
 - **A session** is a `Session { id, user }`. `Session::start(user)` makes a new id and costs no call: Agno makes the
   session on its first run. A run with the same `Session` continues the conversation. Agno keeps `user` as the
@@ -39,7 +40,8 @@ client.sessions().delete(&session).await?;
 - **A workflow step that failed** fails the run, also inside a Condition, a Router, a Loop or a Parallel. Agno's
   default runs a failed step again, skips it and ends well, as [the ERP's Agno client](../agno/erp-client.md) found.
 - **The wait.** When `wait` runs out, or the run waits for a person's yes (`RunPaused`), the client cancels the run
-  and fails. A streamed run also stops when its connection closes.
+  and fails. When the caller drops the run's future first (a timeout of its own, a hang-up), the client cancels
+  the run in the background.
 - **Telemetry.** `with_trace_context` sends the caller's W3C `traceparent` with each run, as the
   `open-webui` crate does, so Agno's trace of the run joins the caller's.
 - Nothing is tried again, so a run never starts twice. A call that is not a run has 30 seconds; a run's stream may
@@ -52,12 +54,12 @@ Each call signs a new run note: a JWT, Ed25519 (`EdDSA`), with the claim names o
 
 | Claim | Value |
 | --- | --- |
-| `sub` | The session's user. Agno makes it the run's user |
+| `sub` | The session's user. Agno makes it the run's user. A sweep: the prefix |
 | `act.sub` | The agent or workflow the call runs or cancels. A session delete has none |
 | `kind` | `program`: a run a Hub program starts for a visitor or a caller, with the agent's own rights |
 | `aud` | `hub-agno` |
-| `scopes` | A run or a cancel: `agents:<agent>:run` or `workflows:<workflow>:run`, that one only. A delete: `sessions:delete` |
-| `exp` | A run: its wait and 60 seconds. A cancel or a delete: 60 seconds |
+| `scopes` | A run or a cancel: `agents:<agent>:run` or `workflows:<workflow>:run`, that one only. A delete: `sessions:delete`. A sweep: `sessions:read` and `sessions:delete` |
+| `exp` | A run: its wait and 60 seconds. A cancel, a delete or a sweep: 60 seconds |
 
 - `RunKey::from_pem` takes the private key as PKCS#8 PEM text, as `openssl genpkey -algorithm ed25519` writes it.
   It signs a note once at once, so a bad key fails at start. The program reads the text from its settings; the
