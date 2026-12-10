@@ -1,6 +1,12 @@
-//! The work behind the tools: GoTo's call list read in 31-day windows, and the counting.
+//! The work behind the tools: GoTo's call list read in 31-day windows, its Contact Center
+//! reports, and the counting.
 
+mod agent_stats;
+mod agent_tally;
 mod call_tally;
+mod contact_center_reports;
+mod queue_caller_tally;
+mod queue_callers;
 mod queue_tally;
 mod stats_error;
 mod summary_call;
@@ -26,15 +32,19 @@ use crate::tools::{
 use crate::utils::call_groups::call_groups;
 use crate::utils::local_days::{day_range, local_moment, moment};
 use crate::utils::masked_number::masked_number;
+use crate::utils::missed_rings::missed_rings;
 use crate::utils::numbers::rounded;
 use crate::utils::windows::windows;
 
+pub(crate) use agent_tally::AgentTally;
 pub(crate) use call_tally::CallTally;
+pub(crate) use queue_caller_tally::QueueCallerTally;
 pub(crate) use queue_tally::QueueTally;
 pub use stats_error::StatsError;
 pub(crate) use summary_call::SummaryCall;
 
-/// The longest range of `call_stats` and `queue_stats`, so one ask stays near 100 GoTo requests.
+/// The longest range of `call_stats`, `queue_stats` and `queue_callers`, so one ask stays near
+/// 100 GoTo requests.
 const LONGEST_REPORT_DAYS: i64 = 92;
 /// The longest range of `list_calls`.
 const LONGEST_LIST_DAYS: i64 = 7;
@@ -65,11 +75,12 @@ struct CallList {
     unreadable: usize,
 }
 
-/// The counting behind the four tools.
+/// The counting behind the tools.
 #[derive(Clone)]
 pub struct Stats {
     goto: GoToClient,
     limiter: Arc<Limiter>,
+    contact_center_limiter: Arc<Limiter>,
     directory: Arc<Directory>,
     cache: Option<QueueCache>,
     zone: Tz,
@@ -93,6 +104,7 @@ impl Stats {
             directory: Arc::new(Directory::new(goto.clone(), limiter.clone())),
             goto,
             limiter,
+            contact_center_limiter: Arc::new(crate::limiter::contact_center_limiter()),
             cache,
             zone,
             clock,
@@ -222,13 +234,7 @@ impl Stats {
             return Err(StatsError::Ask("to must be after from.".into()));
         }
         self.check_range(start, end, LONGEST_LIST_DAYS)?;
-        let limit = usize::try_from(ask.limit.unwrap_or(50).clamp(1, 200)).unwrap_or(50);
-        let offset = match ask.cursor.as_deref().map(str::trim) {
-            None | Some("") => 0,
-            Some(cursor) => cursor.parse::<usize>().map_err(|_| {
-                StatsError::Ask("cursor must be the next_cursor of an earlier answer.".into())
-            })?,
-        };
+        let (offset, limit) = paging(ask.limit, ask.cursor.as_deref())?;
 
         let mut notes = Vec::new();
         let directory = self.directory_or_note(&mut notes).await;
@@ -374,7 +380,7 @@ impl Stats {
             };
             let call_visits: Vec<QueueVisit> = report.queues.iter().map(QueueVisit::from).collect();
             if let Some(cache) = keeping
-                && let Err(error) = cache.keep(&call.id, call.created, &call_visits).await
+                && let Err(error) = keep_report(cache, call, &call_visits, &report).await
             {
                 tracing::warn!(%error, "the queue cache could not keep a call");
                 notes.push(format!(
@@ -548,6 +554,40 @@ fn first_whole_day(oldest: DateTime<Utc>, zone: Tz) -> NaiveDate {
     } else {
         day.succ_opt().unwrap_or(day)
     }
+}
+
+/// Keeps what a call's report says about its queues, and its missed rings when it went through
+/// one.
+async fn keep_report(
+    cache: &QueueCache,
+    call: &SummaryCall,
+    visits: &[QueueVisit],
+    report: &goto::models::CallReport,
+) -> Result<(), crate::queue_cache::CacheError> {
+    cache.keep(&call.id, call.created, visits).await?;
+    if !visits.is_empty() {
+        cache
+            .keep_missed_rings(&call.id, call.created, &missed_rings(report))
+            .await?;
+    }
+    Ok(())
+}
+
+/// Where a listed page starts and how long it is, from an ask's `cursor` and `limit`.
+fn paging(limit: Option<u32>, cursor: Option<&str>) -> Result<(usize, usize), StatsError> {
+    let limit = usize::try_from(limit.unwrap_or(50).clamp(1, 200)).unwrap_or(50);
+    let offset = match cursor.map(str::trim) {
+        None | Some("") => 0,
+        Some(cursor) => cursor.parse::<usize>().map_err(|_| {
+            StatsError::Ask("cursor must be the next_cursor of an earlier answer.".into())
+        })?,
+    };
+    Ok((offset, limit))
+}
+
+/// A filter an ask gave, trimmed; `None` when it is blank.
+fn wanted(text: Option<&str>) -> Option<&str> {
+    text.map(str::trim).filter(|text| !text.is_empty())
 }
 
 fn ids(calls: &[&SummaryCall]) -> Vec<String> {

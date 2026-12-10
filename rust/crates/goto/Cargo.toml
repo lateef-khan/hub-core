@@ -1,6 +1,6 @@
 [package]
 name = "goto"
-description = "GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, webhook notifications, call reports, account users"
+description = "GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, webhook notifications, call reports, account users, contact center analytics"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
