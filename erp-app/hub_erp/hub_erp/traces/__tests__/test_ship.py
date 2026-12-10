@@ -5,6 +5,7 @@ from unittest import mock
 
 import duckdb
 import pytest
+import time_machine
 
 from hub_erp.traces import monitor_log, outside_log, ship
 from hub_erp.traces.bucket import DayFiles
@@ -459,6 +460,7 @@ def test_outside_spans_go_into_the_day_file_of_their_own_start_day_once_and_thei
 	s3 = FakeS3()
 
 	with (
+		time_machine.travel(NIGHT + timedelta(minutes=1), tick=False),
 		mock.patch.object(ship, "site_day_files", return_value=DayFiles(s3, BUCKET, SITE)),
 		mock.patch.object(ship, "get_sites", return_value=[SITE]),
 	):
