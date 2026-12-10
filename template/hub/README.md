@@ -482,8 +482,9 @@ project, from the files in `hub/erpnext/agno/`. It is off until the company pick
   builds the AgentOS app. A bad entry, an import of ERP code, or an agent that does not build stops the build.
 - **One release deploys both.** `just images-release` pushes the Agno image next to the ERP image, and
   `prod-up` and `prod-update` pull both. So the ERP's list and Agno's code always match.
-- **Only the stack reaches it.** It has no port and no tunnel route. The ERP's backend and workers reach it at
-  `http://agno:7777` on the ERP project's own network. It joins the edge network to reach the ERP's MCP, the ERP's
+- **Only the stack reaches it.** It has no port and no tunnel route. The ERP's backend, nginx and workers reach it at
+  `http://agno:7777` on the ERP project's small internal `agno` network. It is not on the project's default network,
+  so it cannot reach the ERP's database or Redis. It joins the edge network to reach the ERP's MCP, the ERP's
   Alloy and the mail server, and the Postgres network for its own database and role.
 - **It signs in only what the ERP signed:** a run note, checked with the ERP's public key,
   `AGNO_JWT_VERIFICATION_KEY`, which `just erpnext setup` writes. The ERP's Ask AI chat and its agent runs (Hub Core's

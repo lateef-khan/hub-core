@@ -5,9 +5,26 @@ x-agno: &agno
     - .agno.secrets.env
 
 services:
+  backend:
+    networks:
+      default:
+      agno:
+
   frontend:
     environment:
       HUB_AGNO_URL: http://agno:7777
+    networks:
+      agno:
+
+  queue-short:
+    networks:
+      default:
+      agno:
+
+  queue-long:
+    networks:
+      default:
+      agno:
 
   agno:
     <<: *agno
@@ -26,7 +43,7 @@ services:
       interval: 10s
       retries: 30
     networks:
-      default:
+      agno:
       edge:
       db:
     restart: unless-stopped
@@ -38,6 +55,8 @@ services:
     restart: "no"
 
 networks:
+  agno:
+    internal: true
   db:
     external: true
     name: ${STACK_NAME}-db
