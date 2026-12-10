@@ -77,12 +77,12 @@ server. A bucket for Open WebUI only, and a key with read and write on it. Dev k
 - `OPENWEBUI_CALLS_FALLBACK_TEAM_ID`, `OPENWEBUI_CALLS_CATCH_UP_FROM`, `OPENWEBUI_CALLS_TIME_ZONE`: the call
   log's settings, in [docs/rust/](../rust/index.md).
 
-## GoTo call stats (goto-call-stats)
+## GoTo MCP (goto-mcp)
 
-- `OPENWEBUI_GOTO_CALL_STATS_TOKEN`: Optional. Empty for Claude custom connectors, which cannot send a token.
-- `OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL`: Generated in prod. Dev: empty for the `goto_call_stats` database.
-- `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` (blank keeps it off), `OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE`: in
-  [docs/rust/goto-call-stats/index.md](../rust/goto-call-stats/index.md).
+- `OPENWEBUI_GOTO_MCP_TOKEN`: Optional. Empty for Claude custom connectors, which cannot send a token.
+- `OPENWEBUI_GOTO_MCP_DATABASE_URL`: Generated in prod. Dev: empty for the `goto_mcp` database.
+- `OPENWEBUI_GOTO_MCP_ALLOWED_HOSTS` (blank keeps it off), `OPENWEBUI_GOTO_MCP_TIME_ZONE`: in
+  [docs/rust/goto-mcp/index.md](../rust/goto-mcp/index.md).
 
 ## Chatwoot sign-in (desk)
 

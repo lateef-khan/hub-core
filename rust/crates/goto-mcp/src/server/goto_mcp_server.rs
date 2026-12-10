@@ -14,13 +14,13 @@ use crate::tools::{
 /// lists, and never a GoTo call that changes anything. The Contact Center reports are read with
 /// a POST that changes nothing.
 #[derive(Debug, Clone)]
-pub struct CallStatsServer {
+pub struct GoToMcpServer {
     stats: Arc<Stats>,
     tool_router: ToolRouter<Self>,
 }
 
 #[tool_router]
-impl CallStatsServer {
+impl GoToMcpServer {
     pub fn new(stats: Arc<Stats>) -> Self {
         Self {
             stats,
@@ -142,7 +142,7 @@ impl CallStatsServer {
     router = self.tool_router,
     instructions = "Counts and lists the company's GoTo Connect phone calls for reports. Start with phone_directory to learn the names of staff lines, company lines and queues. queue_callers and agent_stats give the numbers of GoTo's Contact Center boards."
 )]
-impl ServerHandler for CallStatsServer {}
+impl ServerHandler for GoToMcpServer {}
 
 /// An ask that cannot be answered says what to change. GoTo's error goes only to the log.
 fn to_error(error: StatsError) -> ErrorData {
@@ -150,7 +150,7 @@ fn to_error(error: StatsError) -> ErrorData {
         StatsError::Ask(text) => ErrorData::invalid_params(text, None),
         StatsError::Refused(text) => ErrorData::internal_error(text, None),
         StatsError::GoTo(error) => {
-            tracing::warn!(%error, "GoTo did not answer a call stats tool");
+            tracing::warn!(%error, "GoTo did not answer a GoTo MCP tool");
             ErrorData::internal_error("GoTo did not answer. Try again later.", None)
         }
     }

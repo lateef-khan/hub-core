@@ -1333,7 +1333,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "goto-call-stats"
+name = "goto-mcp"
 version = "0.0.0"
 dependencies = [
  "axum",
@@ -1585,7 +1585,7 @@ dependencies = [
  "desk",
  "figment",
  "futures-util",
- "goto-call-stats",
+ "goto-mcp",
  "hub-host",
  "hub-settings",
  "kb",

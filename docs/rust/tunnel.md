@@ -10,7 +10,7 @@ rows; the service is the app's name on the edge network.
 | Hub paths | `chat.<domain>/desk/*`, `/phone/*`, `/calls/*` | `http://hub-agents:8800`. The Hub's routes on the chat host; more specific than the Open WebUI row |
 | Hub webhooks | `hub.<domain>`, the whole host | `http://hub-agents:8800` |
 | Chatwoot sign-in | `<chatwoot host>/desk/*` | `http://hub-agents:8800`, when staff sign in on Chatwoot's host |
-| GoTo call stats | `call-stats.<domain>`, the whole host | `http://hub-agents:8800`, only behind its Cloudflare Access app ([goto-call-stats](goto-call-stats/index.md)) |
+| GoTo MCP | `call-stats.<domain>`, the whole host | `http://hub-agents:8800`, only behind its Cloudflare Access app ([goto-mcp](goto-mcp/index.md)) |
 
 Every row goes to port 8800, the public port of hub-agents ([program](program.md)). Port 8801 has no
 password, so it has no row and must never get one.

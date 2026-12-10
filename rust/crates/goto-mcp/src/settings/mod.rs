@@ -1,6 +1,6 @@
 //! The feature's settings, read from the environment.
 //!
-//! `OPENWEBUI_GOTO_CALL_STATS_*` belong to this feature. `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`,
+//! `OPENWEBUI_GOTO_MCP_*` belong to this feature. `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`,
 //! `GOTO_PERSONAL_ACCESS_TOKEN` and `GOTO_ACCOUNT_KEY` are the shared GoTo names, the same key as
 //! the call log's.
 
@@ -30,10 +30,10 @@ pub struct Settings {
 
 impl Settings {
     pub fn load() -> Result<Self, SettingsError> {
-        let settings: Self = hub_settings::load("OPENWEBUI_GOTO_CALL_STATS_")?;
+        let settings: Self = hub_settings::load("OPENWEBUI_GOTO_MCP_")?;
         if settings.allowed_hosts().is_empty() {
             return Err(SettingsError::Missing {
-                name: "OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS".into(),
+                name: "OPENWEBUI_GOTO_MCP_ALLOWED_HOSTS".into(),
             });
         }
         Ok(settings)

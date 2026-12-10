@@ -1,6 +1,6 @@
 [package]
 name = "hub-agents"
-description = "The Hub's one program: serves the chats, phone, knowledge search, the call log, GoTo call stats and staff sign-in side by side, and sets Open WebUI up"
+description = "The Hub's one program: serves the chats, phone, knowledge search, the call log, the GoTo MCP and staff sign-in side by side, and sets Open WebUI up"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,7 +18,7 @@ calls = { path = "../calls" }
 clock = { path = "../clock" }
 clap = { version = "4", features = ["derive"] }
 desk = { path = "../desk" }
-goto-call-stats = { path = "../goto-call-stats" }
+goto-mcp = { path = "../goto-mcp" }
 hub-host.workspace = true
 hub-settings.workspace = true
 kb = { path = "../kb" }

@@ -26,9 +26,9 @@ What `call_stats`, `queue_stats` and `list_calls` count, and the queue cache beh
 
 The queue of a call is only in its detailed report, one GoTo request per call. A report never changes once
 the call ends, so the feature keeps each call's queues, and the missed rings of a queue call, in its database.
-The tables are in `rust/crates/goto-call-stats/migrations/`. One ask of `queue_stats` or `agent_stats` reads
+The tables are in `rust/crates/goto-mcp/migrations/`. One ask of `queue_stats` or `agent_stats` reads
 at most 300 reports the cache does not hold, and keeps them; `notes` says how many were left. The job
-`goto-call-stats.queue-cache` runs as soon as the feature starts and then every 10 minutes: it makes the
+`goto-mcp.queue-cache` runs as soon as the feature starts and then every 10 minutes: it makes the
 tables that are missing, reads the last two hours' calls, and deletes calls older than 13 months, the history
 GoTo keeps. The start never waits for the database, and `/health` names a database that does not answer.
 Without the database, or when it does not answer, `queue_stats` reads every report from GoTo, and `notes` says
@@ -36,6 +36,6 @@ so.
 
 The database is a row of `postgres/databases.tsv`. Copier does not update that file in a company repo, so a
 company that has it already adds the row by hand:
-`OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL	postgres://goto_call_stats:goto_call_stats@postgres:5432/goto_call_stats`
+`OPENWEBUI_GOTO_MCP_DATABASE_URL	postgres://goto_mcp:goto_mcp@postgres:5432/goto_mcp`
 (a tab between the two). In prod, `just secrets init` makes the URL; an existing `secrets/prod.env` needs it
 added with a new password.

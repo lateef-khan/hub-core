@@ -1,4 +1,4 @@
-# goto-call-stats
+# goto-mcp
 
 An MCP server that counts the company's GoTo Connect calls, so a person can ask Claude (claude.ai, Desktop or
 mobile) for call reports. Six read-only tools: `call_stats`, `queue_stats`, `list_calls`, `phone_directory`, and
@@ -10,10 +10,10 @@ turns it on.
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS` | The feature's own public host, the one behind Cloudflare Access, such as `call-stats.example.com` (required; more than one is separated by commas). The tunnel passes on the host the caller used, so a call on any other host is refused. Leaving it blank keeps the feature off |
-| `OPENWEBUI_GOTO_CALL_STATS_TOKEN` | Optional. When set, a caller must also send it as a bearer token. A Claude custom connector cannot send one, so leave it empty for people; it is for another client |
-| `OPENWEBUI_GOTO_CALL_STATS_TIME_ZONE` | The zone of the days and hours, an IANA name such as `America/Chicago`, `UTC` by default |
-| `OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL` | The feature's own database, `goto_call_stats`, on the shared Postgres server, for the queue cache. Without it the tools still answer, and `queue_stats` is slow |
+| `OPENWEBUI_GOTO_MCP_ALLOWED_HOSTS` | The feature's own public host, the one behind Cloudflare Access, such as `call-stats.example.com` (required; more than one is separated by commas). The tunnel passes on the host the caller used, so a call on any other host is refused. Leaving it blank keeps the feature off |
+| `OPENWEBUI_GOTO_MCP_TOKEN` | Optional. When set, a caller must also send it as a bearer token. A Claude custom connector cannot send one, so leave it empty for people; it is for another client |
+| `OPENWEBUI_GOTO_MCP_TIME_ZONE` | The zone of the days and hours, an IANA name such as `America/Chicago`, `UTC` by default |
+| `OPENWEBUI_GOTO_MCP_DATABASE_URL` | The feature's own database, `goto_mcp`, on the shared Postgres server, for the queue cache. Without it the tools still answer, and `queue_stats` is slow |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the same GoTo key as the call log ([calls](../calls.md)) (required) |
 
 The key needs the scopes `cr.v1.read`, `users.v1.lines.read` and `voice-admin.v1.read`, which the call log

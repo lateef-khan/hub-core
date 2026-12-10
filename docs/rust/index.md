@@ -13,7 +13,7 @@ Each page holds one topic. Open only the one you need.
 | [phone](phone.md) | Phone settings, the warm-up, the handoff note door, and the clock tool |
 | [kb](kb.md) | Knowledge search settings and `kb.yaml` |
 | [calls](calls.md) | The call log and GoTo settings |
-| [goto-call-stats](goto-call-stats/index.md) | The GoTo call stats tools for Claude: settings, what each count means, the queue cache, the Access app and how a person connects |
+| [goto-mcp](goto-mcp/index.md) | The GoTo MCP server, its call report tools for Claude: settings, what each count means, the queue cache, the Access app and how a person connects |
 | [tunnel](tunnel.md) | The Cloudflare tunnel's rows to Open WebUI and the program |
 | [desk](desk.md) | Staff sign-in to Chatwoot settings |
 | [setup](setup/index.md) | The `setup` command, `agents.yaml`, skills, and what setup sets in Open WebUI |
