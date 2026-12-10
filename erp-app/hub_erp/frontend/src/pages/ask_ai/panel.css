@@ -1,6 +1,3 @@
-/* The layout of the Ask AI chat in its shadow root (docs/erp-app/ask-ai/index.md): the agent picker above the chat, and on
- * the full page the old chats on the left. Colors are the Desk's tokens, as in theme.css. */
-
 .hub-ask-ai-layout {
 	display: flex;
 	height: 100%;
@@ -82,6 +79,7 @@
 }
 
 .hub-ask-ai-new-chat {
+	flex-shrink: 0;
 	font-weight: 600;
 	background-color: var(--control-bg);
 }
