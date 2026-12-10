@@ -1,7 +1,8 @@
-//! The one sweep of the chats the features leave in Open WebUI. The chats and phone ask as the
-//! same account, so the titles keep their chats apart: `chatwoot:<conversation>` and
-//! `call:<key>`. Each running feature gives a rule, and the sweep deletes the chats of a rule
-//! that were idle longer than the rule says.
+//! The one sweep of the chats the features leave in Open WebUI, and of the sessions they leave
+//! in Agno. The chats and phone ask as the same account, so the titles keep their chats apart:
+//! `chatwoot:<conversation>` and `call:<key>`, which are also the users of their Agno sessions.
+//! Each running feature gives a rule, and the sweep deletes the chats of a rule that were idle
+//! longer than the rule says.
 
 mod chat_cleaner;
 

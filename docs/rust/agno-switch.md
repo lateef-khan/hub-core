@@ -23,7 +23,9 @@ does.
 - **The chat's history.** The first question of a new session carries what was said before in the conversation, as
   `Visitor:` and `Us:` lines, in place of the seeded messages of an Open WebUI chat. The program keeps the sessions it
   opened in memory: after a restart a conversation opens a new session with its history. A session idle for longer
-  than `OPENWEBUI_CHAT_CHAT_IDLE_MINUTES` is deleted in Agno at the next chat answer.
+  than `OPENWEBUI_CHAT_CHAT_IDLE_MINUTES` is deleted in Agno at the next chat answer. The program's chat sweep also
+  deletes, at start and every ten minutes, the Agno sessions of `chatwoot:` and `call:` users idle for longer than
+  their rule, so a restart leaves none behind.
 - **The call.** The warm-up sends the caller's number in the run's `metadata` (`caller_number`), which the agent's
   hooks and tools read and the model never sees. The session is deleted when the call ends. The phone asks no
   fallback agent on Agno, and a run that waits for a person's yes is a failure, so the caller goes to a person.

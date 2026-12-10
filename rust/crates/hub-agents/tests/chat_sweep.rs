@@ -15,6 +15,8 @@ impl Recorded {
 }
 
 impl ChatCleaner for Recorded {
+    type Error = Error;
+
     async fn sweep(&self, prefix: &str, idle: Duration) -> Result<usize, Error> {
         self.0.lock().unwrap().push((prefix.to_owned(), idle));
         Ok(0)
