@@ -3,8 +3,9 @@ database at AGNO_DATABASE_URL.
 
 Agno has no auth by default and sends usage telemetry by default (https://docs.agno.com/telemetry.md), so
 this app refuses to start without JWT_VERIFICATION_KEY, the ERP's public key, and turns telemetry off: every call
-but the public ones signs in with a run note the ERP signed. Its traces go over OTLP/HTTP when
-OTEL_EXPORTER_OTLP_ENDPOINT is set, like the Hub's other apps. Read agno-image/README.md.
+but the public ones signs in with a run note the ERP signed. With ERP_SIGNING_KEY it reads the company's model
+servers from the ERP every minute. Its traces go over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set, like the
+Hub's other apps. Read agno-image/README.md.
 """
 
 import base64
@@ -21,6 +22,7 @@ from sqlalchemy.engine import make_url
 from app.company_agents import APPS_DIR, MANIFEST, build_agent_os, give_agent_keys, load
 from app.run_note import keep_run_note
 from hub_agno import required_setting
+from hub_agno.model_servers import ERP_URL, signing_key, start_reading
 
 
 def psycopg_url(url: str) -> str:
@@ -65,6 +67,11 @@ if otlp_endpoint:
 		os.environ.get("OTEL_BASIC_AUTH_USERNAME", ""),
 		os.environ.get("OTEL_BASIC_AUTH_PASSWORD", ""),
 	)
+
+signing_seed = os.environ.get("ERP_SIGNING_KEY", "").strip()
+
+if signing_seed:
+	start_reading(os.environ.get("ERP_URL", "").strip() or ERP_URL, signing_key(signing_seed))
 
 company = load(MANIFEST, APPS_DIR)
 give_agent_keys(company, os.environ)

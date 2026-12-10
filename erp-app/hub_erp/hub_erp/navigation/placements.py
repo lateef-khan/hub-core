@@ -123,6 +123,12 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			False,
 			(Row("DocType", "Tracking Settings", "Tracking", "truck"),),
 		),
+		Placement(
+			"DocType",
+			"Tracking Settings",
+			False,
+			(Row("DocType", "AI Settings", "AI", "sparkles"),),
+		),
 	),
 	SYSTEM: (
 		Placement(

@@ -23,3 +23,16 @@ Type, the two Hub Core reports and the two Property Setters that hide the old fi
      Issue Type** and **Issue Analytics by Issue Type**.
 3. **A caller that writes `issue_type`** (an integration, an AI agent's tool, a script) keeps working: the case's save moves the
    value to `issue_types`. Change it to write `issue_types` at your pace.
+
+## The model key moves to AI Settings
+
+Agno reads the company's model from the ERP's [AI settings](ai-settings.md) page, the only home of the model keys. It
+no longer reads `AGNO_MODEL_BASE_URL`, `AGNO_MODEL_API_KEY` and `AGNO_MODEL_ID`, so until these steps run, an Agno
+agent that uses `company_model()` fails with "No model server". Open WebUI is not changed.
+
+1. **Write Agno's key.** Run `just erpnext setup <env>`. It writes `AGNO_ERP_SIGNING_KEY` in `secrets/<env>.env`.
+2. **Restart Agno with it.** `just erpnext up` in dev, `just erpnext prod-update` in prod.
+3. **Move the model.** A System Manager opens AI Settings and adds one row: Address from `AGNO_MODEL_BASE_URL`, API Key
+   from `AGNO_MODEL_API_KEY`, Model from `AGNO_MODEL_ID`. Add more rows for fallback servers. Agno reads them within a
+   minute.
+4. **Delete the old keys.** Take the three `AGNO_MODEL_*` lines out of `secrets/<env>.env`, so the key has one home.

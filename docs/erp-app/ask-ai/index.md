@@ -8,7 +8,7 @@ nothing anywhere, and answers every message "Not connected yet".
 ## Who sees it
 
 The button shows only to a person with at least one agent: an Agno agent (not a workflow), Listed, Enabled and with Runs On `Agno`, that has one
-of the person's roles among its Ask AI roles ([AI agents](../ai-agents.md#ask-ai-roles)). These roles live only on the
+of the person's roles among its Ask AI roles ([Who may ask](roles.md)). These roles live only on the
 AI Agent records. A website user (no Desk) has none unless an admin adds their role to a record. Each page asks
 `hub_erp.ask_ai.api.agents` once, through `hub_erp.data`: the website can cache a page for many people, so the list is
 not in the page.
@@ -27,6 +27,7 @@ not in the page.
 - [What the user sees](panel.md): the button, the side panel, the full page, the agent picker and the old chats
 - [The agent in Agno](agno.md): how to turn it on, one run from the browser to Agno and the ERP, the old chats,
   failures, and limits
+- [Who may ask](roles.md): the Ask AI roles of each AI Agent record, and the check on each call
 - [The old chats](old-chats.md): how the full page lists and opens a person's chats, and keeps people apart
 - [The stream and the server](stream.md): what each open chat holds in gunicorn, and the limits nginx and gunicorn set
 - [CopilotKit](copilotkit.md): the package, the license, the agents, no telemetry, the shadow root and the build's stand-in

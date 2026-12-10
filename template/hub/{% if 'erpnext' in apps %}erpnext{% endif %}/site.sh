@@ -113,7 +113,7 @@ status=0
 output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
 bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
 [ "$status" -eq 0 ] || exit "$status"
-grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^AI_AGENT_KEY ' -e '^TRACE_SENDER_PAIR ' -e '^RUN_NOTE_KEY ' <<<"$output" || true
+grep -v -e '^HUB_API_PAIR ' -e '^AI_AGENT_PAIR ' -e '^AI_AGENT_KEY ' -e '^TRACE_SENDER_PAIR ' -e '^RUN_NOTE_KEY ' -e '^AGNO_SIGNING_KEY ' <<<"$output" || true
 new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
 if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
@@ -142,13 +142,16 @@ if [ -n "$sender_pair" ]; then
     bash -c "$compose up --detach otel"
 fi
 
-run_note_key="$(sed -n 's/^RUN_NOTE_KEY //p' <<<"$output")"
-if [ -n "$AGNO_URL" ] && [ -n "$run_note_key" ]; then
-    if [ "$(secret_of AGNO_JWT_VERIFICATION_KEY)" != "\"$run_note_key\"" ]; then
-        "$hub/secrets/set.sh" "$env" AGNO_JWT_VERIFICATION_KEY "\"$run_note_key\""
-        echo "Agno: wrote the site's run note key to AGNO_JWT_VERIFICATION_KEY in secrets/$env.env. The ERP's up and prod-up start Agno with it."
+write_agno_key() {
+    local key
+    key="$(sed -n "s/^$1 //p" <<<"$output")"
+    if [ -n "$AGNO_URL" ] && [ -n "$key" ] && [ "$(secret_of "$2")" != "\"$key\"" ]; then
+        "$hub/secrets/set.sh" "$env" "$2" "\"$key\""
+        echo "Agno: wrote $3 to $2 in secrets/$env.env. $4"
     fi
-fi
+}
+write_agno_key RUN_NOTE_KEY AGNO_JWT_VERIFICATION_KEY "the site's run note key" "The ERP's up and prod-up start Agno with it."
+write_agno_key AGNO_SIGNING_KEY AGNO_ERP_SIGNING_KEY "its own key" "Agno reads the model servers of AI Settings with it."
 
 current=" $(awk '{ print $2 }' <<<"$agent_key_lines" | tr '\n' ' ') "
 for variable in "${agent_keys[@]}"; do

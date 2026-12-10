@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "address",
+  "api_key",
+  "model"
+ ],
+ "fields": [
+  {
+   "description": "The base address of an OpenAI-compatible server, such as https://api.openai.com/v1.",
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Address",
+   "reqd": 1
+  },
+  {
+   "description": "The server's key. It is stored encrypted and never sent to a browser. Empty for a server that takes no key.",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "in_list_view": 1,
+   "label": "API Key"
+  },
+  {
+   "description": "The name of the model at this server, such as gpt-5.",
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Model",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "AI Model Server",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

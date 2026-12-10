@@ -12,8 +12,9 @@ wizard gets the wizard.
 Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
 API user, `AI_AGENT_PAIR <agent> <key> <secret>` for each AI agent's user, `TRACE_SENDER_PAIR <key> <secret>` for the trace
 sender (traces/sender.py). Then `AI_AGENT_KEY <agent> <variable>` for each AI agent, the key line it keeps in
-secrets/<env>.env. The last one is always there: `RUN_NOTE_KEY <key>`, the public key Agno checks the site's run notes
-with (ai_agents/run_note.py). The setup script reads them and writes secrets/<env>.env.
+secrets/<env>.env. The last two are always there: `RUN_NOTE_KEY <key>`, the public key Agno checks the site's run notes
+with (ai_agents/run_note.py), and `AGNO_SIGNING_KEY <seed>`, Agno's own key for reading the model servers
+(ai_settings/agno_key.py). The setup script reads them and writes secrets/<env>.env.
 """
 
 import os
@@ -38,6 +39,7 @@ from hub_erp.ai_agents.identity import key_of
 from hub_erp.ai_agents.run_note import public_key_line, site_key
 from hub_erp.ai_agents.shared_users import turn_off_shared_users
 from hub_erp.ai_agents.types.listed_agent import ListedAgent
+from hub_erp.ai_settings.agno_key import agno_key, seed_line
 from hub_erp.ask_ai.setup import apply_ask_ai
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
@@ -70,6 +72,7 @@ PAIR_MARKER = "HUB_API_PAIR"
 AI_AGENT_MARKER = "AI_AGENT_PAIR"
 AI_AGENT_KEY_MARKER = "AI_AGENT_KEY"
 RUN_NOTE_MARKER = "RUN_NOTE_KEY"
+AGNO_KEY_MARKER = "AGNO_SIGNING_KEY"
 TRACE_SENDER_MARKER = "TRACE_SENDER_PAIR"
 STEPS_KEY = "hub_erp_setup_steps"
 
@@ -87,6 +90,7 @@ def run() -> None:
 	for agent in pairs.agents:
 		print(f"{AI_AGENT_KEY_MARKER} {agent} {key_of(agent)}")
 	print(f"{RUN_NOTE_MARKER} {public_key_line(site_key())}")
+	print(f"{AGNO_KEY_MARKER} {seed_line(agno_key())}")
 
 
 def setup_site(environ: Mapping[str, str]) -> NewPairs:

@@ -17,5 +17,4 @@ RUN if [ -s /tmp/agents-requirements.txt ]; then \
     && rm /tmp/agents-requirements.txt
 USER agno
 
-RUN --network=none MODEL_BASE_URL=http://model.invalid/v1 MODEL_API_KEY=build MODEL_ID=build \
-    sh -c 'python -m app.import_check && python -m app.check'
+RUN --network=none sh -c 'python -m app.import_check && python -m app.check'

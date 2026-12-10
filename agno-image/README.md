@@ -20,7 +20,8 @@ Agno, turns its telemetry off, and signs in only what the ERP signed.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. An OTLP/HTTP collector's base address; the agents' traces go to `<it>/v1/traces`. Empty: no traces |
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | Optional. The collector's Basic sign-in (Grafana Cloud: the instance id and a token). The same names as Open WebUI and the hub program |
 | `OTEL_SERVICE_NAME` | Optional. The service name on the traces |
-| `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_ID` | Required when an agent file calls `company_model()`, which stops the import and names a missing one |
+| `ERP_SIGNING_KEY` | Agno's own key, 32 bytes in base64, which `just erpnext setup` writes. With it, Agno reads the model servers of the ERP's AI Settings at start and every minute, for `company_model()` ([docs/erp-app/ai-settings.md](../docs/erp-app/ai-settings.md)). Empty: no read, and a run of an agent that uses `company_model()` fails with "No model server" |
+| `ERP_URL` | Optional. The ERP's base address for that read. Empty: `http://erpnext:8080`, the stack's ERP |
 | `ERP_MCP_URL` | Optional. The ERP's MCP endpoint for `erp_tools()`. Empty: `http://erpnext:8080/api/v2/mcp`, the stack's ERP |
 | `ERPNEXT_AGENT_AUTH_<AGENT>` | Required for each agent that uses `erp_tools`: its ERP key, `token <key>:<secret>` |
 | `MAIL_MCP_URL` | Optional. The Outlook mail server's MCP endpoint for `outlook_mail_tools()` and `Mailbox`. Empty: `http://ms365-mail:8000/mcp`, the stack's mail server |
@@ -53,8 +54,9 @@ pins.
 own. An agent imports every name from `hub_agno` itself (`from hub_agno import company_model, erp_tools`), so
 the files inside may move:
 
-- `model.py`: `company_model()`, an `OpenAILike` model from `MODEL_BASE_URL`, `MODEL_API_KEY` and
-  `MODEL_ID`, any OpenAI-compatible server. An agent may use any other Agno model class the image has.
+- `model.py`: `company_model()`, the OpenAI-compatible servers of the ERP's AI Settings as one Agno model: each
+  call asks them in order, through Agno's own fallback, with the Effort of the entry whose module made it.
+  `model_servers.py` reads them every minute. An agent may use any other Agno model class the image has.
 - `tools/`: Hub Core's built-in tools, one service per file. Each is the only code that names its service's
   address and key.
   - `tools/erp.py`: `erp_tools([...])`, the ERP's MCP tools, cut to the named tools, at `ERP_MCP_URL`, with
@@ -198,10 +200,11 @@ that `GET /agents` is 401 with no sign-in, a shared key or a note another key si
 at `/v1/traces` with the Basic sign-in. Then it mounts `test/agents.json` and `test/apps/`: the chat agent
 `test-agent` with `company_model()` and `erp_tools(["get_document"])`, and the workflow `test-flow`, whose one step is
 an inner agent with its own `erp_tools`, with a fake model (`test/fake_model.py`) and a fake ERP
-(`test/fake_erp_mcp.py`) at `ERP_MCP_URL`. It checks that `app.agent_keys` lists both entries, `app.import_check`
+(`test/fake_erp_mcp.py`) at `ERP_MCP_URL` and `ERP_URL`, whose model servers are a server that is down, then the fake
+model. It checks that `app.agent_keys` lists both entries, `app.import_check`
 passes and `app.check` passes and names `test-agent` and `test-flow`, all on no network; that a missing ERP key stops
 the start and names it; and that an AG-UI run at `/ask/test-agent/agui` is 401 with no note, and with the note
-streams the ERP tool's answer, the model is offered only `get_document`, every ERP call sends its entry's key, and the
+streams the ERP tool's answer, after Agno read the model servers with its own key and went past the server that is down, the model is offered only `get_document`, every ERP call sends its entry's key, and the
 tool call sends the note. With a
 job's note it runs `test-flow` by its id, at once and in the background with a poll (an Ask AI note gets 403), deletes
 each run's session, and each run's ERP call sends the job's note. The

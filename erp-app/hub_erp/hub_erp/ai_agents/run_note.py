@@ -35,10 +35,15 @@ SCHEDULED_JOB = "frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_s
 KEY_LABEL = b"hub_erp.ai_agents.run_note"
 
 
-def site_key() -> Ed25519PrivateKey:
-	seed = hmac.new(get_encryption_key().encode(), KEY_LABEL, hashlib.sha256).digest()
+def derived_key(label: bytes) -> Ed25519PrivateKey:
+	"""Return the Ed25519 key of `label`, derived from the site's encryption key, so no key is stored anywhere."""
+	seed = hmac.new(get_encryption_key().encode(), label, hashlib.sha256).digest()
 
 	return Ed25519PrivateKey.from_private_bytes(seed)
+
+
+def site_key() -> Ed25519PrivateKey:
+	return derived_key(KEY_LABEL)
 
 
 def public_key_line(key: Ed25519PrivateKey) -> str:
