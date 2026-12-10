@@ -63,6 +63,7 @@ def site(tmp_path, monkeypatch):
     monkeypatch.chdir(sites)
     frappe.init("probe", sites_path=str(sites))
     yield
+    monkeypatch.undo()
     frappe.destroy()
 
 
@@ -118,7 +119,7 @@ STANDARD = {
 def test_the_sync_writes_a_row_of_every_field_type_and_reads_it_back(site, monkeypatch):
     fields = [{"fieldname": frappe.scrub(t), "fieldtype": t} for t in VALUES]
     row = STANDARD | {frappe.scrub(t): v for t, v in VALUES.items()}
-    frappe.local.db = Rows([row])
+    monkeypatch.setattr(frappe.local, "db", Rows([row]), raising=False)
     meta = FieldList(fields)
     monkeypatch.setattr(frappe, "get_meta", lambda doctype, cached=True: meta)
 
