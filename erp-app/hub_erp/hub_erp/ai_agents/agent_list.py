@@ -54,44 +54,53 @@ def check_agents(agents: Sequence[ListedAgent]) -> None:
 	chat: list[str] = []
 
 	for app, entry in agents:
-		if not entry.module.startswith(f"{app}.agents."):
-			raise AgentListError(
-				f"The module of '{entry.name}' in {KEY} of {app} must be inside {app}.agents, such as "
-				f"{app}.agents.{entry.name.replace('-', '_')}, not {entry.module}."
-			)
-
-		if entry.schedule and not croniter.is_valid(entry.schedule):
-			raise AgentListError(
-				f"The schedule of '{entry.name}' in {KEY} of {app} is not a cron line: {entry.schedule!r}."
-			)
-
-		if entry.items and not entry.schedule:
-			raise AgentListError(
-				f"'{entry.name}' in {KEY} of {app} has items but no schedule. Give it a schedule, or drop items."
-			)
-
-		if entry.name in names:
-			raise AgentListError(f"'{entry.name}' is in {KEY} twice. Each agent has one entry.")
-
-		names.add(entry.name)
-		other = by_key.setdefault(key_of(entry.name), entry.name)
-
-		if other != entry.name:
-			raise AgentListError(
-				f"'{other}' and '{entry.name}' in {KEY} give one key, {key_of(entry.name)}. Rename one of them."
-			)
-
-		if entry.chat and entry.kind != "agent":
-			raise AgentListError(
-				f"'{entry.name}' in {KEY} of {app} is a workflow with chat. The Ask AI chat talks to an agent."
-			)
-
+		_check_entry(app, entry)
+		_check_unique(entry, names, by_key)
+		_check_chat_kind(app, entry)
 		if entry.chat:
 			chat.append(entry.name)
 
 	if len(chat) > 1:
 		raise AgentListError(
 			f"'{chat[0]}' and '{chat[1]}' in {KEY} both have chat. The Ask AI chat talks to one agent: keep chat on one."
+		)
+
+
+def _check_entry(app: str, entry: AgentEntry) -> None:
+	if not entry.module.startswith(f"{app}.agents."):
+		raise AgentListError(
+			f"The module of '{entry.name}' in {KEY} of {app} must be inside {app}.agents, such as "
+			f"{app}.agents.{entry.name.replace('-', '_')}, not {entry.module}."
+		)
+
+	if entry.schedule and not croniter.is_valid(entry.schedule):
+		raise AgentListError(
+			f"The schedule of '{entry.name}' in {KEY} of {app} is not a cron line: {entry.schedule!r}."
+		)
+
+	if entry.items and not entry.schedule:
+		raise AgentListError(
+			f"'{entry.name}' in {KEY} of {app} has items but no schedule. Give it a schedule, or drop items."
+		)
+
+
+def _check_unique(entry: AgentEntry, names: set[str], by_key: dict[str, str]) -> None:
+	if entry.name in names:
+		raise AgentListError(f"'{entry.name}' is in {KEY} twice. Each agent has one entry.")
+
+	names.add(entry.name)
+	other = by_key.setdefault(key_of(entry.name), entry.name)
+
+	if other != entry.name:
+		raise AgentListError(
+			f"'{other}' and '{entry.name}' in {KEY} give one key, {key_of(entry.name)}. Rename one of them."
+		)
+
+
+def _check_chat_kind(app: str, entry: AgentEntry) -> None:
+	if entry.chat and entry.kind != "agent":
+		raise AgentListError(
+			f"'{entry.name}' in {KEY} of {app} is a workflow with chat. The Ask AI chat talks to an agent."
 		)
 
 
