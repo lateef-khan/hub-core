@@ -57,6 +57,7 @@ One record per agent, named by its name. Only System Manager reads and changes i
 | Service | The source | `Agno`: an entry of `hub_erp_agents`. `Open WebUI`: an agent of `agents.yaml` that signs in to the ERP, with no entry. An agent in both is `Agno` |
 | Enabled | The agent's user | The user's own Enabled box. Saving the record with it off turns the user off, so the key stops at once. Turning the user off in the User form turns the record off too |
 | Paused | The admin | Stops only the agent's schedule. Calls by name and the chat still work |
+| Effort | The admin | Low, Medium or High: how hard the model thinks for this agent. Empty: each model server's default ([Effort](ai-settings.md#effort)). Only on an `Agno` record |
 | Runs On | The admin | TO BE DELETED when Open WebUI goes away. `Open WebUI` (the default) or `Agno`: where the agent runs while the company moves it ([The switch](../agno/erp-jobs.md#the-switch-to-be-deleted)). Only on an `Agno` record |
 | Last Run, Last Outcome, Last Error, Last Run Id, Last Scheduled Start | The runner | The agent's last run on Agno ([The last run](../agno/erp-schedule.md#the-last-run)) |
 | Listed | Site setup | Off when neither `hub_erp_agents` nor `agents.yaml` lists the agent any more. The record stays, and setup turns its user off |
@@ -73,17 +74,12 @@ The code is `hub_erp/ai_agents/agent_records.py` and `hub_erp/hub_erp/doctype/ai
   it marks no record as not listed.
 
 An agent gets its record once its user is there. A new entry gets its user, and so its record, from the next
-`just erpnext setup`. Setup and migrate write only what the lists say. Enabled follows the user; Paused and the Ask AI
-roles are the admin's, and no list or code sets them.
+`just erpnext setup`. Setup and migrate write only what the lists say. Enabled follows the user; Paused, Effort and the
+Ask AI roles are the admin's, and no list or code sets them.
 
 ### Ask AI roles
 
-The [Ask AI chat](ask-ai/index.md) offers a person each Agno agent (Kind Agent, Listed, Enabled, Runs On `Agno`)
-with one of the person's roles among its Ask AI roles; never a workflow. With none, the person sees no Ask AI button;
-with two or more, a picker. The Ask AI routes (`hub_erp/ask_ai/api.py`) check this on each call: an agent the person
-may not use gets "None of your roles may use the Ask AI agent ...". A website user is checked the same way, so an admin
-who adds a website role to a record lets those users ask that agent. These roles live only on the record. An admin
-sets them in the ERP; no hooks list or setup step changes them.
+Who may ask which agent in the Ask AI chat: [Ask AI roles](ask-ai/roles.md).
 
 ## Runs
 

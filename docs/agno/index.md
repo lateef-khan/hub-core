@@ -27,7 +27,8 @@ What Hub Core has today:
   `<image_registry>/<stack>-erpnext-agno:<release>`; `just images-release` pushes it next to the ERP image, so one
   release deploys both and the ERP's list and Agno's code always match.
 
-- The kit, `hub_agno`: the company's model, and Hub Core's built-in tools in `hub_agno/tools/`, one service
+- The kit, `hub_agno`: the company's model (the model servers of the ERP's [AI settings](../erp-app/ai-settings.md),
+  read every minute), and Hub Core's built-in tools in `hub_agno/tools/`, one service
   per file: the ERP (`erp_tools`) and Hub Core's Microsoft 365 mail server for Outlook
   (`outlook_mail_tools`, and `Mailbox` for a workflow step). A company's own tools live in its ERP app's `agents`
   package, and an agent uses both. An agent writes `from hub_agno import ...`, whatever file a name is in.

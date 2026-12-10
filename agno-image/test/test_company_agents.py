@@ -29,13 +29,6 @@ THROWAWAY_KEY = (
 )
 
 
-@pytest.fixture(autouse=True)
-def company_model_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setenv("MODEL_BASE_URL", "http://model.invalid/v1")
-	monkeypatch.setenv("MODEL_API_KEY", "model-key")
-	monkeypatch.setenv("MODEL_ID", "model")
-
-
 def entry(name: str, kind: str = "agent", **fields) -> dict:
 	return {"name": name, "module": f"acme_custom.agents.{name.replace('-', '_')}", "kind": kind, **fields}
 
@@ -313,13 +306,6 @@ def test_a_workflow_step_that_agno_would_retry_and_skip_is_refused(
 ) -> None:
 	with pytest.raises(SystemExit, match=message):
 		load(*write_app(tmp_path, [entry("mail-flow", "workflow")], workflow(steps)))
-
-
-def test_company_model_needs_its_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.delenv("MODEL_ID")
-
-	with pytest.raises(SystemExit, match="MODEL_ID is not set"):
-		load(MANIFEST, APPS)
 
 
 def test_erp_tools_reach_the_stacks_erp_unless_the_setting_moves_it(monkeypatch: pytest.MonkeyPatch) -> None:

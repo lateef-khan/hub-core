@@ -87,6 +87,8 @@ def steps():
 				"unmapped_modules",
 				"site_key",
 				"public_key_line",
+				"agno_key",
+				"seed_line",
 			)
 		}
 		mocks = {name: patch.start() for name, patch in patches.items()}
@@ -105,6 +107,7 @@ def steps():
 		mocks["load_first_rights"].return_value = {}
 		mocks["apply_ask_ai"].return_value = "Ask AI: not connected."
 		mocks["public_key_line"].return_value = "ssh-ed25519 AAAA-site"
+		mocks["seed_line"].return_value = "AGNO-SEED"
 		company_steps = [mock.Mock(return_value="Parts: 3 made."), mock.Mock(return_value=None)]
 		for number, step in enumerate(company_steps, 1):
 			calls.attach_mock(step, f"company_step_{number}")
@@ -270,7 +273,7 @@ def test_run_prints_the_trace_senders_new_pair_after_the_save_and_never_in_the_l
 		run.run()
 	captured = capsys.readouterr()
 	assert captured.out == (
-		"TRACE_SENDER_PAIR t-key t-secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+		"TRACE_SENDER_PAIR t-key t-secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\nAGNO_SIGNING_KEY AGNO-SEED\n"
 	)
 	assert "secret" not in captured.err
 
@@ -300,7 +303,7 @@ def test_run_prints_the_new_pair_on_stdout_after_the_save(steps, capsys):
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
 	assert capsys.readouterr().out == (
-		"HUB_API_PAIR key secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+		"HUB_API_PAIR key secret\nAI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\nAGNO_SIGNING_KEY AGNO-SEED\n"
 	)
 
 
@@ -316,7 +319,7 @@ def test_run_prints_each_agents_new_pair_and_key_line_after_the_save_and_never_i
 	assert captured.out == (
 		"AI_AGENT_PAIR guest g-key g-secret\nAI_AGENT_PAIR mail-drafter m-key m-secret\n"
 		"AI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nAI_AGENT_KEY mail-drafter ERPNEXT_AGENT_AUTH_MAIL_DRAFTER\n"
-		"RUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+		"RUN_NOTE_KEY ssh-ed25519 AAAA-site\nAGNO_SIGNING_KEY AGNO-SEED\n"
 	)
 	assert "secret" not in captured.err
 
@@ -326,7 +329,7 @@ def test_run_prints_only_the_key_lines_and_the_run_note_key_on_stdout_when_the_p
 		run.run()
 	assert (
 		capsys.readouterr().out
-		== "AI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+		== "AI_AGENT_KEY guest ERPNEXT_AGENT_AUTH_GUEST\nRUN_NOTE_KEY ssh-ed25519 AAAA-site\nAGNO_SIGNING_KEY AGNO-SEED\n"
 	)
 
 
@@ -334,7 +337,7 @@ def test_run_prints_no_key_line_when_no_agent_list_was_given(steps, capsys):
 	steps.load_agents.return_value = None
 	with mock.patch.dict("os.environ", DEV, clear=True):
 		run.run()
-	assert capsys.readouterr().out == "RUN_NOTE_KEY ssh-ed25519 AAAA-site\n"
+	assert capsys.readouterr().out == "RUN_NOTE_KEY ssh-ed25519 AAAA-site\nAGNO_SIGNING_KEY AGNO-SEED\n"
 
 
 def test_run_reports_a_setup_error_in_words_rolls_back_and_exits_1(steps, capsys):

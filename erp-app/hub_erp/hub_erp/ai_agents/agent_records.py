@@ -2,8 +2,8 @@
 """The AI Agent records: one per agent the ERP knows, written from the company apps' `hub_erp_agents` and the agents
 of `agents.yaml` that sign in to the ERP (docs/erp-app/ai-agents.md).
 
-Setup and migrate write only what the lists say. Enabled mirrors the agent's user; Paused and the Ask AI roles belong to
-the admin, and no list or code sets them. An agent gets its record once its user is there: site setup makes the user.
+Setup and migrate write only what the lists say. Enabled mirrors the agent's user; Paused, Effort and the Ask AI roles
+belong to the admin, and no list or code sets them. An agent gets its record once its user is there: site setup makes the user.
 """
 
 from collections.abc import Iterable, Sequence

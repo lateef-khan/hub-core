@@ -55,6 +55,7 @@ has its own folder.
   - [Loading and rights](tree-picker-loading.md) and [the code](tree-picker-code.md)
 - [AI agents](ai-agents.md): The ERP's list of Agno agents
 - [AI agent users](ai-agent-users.md): One ERP user, role and key per AI agent
+- [AI settings](ai-settings.md): The model servers Agno asks, in order
 - [AI agent rights](ai-agent-rights/index.md): What an agent's key may do (only what its role allows), a leaked key, and changing a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
