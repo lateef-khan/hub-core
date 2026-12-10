@@ -61,27 +61,45 @@
 		show_layout();
 	}
 
-	function about_text() {
-		if (!on_desk) return "";
+	function open_page() {
+		if (!on_desk) return null;
 
 		const [view, doctype, name] = frappe.get_route() || [];
 		if (view === "Form" && doctype && name) {
 			const doc = locals[doctype]?.[name];
 			const unsaved = doc ? Boolean(doc.__islocal) : name.startsWith(NEW_NAME);
-			return unsaved ? __("About: New {0}", [__(doctype)]) : __("About: {0} {1}", [__(doctype), name]);
+			return unsaved ? { doctype, unsaved: true } : { doctype, name };
 		}
 
 		if (VIEWS.has(view) && doctype) {
-			return __("About: {0}", [__(doctype)]);
+			return { doctype, view: view === "List" && name ? name : view };
 		}
 
-		return "";
+		return null;
+	}
+
+	function about_text() {
+		const page = open_page();
+		if (!page) return "";
+		if (page.name) return __("About: {0} {1}", [__(page.doctype), page.name]);
+
+		return page.unsaved ? __("About: New {0}", [__(page.doctype)]) : __("About: {0}", [__(page.doctype)]);
+	}
+
+	function page_context() {
+		const page = open_page();
+		if (!page) return "";
+		if (page.name) return `${page.doctype} ${page.name}`;
+
+		return page.unsaved ? `new ${page.doctype}` : `${page.doctype} ${page.view}`;
 	}
 
 	function show_about() {
 		const about = panel.querySelector(".hub-ask-ai-about");
 		about.textContent = about_text();
 		about.hidden = !about.textContent;
+		const page = page_context();
+		chat?.then((mounted) => mounted?.setPage(page));
 	}
 
 	function expanded() {
@@ -138,6 +156,7 @@
 					agents: ask.agents,
 					connected: ask.connected,
 					full: is_full(),
+					page: page_context(),
 				}),
 			)
 			.catch((error) => {

@@ -53,7 +53,7 @@ async function load({
 } = {}) {
 	const storage = new Map(Object.entries(stored));
 	const shortcuts = {};
-	const chat = { destroy: vi.fn(), setFull: vi.fn() };
+	const chat = { destroy: vi.fn(), setFull: vi.fn(), setPage: vi.fn() };
 	const mount = vi.fn(() => chat);
 	const routeChange = [];
 	const read = vi.fn(() => Promise.resolve({ agents, desk, connected }));
@@ -221,7 +221,7 @@ describe("the Ask AI panel", () => {
 		expect(frappe.require.mock.calls[0][0]).toEqual([CHAT]);
 		expect(mount).toHaveBeenCalledTimes(1);
 		expect(panel().contains(mount.mock.calls[0][0])).toBe(true);
-		expect(mount.mock.calls[0][1]).toEqual({ agents, connected: true, full: false });
+		expect(mount.mock.calls[0][1]).toEqual({ agents, connected: true, full: false, page: "" });
 	});
 
 	it("tries to load the chat again on the next open when loading it failed", async () => {
@@ -330,7 +330,7 @@ describe("the full page", () => {
 		expect(isFullPage()).toBe(true);
 		expect(expand().hidden).toBe(true);
 		expect(script.getAttribute("src")).toBe(`${CHAT}?v=v-1`);
-		expect(mount.mock.calls[0][1]).toEqual({ agents: [HELPER], connected: true, full: true });
+		expect(mount.mock.calls[0][1]).toEqual({ agents: [HELPER], connected: true, full: true, page: "" });
 	});
 
 	it("is not forced on a person with the Desk who opens the chat on the website", async () => {
@@ -415,5 +415,72 @@ describe("what the panel says it is about", () => {
 		await move(["Form", "Sales Order", "SO-0003"]);
 
 		expect(about().textContent).toBe("About: Sales Order SO-0003");
+	});
+});
+
+describe("what the panel tells the chat about the page", () => {
+	const open = async (options) => {
+		const loaded = await load(options);
+		await click(button(loaded.page));
+		return loaded;
+	};
+
+	it("gives the record's DocType and name when the chat opens on a form", async () => {
+		const { mount } = await open({ route: ["Form", "Sales Order", "SO-0123"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order SO-0123");
+	});
+
+	it("gives new and the DocType for a record that is not saved yet", async () => {
+		const { mount } = await open({ route: ["Form", "Sales Order", "new-sales-order-abcdef"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("new Sales Order");
+	});
+
+	it("gives the DocType and the view for a list", async () => {
+		const { mount } = await open({ route: ["List", "Sales Order", "List"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order List");
+	});
+
+	it("gives the DocType and the view for a report", async () => {
+		const { mount } = await open({ route: ["List", "Sales Order", "Report"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Sales Order Report");
+	});
+
+	it("gives the DocType and the view for a tree", async () => {
+		const { mount } = await open({ route: ["Tree", "Account"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("Account Tree");
+	});
+
+	it("gives nothing on a page that is not about a DocType", async () => {
+		const { mount } = await open({ route: ["Workspaces", "Home"] });
+
+		expect(mount.mock.calls[0][1].page).toBe("");
+	});
+
+	it("gives nothing on the website", async () => {
+		const { mount } = await open({ website: true });
+		await loadChatScript();
+
+		expect(mount.mock.calls[0][1].page).toBe("");
+	});
+
+	it("gives the next page to the open chat when the person moves", async () => {
+		const { show, chat } = await open({ route: ["List", "Sales Order", "List"] });
+
+		await show(["Form", "Customer", "CUST-0001"]);
+
+		expect(chat.setPage).toHaveBeenLastCalledWith("Customer CUST-0001");
+	});
+
+	it("gives nothing once the person moves to a page that is not about a DocType", async () => {
+		const { show, chat } = await open({ route: ["Form", "Sales Order", "SO-0123"] });
+
+		await show(["Workspaces", "Home"]);
+
+		expect(chat.setPage).toHaveBeenLastCalledWith("");
 	});
 });

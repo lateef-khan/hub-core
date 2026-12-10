@@ -36,7 +36,7 @@ With no Agno, both keys leave the site config and the chat says "Not connected y
    (an Agno agent, Listed, Enabled, Runs On `Agno`). Staff and website users pass the same check: a website user may ask only when an admin gave
    their role to the agent. It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new
    `runId` (two threads with one run id lose a paused run in Agno), `tools` empty, and `forwardedProps.user_id`, the
-   person.
+   person. It passes the rest on as it came, `context` too ([The page the agent is told](page-context.md)).
 3. It signs a [run note](../ai-agent-rights/run-note.md) for the person and the agent, and posts the run to Agno's AG-UI
    route, `<hub_agno_url>/ask/<agent>/agui`, with `Authorization: Bearer <note>`.
 4. Agno's own JWT check verifies the note. The run is the person's (`sub`): Agno ignores a user id in the body, and another
@@ -78,10 +78,11 @@ What a streamed answer holds in gunicorn and nginx, as a test site measured it: 
 
 - `hub_erp/ask_ai/__tests__/test_api.py` (Agno is httpx's `MockTransport`): the agents a person is offered (none, one,
   two or more, and the ones the chat cannot talk to), who may ask which agent (a website user too), the site that is not
-  connected, the body that is not a run, the note's claims, the server's run id, no browser tool, the streamed answer,
+  connected, the body that is not a run, the note's claims, the server's run id, no browser tool, the page's `context`, the streamed answer,
   Agno refusing or not reached, an answer that stops, and the old chats' routes.
 - `hub_erp/external_api/agno/__tests__/test_client.py`: `AgnoChats` on a real AgentOS of Agno 3.3.0 lists only the
   person's chats with the agent, shows a chat's questions and answers, and refuses another person's chat.
 - `hub_erp/ask_ai/__tests__/test_setup.py`: the setup step.
-- `frontend/src/pages/ask_ai/main.test.js`: the connected chat's call and its streamed answer, a refusal, a stopped answer.
+- `frontend/src/pages/ask_ai/main.test.js`: the connected chat's call and its streamed answer, a refusal, a stopped answer,
+  and the page that goes with each run.
 - `agno-image/test/`: the image side ([agno-image/README.md](../../../agno-image/README.md)).

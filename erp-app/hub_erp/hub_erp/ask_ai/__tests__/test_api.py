@@ -153,6 +153,15 @@ def test_the_route_not_the_browser_sets_the_person_the_run_id_and_no_browser_too
 	assert (sent["threadId"], sent["messages"]) == ("thread-1", BROWSER_RUN["messages"])
 
 
+def test_the_page_the_person_has_open_reaches_agno_as_ag_uis_context(monkeypatch):
+	page = [{"description": "The ERP page the person has open", "value": "Sales Order SO-0123"}]
+	site = Site(monkeypatch, body={**BROWSER_RUN, "context": page})
+
+	body_of(api.run())
+
+	assert json.loads(site.sent[0].content)["context"] == page
+
+
 def test_each_run_gets_its_own_run_id(monkeypatch):
 	site = Site(monkeypatch)
 
