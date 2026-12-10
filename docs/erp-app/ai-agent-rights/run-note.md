@@ -30,8 +30,8 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
   `just erpnext setup` writes it as `AGNO_JWT_VERIFICATION_KEY`.
 - **The Hub program signs its own `program` notes**, with its own key. Agno checks them with the program's public key
   (`PROGRAM_JWT_VERIFICATION_KEY`), and the ERP with the same key, which site setup writes to the site config as
-  `hub_agno_program_key` ([docs/rust/agno-switch.md](../../rust/agno-switch.md)). The ERP picks the key by the
-  note's kind, so the program's key can sign only a program note.
+  `hub_agno_program_key` ([docs/rust/agno-switch.md](../../rust/agno-switch.md)). The ERP tries the site's key
+  first and the program's second, and takes a note the program's key signed only as a program note.
 - **The ERP checks it again.** Agno passes the note on, in the `X-Hub-Run-Note` header, with each MCP call of the agent's
   ERP tools. The `auth_hooks` entry `check_request` runs right after the agent's key signs in (`before_request` runs before
   the user is known). It refuses, with 401, a note that was changed, ran out, was signed by another key, names another

@@ -102,19 +102,9 @@ def read_note(
 	key: Ed25519PublicKey, note: str, agent: str, program_key: Ed25519PublicKey | None = None
 ) -> str | None:
 	"""Return the person of a good person note for `agent`, or None for a good job or program note: a job's run and a
-	Hub program's run have the agent's own rights. A program note is checked with `program_key`, the Hub program's
-	public key, and every other note with `key`, the site's. Raise RunNoteError for any other note."""
-	try:
-		claims = jwt.decode(
-			note,
-			signing_key(note, key, program_key),
-			algorithms=[ALGORITHM],
-			audience=AUDIENCE,
-			options={"require": ["exp", "sub", "act", "kind", "aud"]},
-		)
-	except jwt.InvalidTokenError as error:
-		raise RunNoteError(f"The run note is not valid: {type(error).__name__}.") from None
-
+	Hub program's run have the agent's own rights. The site's key `key` signs the person and job notes, and the Hub
+	program's key `program_key` only program notes. Raise RunNoteError for any other note."""
+	claims, by_program = verified_claims(note, key, program_key)
 	actor = claims["act"]
 
 	if not isinstance(actor, dict) or actor.get("sub") != agent:
@@ -125,13 +115,16 @@ def read_note(
 	if not isinstance(subject, str) or not subject:
 		raise RunNoteError("The run note names no one.")
 
+	if by_program:
+		if claims["kind"] == PROGRAM:
+			return None
+
+		raise RunNoteError("The Hub program's key signs only a program's run note.")
+
 	if claims["kind"] == PERSON:
 		return subject
 
 	if claims["kind"] == JOB and subject.startswith(JOB_SUBJECT) and subject != JOB_SUBJECT:
-		return None
-
-	if claims["kind"] == PROGRAM:
 		return None
 
 	raise RunNoteError(
@@ -139,21 +132,33 @@ def read_note(
 	)
 
 
-def signing_key(note: str, key: Ed25519PublicKey, program_key: Ed25519PublicKey | None) -> Ed25519PublicKey:
-	"""Return the key that must have signed `note`: the program's for a note that says it is a program's, the site's for
-	any other. The program's key can so sign only a program note, which gives no person."""
+def verified_claims(
+	note: str, key: Ed25519PublicKey, program_key: Ed25519PublicKey | None
+) -> tuple[dict, bool]:
+	"""Return the claims of `note`, and whether the Hub program's key signed it. The site's key is tried first, and the
+	program's only when the site's signature does not match. Raise RunNoteError when neither checks out."""
 	try:
-		kind = jwt.decode(note, options={"verify_signature": False}).get("kind")
+		return checked_claims(note, key), False
+	except jwt.InvalidSignatureError:
+		if program_key is None:
+			raise RunNoteError("The run note is not valid: InvalidSignatureError.") from None
 	except jwt.InvalidTokenError as error:
 		raise RunNoteError(f"The run note is not valid: {type(error).__name__}.") from None
 
-	if kind != PROGRAM:
-		return key
+	try:
+		return checked_claims(note, program_key), True
+	except jwt.InvalidTokenError as error:
+		raise RunNoteError(f"The run note is not valid: {type(error).__name__}.") from None
 
-	if program_key is None:
-		raise RunNoteError("A Hub program's run note needs the program's key, and the site has none.")
 
-	return program_key
+def checked_claims(note: str, key: Ed25519PublicKey) -> dict:
+	return jwt.decode(
+		note,
+		key,
+		algorithms=[ALGORITHM],
+		audience=AUDIENCE,
+		options={"require": ["exp", "sub", "act", "kind", "aud"]},
+	)
 
 
 def program_key() -> Ed25519PublicKey | None:
