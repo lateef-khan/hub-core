@@ -21,6 +21,7 @@ mod auth;
 mod call_reports;
 mod channels;
 mod client;
+mod contact_center;
 mod endpoints;
 mod error;
 mod go_to_client;
@@ -35,6 +36,7 @@ mod web_calls;
 
 pub use call_reports::{CallReports, SummaryFilters};
 pub use channels::Channels;
+pub use contact_center::ContactCenter;
 pub use endpoints::Endpoints;
 pub use error::Error;
 pub use go_to_client::GoToClient;

@@ -1,6 +1,8 @@
 //! The MCP endpoint as a person's Claude calls it: JSON-RPC posts to `/mcp`, with a stand-in
 //! GoTo that answers with the recorded calls of the GoTo SDK's fixtures (2026-09-30, 15:01 to
-//! 15:05 UTC). The expected numbers are worked out by hand from those fixtures.
+//! 15:05 UTC). The expected numbers are worked out by hand from those fixtures. The Contact
+//! Center tools read the recorded answers of 2026-12-09 (`cc_*`, names and numbers replaced),
+//! and their expected numbers are the ones GoTo's admin center exported for that day.
 
 use std::sync::Arc;
 
@@ -17,7 +19,7 @@ use secrecy::SecretString;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use url::Url;
-use wiremock::matchers::{method, path, path_regex, query_param};
+use wiremock::matchers::{body_partial_json, method, path, path_regex, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const TOKEN: &str = "s3cret";
@@ -68,10 +70,20 @@ async fn mount_recorded_calls(server: &MockServer) {
 const HOST: &str = "call-stats.example.test";
 
 fn app(server: &MockServer, zone: Tz) -> Router {
-    app_with(server, zone, None)
+    app_with(server, zone, None, "2026-10-01T12:00:00Z")
 }
 
-fn app_with(server: &MockServer, zone: Tz, token: Option<&str>) -> Router {
+/// The app as it ran when the Contact Center answers were recorded.
+fn app_on_2026_12_10(server: &MockServer) -> Router {
+    app_with(
+        server,
+        chrono_tz::America::New_York,
+        None,
+        "2026-12-10T00:23:52Z",
+    )
+}
+
+fn app_with(server: &MockServer, zone: Tz, token: Option<&str>, now: &str) -> Router {
     let base = Url::parse(&server.uri()).unwrap();
     let goto = GoToClient::with_endpoints(
         GoToCredentials {
@@ -87,7 +99,7 @@ fn app_with(server: &MockServer, zone: Tz, token: Option<&str>) -> Router {
             web_calls: base,
         },
     );
-    let now: DateTime<Utc> = "2026-10-01T12:00:00Z".parse().unwrap();
+    let now: DateTime<Utc> = now.parse().unwrap();
     let stats = Stats::new(goto, None, zone, Arc::new(move || now));
     router(
         Arc::new(stats),
@@ -152,7 +164,7 @@ async fn only_a_call_on_the_access_host_gets_in() {
 async fn when_a_token_is_set_only_a_caller_with_it_gets_in() {
     let server = goto().await;
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
-    let app = || app_with(&server, chrono_tz::UTC, Some(TOKEN));
+    let app = || app_with(&server, chrono_tz::UTC, Some(TOKEN), "2026-10-01T12:00:00Z");
 
     let (without, _) = post(app(), None, body.clone()).await;
     let (wrong, _) = post(app(), Some("nope"), body.clone()).await;
@@ -164,7 +176,7 @@ async fn when_a_token_is_set_only_a_caller_with_it_gets_in() {
 }
 
 #[tokio::test]
-async fn the_four_tools_are_listed_and_each_only_reads() {
+async fn the_six_tools_are_listed_and_each_only_reads() {
     let server = goto().await;
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
@@ -178,7 +190,14 @@ async fn the_four_tools_are_listed_and_each_only_reads() {
     names.sort_unstable();
     assert_eq!(
         names,
-        ["call_stats", "list_calls", "phone_directory", "queue_stats"]
+        [
+            "agent_stats",
+            "call_stats",
+            "list_calls",
+            "phone_directory",
+            "queue_callers",
+            "queue_stats"
+        ]
     );
     for tool in tools {
         assert_eq!(
@@ -536,5 +555,341 @@ async fn a_range_before_the_history_names_the_first_whole_day_left() {
     assert_eq!(
         answer["error"]["message"],
         "GoTo keeps calls for 13 months, so from must be on or after 2025-09-02."
+    );
+}
+
+const DAY_START: &str = "2026-12-09T05:00:00.000Z";
+const DAY_END: &str = "2026-12-10T05:00:00.000Z";
+
+fn contact_center_path(report: &str) -> String {
+    format!("/contact-center-analytics/v1/accounts/1234567890123456789/{report}")
+}
+
+/// The queue visits of 2026-12-09, in two pages.
+async fn mount_queue_callers(server: &MockServer) {
+    let recorded: Value = serde_json::from_str(&fixture("cc_queue_callers")).unwrap();
+    let items = recorded["items"].as_array().unwrap();
+    let range = json!({ "startTime": DAY_START, "endTime": DAY_END });
+    Mock::given(method("POST"))
+        .and(path(contact_center_path("queue-caller-details")))
+        .and(body_partial_json(json!({ "pageMarker": "page-2" })))
+        .and(body_partial_json(&range))
+        .respond_with(reply(json!({ "items": items[50..] }).to_string()))
+        .expect(1)
+        .mount(server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(contact_center_path("queue-caller-details")))
+        .and(body_partial_json(&range))
+        .respond_with(reply(
+            json!({ "items": items[..50], "nextPageMarker": "page-2" }).to_string(),
+        ))
+        .expect(1)
+        .mount(server)
+        .await;
+}
+
+async fn mount_agent_statuses(server: &MockServer) {
+    Mock::given(method("POST"))
+        .and(path(contact_center_path("agent-statuses")))
+        .and(body_partial_json(
+            json!({ "startTime": DAY_START, "endTime": DAY_END }),
+        ))
+        .respond_with(reply(fixture("cc_agent_statuses")))
+        .expect(1)
+        .mount(server)
+        .await;
+}
+
+async fn mount_queue_call_reports(server: &MockServer) {
+    let reports: Value = serde_json::from_str(&fixture("cc_call_reports")).unwrap();
+    for (id, report) in reports.as_object().unwrap() {
+        Mock::given(method("GET"))
+            .and(path(format!("/call-events-report/v1/reports/{id}")))
+            .respond_with(reply(report.to_string()))
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+}
+
+fn row<'a>(answer: &'a Value, key: &str, name: &str) -> &'a Value {
+    answer["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row[key] == name)
+        .unwrap_or_else(|| panic!("no row {name} in {answer}"))
+}
+
+/// Each field of `expected` is the same in `actual`; the board has no column for the others.
+fn assert_fields(actual: &Value, expected: &Value) {
+    for (field, value) in expected.as_object().unwrap() {
+        assert_eq!(&actual[field], value, "{field} of {actual}");
+    }
+}
+
+#[tokio::test]
+async fn queue_callers_per_queue_are_the_numbers_of_goto_s_board() {
+    let server = goto().await;
+    mount_queue_callers(&server).await;
+
+    let answer = call(
+        app_on_2026_12_10(&server),
+        "queue_callers",
+        json!({ "from": "2026-12-09", "to": "2026-12-09" }),
+    )
+    .await;
+
+    let board = [
+        (
+            "Support - Registration",
+            json!({
+                "calls": 58, "handled": 57, "handled_percent": 98.28, "abandoned": 1,
+                "abandoned_percent": 1.72, "talk_seconds_avg": 556, "speed_of_answer_seconds_avg": 42,
+                "wait_for_answer_seconds_max": 319, "time_to_abandon_seconds_avg": 5,
+                "wait_before_abandon_seconds_max": 5, "wait_seconds_avg": 41,
+                "agent_ring_seconds_avg": 7, "call_seconds_avg": 598, "service_level_met_percent": 66.67,
+            }),
+        ),
+        (
+            "Support - Premium",
+            json!({
+                "calls": 22, "handled": 22, "handled_percent": 100.0, "abandoned": 0,
+                "talk_seconds_avg": 559, "speed_of_answer_seconds_avg": 19,
+                "wait_for_answer_seconds_max": 242, "wait_seconds_avg": 19, "agent_ring_seconds_avg": 7,
+                "call_seconds_avg": 577, "service_level_met_percent": 90.91,
+            }),
+        ),
+        (
+            "Sales",
+            json!({
+                "calls": 4, "handled": 3, "handled_percent": 75.0, "abandoned": 1,
+                "abandoned_percent": 25.0, "speed_of_answer_seconds_avg": 10,
+                "wait_for_answer_seconds_max": 12, "time_to_abandon_seconds_avg": 34,
+                "wait_before_abandon_seconds_max": 34, "wait_seconds_avg": 16,
+                "agent_ring_seconds_avg": 9, "call_seconds_avg": 349, "service_level_met_percent": 100.0,
+            }),
+        ),
+        (
+            "Support - Problems",
+            json!({
+                "calls": 1, "handled": 1, "talk_seconds_total": 291, "talk_seconds_avg": 291,
+                "speed_of_answer_seconds_avg": 6, "wait_seconds_avg": 6, "agent_ring_seconds_avg": 5,
+                "call_seconds_avg": 297, "service_level_met_percent": 100.0,
+            }),
+        ),
+        (
+            "Operator",
+            json!({
+                "calls": 6, "handled": 0, "handled_percent": 0.0, "abandoned": 4,
+                "abandoned_percent": 66.67, "time_to_abandon_seconds_avg": 56,
+                "wait_before_abandon_seconds_max": 98, "wait_seconds_avg": 78, "outflowed_system": 2,
+                "service_level_met_percent": null,
+            }),
+        ),
+        (
+            "Support - Partner",
+            json!({
+                "calls": 1, "handled": 1, "talk_seconds_total": 685, "speed_of_answer_seconds_avg": 26,
+                "wait_seconds_avg": 26, "agent_ring_seconds_avg": 5, "call_seconds_avg": 711,
+                "service_level_met_percent": 0.0,
+            }),
+        ),
+        (
+            "Brand - Customer Service",
+            json!({
+                "calls": 2, "handled": 0, "abandoned": 0, "outflowed_system": 2,
+            }),
+        ),
+    ];
+    for (queue, numbers) in &board {
+        assert_fields(row(&answer, "group", queue), numbers);
+    }
+    assert_eq!(answer["rows"].as_array().unwrap().len(), board.len());
+    assert_eq!(answer["totals"]["calls"], 94);
+}
+
+#[tokio::test]
+async fn queue_callers_per_hour_are_the_board_grouped_by_date() {
+    let server = goto().await;
+    mount_queue_callers(&server).await;
+
+    let answer = call(
+        app_on_2026_12_10(&server),
+        "queue_callers",
+        json!({ "from": "2026-12-09", "to": "2026-12-09", "group_by": "hour" }),
+    )
+    .await;
+
+    assert_fields(
+        row(&answer, "group", "2026-12-09 12:00"),
+        &json!({
+            "calls": 18, "handled": 16, "abandoned": 1, "outflowed_system": 1,
+            "speed_of_answer_seconds_avg": 69, "wait_for_answer_seconds_max": 319,
+            "time_to_abandon_seconds_avg": 98, "wait_seconds_avg": 73, "agent_ring_seconds_avg": 6,
+            "call_seconds_avg": 731, "service_level_met_percent": 62.5,
+        }),
+    );
+    assert_fields(
+        row(&answer, "group", "2026-12-09 16:00"),
+        &json!({
+            "calls": 6, "handled": 6, "speed_of_answer_seconds_avg": 7,
+            "wait_for_answer_seconds_max": 17, "wait_seconds_avg": 7, "agent_ring_seconds_avg": 6,
+            "call_seconds_avg": 283, "service_level_met_percent": 100.0,
+        }),
+    );
+}
+
+#[tokio::test]
+async fn listed_callers_show_only_the_last_four_digits_and_never_a_name() {
+    let server = goto().await;
+    mount_queue_callers(&server).await;
+
+    let answer = call(
+        app_on_2026_12_10(&server),
+        "queue_callers",
+        json!({ "from": "2026-12-09", "to": "2026-12-09", "list_callers": true, "limit": 2 }),
+    )
+    .await;
+
+    assert_eq!(
+        answer["callers"][0],
+        json!({
+            "call_id": "ee096cab-12b9-5b68-89a0-c06285eecc3a",
+            "started": "2026-12-09T17:57:31.781-05:00",
+            "queue": "Operator",
+            "outcome": "abandoned",
+            "left_queue_reason": "ABANDON",
+            "agent": null,
+            "wait_seconds": 80,
+            "agent_ring_seconds": 0,
+            "talk_seconds": 0,
+            "call_seconds": 80,
+            "service_level_met": null,
+            "company_line": "+18005550100",
+            "callback_requested": false,
+            "caller_number_masked": "•••4313",
+        })
+    );
+    assert_eq!(answer["callers"][1]["agent"], "Blake Rivera");
+    assert_eq!(answer["matching_callers"], 94);
+    assert_eq!(answer["next_cursor"], "2");
+    let text = answer.to_string();
+    assert!(
+        !text.contains("CALLER NAME"),
+        "a caller-id name is in the answer"
+    );
+    assert!(
+        !text.contains("+1202555"),
+        "a full caller number is in the answer"
+    );
+}
+
+#[tokio::test]
+async fn agent_stats_are_the_numbers_of_goto_s_agent_performance_board() {
+    let server = goto().await;
+    mount_agent_statuses(&server).await;
+    mount_queue_callers(&server).await;
+    mount_queue_call_reports(&server).await;
+
+    let answer = call(
+        app_on_2026_12_10(&server),
+        "agent_stats",
+        json!({ "from": "2026-12-09", "to": "2026-12-09" }),
+    )
+    .await;
+
+    assert_fields(
+        row(&answer, "agent", "Avery Stone"),
+        &json!({
+            "queues": 4, "logged_in_seconds": 32817, "available_seconds": 20269,
+            "working_seconds": 8331, "paused_seconds": 4216, "total_utilized_seconds": 28601,
+            "utilization_percent": 87.15, "occupancy_percent": 29.13, "handled_calls": 15,
+            "talk_and_hold_seconds": 6976, "wrap_up_seconds": 1350, "handle_seconds": 8326,
+            "handle_seconds_avg": 555, "missed_rings": 1, "missed_ring_percent": 6.25,
+            "missed_ring_seconds_avg": 35,
+            "pauses": [
+                { "reason": "Follow Up Work", "count": 1, "seconds": 495 },
+                { "reason": "Meal", "count": 1, "seconds": 3720 },
+            ],
+        }),
+    );
+    assert_fields(
+        row(&answer, "agent", "Emery Brooks"),
+        &json!({
+            "logged_in_seconds": 32465, "available_seconds": 17684, "working_seconds": 8921,
+            "paused_seconds": 5860, "total_utilized_seconds": 26605, "utilization_percent": 81.95,
+            "occupancy_percent": 33.53, "handled_calls": 10, "talk_and_hold_seconds": 8017,
+            "wrap_up_seconds": 900, "handle_seconds": 8917, "handle_seconds_avg": 891,
+            "missed_rings": 5, "missed_ring_percent": 33.33, "missed_ring_seconds_avg": 32,
+            "pauses": [
+                { "reason": "Break", "count": 2, "seconds": 1855 },
+                { "reason": "Follow Up Work", "count": 2, "seconds": 404 },
+                { "reason": "Meal", "count": 1, "seconds": 3600 },
+            ],
+        }),
+    );
+    assert_fields(
+        row(&answer, "agent", "Devon Hart"),
+        &json!({
+            "logged_in_seconds": 32324, "available_seconds": 18544, "working_seconds": 8766,
+            "paused_seconds": 5013, "utilization_percent": 84.49, "occupancy_percent": 32.1,
+            "handled_calls": 15, "missed_rings": 0, "missed_ring_percent": 0.0,
+        }),
+    );
+    assert_fields(
+        row(&answer, "agent", "Morgan Blake"),
+        &json!({
+            "handled_calls": 0, "missed_rings": 11, "missed_ring_percent": 100.0,
+            "missed_ring_seconds_avg": 30,
+        }),
+    );
+    assert_fields(
+        row(&answer, "agent", "Kendall Price"),
+        &json!({ "handled_calls": 15, "missed_rings": 1, "missed_ring_percent": 6.25, "missed_ring_seconds_avg": 0 }),
+    );
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 10);
+}
+
+#[tokio::test]
+async fn a_key_without_the_contact_center_scopes_is_told_which_it_needs() {
+    let server = goto().await;
+    Mock::given(method("POST"))
+        .and(path(contact_center_path("queue-caller-details")))
+        .respond_with(
+            ResponseTemplate::new(403)
+                .set_body_raw(r#"{"errorCode":"AUTHN_INVALID_SCOPE"}"#, "application/json"),
+        )
+        .mount(&server)
+        .await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "queue_callers", "arguments": { "from": "2026-12-09", "to": "2026-12-09" } },
+    });
+
+    let (_, answer) = post(app_on_2026_12_10(&server), None, body).await;
+
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("queue-caller.v1.read"), "{message}");
+    assert!(
+        message.contains("cc-analytics.v1.agent-status.read"),
+        "{message}"
+    );
+}
+
+#[tokio::test]
+async fn agent_stats_of_more_than_14_days_is_refused_with_what_to_do() {
+    let server = goto().await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "agent_stats", "arguments": { "from": "2026-11-01", "to": "2026-11-30" } },
+    });
+
+    let (_, answer) = post(app_on_2026_12_10(&server), None, body).await;
+
+    assert_eq!(
+        answer["error"]["message"],
+        "The range may be at most 14 days. Ask for it in parts."
     );
 }
