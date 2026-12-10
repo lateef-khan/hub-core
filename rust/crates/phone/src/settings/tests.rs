@@ -1,8 +1,7 @@
-// figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
 use figment::Jail;
-use hub_settings::SettingsError;
+use hub_settings::{Answerer, SettingsError};
 
 use super::Settings;
 
@@ -29,7 +28,12 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         let settings = Settings::load().unwrap();
 
-        assert_eq!(settings.model, "phone");
+        assert_eq!(
+            settings.model,
+            Answerer::OpenWebUi {
+                model: "phone".to_owned()
+            }
+        );
         assert_eq!(settings.answer_wait_seconds, 120);
         Ok(())
     });
@@ -104,6 +108,29 @@ fn fallback_models_are_a_comma_list_read_in_order() {
         assert_eq!(
             Settings::load().unwrap().fallback_models,
             ["muse-spark-1.3-contributor", "glm-5.3", "kimi-k3"]
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn the_phone_line_is_answered_by_an_agno_agent_only_when_the_model_says_agno() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env("OPENWEBUI_PHONE_MODEL", "agno:phone-helper");
+
+        assert_eq!(
+            Settings::load().unwrap().model,
+            Answerer::Agno {
+                agent: "phone-helper".to_owned()
+            }
+        );
+
+        jail.set_env("OPENWEBUI_PHONE_MODEL", "agno:");
+        let error = Settings::load().unwrap_err();
+        assert!(
+            matches!(&error, SettingsError::Invalid { name, .. } if name == "OPENWEBUI_PHONE_MODEL"),
+            "{error}"
         );
         Ok(())
     });

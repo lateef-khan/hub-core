@@ -16,6 +16,7 @@ Agno, turns its telemetry off, and signs in only what the ERP signed.
 | Variable | What it is |
 |---|---|
 | `JWT_VERIFICATION_KEY` | Required. The ERP site's Ed25519 public key, one OpenSSH line. Every call except `/`, `/health`, `/info`, `/docs` and `/openapi.json` must sign in with `Authorization: Bearer <run note>`, a JWT the ERP signed ([docs/erp-app/ai-agent-rights/run-note.md](../docs/erp-app/ai-agent-rights/run-note.md)); Agno's own JWT check verifies it. Agno has no auth without it, so the app stops at start and names it. `OS_SECURITY_KEY` is not used |
+| `PROGRAM_JWT_VERIFICATION_KEY` | Optional. The Hub program's Ed25519 public key, one OpenSSH line. Agno also takes a run note the program signed, for the chat and the phone ([docs/rust/agno-switch.md](../docs/rust/agno-switch.md)) |
 | `AGNO_DATABASE_URL` | Required. The URL of its Postgres database, as `postgres://<role>:<password>@<host>:5432/<database>`. The app sets the `psycopg` driver. Agno makes its tables at start |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. An OTLP/HTTP collector's base address; the agents' traces go to `<it>/v1/traces`. Empty: no traces |
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | Optional. The collector's Basic sign-in (Grafana Cloud: the instance id and a token). The same names as Open WebUI and the hub program |

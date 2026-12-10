@@ -3,7 +3,7 @@
 pub enum ToolError {
     #[error("the call has ended")]
     CallEnded,
-    #[error("this chat is not a call")]
+    #[error("this session is not a call")]
     NotACall,
     #[error("{0} is missing")]
     MissingArgument(&'static str),
@@ -15,7 +15,7 @@ pub enum ToolError {
     #[error("could not read the extensions of the phone system: {0}")]
     PhoneSystem(String),
     #[error(transparent)]
-    OpenWebUi(#[from] open_webui::Error),
+    Assistant(#[from] crate::assistant::AssistantError),
     #[error(transparent)]
     Chatwoot(#[from] chatwoot::Error),
     #[error(transparent)]

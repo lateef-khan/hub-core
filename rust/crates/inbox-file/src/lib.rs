@@ -6,7 +6,8 @@
 //! The file has one inbox per line, the columns separated by tabs: the name, the channel, who
 //! answers it, and for a Website inbox the site's address. A line that starts with `#` and a
 //! blank line are skipped. Who answers it is `staff`, `phone` (the phone and the call log; one
-//! inbox at most) or `chat <model>` (the chat feature, with that Open WebUI model). The channel
+//! inbox at most) or `chat <model>` (the chat feature, with that Open WebUI model, or with the Agno
+//! agent that `agno:<agent>` names). The channel
 //! and the address are read only by `just chatwoot setup`.
 
 mod answered_by;

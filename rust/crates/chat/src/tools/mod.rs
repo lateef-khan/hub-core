@@ -1,4 +1,4 @@
-//! The tools the Open WebUI model calls through `POST /tool`.
+//! The tools the model or the agent calls through `POST /tool`.
 
 mod field_row;
 mod field_text;
@@ -23,7 +23,6 @@ use chatwoot::models::CustomAttributeModel;
 
 use crate::app::App;
 use crate::assistant::Assistant;
-use crate::conversation::TITLE_PREFIX;
 
 use human_request::HumanRequest;
 use known_tool::KnownTool;
@@ -61,12 +60,11 @@ impl<A: Assistant> App<A> {
         })
     }
 
-    /// The Chatwoot conversation a chat belongs to, from the chat's title.
-    async fn conversation_of(&self, chat_id: &str) -> Result<u64, ToolError> {
-        let title = self.assistant.title_of(chat_id).await?;
-        title
-            .strip_prefix(TITLE_PREFIX)
-            .and_then(|id| id.parse().ok())
+    /// The Chatwoot conversation a session belongs to.
+    async fn conversation_of(&self, session_id: &str) -> Result<u64, ToolError> {
+        self.assistant
+            .conversation_of(session_id)
+            .await?
             .ok_or(ToolError::NotAChatwootChat)
     }
 

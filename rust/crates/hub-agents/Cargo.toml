@@ -12,6 +12,7 @@ name = "hub-agents"
 path = "src/main.rs"
 
 [dependencies]
+agno.workspace = true
 axum.workspace = true
 calls = { path = "../calls" }
 clock = { path = "../clock" }

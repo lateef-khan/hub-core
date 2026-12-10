@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
 from app.company_agents import build_agent_os, load
-from app.run_note import keep_run_note
+from app.run_note import keep_run_note, verification_keys
 from hub_agno import RUN_NOTE, erp_tools
 
 TEST_DIR = Path(__file__).resolve().parent
@@ -21,6 +21,7 @@ MANIFEST = TEST_DIR / "agents.json"
 APPS = TEST_DIR / "apps"
 ERP_KEY = Ed25519PrivateKey.from_private_bytes(b"e" * 32)
 OTHER_KEY = Ed25519PrivateKey.from_private_bytes(b"o" * 32)
+PROGRAM_KEY = Ed25519PrivateKey.from_private_bytes(b"p" * 32)
 
 
 def public_line(key: Ed25519PrivateKey) -> str:
@@ -49,9 +50,11 @@ def no_verification_key(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.delenv("JWT_VERIFICATION_KEY", raising=False)
 
 
-def client() -> TestClient:
+def client(keys: list[str] | None = None) -> TestClient:
 	return TestClient(
-		build_agent_os(load(MANIFEST, APPS), db=None, verification_keys=[public_line(ERP_KEY)]).get_app()
+		build_agent_os(
+			load(MANIFEST, APPS), db=None, verification_keys=keys or [public_line(ERP_KEY)]
+		).get_app()
 	)
 
 
@@ -150,3 +153,28 @@ def test_the_note_is_read_as_agno_reads_it_from_the_first_header_with_or_without
 	asyncio.run(each())
 
 	assert seen == [("/bare", "note-bare"), ("/two", "note-first")]
+
+
+def program_note(key: Ed25519PrivateKey = PROGRAM_KEY) -> str:
+	"""A note as the Hub program's `agno` crate signs it (docs/rust/agno.md)."""
+	return note(
+		key, sub="chatwoot:12", kind="program", scopes=["agents:test-agent:run"], exp=int(time.time()) + 180
+	)
+
+
+def test_the_hub_programs_key_is_checked_beside_the_erps_only_when_it_is_set() -> None:
+	assert verification_keys("ssh-ed25519 ERP", {}) == ["ssh-ed25519 ERP"]
+	assert verification_keys("ssh-ed25519 ERP", {"PROGRAM_JWT_VERIFICATION_KEY": " "}) == ["ssh-ed25519 ERP"]
+	assert verification_keys("ssh-ed25519 ERP", {"PROGRAM_JWT_VERIFICATION_KEY": "ssh-ed25519 HUB"}) == [
+		"ssh-ed25519 ERP",
+		"ssh-ed25519 HUB",
+	]
+
+
+def test_the_agentos_takes_the_hub_programs_note_only_with_its_key() -> None:
+	headers = {"Authorization": f"Bearer {program_note()}"}
+	both = [public_line(ERP_KEY), public_line(PROGRAM_KEY)]
+
+	assert client().get("/agents", headers=headers).status_code == 401
+	assert client(both).get("/agents", headers=headers).status_code == 403
+	assert client(both).get("/agents", headers={"Authorization": f"Bearer {note()}"}).status_code == 403

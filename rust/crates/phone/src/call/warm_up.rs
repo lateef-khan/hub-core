@@ -38,28 +38,25 @@ impl Call {
     }
 
     async fn send_warm_up<A: Assistant>(self: &Arc<Self>, assistant: &Arc<A>, number: String) {
-        // Not raced against the hang-up: a chat dropped half made would never be deleted.
-        let chat = match self.chat_for(assistant).await {
-            Ok(chat) => chat,
+        let session = match self.session_for(assistant).await {
+            Ok(session) => session,
             Err(error) => {
-                tracing::warn!(call = self.key, %error, "no warm-up: the chat could not be opened");
+                tracing::warn!(call = self.key, %error, "no warm-up: the session could not be opened");
                 return;
             }
         };
-        // A chat opened after the call ended would never be deleted.
         if self.is_closed() {
-            if let Some(chat) = self.chat.lock().await.take() {
-                let _ = assistant.delete_chat(&chat).await;
+            if let Some(session) = self.session.lock().await.take() {
+                let _ = assistant.close_session(&session).await;
             }
             return;
         }
 
         let after = self.state().last_reply.clone();
         let variables = BTreeMap::from([(CALLER_NUMBER_KEY.to_owned(), number)]);
-        // The tools the warm-up starts are of no interest to the voice.
         let (progress, _) = mpsc::unbounded_channel();
         let ask = assistant.ask_with_variables(
-            &chat,
+            &session,
             after.as_deref(),
             WARM_UP_TEXT,
             &variables,
@@ -82,7 +79,6 @@ impl Call {
             }
         };
 
-        // Only the plan line counts. The words before it are the backend's, not the voice's.
         let plan = split_plan(&answer.text).1;
         match (self.finish_warm_up(answer.reply_id, plan.as_deref()), plan) {
             (true, Some(_)) => {

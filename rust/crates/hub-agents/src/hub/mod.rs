@@ -55,8 +55,9 @@ impl Hub {
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
         features::goto_mcp(&mut wiring, ctx);
-        features::chat(&mut wiring, ctx, &open_webui);
-        features::phone(&mut wiring, ctx, &open_webui);
+        let agno = settings.agno();
+        features::chat(&mut wiring, ctx, &open_webui, &agno);
+        features::phone(&mut wiring, ctx, &open_webui, &agno);
         Self {
             public: wiring.public,
             private: wiring.private,

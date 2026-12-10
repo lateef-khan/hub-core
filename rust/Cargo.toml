@@ -10,6 +10,7 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+agno = { path = "crates/agno" }
 chatwoot = { path = "crates/chatwoot" }
 goto = { path = "crates/goto" }
 hub-host = { path = "crates/host" }

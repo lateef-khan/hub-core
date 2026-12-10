@@ -1,6 +1,7 @@
 """The "Agno" step of site setup: the site's Agno address comes from the setup script and the agent Ask AI offers first
 is the entry of `hub_erp_agents` with chat, or both are taken away, so the chat says "Not connected yet"
-(docs/erp-app/ask-ai/agno.md)."""
+(docs/erp-app/ask-ai/agno.md). The Hub program's public key is kept beside them when the stack has one
+(docs/erp-app/ai-agent-rights/run-note.md)."""
 
 import pytest
 
@@ -52,3 +53,16 @@ def test_a_stack_without_agno_connects_nothing(config):
 
 	assert config == {}
 	assert line == "Agno: not connected (no agno app in the stack)."
+
+
+def test_the_hub_programs_key_is_kept_so_the_agents_tool_calls_take_its_note(config):
+	line = setup.apply_ask_ai(
+		{"AGNO_URL": "http://agno:7777", "AGNO_PROGRAM_JWT_VERIFICATION_KEY": "ssh-ed25519 AAAA-program"},
+		[MAIL_DRAFTER],
+	)
+
+	assert config == {"hub_agno_url": "http://agno:7777", "hub_agno_program_key": "ssh-ed25519 AAAA-program"}
+	assert (
+		line
+		== "Agno: agent runs and Ask AI call http://agno:7777. The agents' tool calls take the Hub program's run note."
+	)

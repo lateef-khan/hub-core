@@ -1,5 +1,6 @@
 //! Where each feature is put in the routes and started.
 
+use agno::AgnoClient;
 use calls::CallsFeature;
 use chat::ChatFeature;
 use clock::ClockFeature;
@@ -80,42 +81,45 @@ pub(super) fn goto_mcp(wiring: &mut Wiring<'_>, ctx: &HostContext) {
 
 /// The chats: Chatwoot's agent bot and the Open WebUI tool, at `/chat` on the private port. It
 /// asks Open WebUI as the hub's one account, so it is off without that account's address and
-/// key.
+/// key. `agno` is needed only when an inbox names an Agno agent.
 pub(super) fn chat(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
+    agno: &Result<AgnoClient, SettingsError>,
 ) {
     let slot = wiring.private_under("chat", "/chat");
-    let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+    let (ctx, open_webui, agno) = (ctx.clone(), open_webui.clone(), agno.clone());
     wiring.host.start("chat", None, Some(slot), move || {
-        let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+        let (ctx, open_webui, agno) = (ctx.clone(), open_webui.clone(), agno.clone());
         async move {
             let client = open_webui.map_err(StartError::from)?;
             signed_in(&client).await?;
-            ChatFeature::start(&ctx, &client).await
+            ChatFeature::start(&ctx, &client, agno).await
         }
     });
 }
 
 /// The phone call: OpenAI's webhook on the public port, and the model's tools on the private port,
-/// both at `/phone`. Like the chats, it asks Open WebUI as the hub's one account.
+/// both at `/phone`. Like the chats, it asks Open WebUI as the hub's one account, and `agno` is
+/// needed only when the phone line names an Agno agent.
 pub(super) fn phone(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
+    agno: &Result<AgnoClient, SettingsError>,
 ) {
     let public = wiring.public_under("phone", "/phone");
     let private = wiring.private_under("phone", "/phone");
-    let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+    let (ctx, open_webui, agno) = (ctx.clone(), open_webui.clone(), agno.clone());
     wiring
         .host
         .start("phone", Some(public), Some(private), move || {
-            let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+            let (ctx, open_webui, agno) = (ctx.clone(), open_webui.clone(), agno.clone());
             async move {
                 let client = open_webui.map_err(StartError::from)?;
                 signed_in(&client).await?;
-                PhoneFeature::start(&ctx, &client).await
+                PhoneFeature::start(&ctx, &client, agno).await
             }
         });
 }

@@ -257,10 +257,10 @@ def give_agent_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
 
 
 def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys: list[str]) -> AgentOS:
-	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by the ERP's run note.
+	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by a signed run note.
 
-	Agno's own JWT check verifies every call but the public ones with `verification_keys`, the ERP's public key: only
-	the ERP signs, so a caller that holds no ERP key cannot run an agent. Each agent gets Agno's AG-UI route at
+	Agno's own JWT check verifies every call but the public ones with `verification_keys`: the ERP's public key, and the
+	Hub program's when it is set. A caller that holds neither private key cannot run an agent. Each agent gets Agno's AG-UI route at
 	/ask/<name>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds; a keyed toolkit that no entry's import made has no key,
 	so the build stops.
 	"""

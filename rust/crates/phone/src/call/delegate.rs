@@ -4,8 +4,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use open_webui::Error;
-use open_webui::models::{ChatRef, ToolStarted};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tracing::{Instrument, Span, field};
@@ -14,7 +12,7 @@ use super::Call;
 use super::utils::pieces::pieces;
 use super::utils::plan_line::split_plan;
 use super::utils::tool_rounds::tool_rounds;
-use crate::assistant::Assistant;
+use crate::assistant::{Assistant, AssistantError, SessionRef, ToolStarted};
 use crate::live::AppendKind;
 
 const COULD_NOT_ANSWER: &str =
@@ -88,8 +86,6 @@ impl Call {
             )
         };
 
-        // A caller who hangs up has no use for the answer. A panic in the ask is a failed ask, so
-        // the caller still hears sorry or is put through, and the ask is closed.
         let asking = AssertUnwindSafe(self.ask_through_failures(
             assistant,
             &words,
@@ -101,7 +97,6 @@ impl Call {
             answer = asking => Some(answer.unwrap_or_else(|panic| Err(self.ask_panicked(&*panic)))),
             () = self.closed() => None,
         };
-        // The ask has let go of its end of the channel; the teller tells what is left and stops.
         let starts = teller.await.unwrap_or_default();
         turn.record("wait_ms", millis(began.elapsed()));
         turn.record("tools", starts.len() as u64);
@@ -113,8 +108,6 @@ impl Call {
 
         let text = match answer {
             Ok(text) => {
-                // One more round than the rounds that asked for tools: the one that writes the
-                // answer.
                 turn.record("rounds", tool_rounds(&starts) as u64 + 1);
                 turn.record("outcome", "answered");
                 text
@@ -123,7 +116,7 @@ impl Call {
                 tracing::warn!(call = self.key, %error, "the backend could not answer");
                 turn.record(
                     "outcome",
-                    if matches!(error, Error::Timeout) {
+                    if error.is_timeout() {
                         "timed_out"
                     } else {
                         "failed"
@@ -135,8 +128,6 @@ impl Call {
                 }
             }
         };
-        // The model ends its reply with a plan line for the voice. The voice never reads it out;
-        // it is held and sent right after the answer, as a plan from the plan tool is.
         let (reply, plan) = split_plan(&text);
         if let Some(plan) = plan {
             self.plan(&plan);
@@ -148,21 +139,20 @@ impl Call {
                     .append(AppendKind::Commentary, delegation.as_deref(), &piece),
             );
         }
-        // A plan held while the backend worked goes right after the answer.
         self.close_ask();
         self.finish_ending(last.clone()).await;
         last
     }
 
     /// Logs a panic in the ask and gives the error the failed ask goes on with.
-    fn ask_panicked(&self, panic: &(dyn Any + Send)) -> Error {
+    fn ask_panicked(&self, panic: &(dyn Any + Send)) -> AssistantError {
         let message = panic
             .downcast_ref::<&str>()
             .copied()
             .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
             .unwrap_or("no message");
         tracing::error!(call = self.key, message, "the ask to the backend panicked");
-        Error::Middleware(format!("the ask panicked: {message}"))
+        AssistantError::Panicked(message.to_owned())
     }
 
     /// One ask to the usual agent, or to the fallback agent `agent`.
@@ -172,9 +162,9 @@ impl Call {
         agent: Option<&str>,
         words: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<String, Error> {
+    ) -> Result<String, AssistantError> {
         let _turn = self.ask_turn.lock().await;
-        let chat = self.chat_for(assistant).await?;
+        let session = self.session_for(assistant).await?;
         let after = {
             let mut state = self.state();
             state.asked_backend = true;
@@ -184,12 +174,12 @@ impl Call {
         let answer = match agent {
             Some(agent) => {
                 assistant
-                    .ask_as(agent, &chat, after.as_deref(), words, progress)
+                    .ask_as(agent, &session, after.as_deref(), words, progress)
                     .await?
             }
             None => {
                 assistant
-                    .ask(&chat, after.as_deref(), words, progress)
+                    .ask(&session, after.as_deref(), words, progress)
                     .await?
             }
         };
@@ -197,16 +187,18 @@ impl Call {
         Ok(answer.text)
     }
 
-    /// The call's chat, opened by whoever needs it first: the warm-up or the first question.
-    /// The lock is held while it is opened, so the other finds it and no second chat is made.
-    pub(super) async fn chat_for<A: Assistant>(
+    /// The call's session, opened by whoever needs it first: the warm-up or the first question.
+    /// The lock is held while it is opened, so the other finds it and no second session is made.
+    pub(super) async fn session_for<A: Assistant>(
         &self,
         assistant: &Arc<A>,
-    ) -> Result<ChatRef, Error> {
-        let mut chat = self.chat.lock().await;
-        match &*chat {
-            Some(chat) => Ok(chat.clone()),
-            None => Ok(chat.insert(assistant.open_chat(&self.title).await?).clone()),
+    ) -> Result<SessionRef, AssistantError> {
+        let mut session = self.session.lock().await;
+        match &*session {
+            Some(session) => Ok(session.clone()),
+            None => Ok(session
+                .insert(assistant.open_session(&self.title).await?)
+                .clone()),
         }
     }
 }

@@ -1,5 +1,7 @@
 //! Dev tool: scripted callers on direct GPT-Live sessions, served by the same call code as a
-//! real call. It talks to the real model and to OpenAI.
+//! real call. It talks to the real Open WebUI model and to OpenAI. The engine is the hub
+//! program's own, which links a second one and so needs a default named. A test call is put
+//! through by closing its session, so no phone system is needed.
 
 use secrecy::{ExposeSecret, SecretString};
 use std::path::PathBuf;
@@ -8,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
+use hub_settings::Answerer;
 use inbox_file::InboxFile;
 use open_webui::{OpenWebUiClient, Users};
 use phone::app::{App, AppOptions, new_key};
@@ -55,7 +58,6 @@ fn one() -> usize {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    // The same engine as the hub program, which links a second one and so needs a default named.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_target(false)
@@ -82,16 +84,22 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("OPENWEBUI_TEST_CALLER_SCRIPTS has no script".into());
     }
 
-    // A test call is put through by closing its session, so no phone system is needed.
     let phone_system: Option<Arc<dyn PhoneSystem>> = match phone.transfer.mode {
         TransferMode::Goto => Some(Arc::new(NoPhoneSystem)),
         TransferMode::SipRefer => None,
     };
     let instructions = std::fs::read_to_string(&settings.instructions_file)?;
+    let Answerer::OpenWebUi { model } = &settings.model else {
+        return Err(format!(
+            "the test caller asks an Open WebUI model, and OPENWEBUI_PHONE_MODEL names {}",
+            settings.model
+        )
+        .into());
+    };
     let assistant = OpenWebUiAssistant::new(
         OpenWebUiClient::new(open_webui.url, open_webui.token)
             .with_socket_login(Users::service_account_email("hub"), open_webui.password),
-        settings.model.clone(),
+        model.clone(),
         Duration::from_secs(settings.answer_wait_seconds),
     );
     let options = CallerOptions {
@@ -108,7 +116,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             None,
         )
     };
-    // The calls are written in the company's phone inbox, as a real call's are.
     let phone_inbox = InboxFile::load()?
         .phone_inbox(&client(&chatwoot.admin_token))
         .await?;
@@ -131,7 +138,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         settings.webhook_secret.expose_secret(),
     )?;
 
-    // The model's transfer and end tools reach the calls here.
     let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", caller.tool_port)).await?;
     tokio::spawn(axum::serve(tool_listener, tools::router(app.clone())).into_future());
 

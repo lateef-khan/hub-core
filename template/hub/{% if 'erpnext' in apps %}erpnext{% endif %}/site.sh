@@ -61,10 +61,13 @@ export AI_AGENTS="" AI_AGENT_ROTATE="${AI_AGENT_ROTATE:-}"
 if [ -f ../open-webui/agents.yaml ]; then
     AI_AGENTS="$(cd ../open-webui && just agent-keys "$env" "$agent_auth" | awk 'NF == 2' | sort -u)"
 fi
-export AGNO_URL=""
+export AGNO_URL="" AGNO_PROGRAM_JWT_VERIFICATION_KEY
 if [ -f "$hub/erpnext/agno/compose.yaml" ]; then
     AGNO_URL=http://agno:7777
 fi
+AGNO_PROGRAM_JWT_VERIFICATION_KEY="$(secret_of AGNO_PROGRAM_JWT_VERIFICATION_KEY)"
+AGNO_PROGRAM_JWT_VERIFICATION_KEY="${AGNO_PROGRAM_JWT_VERIFICATION_KEY#\"}"
+AGNO_PROGRAM_JWT_VERIFICATION_KEY="${AGNO_PROGRAM_JWT_VERIFICATION_KEY%\"}"
 agent_keys=()
 for variable in $(grep -oE "^${agent_auth}_[A-Za-z0-9_]+=" "../secrets/$env.env" | tr -d = || true); do
     line="$(secret_of "$variable")"
@@ -75,7 +78,7 @@ done
 
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH BRAND_ACCENT BRAND_GRAY
-    HUB_API_KEY HUB_API_SECRET OTEL_RECEIVER OTEL_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL HUB_ERP_ENV
+    HUB_API_KEY HUB_API_SECRET OTEL_RECEIVER OTEL_AUTH AI_AGENTS AI_AGENT_ROTATE "${agent_keys[@]}" AGNO_URL AGNO_PROGRAM_JWT_VERIFICATION_KEY HUB_ERP_ENV
     "${setup_keys[@]}")
 
 bench() {

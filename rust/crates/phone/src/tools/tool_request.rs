@@ -3,8 +3,8 @@ use serde_with::{DefaultOnError, serde_as};
 
 use super::Tool;
 
-/// What the Open WebUI tool posts, `{ chat_id, name, args }`: the chat the model is in, and the
-/// tool with its arguments.
+/// What the tool posts, `{ chat_id, name, args }`: the session the model or the agent is in (the
+/// Open WebUI chat, or the Agno session), and the tool with its arguments.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "Posted")]
 pub struct ToolRequest {
