@@ -176,13 +176,14 @@ old chats use a note with only `sessions:read`, and the ERP asks for the person'
 
 ## Commands
 
-An import reads no key, so three commands need no database, no ERP key, no ERP and no network:
+An import reads no key, so three commands need no database server, no ERP key, no ERP and no network:
 
 - `python -m app.agent_keys [NAME]` prints `<agent> <NAME>_<AGENT>` for each entry with a toolkit of key
   name `NAME`, or of any key name without `NAME`: the same lines as `hub-agents agent-keys [NAME]`. Only
   these lines go to stdout.
 - `python -m app.import_check` reads the imports of each app's `agents` package (below).
-- `python -m app.check` imports every entry and builds the app, with a throwaway key, then prints one
+- `python -m app.check` imports every entry and builds the app, with a throwaway key and an in-memory database
+  (Agno builds no app with no agent and no database), then prints one
   `agent <name>` or `workflow <name>` line each, the names the ERP calls.
 
 A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.
