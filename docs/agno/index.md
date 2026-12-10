@@ -39,6 +39,12 @@ What Hub Core has today:
   Agents built in Agno's Studio screen and saved in the database are not used: Studio on a server is a paid plan,
   its agents are outside git and untested, and the ERP setup could not find them.
 
+- The developer commands, `just agents` (`hub/agents/` of a company stack with `agno`): `new` writes an agent or a
+  workflow and its test into the ERP app and prints its `hub_erp_agents` entry; `test` runs the agents' tests in the
+  Agno image, on `hub_agno`'s `fake_model`, with no network; `check` runs the build's export, import check and
+  `app.check` on the source as it is now; `dev` serves the source in place of the `agno` service and serves a saved
+  change again. They are in `template/hub/README.md`, "The agents recipes".
+
 - An agent that reads the ERP signs in as its own ERP user, with the same user, role and
   `ERPNEXT_AGENT_AUTH_<AGENT>` key as an agent of Open WebUI's `agents.yaml`. An agent may be in both apps
   at once while it moves from one to the other: it stays one ERP user with one key. See
