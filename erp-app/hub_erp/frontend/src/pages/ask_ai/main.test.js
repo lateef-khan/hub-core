@@ -64,64 +64,115 @@ function agnoAnswer(text) {
 	return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 }
 
+const START = "/api/method/hub_erp.ask_ai.api.start";
+
+function started(agent) {
+	return answered({ run_id: "run-from-the-erp", note: "note-1", url: `/ask-ai/${agent}` });
+}
+
+function site(agno) {
+	fetch.mockImplementation((url, request) => (url === START ? started(JSON.parse(request.body).agent) : Promise.resolve(agno())));
+}
+
+function brokenAnswer(text) {
+	const encoder = new TextEncoder();
+	const events = [
+		{ type: "RUN_STARTED", threadId: "t", runId: "run-from-the-erp" },
+		{ type: "TEXT_MESSAGE_START", messageId: "answer-1", role: "assistant" },
+		{ type: "TEXT_MESSAGE_CONTENT", messageId: "answer-1", delta: text },
+	];
+	const body = new ReadableStream({
+		start(controller) {
+			controller.enqueue(encoder.encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")));
+			setTimeout(() => controller.error(new TypeError("network error")), 10);
+		},
+	});
+
+	return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
 describe("the Ask AI chat on a connected site", () => {
 	beforeEach(() => {
 		window.frappe = { csrf_token: "csrf-1" };
-		fetch.mockImplementation(() => Promise.resolve(agnoAnswer("Two orders are late.")));
+		site(() => agnoAnswer("Two orders are late."));
 	});
 
-	it("asks the site's Ask AI route for the agent, signed in as the person, and shows the streamed answer", async () => {
+	it("asks the start route for the run, signed in as the person, then posts that run to Agno through the ERP's address with its note", async () => {
 		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
-		const [url, request] = fetch.mock.calls[0];
-		expect(url).toBe("/api/method/hub_erp.ask_ai.api.run?agent=helper");
-		expect(request.method).toBe("POST");
-		expect(request.headers["X-Frappe-CSRF-Token"]).toBe("csrf-1");
-		expect(JSON.parse(request.body).messages.at(-1).content).toBe("Which orders are late?");
+		const [[startUrl, startRequest], [agnoUrl, agnoRequest]] = fetch.mock.calls;
+		const asked = JSON.parse(startRequest.body);
+		const run = JSON.parse(agnoRequest.body);
+		expect([startUrl, startRequest.headers["X-Frappe-CSRF-Token"], asked.agent]).toEqual([START, "csrf-1", "helper"]);
+		expect([agnoUrl, agnoRequest.method, agnoRequest.headers.Authorization]).toEqual(["/ask-ai/helper", "POST", "Bearer note-1"]);
+		expect([run.threadId, run.runId, run.tools, run.forwardedProps]).toEqual([asked.thread, "run-from-the-erp", [], {}]);
+		expect(run.messages.at(-1).content).toBe("Which orders are late?");
 		expect(root.textContent).toContain("Two orders are late.");
 		expect(root.textContent).not.toContain("Not connected yet");
 	});
 
-	it("shows the route's own message when the route refuses the question", async () => {
+	it("shows the start route's own message when it refuses the question, and asks Agno nothing", async () => {
 		const refusal = {
-			exc_type: "ServiceUnavailableError",
-			_server_messages: JSON.stringify([JSON.stringify({ message: "Ask AI could not reach the assistant." })]),
+			exc_type: "PermissionError",
+			_server_messages: JSON.stringify([JSON.stringify({ message: "None of your roles may use the Ask AI agent helper." })]),
 		};
 		fetch.mockImplementation(() =>
-			Promise.resolve(new Response(JSON.stringify(refusal), { status: 503, headers: { "Content-Type": "application/json" } })),
+			Promise.resolve(new Response(JSON.stringify(refusal), { status: 403, headers: { "Content-Type": "application/json" } })),
 		);
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
-		expect(root.textContent).toContain("Ask AI could not reach the assistant.");
+		expect(root.textContent).toContain("None of your roles may use the Ask AI agent helper.");
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([START]);
 	});
 
-	it("shows why an answer stopped", async () => {
+	it("says the assistant could not answer when Agno refuses the run", async () => {
+		site(() => new Response(JSON.stringify({ detail: "This run has started already." }), { status: 403, headers: { "Content-Type": "application/json" } }));
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const root = await open({ connected: true });
+
+		await send(root, "Which orders are late?");
+
+		expect(root.textContent).toContain("The assistant could not answer. Try again in a minute.");
+	});
+
+	it("shows why an answer stopped when Agno says so", async () => {
 		const events = [
-			{ type: "RUN_STARTED", threadId: "t", runId: "server-run" },
+			{ type: "RUN_STARTED", threadId: "t", runId: "run-from-the-erp" },
 			{ type: "TEXT_MESSAGE_START", messageId: "answer-1", role: "assistant" },
 			{ type: "TEXT_MESSAGE_CONTENT", messageId: "answer-1", delta: "Two orders" },
-			{ type: "RUN_ERROR", message: "The answer stopped: the assistant did not answer in time." },
+			{ type: "RUN_ERROR", message: "The model server did not answer." },
 		];
 		const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
-		fetch.mockImplementation(() => Promise.resolve(new Response(body, { headers: { "Content-Type": "text/event-stream" } })));
+		site(() => new Response(body, { headers: { "Content-Type": "text/event-stream" } }));
 		const root = await open({ connected: true });
 
 		await send(root, "Which orders are late?");
 
 		expect(root.textContent).toContain("Two orders");
-		expect(root.textContent).toContain("The answer stopped: the assistant did not answer in time.");
+		expect(root.textContent).toContain("The model server did not answer.");
+	});
+
+	it("keeps the part of the answer that came and says the rest could not come when the stream breaks", async () => {
+		site(() => brokenAnswer("Two orders"));
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const root = await open({ connected: true });
+
+		await send(root, "Which orders are late?");
+
+		expect(root.textContent).toContain("Two orders");
+		expect(root.textContent).toContain("The assistant could not answer. Try again in a minute.");
 	});
 });
 
 describe("the agent picker", () => {
 	beforeEach(() => {
 		window.frappe = { csrf_token: "csrf-1" };
-		fetch.mockImplementation(() => Promise.resolve(agnoAnswer("Two orders are late.")));
+		site(() => agnoAnswer("Two orders are late."));
 	});
 
 	it("offers a person with two agents both, and sends the question to the one they pick", async () => {
@@ -135,7 +186,8 @@ describe("the agent picker", () => {
 		await send(root, "Which orders are late?");
 
 		expect(titles).toEqual(["Helper", "Buyer"]);
-		expect(fetch.mock.calls[0][0]).toBe("/api/method/hub_erp.ask_ai.api.run?agent=buyer");
+		expect(JSON.parse(fetch.mock.calls[0][1].body).agent).toBe("buyer");
+		expect(fetch.mock.calls[1][0]).toBe("/ask-ai/buyer");
 	});
 });
 

@@ -45,7 +45,7 @@ import json, sys, time
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 claims = {"sub": "alice@example.com", "act": {"sub": "test-agent"}, "kind": "person", "aud": "hub-agno",
-          "scopes": ["agents:run"], "exp": int(time.time()) + 300}
+          "scopes": ["agents:run"], "iat": int(time.time()), "exp": int(time.time()) + 300}
 claims.update(json.loads(sys.argv[2]))
 print(jwt.encode(claims, Ed25519PrivateKey.from_private_bytes(bytes.fromhex(sys.argv[1])), algorithm="EdDSA"))
 ' "$1" "$2"
@@ -197,13 +197,16 @@ print("".join(event.get("delta", "") for event in events if event["type"] == "TE
 ' "$1"
 }
 [ "$(ag_ui_run "" | head -1)" = 401 ] || fail "an AG-UI run with no note: $(ag_ui_run "")"
-run_note="$(note "$erp_seed" '{}' "$name-agents")"
+[ "$(ag_ui_run "$(note "$erp_seed" '{"thread": "thread-1", "run": "run-2"}' "$name-agents")" | head -1)" = 403 ] \
+    || fail "an AG-UI run with a note for another run must get 403"
+run_note="$(note "$erp_seed" '{"thread": "thread-1", "run": "run-1"}' "$name-agents")"
 answer="$(ag_ui_run "$run_note")"
 [ "$(head -1 <<<"$answer")" = 200 ] || fail "the run: $answer $(docker logs "$name-agents" 2>&1 | tail -20)"
 [ "$(sed -n 2p <<<"$answer")" = "RUN_STARTED RUN_FINISHED" ] || fail "the run's events: $answer"
 [ "$(sed -n 3p <<<"$answer")" = "The ERP says: CUST-1 is the customer Acme Test." ] \
     || fail "the run's answer has not the ERP tool's answer: $answer"
-pass "401 with no note; with the ERP's note the run streams the ERP tool's answer"
+[ "$(ag_ui_run "$run_note" | head -1)" = 403 ] || fail "a run note must start its run only once"
+pass "401 with no note, 403 with a note for another run; with the ERP's note for this run the run streams the ERP tool's answer, once"
 [ "$(docker logs "$name-erp" 2>/dev/null | grep '^Model servers:' | sort -u)" = "Model servers: read with Agno's note" ] \
     || fail "Agno must read the model servers with a note its own key signed: $(docker logs "$name-erp" 2>&1 | tail -20)"
 pass "Agno read the model servers with its own key, and the run went on to the second server when the first was down"

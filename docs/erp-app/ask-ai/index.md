@@ -20,16 +20,17 @@ not in the page.
 | `hub_erp/public/js/ask_ai.js` (`app_include_js` and `web_include_js`) | The button in each place, the shortcut, the panel and its header, the side panel or full page, the page it is about, and what the browser remembers. It loads the chat the first time the panel opens: with `frappe.require` on the Desk, and with a script tag on the website, which has no `frappe.require` |
 | `hub_erp/public/css/ask_ai.css` (`app_include_css` and `web_include_css`) | The panel's place and width, the full page, the narrower page (`--hub-page-right`), the hidden button |
 | `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full})`, which returns `setFull` and `destroy`), `AskAiChat.vue` (the picker and the chat), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
-| `hub_erp/ask_ai/` | The routes to Agno (`api.py`), the body a run takes (`types/run_input.py`) and the site setup step (`setup.py`) |
+| `hub_erp/ask_ai/` | The routes (`api.py`: the agents, the start of a run, the old chats) and the site setup step (`setup.py`) |
 
 ## More
 
 - [What the user sees](panel.md): the button, the side panel, the full page, the agent picker and the old chats
-- [The agent in Agno](agno.md): how to turn it on, one run from the browser to Agno and the ERP, the old chats,
-  failures, and limits
+- [The agent in Agno](agno.md): how to turn it on, the old chats, and limits
+- [One run](one-run.md): the ERP checks and signs, the browser posts the run to Agno through nginx, Agno checks it
+  against the note; and what the chat shows when it fails
 - [Who may ask](roles.md): the Ask AI roles of each AI Agent record, and the check on each call
 - [The old chats](old-chats.md): how the full page lists and opens a person's chats, and keeps people apart
-- [The stream and the server](stream.md): what each open chat holds in gunicorn, and the limits nginx and gunicorn set
+- [The stream and the server](stream.md): what each open chat costs the ERP's server, as a test site measured it
 - [CopilotKit](copilotkit.md): the package, the license, the agents, no telemetry, the shadow root and the build's stand-in
   for mermaid
 - [Theme](theme.md): the one mapping of the Desk's theme to CopilotKit's color slots

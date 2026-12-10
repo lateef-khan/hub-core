@@ -1,7 +1,9 @@
 # Ask AI: the agent in Agno
 
-How the [Ask AI panel](index.md) talks to the company's agents in [Agno](../../agno/index.md). The browser never reaches
-Agno, which has no port on the host: the ERP's Ask AI route is between them.
+How the [Ask AI panel](index.md) talks to the company's agents in [Agno](../../agno/index.md). Agno has no port on the
+host. The ERP checks the person first and signs a pass for one run. Then the browser posts that run to Agno through
+the ERP's own nginx, and Agno streams the answer straight back. The ERP's server is busy for milliseconds, not for the
+whole answer.
 
 Agno is a service of the ERP app, in the ERP's own compose project. The backend and the workers (for the
 [agent runs](../../agno/erp-jobs.md)) reach it at `http://agno:7777` on the project's own network. The backend is not on
@@ -27,34 +29,11 @@ With no Agno, both keys leave the site config and the chat says "Not connected y
 
 ## One run
 
-1. The chat's agent (`frontend/src/pages/ask_ai/ask_ai_agent.js`, AG-UI's `HttpAgent`, one per agent) posts the AG-UI
-   run to `/api/method/hub_erp.ask_ai.api.run?agent=<name>`, signed in by the session and its CSRF token. There is no
-   CopilotKit runtime.
-2. The route (`hub_erp/ask_ai/api.py`) takes a signed-in person who is not a guest and not an agent user, with one of the
-   Ask AI roles an admin set on that agent's [AI Agent record](roles.md), whose agent the ERP may
-   run on Agno: `record_refusal` in `ai_agents/run_checks.py`, the check of the [agent runs](../../agno/erp-jobs.md)
-   (an Agno agent, Listed, Enabled, Runs On `Agno`). Staff and website users pass the same check: a website user may ask only when an admin gave
-   their role to the agent. It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new
-   `runId` (two threads with one run id lose a paused run in Agno), `tools` empty, and `forwardedProps.user_id`, the
-   person.
-3. It signs a [run note](../ai-agent-rights/run-note.md) for the person and the agent, and posts the run to Agno's AG-UI
-   route, `<hub_agno_url>/ask/<agent>/agui`, with `Authorization: Bearer <note>`.
-4. Agno's own JWT check verifies the note. The run is the person's (`sub`): Agno ignores a user id in the body, and another
-   person's thread gives 404. The agent's ERP tools send the note on with each MCP call, and the ERP checks it again.
-5. The route hands Agno's answer to the browser as it streams (`text/event-stream`, `X-Accel-Buffering: no`, so nginx
-   does not hold it).
+How a question goes from the browser to Agno and back, and what each step checks: [One run](one-run.md).
 
 ## The old chats
 
 The full page reads the person's own chats from Agno: [The old chats](old-chats.md).
-
-## When it fails
-
-- Before the stream starts (Agno refuses, or cannot be reached), the route answers with the framework's error (503), and
-  the chat shows its message.
-- When the answer stops (no byte from Agno for 110 seconds), the route ends the stream with AG-UI's `RUN_ERROR`, and the
-  chat shows why. nginx in front of the ERP cuts a quiet answer at 120 seconds with no end, so the route stops first.
-- CopilotKit's chat shows nothing for a failed run, so `ask_ai_agent.js` turns both into the assistant's answer.
 
 ## Why Agno's own check
 
@@ -65,8 +44,9 @@ longer used: with JWT on, Agno ignores it.
 Limits:
 
 - Agno's AG-UI route needs the scope `agents:run`, which Agno gives for every agent: there is no per-agent scope there. So a
-  note may also run another agent through Agno's REST routes. That agent's ERP calls still fail, because the ERP refuses a
-  note whose `act.sub` is not the calling agent.
+  note may also run another agent through Agno's REST routes. The browser cannot reach them: nginx passes on only
+  `/ask-ai/<agent>`. And that agent's ERP calls fail, because the ERP refuses a note whose `act.sub` is not the calling
+  agent.
 - A run note may list nothing in Agno (`GET /agents` and `GET /sessions` give 403). An old-chats note may read sessions
   only; the ERP asks for the person's own ([The old chats](old-chats.md)).
 
@@ -76,12 +56,15 @@ What a streamed answer holds in gunicorn and nginx, as a test site measured it: 
 
 ## Tests
 
-- `hub_erp/ask_ai/__tests__/test_api.py` (Agno is httpx's `MockTransport`): the agents a person is offered (none, one,
-  two or more, and the ones the chat cannot talk to), who may ask which agent (a website user too), the site that is not
-  connected, the body that is not a run, the note's claims, the server's run id, no browser tool, the streamed answer,
-  Agno refusing or not reached, an answer that stops, and the old chats' routes.
+- `hub_erp/ask_ai/__tests__/test_api.py`: the agents a person is offered (none, one, two or more, and the ones the chat
+  cannot talk to), who may ask which agent (a website user too), the site that is not connected, the start's note for
+  the person, the agent, the thread and its own run, its address, and the old chats' routes.
+- `agno-image/test/test_ask_ai.py`: Agno's check of the run against the note.
+- `tests/ops-kit/api-ext-test.sh`: nginx passes a POST to `/ask-ai/<agent>` to Agno's AG-UI route with its note and
+  body, without the cookies, and streams it.
 - `hub_erp/external_api/agno/__tests__/test_client.py`: `AgnoChats` on a real AgentOS of Agno 3.3.0 lists only the
   person's chats with the agent, shows a chat's questions and answers, and refuses another person's chat.
 - `hub_erp/ask_ai/__tests__/test_setup.py`: the setup step.
-- `frontend/src/pages/ask_ai/main.test.js`: the connected chat's call and its streamed answer, a refusal, a stopped answer.
+- `frontend/src/pages/ask_ai/main.test.js`: the connected chat's start and run and its streamed answer, the start
+  route's refusal, Agno's refusal, a stopped answer, a broken stream.
 - `agno-image/test/`: the image side ([agno-image/README.md](../../../agno-image/README.md)).
