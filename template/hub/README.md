@@ -507,11 +507,17 @@ makes its prod database URL. A stack that runs already:
      --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "agno", "cloudflared"]'
    ```
 
-2. Copier writes `hub/erpnext/agno/`. It never rewrites the company's own files, so add this row (tab-separated) to
-   `postgres/databases.tsv` yourself:
+2. Copier writes `hub/erpnext/agno/` and `hub/agents/`. It never rewrites the company's own files, so add this row
+   (tab-separated) to `postgres/databases.tsv` yourself:
 
    ```text
    AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno
+   ```
+
+   And add this line to the root `justfile`, for the `just agents` recipes ([Write an agent](#write-an-agent)):
+
+   ```just
+   mod agents 'hub/agents/agents.just'
    ```
 
    Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
@@ -540,7 +546,8 @@ moves once. Agno's data stays in its Postgres database; only its container moves
 
 1. Move each agent of `agno/agents/` into the ERP app, and list it in `hub_erp_agents` ([Write an agent](#write-an-agent)).
 2. On the server, stop the old Agno while its recipes are still there: `just server run agno prod-down`.
-3. Take out the line `mod agno` of the root `justfile`, and delete the `agno/` folder.
+3. Take out the line `mod agno` of the root `justfile`, add the line `mod agents 'hub/agents/agents.just'`, and
+   delete the `agno/` folder.
 4. Take the release with `agno` out of `stack_apps` (`just hub-core-bump` keeps the old list), then check it:
 
    ```sh
@@ -557,7 +564,8 @@ moves once. Agno's data stays in its Postgres database; only its container moves
 An agent lives in the company's ERP app: one package of the app's `agents` package, such as
 `erpnext/image/acme_custom/acme_custom/agents/order_reader/`, in plain Agno code
 (<https://docs.agno.com/agents/building-agents>). Its `__init__.py` sets `AGENT`, an Agno `Agent`, or `WORKFLOW`, an
-Agno `Workflow`. Its `id` is the agent's name:
+Agno `Workflow`. Its `id` is the agent's name. `just agents new acme_custom order-reader` writes a new one and its
+test, and prints its `hooks.py` entry ([The agents recipes](#the-agents-recipes)):
 
 ```python
 from agno.agent import Agent
@@ -591,8 +599,16 @@ does not install:
 agents = ["rapidfuzz"]
 ```
 
-Its tests go in its package's `__tests__/`; the Agno image leaves them out. What the image adds, `hub_agno`, and the
-rules it checks are in Hub Core's `agno-image/README.md`:
+Its tests go in its package's `__tests__/`, in files named `test_<thing>.py`, as `unittest` test cases; the Agno
+image leaves them out. They run in the Agno image, not in the ERP's: `just agents test`. `fake_model("Done.")` of
+`hub_agno` is a fake of the company's model that answers each call with the next of its answers. The ERP's own test
+runners must not collect them, because the ERP image has no `agno`:
+
+- The app's pytest: add `addopts = "--ignore-glob=*/agents/*"` to `[tool.pytest.ini_options]` in its
+  `pyproject.toml`. `just agents new` says so when it is missing.
+- `bench run-tests --app <app>` walks every folder of the app. Run the ERP's tests with `--module` instead.
+
+What the image adds, `hub_agno`, and the rules it checks are in Hub Core's `agno-image/README.md`:
 
 - `company_model()` is the company's model: the OpenAI-compatible servers a System Manager lists on the ERP's
   AI Settings page, tried in order, with the effort of the agent's AI Agent record (Hub Core's
@@ -613,6 +629,21 @@ rules it checks are in Hub Core's `agno-image/README.md`:
 Then `just erpnext up`: it builds both images, runs setup, which makes the agent's ERP user, its AI Agent record and
 its key `ERPNEXT_AGENT_AUTH_<AGENT>`, and starts Agno with that key. On the server, the agent ships with the release
 that has it.
+
+### The agents recipes
+
+`just agents` works on the agents in `erpnext/image/<app>/<app>/agents/` of the apps of `site_apps`. `test`, `check`
+and `dev` run the Agno image that `just erpnext up` builds, so run that once first.
+
+| Recipe | What it does |
+| --- | --- |
+| `just agents new <app> <name> [agent\|workflow]` | Writes `agents/<package>/__init__.py`, an `AGENT` or a `WORKFLOW` with the id `<name>` on `company_model()`, its test `agents/<package>/__tests__/test_<package>.py` (a run on `fake_model`), and `agents/__init__.py` when it is missing. The package is the name with `_` for `-`. It prints the `hub_erp_agents` entry to add: it never changes `hooks.py` |
+| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. A test reads `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_ID` as fakes, so `company_model()` builds |
+| `just agents check` | Checks the agents of `erpnext/image/` as the build does, with no network and no image build: the export in the ERP image, with the apps' folders as they are now, then the import check and `app.check` in the Agno image. A package new to the `agents` group reaches the image with the next `just erpnext up` |
+| `just agents dev` | Needs the local ERP: `just erpnext up`. Stops the `agno` service and runs it in its place with each app's `agents/` folder mounted, under `uvicorn --reload`: a saved change is served about 2 s later. The ERP reaches it at `http://agno:7777`, as always, with the agents' keys. A new entry, or a change to `hooks.py` or to the `agents` group: `just erpnext up`, then `dev` again. Ctrl-C stops it and starts the built image again |
+
+Agno's docs warn against a reload with MCP tools (<https://docs.agno.com/agent-os/mcp/tools>): uvicorn's reload
+starts a new process for each change, and the agents connect to the ERP again with their keys. Keep it to a laptop.
 
 The ERP's Ask AI chat can talk to any agent that `hub_erp_agents` lists. `just erpnext setup <env>` connects the
 chat. An admin picks who may use each agent: the Ask AI Roles of its AI Agent record. To offer one agent first, give
