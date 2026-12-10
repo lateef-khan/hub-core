@@ -1,6 +1,6 @@
 [package]
 name = "goto-call-stats"
-description = "MCP server that counts a company's GoTo Connect calls for reports: totals, queues, single calls and the phone directory"
+description = "MCP server that counts a company's GoTo Connect calls for reports: totals, queues, single calls, the phone directory, and the Contact Center queue caller and agent performance boards"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

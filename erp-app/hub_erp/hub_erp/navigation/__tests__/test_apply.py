@@ -143,19 +143,20 @@ def test_a_section_with_the_anchor_name_is_not_the_anchor():
 	assert module.position_after(arrangement, WARRANTY_AND_RMA[0]) == 1
 
 
-def test_a_site_with_tax_service_gets_geolocation_and_tracking_settings_right_after_it():
+def test_a_site_with_tax_service_gets_geolocation_tracking_and_ai_settings_right_after_it():
 	arrangement = sidebar(*INTEGRATIONS_SIDEBAR)
 
 	added = module.insert_missing(arrangement, PLACEMENTS[INTEGRATIONS])
 
-	assert added == ["Geolocation", "Tracking"]
-	assert names(arrangement)[:7] == [
+	assert added == ["Geolocation", "Tracking", "AI"]
+	assert names(arrangement)[:8] == [
 		"Connected App",
 		"Push Notification",
 		"Webhook",
 		"Tax Service Settings",
 		"Geolocation Settings",
 		"Tracking Settings",
+		"AI Settings",
 		"Google Settings",
 	]
 

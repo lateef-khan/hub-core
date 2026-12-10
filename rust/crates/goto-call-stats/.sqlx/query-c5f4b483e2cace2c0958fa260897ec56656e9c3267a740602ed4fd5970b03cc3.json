@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO call_rings (call_id, call_created, missed) VALUES ($1, $2, $3)\n             ON CONFLICT (call_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c5f4b483e2cace2c0958fa260897ec56656e9c3267a740602ed4fd5970b03cc3"
+}

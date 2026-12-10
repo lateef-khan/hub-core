@@ -6,12 +6,13 @@ use rmcp::{ErrorData, ServerHandler, tool, tool_handler, tool_router};
 
 use crate::stats::{Stats, StatsError};
 use crate::tools::{
-    CallStatsAnswer, CallStatsAsk, ListCallsAnswer, ListCallsAsk, PhoneDirectory, QueueStatsAnswer,
-    QueueStatsAsk,
+    AgentStatsAnswer, AgentStatsAsk, CallStatsAnswer, CallStatsAsk, ListCallsAnswer, ListCallsAsk,
+    PhoneDirectory, QueueCallersAnswer, QueueCallersAsk, QueueStatsAnswer, QueueStatsAsk,
 };
 
 /// The MCP handler. Every tool only reads: it calls GoTo's reports, users and voice admin
-/// lists, and never a GoTo call that changes anything.
+/// lists, and never a GoTo call that changes anything. The Contact Center reports are read with
+/// a POST that changes nothing.
 #[derive(Debug, Clone)]
 pub struct CallStatsServer {
     stats: Arc<Stats>,
@@ -80,6 +81,46 @@ impl CallStatsServer {
     }
 
     #[tool(
+        description = "The numbers of GoTo's Queue caller board, from its Contact Center Analytics, over whole days: per queue, per day or per hour, the callers, handled, abandoned and outflowed, the waits, the speed of answer and the service level. list_callers also lists each caller, newest first, with only the last 4 digits of their number. At most 92 days. Read notes and tell the person what they say.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn queue_callers(
+        &self,
+        Parameters(ask): Parameters<QueueCallersAsk>,
+    ) -> Result<Json<QueueCallersAnswer>, ErrorData> {
+        self.stats
+            .queue_callers(ask)
+            .await
+            .map(Json)
+            .map_err(to_error)
+    }
+
+    #[tool(
+        description = "The numbers of GoTo's Agent performance board, from its Contact Center Analytics, per agent over whole days: logged in, available, working and paused time, utilization and occupancy, handled calls, talk, wrap-up and handle time, missed rings, and the time per pause reason. At most 14 days; a range not read before can take a minute. Read notes and tell the person what they say.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn agent_stats(
+        &self,
+        Parameters(ask): Parameters<AgentStatsAsk>,
+    ) -> Result<Json<AgentStatsAnswer>, ErrorData> {
+        self.stats
+            .agent_stats(ask)
+            .await
+            .map(Json)
+            .map_err(to_error)
+    }
+
+    #[tool(
         description = "Lists the names the other tools take: staff lines with their extensions, company numbers with their names and what they ring, and call queues.",
         annotations(
             read_only_hint = true,
@@ -99,7 +140,7 @@ impl CallStatsServer {
 
 #[tool_handler(
     router = self.tool_router,
-    instructions = "Counts and lists the company's GoTo Connect phone calls for reports. Start with phone_directory to learn the names of staff lines, company lines and queues."
+    instructions = "Counts and lists the company's GoTo Connect phone calls for reports. Start with phone_directory to learn the names of staff lines, company lines and queues. queue_callers and agent_stats give the numbers of GoTo's Contact Center boards."
 )]
 impl ServerHandler for CallStatsServer {}
 
@@ -107,6 +148,7 @@ impl ServerHandler for CallStatsServer {}
 fn to_error(error: StatsError) -> ErrorData {
     match error {
         StatsError::Ask(text) => ErrorData::invalid_params(text, None),
+        StatsError::Refused(text) => ErrorData::internal_error(text, None),
         StatsError::GoTo(error) => {
             tracing::warn!(%error, "GoTo did not answer a call stats tool");
             ErrorData::internal_error("GoTo did not answer. Try again later.", None)

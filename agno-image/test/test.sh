@@ -6,6 +6,7 @@ name="hub-agno-test-$$"
 test_dir="$(cd "$(dirname "$0")" && pwd)"
 erp_seed="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 other_seed="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+agno_seed="$(head -c 32 /dev/urandom | base64 -w0)"
 postgres_image=pgvector/pgvector:pg16
 database_url="postgres://agno:agno@$name-db:5432/agno"
 
@@ -125,9 +126,8 @@ expected="/v1/traces Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
 pass "the trace reached /v1/traces with the Basic sign-in"
 
 step "agent-keys lists each entry whose code uses erp_tools, with no network, database or key"
-model_env=(-e MODEL_BASE_URL=http://fake-model:8000/v1 -e MODEL_API_KEY=model-key -e MODEL_ID=fake)
 agents_mount=(-v "$test_dir/agents.json:/srv/agno/agents.json:ro" -v "$test_dir/apps:/srv/agno/apps:ro")
-keys="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.agent_keys ERPNEXT_AGENT_AUTH)"
+keys="$(docker run --rm --network none "${agents_mount[@]}" "$image" python -m app.agent_keys ERPNEXT_AGENT_AUTH)"
 [ "$keys" = $'test-agent ERPNEXT_AGENT_AUTH_TEST_AGENT\ntest-flow ERPNEXT_AGENT_AUTH_TEST_FLOW' ] || fail "agent-keys: $keys"
 pass "$keys"
 
@@ -138,14 +138,14 @@ imports="$(docker run --rm --network none "${agents_mount[@]}" "$image" python -
 pass "$imports"
 
 step "The check imports the agents and builds the app, with no network"
-check="$(docker run --rm --network none "${agents_mount[@]}" "${model_env[@]}" "$image" python -m app.check)" \
+check="$(docker run --rm --network none "${agents_mount[@]}" "$image" python -m app.check)" \
     || fail "python -m app.check with the test agents"
 [ "$check" = $'The AgentOS builds with 1 agents, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
     || fail "app.check must name each agent and workflow by its name: $check"
 pass "the app builds, and names test-agent and test-flow"
 
 step "A missing ERP key stops the start, and names it"
-if output="$(timeout 60 docker run --rm --network "$name" "${agents_mount[@]}" "${model_env[@]}" \
+if output="$(timeout 60 docker run --rm --network "$name" "${agents_mount[@]}" \
     -e "JWT_VERIFICATION_KEY=$erp_public_key" -e "AGNO_DATABASE_URL=$database_url" "$image" 2>&1)"; then
     fail "the container started without ERPNEXT_AGENT_AUTH_TEST_AGENT"
 fi
@@ -153,10 +153,10 @@ fi
     || fail "the failed start does not name ERPNEXT_AGENT_AUTH_TEST_AGENT: $output"
 pass "no ERP key, no start"
 
-step "An AG-UI run of the Ask AI agent answers, and its ERP call sends that agent's key and the run's note"
+step "An AG-UI run of the Ask AI agent answers through the ERP's second model server, and its ERP call sends that agent's key and the run's note"
 docker run -d --name "$name-model" --network "$name" --network-alias fake-model \
     -v "$test_dir:/test:ro" --entrypoint python "$image" -u /test/fake_model.py >/dev/null
-docker run -d --name "$name-erp" --network "$name" --network-alias fake-erp \
+docker run -d --name "$name-erp" --network "$name" --network-alias fake-erp -e "AGNO_SEED=$agno_seed" \
     -v "$test_dir:/test:ro" --entrypoint python "$image" -u /test/fake_erp_mcp.py >/dev/null
 for fake in "$name-model 8000" "$name-erp 8080"; do
     read -r container port <<<"$fake"
@@ -165,9 +165,9 @@ for fake in "$name-model 8000" "$name-erp 8080"; do
         sleep 1
     done
 done
-docker run -d --name "$name-agents" --network "$name" "${agents_mount[@]}" "${model_env[@]}" \
+docker run -d --name "$name-agents" --network "$name" "${agents_mount[@]}" \
     -e "JWT_VERIFICATION_KEY=$erp_public_key" -e "AGNO_DATABASE_URL=$database_url" \
-    -e ERP_MCP_URL=http://fake-erp:8080/api/v2/mcp \
+    -e ERP_MCP_URL=http://fake-erp:8080/api/v2/mcp -e ERP_URL=http://fake-erp:8080 -e "ERP_SIGNING_KEY=$agno_seed" \
     -e "ERPNEXT_AGENT_AUTH_TEST_AGENT=token t-key:t-secret" -e "ERPNEXT_AGENT_AUTH_TEST_FLOW=token f-key:f-secret" \
     "$image" >/dev/null
 for _ in $(seq 60); do
@@ -204,6 +204,9 @@ answer="$(ag_ui_run "$run_note")"
 [ "$(sed -n 3p <<<"$answer")" = "The ERP says: CUST-1 is the customer Acme Test." ] \
     || fail "the run's answer has not the ERP tool's answer: $answer"
 pass "401 with no note; with the ERP's note the run streams the ERP tool's answer"
+[ "$(docker logs "$name-erp" 2>/dev/null | grep '^Model servers:' | sort -u)" = "Model servers: read with Agno's note" ] \
+    || fail "Agno must read the model servers with a note its own key signed: $(docker logs "$name-erp" 2>&1 | tail -20)"
+pass "Agno read the model servers with its own key, and the run went on to the second server when the first was down"
 [ "$(docker logs "$name-model" 2>/dev/null | sort -u)" = "Tools: get_document" ] \
     || fail "the model must be offered get_document only: $(docker logs "$name-model" 2>&1 | tail -20)"
 pass "the model is offered only the tool erp_tools names"

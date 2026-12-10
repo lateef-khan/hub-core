@@ -46,10 +46,7 @@ def note(key: Ed25519PrivateKey = ERP_KEY, **changes) -> str:
 
 
 @pytest.fixture(autouse=True)
-def company_model_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setenv("MODEL_BASE_URL", "http://model.invalid/v1")
-	monkeypatch.setenv("MODEL_API_KEY", "model-key")
-	monkeypatch.setenv("MODEL_ID", "model")
+def no_verification_key(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.delenv("JWT_VERIFICATION_KEY", raising=False)
 
 

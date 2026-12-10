@@ -1,4 +1,4 @@
-//! The MCP server: four read-only tools over streamable HTTP at `/mcp`.
+//! The MCP server: six read-only tools over streamable HTTP at `/mcp`.
 
 mod call_stats_server;
 

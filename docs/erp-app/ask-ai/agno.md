@@ -31,7 +31,7 @@ With no Agno, both keys leave the site config and the chat says "Not connected y
    run to `/api/method/hub_erp.ask_ai.api.run?agent=<name>`, signed in by the session and its CSRF token. There is no
    CopilotKit runtime.
 2. The route (`hub_erp/ask_ai/api.py`) takes a signed-in person who is not a guest and not an agent user, with one of the
-   Ask AI roles an admin set on that agent's [AI Agent record](../ai-agents.md#ask-ai-roles), whose agent the ERP may
+   Ask AI roles an admin set on that agent's [AI Agent record](roles.md), whose agent the ERP may
    run on Agno: `record_refusal` in `ai_agents/run_checks.py`, the check of the [agent runs](../../agno/erp-jobs.md)
    (an Agno agent, Listed, Enabled, Runs On `Agno`). Staff and website users pass the same check: a website user may ask only when an admin gave
    their role to the agent. It reads the body (`ask_ai/types/run_input.py`) and sets three things itself: a new

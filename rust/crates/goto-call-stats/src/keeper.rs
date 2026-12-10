@@ -13,6 +13,11 @@ use crate::stats::{Stats, history_start};
 /// The scopes the tools need from the GoTo key. The call log needs them too.
 const NEEDED_SCOPES: [&str; 3] = ["cr.v1.read", "users.v1.lines.read", "voice-admin.v1.read"];
 
+/// The scopes of GoTo's Contact Center reports, which only `queue_callers` and `agent_stats`
+/// read. An account without the Contact Center licence goes without them.
+const CONTACT_CENTER_SCOPES: [&str; 2] =
+    ["queue-caller.v1.read", "cc-analytics.v1.agent-status.read"];
+
 const EVERY: Duration = Duration::from_secs(600);
 
 /// How far back each pass reads, like the call log's catch-up.
@@ -45,14 +50,14 @@ impl Keeper {
         let mut problems = Vec::new();
         match self.goto.granted_scopes().await {
             Ok(Some(granted)) => {
-                let missing: Vec<&str> = NEEDED_SCOPES
-                    .into_iter()
-                    .filter(|scope| !granted.iter().any(|granted| granted == scope))
-                    .collect();
-                if !missing.is_empty() {
+                let lacking = missing(&NEEDED_SCOPES, &granted);
+                if !lacking.is_empty() {
+                    problems.push(format!("the GoTo key lacks the scopes {lacking}"));
+                }
+                let lacking = missing(&CONTACT_CENTER_SCOPES, &granted);
+                if !lacking.is_empty() {
                     problems.push(format!(
-                        "the GoTo key lacks the scopes {}",
-                        missing.join(", ")
+                        "queue_callers and agent_stats are off: the GoTo key lacks the scopes {lacking}"
                     ));
                 }
             }
@@ -79,4 +84,14 @@ impl Keeper {
         }
         problems
     }
+}
+
+/// The scopes of `needed` the key was not granted, separated by commas.
+fn missing(needed: &[&str], granted: &[String]) -> String {
+    needed
+        .iter()
+        .filter(|scope| !granted.iter().any(|granted| granted == *scope))
+        .copied()
+        .collect::<Vec<_>>()
+        .join(", ")
 }

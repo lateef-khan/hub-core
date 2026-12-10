@@ -8,7 +8,7 @@ has its own folder.
 
 - [What it adds](what-it-adds/index.md): The table of every folder of the app and what it does
 - [Upgrading](upgrading.md): What a company does by hand when a version of `hub_erp` changes data it already has
-- [Install it in the ERP image](install.md): the image, its [PDFs](pdfs-and-chromium.md), [live updates](live-updates.md) and [job queue Redis](job-queue-redis.md)
+- [Install it in the ERP image](install.md): the image, its [Python packages](python-packages.md), [PDFs](pdfs-and-chromium.md), [live updates](live-updates.md) and [job queue Redis](job-queue-redis.md)
 - [Run the front door](run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](company-hooks.md): The hook keys the company app sets in its `hooks.py`
@@ -55,6 +55,7 @@ has its own folder.
   - [Loading and rights](tree-picker-loading.md) and [the code](tree-picker-code.md)
 - [AI agents](ai-agents.md): The ERP's list of Agno agents
 - [AI agent users](ai-agent-users.md): One ERP user, role and key per AI agent
+- [AI settings](ai-settings.md): The model servers Agno asks, in order
 - [AI agent rights](ai-agent-rights/index.md): What an agent's key may do (only what its role allows), a leaked key, and changing a right
 - [Layout menu groups](layout-menu-groups.md): Saved layouts of a list shown as submenus in its layout menu, for any DocType an app lists in its hooks
 - [Price floor](price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down

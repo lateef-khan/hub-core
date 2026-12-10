@@ -1,16 +1,10 @@
 // License: MIT
-// The shop's drawing page of a finished good (www/parts_diagram.html): the viewer with a buy panel in place of the Desk one. The
-// panel asks Webshop's own price and stock for the lines of the picked callout (`part_offers`), and Add to cart is
-// Webshop's own `update_cart`, so guest checkout (guest_checkout.js) works unchanged: a guest's first add reloads the
-// page, and the address keeps the callout (`#37`), so the drawing comes back at it. On a phone the panel is a bottom
-// sheet: the host has `ev-open` while a callout is picked (exploded_view.bundle.css).
 import { h } from "./dom.js";
 import { quantityText } from "./panel.js";
 import { calloutFromHash, cartQuantity, hashFor, lineState } from "./shop_panel.js";
 import { mountViewer } from "./viewer.js";
 
 const OFFERS = "hub_erp.exploded_view.shop.part_offers";
-// The stock pill's colour; any other stock (backorder) is blue.
 const STOCK_COLOURS = { in: "green", out: "red" };
 
 function row(label, value) {
@@ -32,7 +26,6 @@ export function mountShopPage(host, view, env) {
 	const lines = new Map();
 	for (const spot of view.hotspots) for (const line of spot.lines) lines.set(line.item_code, line);
 
-	// The panel's answer for some codes: `{code: {offer, settings, guest}}`. Only parts sold online are asked.
 	function offers(codes) {
 		const sold = codes.filter((code) => lines.get(code)?.route);
 		const asked = sold.length ? env.call(OFFERS, { item_codes: JSON.stringify(sold) }) : Promise.resolve({});
@@ -49,7 +42,6 @@ export function mountShopPage(host, view, env) {
 		const price = h("span", {}, "…");
 		const inCart = h("div", { class: "pd-in-cart", hidden: true });
 		const actions = h("div", { class: "pd-actions" });
-		// "Added to your cart", which stays when the block is drawn again with the new quantity in the cart.
 		const note = h("div", { class: "pd-note", role: "status" });
 		const code = line.route ? h("a", { href: line.route }, line.item_code) : line.item_code;
 		const node = h(
@@ -88,7 +80,6 @@ export function mountShopPage(host, view, env) {
 			actions.replaceChildren(...actionNodes(state, settings, info));
 		}
 
-		// The line asks its offer again, so the block shows the new quantity in the cart.
 		function showAgain() {
 			offers([line.item_code]).then((answer) => show(answer[line.item_code]), () => {});
 		}
@@ -126,7 +117,6 @@ export function mountShopPage(host, view, env) {
 		callout: calloutFromHash(location.hash),
 		itemUrl: (code) => lines.get(code)?.route || null,
 		openLabel: `${t("Part details")} ›`,
-		source: t("Drawing {0}", view.title || view.name),
 		partInfo: offers,
 		lineView,
 		onSelect: (callout) => {
@@ -134,7 +124,6 @@ export function mountShopPage(host, view, env) {
 			history.replaceState(history.state, "", `${location.pathname}${location.search}${hashFor(callout)}`);
 		},
 	});
-	// A link to another callout of this page (or back and forward) flies the drawing to it.
 	env.window.addEventListener("hashchange", () => {
 		const callout = calloutFromHash(location.hash);
 		if (callout === null) viewer.reset();

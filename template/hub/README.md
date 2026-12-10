@@ -20,7 +20,7 @@ touches them again.
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
+| `erpnext/site.sh`, `build.sh`, `install_apps.py` and `package-overrides.toml` (the apps' Python packages), `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
@@ -521,9 +521,8 @@ makes its prod database URL. A stack that runs already:
    ```
 
    Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
-   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Replace the two `pip install` lines
-   after `COPY --from=hub-erp` with the line in Hub Core's `docs/erp-app/install.md`, which installs hub_erp's
-   own Python packages.
+   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Install the apps with the ops kit's
+   recipe, as Hub Core's `docs/erp-app/upgrading.md` says.
 
 3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. In
    `secrets/prod.env`, set `AGNO_DATABASE_URL` to `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.
@@ -610,8 +609,10 @@ runners must not collect them, because the ERP image has no `agno`:
 
 What the image adds, `hub_agno`, and the rules it checks are in Hub Core's `agno-image/README.md`:
 
-- `company_model()` is the company's model, any OpenAI-compatible server. Set `AGNO_MODEL_BASE_URL`,
-  `AGNO_MODEL_API_KEY` and `AGNO_MODEL_ID` in `secrets/<env>.env`.
+- `company_model()` is the company's model: the OpenAI-compatible servers a System Manager lists on the ERP's
+  AI Settings page, tried in order, with the effort of the agent's AI Agent record (Hub Core's
+  `docs/erp-app/ai-settings.md`). The model keys live only there. `just erpnext setup` writes Agno's own key for
+  reading them, `AGNO_ERP_SIGNING_KEY`.
 - `erp_tools(["list_documents", "get_document"])` gives the agent those tools of the ERP. The agent reads
   the ERP as its own user (Hub Core's `docs/erp-app/ai-agent-users.md`). The agent file never names the ERP's
   address or key: they reach the stack's ERP, or `AGNO_ERP_MCP_URL` when it is set.
@@ -636,7 +637,7 @@ and `dev` run the Agno image that `just erpnext up` builds, so run that once fir
 | Recipe | What it does |
 | --- | --- |
 | `just agents new <app> <name> [agent\|workflow]` | Writes `agents/<package>/__init__.py`, an `AGENT` or a `WORKFLOW` with the id `<name>` on `company_model()`, its test `agents/<package>/__tests__/test_<package>.py` (a run on `fake_model`), and `agents/__init__.py` when it is missing. The package is the name with `_` for `-`. It prints the `hub_erp_agents` entry to add: it never changes `hooks.py` |
-| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. A test reads `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_ID` as fakes, so `company_model()` builds |
+| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. `company_model()` builds with no setting, so a test needs no model key |
 | `just agents check` | Checks the agents of `erpnext/image/` as the build does, with no network and no image build: the export in the ERP image, with the apps' folders as they are now, then the import check and `app.check` in the Agno image. A package new to the `agents` group reaches the image with the next `just erpnext up` |
 | `just agents dev` | Needs the local ERP: `just erpnext up`. Stops the `agno` service and runs it in its place with each app's `agents/` folder mounted, under `uvicorn --reload`: a saved change is served about 2 s later. The ERP reaches it at `http://agno:7777`, as always, with the agents' keys. A new entry, or a change to `hooks.py` or to the `agents` group: `just erpnext up`, then `dev` again. Ctrl-C stops it and starts the built image again |
 

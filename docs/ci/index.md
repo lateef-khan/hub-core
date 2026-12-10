@@ -41,6 +41,9 @@ every job. A change to `ci.yml` runs every job.
     (`browser-check/shop_finished_good_filter.check.mjs`).
   - `npm run build` is what the framework's `bench build` runs for `hub_erp`.
 - `rust`: see [docs/ci/rust.md](rust.md).
+- `framework-packages`: builds the ERP image's Python packages in a virtual environment from the ops kit's pins, runs
+  the app install recipe on the S3 app and `hub_erp`, and runs the framework's own DuckDB code on the override's
+  duckdb (`tests/framework-packages/`, [Python packages in the ERP image](../erp-app/python-packages.md)).
 - `open-webui-python`: the doc router filter and the doc check (`tests/open-webui/`), on Python 3.12 with
   the router's LiteLLM. The Decisions API is a stand-in on a local port.
 - `ops-kit`: a company repo made from `copier.yml` and `template/` must parse, pass compose config, keep

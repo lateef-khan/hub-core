@@ -17,6 +17,7 @@
   "enabled",
   "paused",
   "runs_on",
+  "effort",
   "listed",
   "user",
   "role",
@@ -118,6 +119,14 @@
    "description": "TO BE DELETED when Open WebUI goes away. Open WebUI: the schedule and Run Now leave the agent alone, and a company job takes its Open WebUI path. Agno: they run it on Agno. A change works from the next run, with no deploy."
   },
   {
+   "fieldname": "effort",
+   "fieldtype": "Select",
+   "label": "Effort",
+   "options": "\nLow\nMedium\nHigh",
+   "depends_on": "eval:doc.service==='Agno'",
+   "description": "How hard the model thinks before it answers, for each model of AI Settings that has the setting. Higher is slower and costs more. Empty: the model server's own default. A change works within a minute, with no deploy."
+  },
+  {
    "fieldname": "listed",
    "fieldtype": "Check",
    "label": "Listed",
@@ -197,7 +206,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-09 18:00:00.000000",
+ "modified": "2026-12-09 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "AI Agent",
