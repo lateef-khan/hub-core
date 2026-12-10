@@ -12,11 +12,11 @@ use crate::server::router;
 use crate::settings::Settings;
 use crate::stats::Stats;
 
-/// GoTo call stats as a feature of the hub program.
+/// The GoTo MCP as a feature of the hub program.
 #[derive(Debug)]
-pub struct GoToCallStatsFeature;
+pub struct GoToMcpFeature;
 
-impl GoToCallStatsFeature {
+impl GoToMcpFeature {
     /// The MCP endpoint is `/mcp` on the public routes, so a person's Claude reaches it through
     /// the tunnel, on the host Cloudflare Access guards. Off without the host names or the GoTo
     /// key.
@@ -30,7 +30,7 @@ impl GoToCallStatsFeature {
             .transpose()
             .map_err(|error| {
                 StartError::Off(format!(
-                    "OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL is not valid: {error}"
+                    "OPENWEBUI_GOTO_MCP_DATABASE_URL is not valid: {error}"
                 ))
             })?;
 

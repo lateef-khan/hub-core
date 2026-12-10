@@ -4,7 +4,7 @@ use calls::CallsFeature;
 use chat::ChatFeature;
 use clock::ClockFeature;
 use desk::DeskFeature;
-use goto_call_stats::GoToCallStatsFeature;
+use goto_mcp::GoToMcpFeature;
 use hub_host::{HostContext, StartError};
 use hub_settings::SettingsError;
 use kb::KbFeature;
@@ -67,17 +67,15 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     });
 }
 
-/// GoTo call stats: the MCP endpoint at `/goto-call-stats/mcp` on the public port, so a person's
+/// The GoTo MCP: the MCP endpoint at `/goto-mcp/mcp` on the public port, so a person's
 /// Claude reaches it through the tunnel, on a host of its own behind Cloudflare Access.
-pub(super) fn goto_call_stats(wiring: &mut Wiring<'_>, ctx: &HostContext) {
-    let slot = wiring.public_under("goto-call-stats", "/goto-call-stats");
+pub(super) fn goto_mcp(wiring: &mut Wiring<'_>, ctx: &HostContext) {
+    let slot = wiring.public_under("goto-mcp", "/goto-mcp");
     let ctx = ctx.clone();
-    wiring
-        .host
-        .start("goto-call-stats", Some(slot), None, move || {
-            let ctx = ctx.clone();
-            async move { GoToCallStatsFeature::start(&ctx).await }
-        });
+    wiring.host.start("goto-mcp", Some(slot), None, move || {
+        let ctx = ctx.clone();
+        async move { GoToMcpFeature::start(&ctx).await }
+    });
 }
 
 /// The chats: Chatwoot's agent bot and the Open WebUI tool, at `/chat` on the private port. It

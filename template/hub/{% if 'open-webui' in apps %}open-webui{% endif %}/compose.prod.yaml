@@ -26,7 +26,7 @@ services:
   hub-agents:
     <<: *logging
     environment:
-      OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL: ${GOTO_CALL_STATS_DATABASE_URL:-}
+      OPENWEBUI_GOTO_MCP_DATABASE_URL: ${GOTO_MCP_DATABASE_URL:-}
   open-terminal:
     <<: *logging
   ms365-mail:

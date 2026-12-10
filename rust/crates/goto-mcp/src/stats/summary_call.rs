@@ -6,7 +6,7 @@ use goto::models::{
 use crate::tools::{Direction, Outcome, StaffLine};
 
 /// One call of GoTo's call list, with this feature's meanings. The rules are written out in
-/// `docs/rust/goto-call-stats/index.md`.
+/// `docs/rust/goto-mcp/index.md`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SummaryCall {
     pub(crate) id: String,

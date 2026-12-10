@@ -10,7 +10,7 @@ up: _edge
 
 down:
     {{dev}} --profile setup --profile terminal --profile ms365-mail down --volumes --remove-orphans
-    cd ../postgres && just drop openwebui && just drop goto_call_stats
+    cd ../postgres && just drop openwebui && just drop goto_mcp
 
 status:
     {{dev}} ps

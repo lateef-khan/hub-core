@@ -1,6 +1,6 @@
-# Reach GoTo call stats from Claude
+# Reach the GoTo MCP from Claude
 
-The same shape as a custom connector anywhere: the endpoint is `/goto-call-stats/mcp` on the public port,
+The same shape as a custom connector anywhere: the endpoint is `/goto-mcp/mcp` on the public port,
 8800, on a host of its own that the tunnel publishes behind Cloudflare Access with Managed OAuth. Only the
 people Access lets in can use it. The reports name staff, so let in only the people who may see them.
 
@@ -15,11 +15,11 @@ people Access lets in can use it. The reports name staff, so let in only the peo
    - Session duration: 1 to 2 weeks. Access token lifetime: the default, 15 minutes.
 2. **Networks, Tunnels, the tunnel, Public Hostname.** Add `call-stats.<domain>` to
    `http://hub-agents:8800` ([tunnel](../tunnel.md)). Put the same host in
-   `OPENWEBUI_GOTO_CALL_STATS_ALLOWED_HOSTS`, then `just open-webui prod-up`.
+   `OPENWEBUI_GOTO_MCP_ALLOWED_HOSTS`, then `just open-webui prod-up`.
 3. **Probe from outside**, with no login:
 
    ```bash
-   curl -si https://call-stats.<domain>/goto-call-stats/mcp -H 'Content-Type: application/json' \
+   curl -si https://call-stats.<domain>/goto-mcp/mcp -H 'Content-Type: application/json' \
        -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1"}}}' \
        | grep -i -E '^HTTP|^www-authenticate'
    ```
@@ -33,7 +33,7 @@ Access app, and the tools would answer anyone on it.
 ## Claude (each person)
 
 claude.ai, **Settings, Connectors, Add custom connector**, the address
-`https://call-stats.<domain>/goto-call-stats/mcp`, **Connect**, then log in through Cloudflare Access. The
+`https://call-stats.<domain>/goto-mcp/mcp`, **Connect**, then log in through Cloudflare Access. The
 connector then works in claude.ai, Claude Desktop and the mobile app.
 
 ## Known gap

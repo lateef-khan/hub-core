@@ -415,8 +415,7 @@ impl Stats {
     ) -> Option<HashMap<String, Vec<QueueVisit>>> {
         let Some(cache) = &self.cache else {
             notes.push(
-                "The queue cache is off (OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL is not set)."
-                    .into(),
+                "The queue cache is off (OPENWEBUI_GOTO_MCP_DATABASE_URL is not set).".into(),
             );
             return None;
         };

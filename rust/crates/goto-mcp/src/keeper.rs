@@ -66,9 +66,8 @@ impl Keeper {
         }
 
         let Some(cache) = &self.cache else {
-            problems.push(
-                "the queue cache is off: OPENWEBUI_GOTO_CALL_STATS_DATABASE_URL is not set".into(),
-            );
+            problems
+                .push("the queue cache is off: OPENWEBUI_GOTO_MCP_DATABASE_URL is not set".into());
             return problems;
         };
         if let Err(error) = cache.make_tables().await {
