@@ -140,7 +140,8 @@ done < <(sed -n 's/^AI_AGENT_PAIR //p' <<<"$output")
 
 sender_pair="$(sed -n 's/^TRACE_SENDER_PAIR //p' <<<"$output")"
 if [ -n "$sender_pair" ]; then
-    "$hub/secrets/set.sh" "$env" ERPNEXT_OTEL_AUTH "\"token ${sender_pair%% *}:${sender_pair#* }\""
+    OTEL_AUTH="token ${sender_pair%% *}:${sender_pair#* }"
+    "$hub/secrets/set.sh" "$env" ERPNEXT_OTEL_AUTH "\"$OTEL_AUTH\""
     echo "Trace sender hub-traces@erp.invalid: wrote its new key to ERPNEXT_OTEL_AUTH in secrets/$env.env."
     bash -c "$compose up --detach otel"
 fi

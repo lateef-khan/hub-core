@@ -11,3 +11,7 @@ route's checks above, then sign a person note with no thread and the one scope `
 The Hub's AgentOS has Agno's user isolation off, so a note may read any session. The ERP keeps people apart: each read
 asks Agno for the person's own sessions with that agent (`user_id`, `component_id`), and `AgnoChats` drops any answer
 that names another person or agent. The browser never names the person.
+
+Agno stores each question with the page reference (`<additional context>`, see [the page reference](page-context.md)) added
+to its end. `AgnoChats` takes that block out of every chat's title and of every question it hands on, so the person sees the
+question as they asked it. The agent still gets the reference.

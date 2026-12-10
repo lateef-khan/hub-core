@@ -226,6 +226,7 @@ corner, and their tooltips name the keys and the drag. Until a callout is picked
 card shows only while a callout is picked. Its head is the callout number and the part's name, and its × (or Esc) goes back to
 the whole drawing. When the viewer is 900 pixels wide or more, the card takes a column of its own beside the drawing. When it is
 narrower, the card floats over the drawing's right edge, and the camera frames the part in the part of the drawing still in view.
+The zoom buttons stay in the bottom-right corner, and the card is shorter by their height so it never covers them.
 When no BOM Item field holds the callout number (Exploded View Settings), a short dark note on the drawing says so.
 
 **Camera.** `{centre, scale}` in PDF points. `flyTo` is the one transition for every move: it starts from where the camera

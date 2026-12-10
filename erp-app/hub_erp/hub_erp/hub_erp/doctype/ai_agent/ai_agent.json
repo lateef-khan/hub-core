@@ -39,8 +39,7 @@
    "read_only": 1,
    "reqd": 1,
    "unique": 1,
-   "in_list_view": 1,
-   "description": "The agent's one name: its ERP user, role and key, and its id in Agno."
+   "in_list_view": 1
   },
   {
    "fieldname": "title",
@@ -55,8 +54,7 @@
    "label": "Service",
    "options": "Agno\nOpen WebUI",
    "read_only": 1,
-   "in_list_view": 1,
-   "description": "Agno: an entry of a company app's hub_erp_agents. Open WebUI: an agent of agents.yaml that signs in to the ERP."
+   "in_list_view": 1
   },
   {
    "fieldname": "kind",
@@ -82,14 +80,14 @@
    "fieldtype": "Data",
    "label": "Schedule",
    "read_only": 1,
-   "description": "A cron line, from hub_erp_agents. Empty: the agent runs only when it is called by name or chatted with."
+   "description": "When the agent runs by itself. Empty means it never does."
   },
   {
    "fieldname": "items",
    "fieldtype": "Check",
    "label": "Items",
    "read_only": 1,
-   "description": "On each run of its schedule or Run Now, the agent's <name>-items workflow lists the inputs first, and the agent runs once for each."
+   "description": "The agent runs once for each item on its list."
   },
   {
    "fieldname": "column_break_switches",
@@ -100,13 +98,13 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "in_list_view": 1,
-   "description": "The Enabled box of the agent's user. Off: its key stops at once, everywhere."
+   "description": "Turn this off to stop the agent everywhere."
   },
   {
    "fieldname": "paused",
    "fieldtype": "Check",
    "label": "Paused",
-   "description": "Stops only the agent's schedule. Calls by name and the chat still work."
+   "description": "Stops the agent's schedule only. Chatting with it still works."
   },
   {
    "fieldname": "runs_on",
@@ -116,7 +114,7 @@
    "default": "Open WebUI",
    "depends_on": "eval:doc.service==='Agno'",
    "in_list_view": 1,
-   "description": "TO BE DELETED when Open WebUI goes away. Open WebUI: the schedule and Run Now leave the agent alone, and a company job takes its Open WebUI path. Agno: they run it on Agno. A change works from the next run, with no deploy."
+   "description": "Where the agent runs when its schedule or Run Now starts it."
   },
   {
    "fieldname": "effort",
@@ -124,14 +122,14 @@
    "label": "Effort",
    "options": "\nLow\nMedium\nHigh",
    "depends_on": "eval:doc.service==='Agno'",
-   "description": "How hard the model thinks before it answers, for each model of AI Settings that has the setting. Higher is slower and costs more. Empty: the model server's own default. A change works within a minute, with no deploy."
+   "description": "How hard the model thinks before it answers. Higher is slower and costs more."
   },
   {
    "fieldname": "listed",
    "fieldtype": "Check",
    "label": "Listed",
    "read_only": 1,
-   "description": "Off when neither a company app's hub_erp_agents nor agents.yaml lists the agent any more. Site setup then turns its user off."
+   "description": "Off when the company no longer sets this agent up."
   },
   {
    "fieldname": "user",
@@ -146,7 +144,7 @@
    "label": "Role",
    "options": "Role",
    "read_only": 1,
-   "description": "What the agent may read and do: change the role's rights in Role Permissions Manager."
+   "description": "What the agent may read and do is set by this role's permissions."
   },
   {
    "fieldname": "section_last_run",
@@ -171,8 +169,7 @@
    "fieldname": "last_run_id",
    "fieldtype": "Data",
    "label": "Last Run Id",
-   "read_only": 1,
-   "description": "Agno's id of the run."
+   "read_only": 1
   },
   {
    "fieldname": "column_break_last_run",
@@ -188,8 +185,7 @@
    "fieldname": "last_scheduled",
    "fieldtype": "Datetime",
    "label": "Last Scheduled Start",
-   "read_only": 1,
-   "description": "When the schedule last started the agent. Its next run is the schedule's next time after this."
+   "read_only": 1
   },
   {
    "fieldname": "section_ask_ai",
@@ -201,12 +197,12 @@
    "fieldtype": "Table",
    "label": "Ask AI Roles",
    "options": "Has Role",
-   "description": "A person may use this agent in the Ask AI chat when they have one of these roles. None: nobody may."
+   "description": "People with one of these roles may chat with this agent in Ask AI."
   }
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-09 20:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "AI Agent",

@@ -1,13 +1,7 @@
 /* License: MIT */
-/* The Ask AI panel of the Desk, the apps screen and the website (public/js/ask_ai.js, docs/erp-app/ask-ai/index.md). Desk and
-   the website load this file on every page (`app_include_css`, `web_include_css`). As a side panel it is on the right and the
-   page is narrower by its width, so it covers nothing. As a full page it covers the window: on a phone, for a person without
-   the Desk, or when the person expands it. Colors are the Desk's own tokens; the chat inside maps them to CopilotKit's in
-   frontend/src/pages/ask_ai/theme.css. */
+
 :root {
 	--hub-ask-ai-width: min(400px, 40vw);
-	/* Where the page ends on the right: 0, or the room the open side panel takes. A part of a page that is fixed to the right
-	   edge of the window (the Traces page's drawer) sets `right: var(--hub-page-right, 0px)`, so the panel does not cover it. */
 	--hub-page-right: 0px;
 }
 
@@ -19,8 +13,6 @@ body.hub-ask-ai-full-open {
 	overflow: hidden;
 }
 
-/* The framework version 16's body is a flex row (the sidebar, then `.main-section` at width 100%) and its padding is
-   `0 !important`, so the room for the panel is taken from `.main-section`: it ends where the panel starts. */
 body.hub-ask-ai-open .main-section {
 	flex: 1 1 auto;
 	width: auto;
@@ -35,7 +27,6 @@ body.hub-ask-ai-open .main-section {
 	bottom: 0;
 	box-sizing: border-box;
 	width: var(--hub-ask-ai-width);
-	/* The framework's own side panel's layer: under its dialogs and the freeze, so a dialog opened from the page shows on top. */
 	z-index: 1010;
 	display: flex;
 	flex-direction: column;
@@ -45,6 +36,7 @@ body.hub-ask-ai-open .main-section {
 
 .hub-ask-ai-panel.hub-ask-ai-full {
 	left: 0;
+	z-index: 1030;
 	width: auto;
 	border-left: 0;
 }
@@ -84,7 +76,6 @@ body.hub-ask-ai-open .main-section {
 	min-height: 0;
 }
 
-/* The button sits before the framework's own search button, with the gap the camera button has (scan_camera_button.js). */
 .standard-items-section .hub-ask-ai-button {
 	margin-right: 10px;
 }
@@ -95,8 +86,6 @@ body.hub-ask-ai-open .main-section {
 	gap: 4px;
 }
 
-/* While the panel is open the button is hidden: the panel's own close button closes it. It names the bar too, so it wins over
-   a display that the framework's `.search-bar` and `.nav-link` rules give the button. */
 .standard-items-section .hub-ask-ai-button[hidden],
 .desktop-navbar .hub-ask-ai-button[hidden],
 .navbar .hub-ask-ai-button[hidden] {

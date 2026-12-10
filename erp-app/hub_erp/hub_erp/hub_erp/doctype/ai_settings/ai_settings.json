@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "description": "Agno asks the first server, and the next one when a server fails or is down. It reads this list every minute, so a change works within a minute, with no deploy.",
+   "description": "The servers the agents ask, in order. The next one is used when a server fails.",
    "fieldname": "model_servers",
    "fieldtype": "Table",
    "label": "Model Servers",
@@ -18,7 +18,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 20:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "AI Settings",

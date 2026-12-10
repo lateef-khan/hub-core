@@ -1,18 +1,9 @@
 // License: MIT
-// The Item Explorer page: Desk's own page head and filter controls, and under them the Vue grid
-// (public/js/item_explorer.bundle.js), which loads rows from the server as the user scrolls. The grid is a part
-// picker: the user ticks parts, and Make > Sales Order / Material Request / Purchase Order opens a new order with them.
-// The text filters are in the grid, in a box under the heading of Item, Item Name and the text fields of BOM Item.
-// With a BOM and "Compare with", the grid shows what changed from the second BOM to the first.
-// When the chosen BOM has an Exploded View, a Drawing button in the page head opens the drawing beside the grid
-// (public/js/item_explorer/drawing_pane.js) and closes it again; a machine row with a drawing has an icon that chooses
-// its BOM and opens the drawing. A click on a callout highlights its rows, and a tick on a row flies the drawing to its callout.
 
 const DEFAULT_ITEM_FILTERS = [["Item", "disabled", "=", 0]];
 
 const API = "hub_erp.item_explorer.api";
 const DRAWING_API = "hub_erp.exploded_view.api";
-// The page's user settings (Desk keeps them per user, by this name).
 const SETTINGS = "item-explorer";
 
 frappe.pages["item-explorer"].on_page_load = function (wrapper) {
@@ -21,14 +12,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		title: __("Item Explorer"),
 		single_column: true,
 	});
-	// `quiet`: the page is setting several controls at once and reads the grid's filters once, after.
-	// `bomItem`: the item of the chosen BOM, for the Compare with list.
-	// `ready`: resolves when the grid is up. `filled`: the fill of the controls from the page's link (see `on_page_show`), which
-	// the grid waits for. `drawingBom`: the BOM the Drawing button lists views of, and `drawings` the
-	// views (`[{view, title}]`); `drawingToken` drops the answer of a list the user has moved on from; `wantedDrawing`: a view
-	// a link asked for, opened when the list arrives, and `wantFirst`: the same for the first view, when a row's icon asked;
-	// `pane`: the open Drawing pane, `openView` its view, and `paneToken` drops the answer of a pane the user has closed;
-	// `drawingControl`: what the page head holds for the drawings; `drawingSeen`: the user has opened a drawing before.
 	const state = (wrapper.item_explorer = {
 		page,
 		grid: null,
@@ -57,7 +40,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		filters.item_filters = state.itemFilters;
 		return filters;
 	};
-	// The grid starts after its columns arrive; the controls can change before that.
 	const changed = () => {
 		if (state.quiet) return;
 		if (state.grid) state.grid.store.filters = read();
@@ -66,15 +48,12 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	state.changed = changed;
 	state.read = read;
 
-	// The boxes and the Filter button sit in one row, laid out as a list view lays out its own: the boxes in a
-	// `.standard-filter-section`, and Desk's Filter button with its clear "x" in a `.filter-section` beside them.
 	page.page_form.removeClass("row").addClass("flex");
 	const boxes = $('<div class="standard-filter-section flex"></div>').appendTo(page.page_form);
 	const filter_section = $('<div class="filter-section flex"></div>').appendTo(page.page_form);
 
 	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed }, boxes);
 	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed }, boxes);
-	// The item picker's BOM box too (item_explorer/bom_choice.js, on every Desk page by item_explorer_bom_box.bundle.js).
 	page.add_field(hub_erp.item_explorer.bomField(() => bom_changed(wrapper)), boxes);
 	page.add_field(
 		{
@@ -82,18 +61,12 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			label: __("Compare with"),
 			fieldtype: "Link",
 			options: "BOM",
-			// The other BOMs of the item of the chosen BOM, newest first.
 			get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
 			change: changed,
 		},
 		boxes
 	);
 
-	// Desk's own Filter button, as a list view has it (a Filter button and an "x" that clears), on Item: a user filters by any
-	// Item field, a custom field too. It starts as Disabled = No, so removing that filter lists the disabled items. A filter
-	// is `[doctype, fieldname, operator, value]`; the first four parts are what the server reads
-	// (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item meta and drops one it cannot find, so
-	// it is built once the meta is here; the grid waits for it too.
 	state.itemFilters = DEFAULT_ITEM_FILTERS;
 	const filter_selector = $(`
 		<div class="filter-selector">
@@ -118,7 +91,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			filter_x_button: filter_selector.find(".filter-x-button"),
 			on_change: filters_changed,
 		});
-		// Outside a list view, FilterGroup's "x" clears its filters and does not tell the page.
 		filter_selector.find(".filter-x-button").on("click", filters_changed);
 		state.filterGroup.add_filters_to_filter_group(DEFAULT_ITEM_FILTERS);
 		state.filterGroup.update_filter_button();
@@ -128,14 +100,11 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
 
-	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
 	frappe.model.with_doctype("BOM Item");
 
-	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row. The Drawing pane is beside it.
 	const split = $('<div class="item-explorer-split hub-page"></div>').appendTo(page.main);
 	const host = $('<div class="item-explorer"></div>').appendTo(split).get(0);
 	state.drawingHost = $('<div class="item-explorer-drawing" hidden></div>').appendTo(split).get(0);
-	// Desk loads a DocType's user settings with the DocType; a page's are read here.
 	const settings = frappe.model.user_settings.get(SETTINGS);
 	state.ready = Promise.all([
 		hub_erp.data.read("Item", `${API}.get_columns`),
@@ -161,9 +130,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 };
 
 frappe.pages["item-explorer"].on_page_show = function (wrapper) {
-	// A link to /app/item-explorer?bom=...&compare_with=... (or frappe.set_route with route options) fills the
-	// controls. All of them are set before the grid reads them, so it asks the server once. `drawing` has no list to choose
-	// from until the BOM is set, so it waits for the list (see `show_drawings`).
 	const state = wrapper.item_explorer;
 	const given = frappe.route_options || {};
 	const options = Object.entries(given).filter(([name]) => name !== "drawing" && state.page.fields_dict[name]);
@@ -183,8 +149,6 @@ frappe.pages["item-explorer"].on_page_show = function (wrapper) {
 		});
 };
 
-// The views of the chosen BOM, for the Drawing button; and the pane of the one opened. A new BOM has other drawings, so
-// the pane closes. `again`: list them though the BOM is the same (a link asked for a view).
 function sync_drawings(state, again = false) {
 	const bom = state.page.fields_dict.bom.get_value() || "";
 	if (bom === state.drawingBom && !again) return;
@@ -210,8 +174,6 @@ function show_drawings(state, views) {
 	else render_drawing_control(state);
 }
 
-// A click on the drawing icon of a row: the row's BOM is chosen (the drawing joins the grid on that BOM's lines), and its
-// drawing opens when the list of its views arrives.
 function open_drawing_of_row(state, row) {
 	const field = state.page.fields_dict.bom;
 	if (!row.bom) return;
@@ -226,8 +188,6 @@ function open_drawing_of_row(state, row) {
 
 const hub_erp_item_explorer = () => hub_erp.item_explorer;
 
-// The page head's part of the Drawing pane: a "Drawing" button for one view, a group of buttons for several (as the BOM form
-// does), and the same button closes the pane. A hint beside it tells a user who never opened a drawing that the BOM has one.
 function render_drawing_control(state) {
 	state.ready.then(() => {
 		const { inner_toolbar } = state.page;
@@ -249,7 +209,6 @@ function render_drawing_control(state) {
 	});
 }
 
-// One view: the button opens it, and closes it again.
 function add_drawing_button(state, control, label) {
 	const toggle = (view) => (state.openView === view ? close_drawing(state) : open_drawing(state, view));
 	const button = state.page.add_inner_button(label, () => toggle(state.drawings[0].view));
@@ -257,7 +216,6 @@ function add_drawing_button(state, control, label) {
 	state.drawingControl.push(() => state.page.remove_inner_button(label));
 }
 
-// Several views: a group with a button for each, the one in the pane marked, and Hide drawing while one is open.
 function add_drawing_group(state, control, label) {
 	for (const item of control.items) {
 		const entry = state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
@@ -283,8 +241,6 @@ function close_drawing(state) {
 	render_drawing_control(state);
 }
 
-// Beside the grid: the drawing of the view, joined to the grid (see drawing_pane.js). The page's colours and the viewer's own
-// style come with its bundle.
 function open_drawing(state, name) {
 	close_drawing(state);
 	const token = state.paneToken;
@@ -310,13 +266,13 @@ function open_drawing(state, name) {
 				partInfo: (item_codes) => hub_erp.data.read("Item", `${DRAWING_API}.get_part_info`, { item_codes }),
 				translate: __,
 				locale: frappe.boot.lang,
+				openButton: frappe.boot.hub_erp_item_explorer?.open_item !== false,
 			});
 		},
 		() => token === state.paneToken && close_drawing(state)
 	);
 }
 
-// The item of the chosen BOM, for the Compare with list.
 function remember_bom_item(state) {
 	const bom = state.page.fields_dict.bom.get_value();
 	if (!bom) {
@@ -328,7 +284,6 @@ function remember_bom_item(state) {
 		.then((found) => (state.bomItem = found?.item || ""));
 }
 
-// A BOM to compare with belongs to the BOM it was chosen beside, so a new BOM brings its own previous version.
 function bom_changed(wrapper) {
 	const state = wrapper.item_explorer;
 	if (state.quiet) return;
@@ -338,7 +293,6 @@ function bom_changed(wrapper) {
 		remember_bom_item(state).then(state.changed);
 		return;
 	}
-	// The Compare with list (and its check of the value) holds only BOMs of the item, so it must be the new item first.
 	Promise.all([hub_erp.data.read("BOM", `${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) =>
 		set_compare_with(state, previous)
 	);
@@ -359,12 +313,10 @@ function compare_with_previous(wrapper) {
 	});
 }
 
-// Sets the control, then reads the filters once more in case it already held that value and fired nothing.
 function set_compare_with(state, previous) {
 	state.page.fields_dict.compare_with.set_value(previous || "").then(state.changed);
 }
 
-// The page size is a user setting. The site's "Max rows per call" (Item Explorer Settings) is the most it can be.
 function ask_page_size(wrapper) {
 	const grid = wrapper.item_explorer.grid;
 	if (!grid) return;
