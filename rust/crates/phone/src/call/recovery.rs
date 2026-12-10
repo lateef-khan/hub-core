@@ -5,14 +5,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use open_webui::Error;
-use open_webui::models::ToolStarted;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::time::Instant;
 
 use super::utils::worth_retrying::{worth_retrying, worth_retrying_the_same_model};
 use super::{ALREADY_ENDING, Call};
-use crate::assistant::Assistant;
+use crate::assistant::{Assistant, AssistantError, ToolStarted};
 use crate::live::AppendKind;
 
 /// The wait before the same model is asked again. It skips a short blip (a restart, a 5xx) and
@@ -40,7 +38,7 @@ impl Call {
         words: &str,
         progress: UnboundedSender<ToolStarted>,
         delegation: Option<&str>,
-    ) -> Result<String, Error> {
+    ) -> Result<String, AssistantError> {
         let asked_at = Instant::now();
         let mut error = match self.ask(assistant, None, words, progress.clone()).await {
             Ok(text) => return Ok(text),
@@ -80,7 +78,7 @@ impl Call {
             match tokio::time::timeout_at(deadline, asking).await {
                 Ok(Ok(text)) => return Ok(text),
                 Ok(Err(failed)) => error = failed,
-                Err(_) => error = Error::Timeout,
+                Err(_) => error = AssistantError::Timeout,
             }
         }
 
@@ -92,7 +90,7 @@ impl Call {
     /// model wrote the note this time, so this writes it: it says why and what the caller said. Gives what the voice is told, or None when nobody is put through.
     pub(super) async fn hand_to_a_person(
         &self,
-        error: &Error,
+        error: &AssistantError,
         words: &str,
     ) -> Option<&'static str> {
         if self.is_ending() {
@@ -112,7 +110,7 @@ impl Call {
     }
 
     /// A failure is asked again only when it is worth it and the call is not ending.
-    fn may_try_again(&self, error: &Error) -> bool {
+    fn may_try_again(&self, error: &AssistantError) -> bool {
         worth_retrying(error) && !self.is_ending() && !self.is_closed()
     }
 

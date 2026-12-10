@@ -4,8 +4,8 @@ mod support;
 
 use std::time::Duration;
 
-use open_webui::Error;
-use open_webui::models::SeedMessage;
+use chat::assistant::{AssistantError, SeedLine};
+use hub_settings::Answerer;
 use serde_json::json;
 use support::{BOT_TOKEN, FakeAssistant, Reply, SHOP_INBOX, World, message_event};
 
@@ -21,7 +21,7 @@ fn in_inbox(inbox: u64, mut event: serde_json::Value) -> serde_json::Value {
 }
 
 async fn world_with_chat() -> World {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
+    let fake = FakeAssistant::default().with_session(24, "chat-24");
     World::start(fake).await
 }
 
@@ -43,7 +43,6 @@ async fn answers_only_pending() {
         message_event(24, "pending", 105, "outgoing", "Our own answer"),
         message_event(24, "pending", 106, "activity", "Assigned to a team"),
         message_event(24, "pending", 107, "incoming", "   "),
-        // The staff chat inbox and the phone inbox.
         in_inbox(1, visitor(24, 108, "A staff chat line")),
         in_inbox(2, visitor(24, 109, "A caller's transcript line")),
         json!({ "event": "conversation_updated", "id": 24, "conversation": { "id": 24, "status": "pending" } }),
@@ -58,7 +57,6 @@ async fn answers_only_pending() {
     );
 
     let posted = world.wait_for_messages(24, 1).await;
-    // The same single answer is still the only one after the ignored events had time to run.
     tokio::time::sleep(Duration::from_millis(100)).await;
     let posted_after = world.posted_messages(24).await;
     assert_eq!(
@@ -76,10 +74,10 @@ async fn answers_only_pending() {
 }
 
 #[tokio::test]
-async fn each_chat_is_answered_by_the_model_of_its_inbox() {
+async fn each_chat_is_answered_by_who_answers_its_inbox() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
-        .with_chat("chatwoot:30", "chat-30");
+        .with_session(24, "chat-24")
+        .with_session(30, "chat-30");
     let world = World::start(fake).await;
 
     world.webhook(visitor(24, 101, "On the site")).await;
@@ -89,19 +87,29 @@ async fn each_chat_is_answered_by_the_model_of_its_inbox() {
 
     world.wait_for_messages(24, 1).await;
     world.wait_for_messages(30, 1).await;
-    let mut asked: Vec<(String, String)> = world
+    let mut asked: Vec<(String, Answerer)> = world
         .fake
         .asked()
         .into_iter()
         .map(|(chat, _)| chat)
-        .zip(world.fake.asked_models())
+        .zip(world.fake.asked_answerers())
         .collect();
-    asked.sort();
+    asked.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
         asked,
         [
-            ("chat-24".to_owned(), "guest".to_owned()),
-            ("chat-30".to_owned(), "shop-guest".to_owned()),
+            (
+                "chat-24".to_owned(),
+                Answerer::OpenWebUi {
+                    model: "guest".to_owned()
+                }
+            ),
+            (
+                "chat-30".to_owned(),
+                Answerer::Agno {
+                    agent: "shop-helper".to_owned()
+                }
+            ),
         ]
     );
 }
@@ -118,7 +126,6 @@ async fn the_answer_is_posted_as_an_outgoing_public_message_by_the_bot() {
         posted[0].1,
         json!({ "content": "answer to: Hello", "message_type": "outgoing", "private": false })
     );
-    // The dots go off after the answer is posted, so wait for that last call.
     let mut typing = Vec::new();
     for _ in 0..500 {
         typing = world
@@ -155,7 +162,7 @@ async fn same_webhook_twice_asks_once() {
 #[tokio::test]
 async fn two_messages_answered_in_order() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
+        .with_session(24, "chat-24")
         .script(vec![
             Reply::slow("first answer", Duration::from_millis(150)),
             Reply::text("second answer"),
@@ -180,8 +187,8 @@ async fn two_messages_answered_in_order() {
 #[tokio::test]
 async fn conversations_do_not_wait_for_each_other() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
-        .with_chat("chatwoot:31", "chat-31")
+        .with_session(24, "chat-24")
+        .with_session(31, "chat-31")
         .script(vec![Reply::slow("slow one", Duration::from_millis(400))]);
     let world = World::start(fake).await;
 
@@ -202,7 +209,6 @@ async fn new_chat_seeded_with_last_20() {
             json!({
                 "id": 200 + n,
                 "content": format!("line {n}"),
-                // The visitor wrote the odd lines and we wrote the even ones.
                 "message_type": if n % 2 == 1 { 0 } else { 1 },
                 "private": false,
                 "conversation_id": 24,
@@ -224,12 +230,12 @@ async fn new_chat_seeded_with_last_20() {
     world.wait_for_messages(24, 1).await;
     let created = world.fake.created();
     assert_eq!(created.len(), 1);
-    assert_eq!(created[0].0, "chatwoot:24");
+    assert_eq!(created[0].0, 24);
     let seed = &created[0].1;
     assert_eq!(seed.len(), 20);
-    assert_eq!(seed[0], SeedMessage::user("line 1"));
-    assert_eq!(seed[1], SeedMessage::assistant("line 2"));
-    assert_eq!(seed[19], SeedMessage::assistant("line 20"));
+    assert_eq!(seed[0], SeedLine::Visitor("line 1".to_owned()));
+    assert_eq!(seed[1], SeedLine::Team("line 2".to_owned()));
+    assert_eq!(seed[19], SeedLine::Team("line 20".to_owned()));
     let read = world
         .calls()
         .await
@@ -261,10 +267,10 @@ async fn an_existing_chat_is_asked_in_without_a_new_seed() {
 #[tokio::test]
 async fn ask_failure_sends_sorry_text() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
+        .with_session(24, "chat-24")
         .script(vec![
-            Reply::failing(Error::SocketClosed),
-            Reply::failing(Error::Timeout),
+            Reply::failing(AssistantError::from(open_webui::Error::SocketClosed)),
+            Reply::failing(AssistantError::from(agno::Error::Timeout)),
             Reply::text("Back to normal."),
         ]);
     let world = World::start(fake).await;

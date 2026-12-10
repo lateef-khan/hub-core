@@ -1,7 +1,7 @@
 # Secrets: Open WebUI and the hub program
 
 The keys of the `open-webui` app. Labels are in [index.md](index.md). Telemetry, the doc router, the Hub terminal
-and the Microsoft 365 mail server are in [open-webui-extras.md](open-webui-extras.md).
+and the Microsoft 365 mail server: [open-webui-extras.md](open-webui-extras.md).
 
 `just open-webui` strips the `OPENWEBUI_` prefix. The hub program reads a feature's settings as
 `OPENWEBUI_<FEATURE>_<NAME>` and what the whole program shares as `OPENWEBUI_HUB_<NAME>` (`rust/README.md` and
@@ -40,6 +40,7 @@ stays off, and the others run: `just open-webui up` says which and why.
 - `OPENWEBUI_HUB_PASSWORD`: Set by `just open-webui setup`. The password of the same account. The program
   signs in with it for the live socket that carries the answers, because an API key joins no room there.
   Setup makes it once and keeps it: do not edit it. To start over, empty it and run setup again.
+- `OPENWEBUI_HUB_AGNO_URL`, `OPENWEBUI_HUB_AGNO_KEY`: Optional: [agno-switch](../rust/agno-switch.md).
 - `OPENWEBUI_PHONE_MODEL`: Optional. The Open WebUI model that answers the phone. Empty: `phone`. The model
   of each chat is in `chatwoot/inboxes.tsv`.
 

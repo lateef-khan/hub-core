@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+agno.workspace = true
 axum.workspace = true
 chatwoot.workspace = true
 hub-host.workspace = true

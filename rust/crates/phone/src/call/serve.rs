@@ -99,7 +99,6 @@ impl Call {
             );
             return;
         }
-        // The voice is told at once, so it does not fill the wait with words of its own.
         self.out.append(AppendKind::Thinking, Some(&id), WORKING);
         let (call, assistant) = (self.clone(), assistant.clone());
         tokio::spawn(async move {
@@ -110,8 +109,6 @@ impl Call {
     async fn finish<A: Assistant>(&self, assistant: &Arc<A>) {
         self.close();
         self.flush_lines();
-        // The phone side ends the session as it takes a transfer, so the session can close
-        // before the refer's answer is back.
         let mut refer = self.refer.subscribe();
         let _ = tokio::time::timeout(
             TRANSFER_WAIT,
@@ -121,7 +118,6 @@ impl Call {
 
         let taken = *self.refer.borrow() == Refer::Taken;
         let reason = match self.state().ending {
-            // The transfer was asked for, but the caller left before the phone side took it.
             Some(EndReason::Transferred) if !taken => EndReason::CallerHungUp,
             ending => ending.unwrap_or(EndReason::Other),
         };
@@ -132,12 +128,11 @@ impl Call {
         );
         self.end_desk(ended_note(self.elapsed(), reason)).await;
 
-        // A question still waiting for its answer has been dropped by now, so the chat is free.
-        if let Some(chat) = self.chat.lock().await.take() {
-            match assistant.delete_chat(&chat).await {
-                Ok(()) => tracing::info!(call = self.key, "the call's chat is deleted"),
+        if let Some(session) = self.session.lock().await.take() {
+            match assistant.close_session(&session).await {
+                Ok(()) => tracing::info!(call = self.key, "the call's session is deleted"),
                 Err(error) => {
-                    tracing::warn!(call = self.key, %error, "could not delete the call's chat")
+                    tracing::warn!(call = self.key, %error, "could not delete the call's session")
                 }
             }
         }

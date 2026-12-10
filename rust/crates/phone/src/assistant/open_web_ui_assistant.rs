@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use open_webui::models::{Answer, AskOptions, ChatRef, Parent, ToolStarted, fallback_agent_id};
+use open_webui::models::{AskOptions, ChatRef, Parent, fallback_agent_id};
 use open_webui::{Error, OpenWebUiClient};
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::Assistant;
+use super::forward::forward;
+use super::{Answer, Assistant, AssistantError, SessionRef, ToolStarted};
 
-/// The real thing: an Open WebUI model asked through the SDK.
+/// An Open WebUI model asked through the SDK, in one chat per call.
 #[derive(Debug, Clone)]
 pub struct OpenWebUiAssistant {
     client: OpenWebUiClient,
@@ -40,40 +41,55 @@ impl OpenWebUiAssistant {
     async fn ask_model(
         &self,
         model: &str,
-        chat: &ChatRef,
-        after: Option<&str>,
+        session: &SessionRef,
+        options: AskOptions<'_>,
         question: &str,
         progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
-        let options = AskOptions {
-            parent: parent(after),
-            chat_variables: None,
-        };
-
-        self.client
+    ) -> Result<Answer, AssistantError> {
+        let answer = self
+            .client
             .completions()
-            .ask_with(chat, model, question, options, Some(progress), self.wait)
-            .await
+            .ask_with(
+                &chat(session),
+                model,
+                question,
+                options,
+                Some(forward(
+                    progress,
+                    |tool: open_webui::models::ToolStarted| tool.name,
+                )),
+                self.wait,
+            )
+            .await?;
+        Ok(Answer {
+            text: answer.text,
+            reply_id: answer.reply_id,
+        })
     }
 }
 
 impl Assistant for OpenWebUiAssistant {
-    async fn open_chat(&self, title: &str) -> Result<ChatRef, Error> {
+    async fn open_session(&self, title: &str) -> Result<SessionRef, AssistantError> {
         let chats = self.client.chats();
-        match chats.find_by_title(title).await? {
-            Some(chat) => Ok(chat),
-            None => chats.create(title, Vec::new()).await,
-        }
+        let chat = match chats.find_by_title(title).await? {
+            Some(chat) => chat,
+            None => chats.create(title, Vec::new()).await?,
+        };
+        Ok(SessionRef { id: chat.id })
     }
 
     async fn ask(
         &self,
-        chat: &ChatRef,
+        session: &SessionRef,
         after: Option<&str>,
         question: &str,
         progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
-        self.ask_model(&self.model, chat, after, question, progress)
+    ) -> Result<Answer, AssistantError> {
+        let options = AskOptions {
+            parent: parent(after),
+            chat_variables: None,
+        };
+        self.ask_model(&self.model, session, options, question, progress)
             .await
     }
 
@@ -84,46 +100,48 @@ impl Assistant for OpenWebUiAssistant {
     async fn ask_as(
         &self,
         agent: &str,
-        chat: &ChatRef,
+        session: &SessionRef,
         after: Option<&str>,
         question: &str,
         progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
-        self.ask_model(agent, chat, after, question, progress).await
+    ) -> Result<Answer, AssistantError> {
+        let options = AskOptions {
+            parent: parent(after),
+            chat_variables: None,
+        };
+        self.ask_model(agent, session, options, question, progress)
+            .await
     }
 
     async fn ask_with_variables(
         &self,
-        chat: &ChatRef,
+        session: &SessionRef,
         after: Option<&str>,
         question: &str,
         variables: &BTreeMap<String, String>,
         progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    ) -> Result<Answer, AssistantError> {
         let options = AskOptions {
             parent: parent(after),
             chat_variables: Some(variables),
         };
-
-        self.client
-            .completions()
-            .ask_with(
-                chat,
-                &self.model,
-                question,
-                options,
-                Some(progress),
-                self.wait,
-            )
+        self.ask_model(&self.model, session, options, question, progress)
             .await
     }
 
-    async fn delete_chat(&self, chat: &ChatRef) -> Result<(), Error> {
-        self.client.chats().delete(&chat.id).await
+    async fn close_session(&self, session: &SessionRef) -> Result<(), AssistantError> {
+        Ok(self.client.chats().delete(&session.id).await?)
     }
 
-    async fn title_of(&self, chat_id: &str) -> Result<String, Error> {
-        self.client.chats().title_of(chat_id).await
+    async fn title_of(&self, session_id: &str) -> Result<String, AssistantError> {
+        let title: Result<String, Error> = self.client.chats().title_of(session_id).await;
+        Ok(title?)
+    }
+}
+
+fn chat(session: &SessionRef) -> ChatRef {
+    ChatRef {
+        id: session.id.clone(),
     }
 }
 

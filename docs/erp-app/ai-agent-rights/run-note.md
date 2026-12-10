@@ -14,7 +14,7 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 | --- | --- |
 | `sub` | The person who asks; or `job:<the job's method>` |
 | `act.sub` | The agent's id, as in `hub-ai-<agent>@erp.invalid` |
-| `kind` | `person`: a run for a person in a chat. `job`: a run for a background job, with no person |
+| `kind` | `person`: a run for a person in a chat. `job`: a run for a background job, with no person. `program`: a run the Hub program (the chat or the phone) starts for a visitor or a caller, signed with the program's own key ([docs/rust/agno.md](../../rust/agno.md)) |
 | `thread` | A person note for a run only: the chat thread |
 | `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
 | `scopes` | A person note for a run: `["agents:run"]`, the scope Agno's AG-UI route needs. A person note for the [old chats](../ask-ai/old-chats.md): `["sessions:read"]`. A job note: [its own](../../agno/erp-jobs.md#the-job-note) |
@@ -22,17 +22,21 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 
 ## Who signs and who checks
 
-- **Only the ERP signs.** The [Ask AI route](../ask-ai/agno.md) makes one note per request, and an ERP job one per run,
+- **The ERP signs the person and job notes.** The [Ask AI route](../ask-ai/agno.md) makes one note per request, and an ERP job one per run,
   only inside a job the queue worker runs. The private key is the site's
   encryption key run through HMAC-SHA256 with a fixed label, so there is no new secret, and the key opens nothing else.
 - **Agno checks it first.** Its own JWT check (`JWT_VERIFICATION_KEY`) takes the note as the run's sign-in, with the site's
   public key. Agno holds no private key, so it can check a note but never make one. Site setup prints the public key, and
   `just erpnext setup` writes it as `AGNO_JWT_VERIFICATION_KEY`.
+- **The Hub program signs its own `program` notes**, with its own key. Agno checks them with the program's public key
+  (`PROGRAM_JWT_VERIFICATION_KEY`), and the ERP with the same key, which site setup writes to the site config as
+  `hub_agno_program_key` ([docs/rust/agno-switch.md](../../rust/agno-switch.md)). The ERP picks the key by the
+  note's kind, so the program's key can sign only a program note.
 - **The ERP checks it again.** Agno passes the note on, in the `X-Hub-Run-Note` header, with each MCP call of the agent's
   ERP tools. The `auth_hooks` entry `check_request` runs right after the agent's key signs in (`before_request` runs before
   the user is known). It refuses, with 401, a note that was changed, ran out, was signed by another key, names another
-  agent, or is of another kind. A good person note keeps its person for that request only. A good job note keeps no
-  one: the run has the agent's own rights.
+  agent, or is of another kind. A good person note keeps its person for that request only. A good job or program note
+  keeps no one: the run has the agent's own rights.
 
 The model never sees the note.
 
@@ -50,7 +54,8 @@ The model never sees the note.
   a role of both reads, and of those only the rows under the parent records the person may list.
 - **A write** is not changed here: the agent's role decides, as before. An Approve step for every write is the next step.
 
-A call with no note, or with a job note, acts with the agent's own rights: a call from Open WebUI, or an ERP job's run.
+A call with no note, or with a job or program note, acts with the agent's own rights: a call from Open WebUI, an ERP
+job's run, or the chat's or the phone's run.
 
 ## Tests
 

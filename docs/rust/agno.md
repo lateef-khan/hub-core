@@ -4,8 +4,8 @@
 [agno-image/README.md](../../agno-image/README.md). It runs an agent or a workflow by its entry name in a session, and
 signs each call with the program's own key. It follows the [SDK crate rules](sdk-crates.md).
 
-Nothing uses it yet. The chat and the phone still ask Open WebUI. The next step adds the Agno path beside the Open WebUI
-one, with a switch per inbox and per phone line that stays on Open WebUI by default.
+The chat and the phone use it when an inbox or the phone line names an Agno agent; every switch stays on Open WebUI
+by default ([agno-switch](agno-switch.md)).
 
 ```rust
 let key = RunKey::from_pem(&secret_pem)?;
@@ -64,9 +64,8 @@ Each call signs a new run note: a JWT, Ed25519 (`EdDSA`), with the claim names o
   crate reads no setting.
 - The key and the notes are never logged. `RunKey`'s `Debug` shows nothing of it, and the `Authorization` header
   is marked sensitive.
-- **Before a program can use it**, Agno must hold the program's public key beside the ERP's
-  (`JWT_VERIFICATION_KEY`), and the ERP must take a `program` note on the agent's tool calls. Both come with the
-  next step.
+- Agno holds the program's public key beside the ERP's (`PROGRAM_JWT_VERIFICATION_KEY`), and the ERP takes a
+  `program` note on the agent's tool calls, checked with the same key ([agno-switch](agno-switch.md)).
 
 ## Errors
 
@@ -88,5 +87,4 @@ One `Error`. Its text never holds the key, a note or the message.
 
 `cargo test -p agno`. The unit tests in `src/runs/utils/event.rs` read events in the shapes Agno 3.3.0 sends. The
 tests in `tests/` run the client against wiremock with event streams in Agno's SSE format, and check each note's
-signature with the public half of RFC 8032's first test key. There is no live test: no Rust crate has a live gate yet,
-and the Hub's Agno takes only the ERP's key.
+signature with the public half of RFC 8032's first test key. There is no live test: no Rust crate has a live gate yet.
