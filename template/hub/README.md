@@ -638,7 +638,7 @@ and `dev` run the Agno image that `just erpnext up` builds, so run that once fir
 | Recipe | What it does |
 | --- | --- |
 | `just agents new <app> <name> [agent\|workflow]` | Writes `agents/<package>/__init__.py`, an `AGENT` or a `WORKFLOW` with the id `<name>` on `company_model()`, its test `agents/<package>/__tests__/test_<package>.py` (a run on `fake_model`), and `agents/__init__.py` when it is missing. The package is the name with `_` for `-`. It prints the `hub_erp_agents` entry to add: it never changes `hooks.py` |
-| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. A test reads `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_ID` as fakes, so `company_model()` builds |
+| `just agents test [app]` | Runs every `agents/**/__tests__/test_*.py` of each app, or of one, in the Agno image with no network. `company_model()` builds with no setting, so a test needs no model key |
 | `just agents check` | Checks the agents of `erpnext/image/` as the build does, with no network and no image build: the export in the ERP image, with the apps' folders as they are now, then the import check and `app.check` in the Agno image. A package new to the `agents` group reaches the image with the next `just erpnext up` |
 | `just agents dev` | Needs the local ERP: `just erpnext up`. Stops the `agno` service and runs it in its place with each app's `agents/` folder mounted, under `uvicorn --reload`: a saved change is served about 2 s later. The ERP reaches it at `http://agno:7777`, as always, with the agents' keys. A new entry, or a change to `hooks.py` or to the `agents` group: `just erpnext up`, then `dev` again. Ctrl-C stops it and starts the built image again |
 

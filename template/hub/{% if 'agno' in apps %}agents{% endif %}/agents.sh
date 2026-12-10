@@ -4,7 +4,6 @@ set -euo pipefail
 usage="usage: agents.sh new <app> <name> [agent|workflow] | dev | test [app] | check"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 image_dir="$root/erpnext/image"
-fake_model_env=(--env MODEL_BASE_URL=http://model.invalid/v1 --env MODEL_API_KEY=test --env MODEL_ID=test)
 
 erp() {
     (cd "$root/erpnext" && just --evaluate "$1")
@@ -202,7 +201,7 @@ run_tests() {
         echo "== $app"
         mapfile -t mounts < <(source_mounts "$app")
 
-        if ! docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 "${fake_model_env[@]}" "${mounts[@]}" \
+        if ! docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 "${mounts[@]}" \
             --workdir /srv/agno/apps "$image" python -m unittest "${modules[@]}"; then
             failed+=("$app")
         fi
@@ -239,7 +238,7 @@ check() {
         sh -c 'env/bin/python -m hub_erp.ai_agents.export /tmp/agno --apps "$1" >&2 && tar -C /tmp/agno -cf - .' \
         export "$(erp site_apps)" | tar -xf - -C "$work"
 
-    if ! docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 "${fake_model_env[@]}" \
+    if ! docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 \
         --volume "$work/agents.json:/srv/agno/agents.json:ro" --volume "$work/apps:/srv/agno/apps:ro" \
         "$image" sh -c 'python -m app.import_check && python -m app.check'; then
         if [ -s "$work/requirements.txt" ]; then
