@@ -238,8 +238,8 @@ check() {
         fi
     done
 
-    docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 ${erp_mounts[@]+"${erp_mounts[@]}"} "$erp_image" \
-        sh -c 'env/bin/python -m hub_erp.ai_agents.export /tmp/agno --apps "$1" >&2 && tar -C /tmp/agno -cf - .' \
+    docker run --rm --network none --entrypoint sh --env PYTHONDONTWRITEBYTECODE=1 ${erp_mounts[@]+"${erp_mounts[@]}"} \
+        "$erp_image" -c 'env/bin/python -m hub_erp.ai_agents.export /tmp/agno --apps "$1" >&2 && tar -C /tmp/agno -cf - .' \
         export "$(erp site_apps)" | tar -xf - -C "$work"
 
     if ! docker run --rm --network none --env PYTHONDONTWRITEBYTECODE=1 \
@@ -260,14 +260,14 @@ dev() {
     mapfile -t apps < <(apps_with_agents)
     agno_image >/dev/null
 
-    if [ -z "$(cd "$root/erpnext" && bash -c "$compose ps --quiet backend")" ]; then
+    if [ -z "$(cd "$root/erpnext" && just --command bash -c "$compose ps --quiet backend")" ]; then
         echo "The local ERP is not running. Start it: just erpnext up" >&2
         exit 1
     fi
 
     (cd "$root/erpnext" && just _agno dev)
-    (cd "$root/erpnext" && bash -c "$compose stop agno")
-    trap '(cd "$root/erpnext" && bash -c "$compose up --detach agno") && echo "Agno runs its built image again. just erpnext up builds your change into it."' EXIT
+    (cd "$root/erpnext" && just --command bash -c "$compose stop agno")
+    trap '(cd "$root/erpnext" && just --command bash -c "$compose up --detach agno") && echo "Agno runs its built image again. just erpnext up builds your change into it."' EXIT
 
     local volumes=""
 
@@ -276,7 +276,7 @@ dev() {
     done
 
     echo "Agno serves the agents of ${apps[*]:-no app} from erpnext/image/, and serves a saved change about 2 s later. A new entry, or a change to hooks.py: just erpnext up, then this again. Ctrl-C stops it."
-    (cd "$root/erpnext" && bash -c "$compose run --rm --no-deps --use-aliases$volumes agno uvicorn app.main:app --host 0.0.0.0 --port 7777 --reload --reload-dir /srv/agno/apps")
+    (cd "$root/erpnext" && just --command bash -c "$compose run --rm --no-deps --use-aliases$volumes agno uvicorn app.main:app --host 0.0.0.0 --port 7777 --reload --reload-dir /srv/agno/apps")
 }
 
 case "${1:-}" in
