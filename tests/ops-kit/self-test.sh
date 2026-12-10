@@ -1226,6 +1226,37 @@ for part in '--rm --network none ' \
     ' ghcr.io/acme/acme-erpnext-agno:local python -m unittest acme_custom.agents.mail_drafter.__tests__.test_mail_drafter acme_custom.agents.order_reader.__tests__.test_order_reader'; do
     [[ "$agents_run" == *"$part"* ]] || fail "just agents test lacks $part: $agents_run"
 done
+mkdir -p "$work/agents-bin"
+cat > "$work/agents-bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case " $* " in
+    *" -m hub_erp.ai_agents.export "*)
+        out="$(mktemp -d)"
+        echo '[]' > "$out/agents.json"
+        mkdir "$out/apps"
+        : > "$out/requirements.txt"
+        tar -C "$out" -cf - .
+        rm -rf -- "$out"
+        ;;
+esac
+FAKE
+chmod +x "$work/agents-bin/docker"
+sed -i 's/^site_apps := "\(.*\)"$/site_apps := "\1 acme_custom"/' erpnext/justfile
+: > "$work/agents.log"
+PATH="$work/agents-bin:$PATH" FAKE_DOCKER_LOG="$work/agents.log" just agents check >/dev/null
+git checkout --quiet -- erpnext/justfile
+export_run="$(grep -- ' -m hub_erp.ai_agents.export ' "$work/agents.log")"
+for part in '--rm --network none ' \
+    "--volume $PWD/$app_dir:/home/frappe/frappe-bench/apps/acme_custom:ro ghcr.io/acme/acme-erpnext:local " \
+    ' erpnext crm payments webshop erpnext_s3_integration hub_erp acme_custom'; do
+    [[ "$export_run" == *"$part"* ]] || fail "the export of just agents check lacks $part: $export_run"
+done
+check_run="$(grep -- 'app.import_check' "$work/agents.log")"
+for part in '--rm --network none ' ':/srv/agno/agents.json:ro ' ':/srv/agno/apps:ro ' \
+    " ghcr.io/acme/acme-erpnext-agno:local sh -c python -m app.import_check && python -m app.check"; do
+    [[ "$check_run" == *"$part"* ]] || fail "the Agno part of just agents check lacks $part: $check_run"
+done
 rm -rf -- "$app_dir"
 
 step "A stack with only the tunnel and monitoring"

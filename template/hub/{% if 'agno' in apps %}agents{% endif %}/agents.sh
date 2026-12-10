@@ -215,7 +215,7 @@ run_tests() {
 }
 
 check() {
-    local erp_image image work app
+    local erp_image image app
     local -a erp_mounts=()
 
     erp_image="$(erp HUB_APP_IMAGE)"
@@ -250,7 +250,7 @@ check() {
 }
 
 dev() {
-    local compose app
+    local app
     local -a apps
 
     compose="$(erp dev)"
