@@ -26,7 +26,7 @@ the next question carries the new page.
 2. `PageContext` (`frontend/src/pages/ask_ai/page_context.js`) is a part with no look, inside CopilotKit's provider. It
    calls `useAgentContext` with the page, so CopilotKit adds the entry to the `context` of every run of every agent, and
    takes it away when the page is empty.
-3. The ERP's route passes `context` on as it came ([The agent in Agno](agno.md)).
+3. The browser posts the run with its `context` to Agno through the ERP's nginx, as it came ([One run](one-run.md)).
 4. Agno's AG-UI interface (`agno.os.interfaces.agui`, 3.3.0) turns the `context` list into the run's `dependencies`: a dict
    with each entry's `description` as the key and its `value` as the value. It also sets `add_dependencies_to_context`, so
    Agno adds the page to the person's question. The agent sees it with no code of the company's.

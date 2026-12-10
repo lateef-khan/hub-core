@@ -49,7 +49,7 @@ every job. A change to `ci.yml` runs every job.
 - `ops-kit`: a company repo made from `copier.yml` and `template/` must parse, pass compose config, keep
   its names on `STACK_NAME`, pass the drift and version checks, and keep the company's files on an upgrade
   (`tests/ops-kit/self-test.sh`). It also tests `hub/ci/check-names.py`, Alloy's error filter on real log
-  lines, and the ERP's `/api/ext` addresses in nginx.
+  lines, and the ERP's `/api/ext` and `/ask-ai` addresses in nginx.
 
 ## The names check
 

@@ -1,27 +1,22 @@
 """The Ask AI chat's routes to the company's agents in Agno (docs/erp-app/ask-ai/agno.md).
 
-The browser never reaches Agno: the AgentOS has no host port. These routes take the person from the session, set the
-run id themselves, sign the run note (`ai_agents/run_note.py`), relay Agno's AG-UI answer as it streams, and read the
+The AgentOS has no host port: the browser reaches only its AG-UI routes, through the ERP's nginx. These routes take the
+person from the session, choose the run id, sign the run note for that one run (`ai_agents/run_note.py`), and read the
 person's old chats. A person may use an agent only with one of the Ask AI roles an admin gave it on its AI Agent record.
 The site is connected when its config has the Agno address (`hub_agno_url`), which site setup writes. Until then the
 chat says "Not connected yet".
 """
 
-import json
 import uuid
-from collections.abc import Iterator
+from urllib.parse import quote
 
 import frappe
-import httpx
 from frappe import _
-from pydantic import ValidationError
-from werkzeug.wrappers import Response
 
 from hub_erp.ai_agents.agent_records import AI_AGENT
 from hub_erp.ai_agents.identity import agent_of
 from hub_erp.ai_agents.run_checks import FIELDS, agno_url, record_refusal
 from hub_erp.ai_agents.run_note import make_person_note
-from hub_erp.ask_ai.types.run_input import RunInput
 from hub_erp.external_api.agno.client import AgnoChats
 from hub_erp.external_api.agno.types.agno_error import AgnoError
 
@@ -29,8 +24,7 @@ AGENT_KEY = "hub_ask_ai_agent"
 CHAT_KIND = "Agent"
 ASK_AI_ROLES = "ask_ai_roles"
 GUEST = "Guest"
-CONNECT_SECONDS = 10
-ANSWER_SECONDS = 110
+STREAM_PATH = "/ask-ai/"
 OLD_CHATS = 30
 
 
@@ -52,20 +46,22 @@ def agents() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def run() -> Response:
-	"""Run the agent the chat names (`?agent=`) for the signed-in person, and stream its AG-UI answer back."""
-	agent = frappe.request.args.get("agent") or ""
-	person, url = _asker(agent)
+def start(agent: str, thread: str) -> dict:
+	"""Let the signed-in person ask the agent once, in the chat thread `thread`: return the run's id, its run note and
+	the address the browser posts the run to. The ERP's nginx passes that address on to the agent's AG-UI route in Agno,
+	which takes the run only with this id, this thread, the note's person and no browser tool."""
+	person, _url = _asker(agent)
 
-	try:
-		run_input = RunInput.model_validate_json(frappe.request.get_data())
-	except ValidationError:
+	if not thread:
 		frappe.throw(_("The chat sent a message the assistant cannot read."), frappe.ValidationError)
 
-	note = make_person_note(person, agent, run_input.thread_id)
-	body = run_input.for_agno(person, str(uuid.uuid4()))
+	run_id = str(uuid.uuid4())
 
-	return _relay(f"{url}/ask/{agent}/agui", body, note)
+	return {
+		"run_id": run_id,
+		"note": make_person_note(person, agent, thread, run=run_id),
+		"url": f"{STREAM_PATH}{quote(agent, safe='')}",
+	}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -148,48 +144,3 @@ def _old_chats(agent: str) -> AgnoChats:
 	person, url = _asker(agent)
 
 	return AgnoChats(url, make_person_note(person, agent, None, AgnoChats.SCOPES), agent, person)
-
-
-def _relay(url: str, body: dict, note: str) -> Response:
-	"""Open the run at Agno, then hand its stream to the browser as it comes.
-
-	The framework sends the body after the request is done, so the stream reads nothing from the database. Its one
-	message a person may read is translated before the stream starts.
-	"""
-	client = httpx.Client(timeout=httpx.Timeout(CONNECT_SECONDS, read=ANSWER_SECONDS))
-	request = client.build_request(
-		"POST", url, json=body, headers={"Authorization": f"Bearer {note}", "Accept": "text/event-stream"}
-	)
-
-	try:
-		answer = client.send(request, stream=True)
-	except httpx.HTTPError:
-		client.close()
-		frappe.throw(
-			_("Ask AI could not reach the assistant. Try again in a minute."), frappe.ServiceUnavailableError
-		)
-
-	if answer.status_code != 200:
-		answer.close()
-		client.close()
-		frappe.throw(
-			_("The assistant refused the question (HTTP {0}).").format(answer.status_code),
-			frappe.ServiceUnavailableError,
-		)
-
-	stopped = _("The answer stopped: the assistant did not answer in time.")
-
-	def stream() -> Iterator[bytes]:
-		try:
-			yield from answer.iter_raw()
-		except httpx.HTTPError:
-			yield f"data: {json.dumps({'type': 'RUN_ERROR', 'message': stopped})}\n\n".encode()
-		finally:
-			answer.close()
-			client.close()
-
-	return Response(
-		stream(),
-		mimetype="text/event-stream",
-		headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-	)

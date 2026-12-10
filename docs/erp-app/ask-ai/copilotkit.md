@@ -12,7 +12,7 @@ The package is `@copilotkit/vue` (pinned in `frontend/package.json`), its `v2` e
 - **No runtime.** The provider needs a runtime address, a CopilotKit key or an agent, so it gets agents and nothing else:
   with no address and no key, CopilotKit calls no server of its own. It gets one agent per agent the person may ask,
   under its name, and `CopilotChat` names the picked one. On a connected site each is an `AskAiAgent`
-  (`ask_ai_agent.js`), AG-UI's `HttpAgent` to the ERP's Ask AI route ([The agent in Agno](agno.md)); on any other site an
+  (`ask_ai_agent.js`), AG-UI's `HttpAgent` to Agno, with the run and the note the ERP's start route gave ([The agent in Agno](agno.md)); on any other site an
   `OfflineAgent` (`offline_agent.js`), which answers in the browser.
 - **The page.** `PageContext` (`page_context.js`) is a part with no look, inside the provider, that calls CopilotKit's
   `useAgentContext` with the page the panel gives it. CopilotKit adds each entry to the `context` of every run of every

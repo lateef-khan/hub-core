@@ -16,13 +16,15 @@ A JWT, signed with Ed25519 (`EdDSA`), with the claim names of OAuth token exchan
 | `act.sub` | The agent's id, as in `hub-ai-<agent>@erp.invalid` |
 | `kind` | `person`: a run for a person in a chat. `job`: a run for a background job, with no person. `program`: a run the Hub program (the chat or the phone) starts for a visitor or a caller, signed with the program's own key ([docs/rust/agno.md](../../rust/agno.md)) |
 | `thread` | A person note for a run only: the chat thread |
+| `run` | A person note for a run only: the run id the ERP chose. Agno starts only that run, once ([One run](../ask-ai/one-run.md)) |
+| `iat` | A person note: when it was made. Agno starts a run with it only in the 30 seconds after |
 | `aud` | `hub-agno`, the AgentOS's id: Agno refuses a note for another AgentOS |
 | `scopes` | A person note for a run: `["agents:run"]`, the scope Agno's AG-UI route needs. A person note for the [old chats](../ask-ai/old-chats.md): `["sessions:read"]`. A job note: [its own](../../agno/erp-jobs.md#the-job-note) |
-| `exp` | A job note: the run's time limit and 60 seconds. A person note: 5 minutes after it is made. nginx (120 seconds) and the Ask AI route (110 seconds) cut only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
+| `exp` | A job note: the run's time limit and 60 seconds. A person note: 5 minutes after it is made, for the agent's ERP calls (it starts a run only in its first 30 seconds). nginx (120 seconds) cuts only a quiet answer, so a run that keeps streaming can last longer. Its ERP calls after 5 minutes get 401: it can read nothing more, which fails closed and shows no data |
 
 ## Who signs and who checks
 
-- **The ERP signs the person and job notes.** The [Ask AI route](../ask-ai/agno.md) makes one note per request, and an ERP job one per run,
+- **The ERP signs the person and job notes.** The [Ask AI start route](../ask-ai/one-run.md) makes one note per run, and an ERP job one per run,
   only inside a job the queue worker runs. The private key is the site's
   encryption key run through HMAC-SHA256 with a fixed label, so there is no new secret, and the key opens nothing else.
 - **Agno checks it first.** Its own JWT check (`JWT_VERIFICATION_KEY`) takes the note as the run's sign-in, with the site's

@@ -1,15 +1,28 @@
 # Ask AI: the stream and the server
 
-What an Ask AI answer costs the ERP's server, as [the route to Agno](agno.md) streams it.
+What an Ask AI answer costs the ERP's server, as [one run](one-run.md) goes: the ERP checks and signs, then the
+browser and Agno talk through nginx.
 
-Checked on a test site with the stack's nginx and gunicorn (2 workers of 4 threads, `gthread`, the image's defaults):
+Checked on a test site with the stack's nginx and gunicorn (2 workers of 4 threads, `gthread`, the image's defaults),
+Agno, and a fake model. Each run made 5 MCP calls back to the ERP, then streamed 10 parts 2 seconds apart:
 
-- The answer streams through both: parts 2 seconds apart reach the browser 2 seconds apart.
-- Each open chat holds one gunicorn thread, and its database connection, until the answer ends. Each run also makes 5
-  short MCP calls back to the ERP, and each needs a thread too. Threads belong to a worker, so a call can wait in a full
-  worker while the other has a free thread. Six chats at once ran as fast as one (20 seconds). With seven or eight, tool
-  calls waited, and the same answers took 30 to 72 seconds. Other pages stayed fast.
-- gunicorn's `--timeout 120` does not stop a long stream: with `gthread` it watches the worker, not one request.
+- The answer streams through nginx: parts 2 seconds apart reach the browser 2 seconds apart, in a real browser too.
+- An open chat holds no gunicorn thread. The start route takes under a second (0.08 seconds at most with 24 chats
+  at once). Only the agent's MCP calls use gunicorn threads, for a fraction of a second each.
+- All chats at once, started in the same second:
+
+  | Chats | Each answer | One MCP call (median, slowest) | Other pages (median, slowest) |
+  | --- | --- | --- | --- |
+  | 1 | 18 seconds | 0.03, 0.39 seconds | 0.01, 0.01 seconds |
+  | 6 | 20 seconds | 0.08, 0.32 seconds | 0.01, 0.01 seconds |
+  | 12 | 20 to 22 seconds | 0.12, 0.66 seconds | 0.01, 1.0 seconds |
+  | 16 | 20 to 21 seconds | 0.13, 1.5 seconds | 0.01, 0.39 seconds |
+  | 24 | 19 to 21 seconds | 0.16, 1.5 seconds | 0.01, 0.13 seconds |
+
+  The slowest MCP calls and pages are in the first seconds, when every chat makes its 5 calls at once.
+- nginx cuts an answer with no byte from Agno for 120 seconds (`PROXY_READ_TIMEOUT`). An answer that keeps
+  streaming can last longer.
 - A site config change reaches the running ERP within 60 seconds (the framework keeps it in memory that long).
 
-More open chats than that need more gunicorn threads (`GUNICORN_THREADS`, `GUNICORN_WORKERS` on the backend).
+Many chats that call many tools at the same moment can still wait for a gunicorn thread for their MCP calls. Then add
+threads (`GUNICORN_THREADS`, `GUNICORN_WORKERS` on the backend).

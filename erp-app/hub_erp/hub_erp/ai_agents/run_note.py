@@ -3,7 +3,7 @@
 
 It is a JWT with the claim names of OAuth token exchange (RFC 8693): `sub` is the person, `job:<job method>` or the
 program's visitor or caller, `act.sub` the agent. The ERP makes the person and job notes, with an Ed25519 key derived
-from the site's own encryption key, so there is no new secret: the Ask AI route signs a person note per request, and an
+from the site's own encryption key, so there is no new secret: the Ask AI route signs a person note per run, and an
 agent run (`ai_agents/runs.py`) a job note per run. The Hub program (the chat and the phone) signs its own `program`
 notes with its own key, whose public half site setup writes to the site config. Agno holds only public keys (its
 `JWT_VERIFICATION_KEY` and `PROGRAM_JWT_VERIFICATION_KEY`): it checks the note as the run's sign-in, and passes it on,
@@ -68,20 +68,25 @@ def make_note(
 	thread: str | None,
 	now: float,
 	scopes: list[str] = SCOPES,
+	run: str | None = None,
 ) -> str:
-	"""Return a person note: `agent` works for `person`, in the chat thread `thread` when the note runs a chat, with
-	Agno's `scopes`."""
+	"""Return a person note: `agent` works for `person`, in the chat thread `thread` and the run `run` when the note
+	runs a chat, with Agno's `scopes`."""
 	claims = {
 		"sub": person,
 		"act": {"sub": agent},
 		"kind": PERSON,
 		"aud": AUDIENCE,
 		"scopes": scopes,
+		"iat": int(now),
 		"exp": int(now) + LIFETIME_SECONDS,
 	}
 
 	if thread:
 		claims["thread"] = thread
+
+	if run:
+		claims["run"] = run
 
 	return jwt.encode(claims, key, algorithm=ALGORITHM)
 
@@ -184,8 +189,12 @@ def program_key() -> Ed25519PublicKey | None:
 	return key
 
 
-def make_person_note(person: str, agent: str, thread: str | None, scopes: list[str] = SCOPES) -> str:
-	return make_note(site_key(), person=person, agent=agent, thread=thread, now=time.time(), scopes=scopes)
+def make_person_note(
+	person: str, agent: str, thread: str | None, scopes: list[str] = SCOPES, run: str | None = None
+) -> str:
+	return make_note(
+		site_key(), person=person, agent=agent, thread=thread, now=time.time(), scopes=scopes, run=run
+	)
 
 
 def make_running_job_note(agent: str, scopes: list[str], seconds: int) -> str:

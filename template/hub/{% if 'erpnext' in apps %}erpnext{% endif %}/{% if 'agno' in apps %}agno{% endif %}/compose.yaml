@@ -5,6 +5,10 @@ x-agno: &agno
     - .agno.secrets.env
 
 services:
+  frontend:
+    environment:
+      HUB_AGNO_URL: http://agno:7777
+
   agno:
     <<: *agno
     env_file:

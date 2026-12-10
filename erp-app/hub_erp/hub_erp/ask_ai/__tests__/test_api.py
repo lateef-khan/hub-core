@@ -1,14 +1,12 @@
-"""The Ask AI route: a person signed in to the ERP asks an Agno agent that one of their roles may use, and the route,
-not the browser, says who the person is and which run it is (docs/erp-app/ask-ai/agno.md). Agno is a fake here
-(httpx's MockTransport); the old chats' reader against a real AgentOS is in external_api/agno/__tests__/."""
+"""The Ask AI routes: a person signed in to the ERP may ask an Agno agent that one of their roles may use. The start
+route, not the browser, says who the person is and which run it is, in the run note it signs for that one run
+(docs/erp-app/ask-ai/agno.md). The old chats' reader against a real AgentOS is in external_api/agno/__tests__/."""
 
 import functools
-import json
 from types import SimpleNamespace
 from typing import ClassVar
 from unittest import mock
 
-import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -23,19 +21,6 @@ from hub_erp.external_api.agno.types.old_chat import OldChat
 KEY = Ed25519PrivateKey.from_private_bytes(b"k" * 32)
 PERSON = "alice@example.com"
 AGNO = "http://agno:7777"
-BROWSER_RUN = {
-	"threadId": "thread-1",
-	"runId": "browser-run",
-	"messages": [{"id": "m-1", "role": "user", "content": "Which orders are late?"}],
-	"tools": [{"name": "update_document", "description": "a browser tool", "parameters": {}}],
-	"context": [],
-	"state": {},
-	"forwardedProps": {"user_id": "mallory@example.com"},
-}
-AGNO_STREAM = (
-	b'data: {"type":"RUN_STARTED","threadId":"thread-1","runId":"r"}\n\n'
-	b'data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"r"}\n\n'
-)
 
 
 def record(title: str, *roles: str, **changes) -> dict:
@@ -62,8 +47,7 @@ class Errors:
 
 
 class Site:
-	"""The signed-in user and their roles, the site's Agno settings, the AI Agent records with their Ask AI roles,
-	the posted body and the agent it names, and a fake Agno that records what it got."""
+	"""The signed-in user and their roles, the site's Agno settings, and the AI Agent records with their Ask AI roles."""
 
 	def __init__(
 		self,
@@ -74,12 +58,7 @@ class Site:
 		roles=("Sales User",),
 		agents=None,
 		conf=None,
-		body=BROWSER_RUN,
-		asked="helper",
-		agno=None,
 	):
-		self.sent: list[httpx.Request] = []
-		self.agno = agno or (lambda request: httpx.Response(200, stream=httpx.ByteStream(AGNO_STREAM)))
 		agents = HELPER if agents is None else agents
 		frappe = mock.MagicMock()
 		monkeypatch.setattr(api, "frappe", frappe)
@@ -90,7 +69,6 @@ class Site:
 		frappe.get_all = functools.partial(self.get_all, agents)
 		frappe.get_roles = lambda person: [*roles, "All"] if person == user else []
 		frappe.conf = conf if conf is not None else {"hub_agno_url": AGNO}
-		frappe.request = SimpleNamespace(get_data=lambda: json.dumps(body).encode(), args={"agent": asked})
 		for name in ("PermissionError", "ServiceUnavailableError", "ValidationError"):
 			setattr(frappe, name, getattr(Errors, name))
 
@@ -99,9 +77,6 @@ class Site:
 
 		frappe.throw = throw
 		monkeypatch.setattr(run_note, "site_key", lambda: KEY)
-		monkeypatch.setattr(
-			api.httpx, "Client", functools.partial(httpx.Client, transport=httpx.MockTransport(self.answer))
-		)
 
 	@staticmethod
 	def get_all(agents, doctype, filters=None, fields=None):
@@ -115,79 +90,39 @@ class Site:
 			for role in values["roles"]
 		]
 
-	def answer(self, request: httpx.Request) -> httpx.Response:
-		self.sent.append(request)
-		return self.agno(request)
+
+def claims_of(started: dict) -> dict:
+	return jwt.decode(started["note"], KEY.public_key(), algorithms=["EdDSA"], audience="hub-agno")
 
 
-def body_of(response) -> bytes:
-	return b"".join(response.response)
+def test_the_start_signs_a_note_for_the_person_the_agent_the_thread_and_its_own_run(monkeypatch):
+	Site(monkeypatch)
 
+	started = api.start(agent="helper", thread="thread-1")
 
-def test_the_run_goes_to_the_agents_ag_ui_route_signed_with_a_note_for_the_person(monkeypatch):
-	site = Site(monkeypatch)
-
-	body_of(api.run())
-
-	[request] = site.sent
-	assert str(request.url) == "http://agno:7777/ask/helper/agui"
-	scheme, note = request.headers["Authorization"].split(" ")
-	claims = jwt.decode(note, KEY.public_key(), algorithms=["EdDSA"], audience="hub-agno")
-	assert (scheme, claims["sub"], claims["act"], claims["thread"]) == (
-		"Bearer",
+	claims = claims_of(started)
+	assert (claims["sub"], claims["act"], claims["thread"], claims["scopes"]) == (
 		PERSON,
 		{"sub": "helper"},
 		"thread-1",
+		["agents:run"],
 	)
+	assert claims["run"] == started["run_id"]
 
 
-def test_the_route_not_the_browser_sets_the_person_the_run_id_and_no_browser_tool(monkeypatch):
-	site = Site(monkeypatch)
+def test_the_browser_posts_the_run_to_the_agents_address_on_the_erps_own_nginx(monkeypatch):
+	Site(monkeypatch, agents={**HELPER, "buyer": record("Buyer", "Sales User")})
 
-	body_of(api.run())
-
-	sent = json.loads(site.sent[0].content)
-	assert sent["forwardedProps"] == {"user_id": PERSON}
-	assert sent["runId"] not in ("", "browser-run")
-	assert sent["tools"] == []
-	assert (sent["threadId"], sent["messages"]) == ("thread-1", BROWSER_RUN["messages"])
+	assert api.start(agent="buyer", thread="thread-1")["url"] == "/ask-ai/buyer"
 
 
-def test_the_page_the_person_has_open_reaches_agno_as_ag_uis_context(monkeypatch):
-	page = [{"description": "The ERP page the person has open", "value": "Sales Order SO-0123"}]
-	site = Site(monkeypatch, body={**BROWSER_RUN, "context": page})
-
-	body_of(api.run())
-
-	assert json.loads(site.sent[0].content)["context"] == page
-
-
-def test_each_run_gets_its_own_run_id(monkeypatch):
-	site = Site(monkeypatch)
-
-	body_of(api.run())
-	body_of(api.run())
-
-	assert len({json.loads(request.content)["runId"] for request in site.sent}) == 2
-
-
-def test_agnos_answer_streams_back_unbuffered(monkeypatch):
+def test_each_start_gets_its_own_run_id(monkeypatch):
 	Site(monkeypatch)
 
-	response = api.run()
+	first = api.start(agent="helper", thread="thread-1")
+	second = api.start(agent="helper", thread="thread-1")
 
-	assert response.mimetype == "text/event-stream"
-	assert response.headers["X-Accel-Buffering"] == "no"
-	assert body_of(response) == AGNO_STREAM
-
-
-def test_the_run_goes_to_the_agent_the_chat_names(monkeypatch):
-	agents = {**HELPER, "buyer": record("Buyer", "Sales User")}
-	site = Site(monkeypatch, agents=agents, asked="buyer")
-
-	body_of(api.run())
-
-	assert str(site.sent[0].url) == "http://agno:7777/ask/buyer/agui"
+	assert first["run_id"] != second["run_id"]
 
 
 @pytest.mark.parametrize(
@@ -198,24 +133,20 @@ def test_the_run_goes_to_the_agent_the_chat_names(monkeypatch):
 	],
 )
 def test_a_guest_or_an_agent_may_not_ask(monkeypatch, user, user_type):
-	site = Site(monkeypatch, user=user, user_type=user_type, roles=("Sales User", "Guest"))
+	Site(monkeypatch, user=user, user_type=user_type, roles=("Sales User", "Guest"))
 
 	with pytest.raises(Errors.PermissionError, match="only for people signed in"):
-		api.run()
-
-	assert site.sent == []
+		api.start(agent="helper", thread="thread-1")
 
 
 def test_a_person_with_one_of_the_ask_ai_roles_of_the_agents_record_may_ask(monkeypatch):
-	site = Site(monkeypatch, roles=("Accounts User",))
+	Site(monkeypatch, roles=("Accounts User",))
 
-	body_of(api.run())
-
-	assert len(site.sent) == 1
+	assert claims_of(api.start(agent="helper", thread="thread-1"))["sub"] == PERSON
 
 
 def test_a_website_user_whose_role_an_admin_gave_the_agent_may_ask(monkeypatch):
-	site = Site(
+	Site(
 		monkeypatch,
 		user="dealer@example.com",
 		user_type="Website User",
@@ -223,9 +154,7 @@ def test_a_website_user_whose_role_an_admin_gave_the_agent_may_ask(monkeypatch):
 		agents={"helper": record("Helper", "Customer")},
 	)
 
-	body_of(api.run())
-
-	assert json.loads(site.sent[0].content)["forwardedProps"] == {"user_id": "dealer@example.com"}
+	assert claims_of(api.start(agent="helper", thread="thread-1"))["sub"] == "dealer@example.com"
 
 
 @pytest.mark.parametrize(
@@ -241,21 +170,18 @@ def test_a_website_user_whose_role_an_admin_gave_the_agent_may_ask(monkeypatch):
 def test_a_person_without_one_of_the_ask_ai_roles_of_the_agents_record_is_refused(
 	monkeypatch, user_type, roles, agents, asked
 ):
-	site = Site(monkeypatch, user_type=user_type, roles=roles, agents=agents, asked=asked)
+	Site(monkeypatch, user_type=user_type, roles=roles, agents=agents)
 
 	with pytest.raises(Errors.PermissionError, match=f"None of your roles may use the Ask AI agent {asked}"):
-		api.run()
-
-	assert site.sent == []
+		api.start(agent=asked, thread="thread-1")
 
 
-def test_a_site_without_the_agno_address_is_not_connected_and_calls_nothing(monkeypatch):
-	site = Site(monkeypatch, conf={})
+def test_a_site_without_the_agno_address_is_not_connected(monkeypatch):
+	Site(monkeypatch, conf={})
 
 	with pytest.raises(Errors.ServiceUnavailableError, match="not connected"):
-		api.run()
+		api.start(agent="helper", thread="thread-1")
 
-	assert site.sent == []
 	assert api.connected() is False
 
 
@@ -265,47 +191,11 @@ def test_a_site_with_the_agno_address_is_connected(monkeypatch):
 	assert api.connected() is True
 
 
-def test_a_body_that_is_not_an_ag_ui_run_is_refused(monkeypatch):
-	site = Site(monkeypatch, body={"messages": "hello"})
+def test_a_start_with_no_thread_is_refused(monkeypatch):
+	Site(monkeypatch)
 
 	with pytest.raises(Errors.ValidationError):
-		api.run()
-
-	assert site.sent == []
-
-
-def test_a_run_agno_refuses_is_an_error_that_says_so(monkeypatch):
-	Site(monkeypatch, agno=lambda request: httpx.Response(404, json={"detail": "Session not found"}))
-
-	with pytest.raises(Errors.ServiceUnavailableError, match="404"):
-		api.run()
-
-
-def test_an_agno_that_does_not_answer_is_an_error(monkeypatch):
-	def down(request):
-		raise httpx.ConnectError("connection refused", request=request)
-
-	Site(monkeypatch, agno=down)
-
-	with pytest.raises(Errors.ServiceUnavailableError, match="could not reach"):
-		api.run()
-
-
-class BrokenStream(httpx.SyncByteStream):
-	"""Agno's answer that starts, then goes quiet past the read limit."""
-
-	def __iter__(self):
-		yield AGNO_STREAM.split(b"\n\n")[0] + b"\n\n"
-		raise httpx.ReadTimeout("no answer")
-
-
-def test_an_answer_that_stops_ends_with_ag_uis_run_error(monkeypatch):
-	Site(monkeypatch, agno=lambda request: httpx.Response(200, stream=BrokenStream()))
-
-	events = [line for line in body_of(api.run()).decode().split("\n\n") if line]
-
-	assert events[0].startswith('data: {"type":"RUN_STARTED"')
-	assert json.loads(events[-1].removeprefix("data: "))["type"] == "RUN_ERROR"
+		api.start(agent="helper", thread="")
 
 
 def offered(site_agents) -> list[str]:

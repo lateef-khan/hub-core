@@ -57,6 +57,14 @@ def test_a_note_ends_a_few_minutes_after_it_is_made():
 	assert claims["exp"] == 1_000_000 + 300
 
 
+def test_a_note_for_one_chat_run_names_that_run_and_when_it_was_made():
+	claims = jwt.decode(
+		a_note(run="run-1", now=1_000_000), options={"verify_signature": False, "verify_exp": False}
+	)
+
+	assert (claims["run"], claims["iat"]) == ("run-1", 1_000_000)
+
+
 def test_a_good_note_gives_back_its_person():
 	assert run_note.read_note(KEY.public_key(), a_note(), AGENT) == PERSON
 

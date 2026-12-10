@@ -22,7 +22,7 @@ const notConnected = __("Not connected yet. Nothing was sent: the assistant is n
 const chatAgents = Object.fromEntries(
 	props.agents.map(({ name }) => [
 		name,
-		props.connected ? new AskAiAgent(name, window.frappe?.csrf_token ?? "") : new OfflineAgent(name, notConnected),
+		props.connected ? new AskAiAgent(name) : new OfflineAgent(name, notConnected),
 	]),
 );
 

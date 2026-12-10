@@ -154,9 +154,14 @@ sessions (to poll its run, and delete it at the end). `python -m app.check` prin
 ## Ask AI
 
 The AgentOS serves each agent of `agents.json` with Agno's AG-UI interface at `/ask/<name>/agui`. The ERP's Ask AI
-chat posts each run there with its run note as the sign-in, for the agents an admin opened to the person's roles
+chat posts each run there from the browser, through the ERP's nginx, with the run note the ERP signed for that run as
+the sign-in, for the agents an admin opened to the person's roles
 ([docs/erp-app/ask-ai/agno.md](../docs/erp-app/ask-ai/agno.md)). The entry with `chat` is the agent the chat offers
 first.
+
+`app/ask_runs.py` checks each AG-UI run against its note before Agno runs it: a person's note for that agent, thread
+and run id, made in the last 30 seconds, with no browser tool and no other user in the body, and a run id that has not
+started yet. Anything else gets 403. It keeps the started run ids in memory, so the AgentOS runs as one process.
 
 `app/run_note.py` keeps each request's note (the token Agno has verified, read as Agno reads it: the first
 `Authorization` header, with or without `Bearer `) for that request, in
@@ -165,8 +170,8 @@ the agent's own key, and the ERP checks it again. Another `AgentKeyTools` does n
 note (none today) sends the key alone.
 
 The note's scope, `agents:run`, is Agno's scope for running any agent: Agno has none for one agent at its
-AG-UI route. So a note can also run another agent through Agno's REST routes; that agent's ERP calls fail,
-because the note names the agent it was made for. A run note may not list agents or sessions (403). The chat's
+AG-UI route. So a note can also run another agent through Agno's REST routes, which the browser cannot reach (nginx
+passes on only the AG-UI route); that agent's ERP calls fail, because the note names the agent it was made for. A run note may not list agents or sessions (403). The chat's
 old chats use a note with only `sessions:read`, and the ERP asks for the person's own sessions.
 
 ## Commands
