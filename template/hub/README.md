@@ -574,7 +574,11 @@ AGENT = Agent(
     id="order-reader",
     name="Order reader",
     model=company_model(),
-    instructions="Read the customer's orders, then answer.",
+    instructions=(
+        "Read the customer's orders, then answer. "
+        "When the person says 'this' or 'this record', read the record of the page they have open "
+        "(it is in your context) with your ERP tools."
+    ),
     tools=[erp_tools(["list_documents", "get_document"])],
 )
 ```

@@ -16,7 +16,9 @@ The button, the side panel, the full page, the agent picker and the old chats of
   was open and whether it was expanded (`localStorage`, `hub_erp.ask_ai.open` and `hub_erp.ask_ai.full`).
 - **The header.** The title, on the Desk the page the user has open, expand and close. The page is "About: Sales Order
   SO-0123" on a form, "About: New Sales Order" on a record not saved yet, and "About: Sales Order" on a list, report,
-  tree or other view of a DocType; elsewhere the line is hidden. It is only shown: nothing is sent.
+  tree or other view of a DocType; elsewhere the line is hidden.
+- **The page the agent is told.** The same page goes with each question, as a reference and never a field value:
+  [The page the agent is told](page-context.md).
 - **The agent picker.** A person with two or more agents gets a dropdown above the chat. The site's own Ask AI agent
   comes first, then the others by title. Picking another agent starts a new chat with it. CopilotKit's Vue package has
   no agent picker, so this one is Hub Core's.

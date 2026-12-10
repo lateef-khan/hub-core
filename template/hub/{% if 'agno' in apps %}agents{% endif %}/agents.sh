@@ -92,7 +92,11 @@ AGENT = Agent(
 	id="$name",
 	name="$title",
 	model=company_model(),
-	instructions="Say what the agent does.",
+	instructions=(
+		"Say what the agent does. "
+		"When the person says 'this' or 'this record', read the record of the page they have open "
+		"(it is in your context) with your ERP tools."
+	),
 )
 PYTHON
         cat > "$folder/__tests__/test_$package.py" <<PYTHON

@@ -6,11 +6,13 @@ import { __ } from "../../shared/i18n.js";
 import { AskAiAgent } from "./ask_ai_agent.js";
 import { OfflineAgent } from "./offline_agent.js";
 import OldChats from "./OldChats.vue";
+import { PageContext } from "./page_context.js";
 
 const props = defineProps({
 	agents: { type: Array, required: true },
 	connected: { type: Boolean, required: true },
 	full: { type: Boolean, required: true },
+	page: { type: String, default: "" },
 });
 
 const picked = ref(props.agents[0].name);
@@ -54,6 +56,7 @@ function pick(name) {
 
 <template>
 	<CopilotKitProvider :self-managed-agents="chatAgents" :enable-inspector="false">
+		<PageContext v-if="connected && page" :page="page" />
 		<div class="hub-ask-ai-layout" :class="{ 'hub-ask-ai-layout-full': showOldChats }">
 			<OldChats v-if="showOldChats" :agent="picked" :active="thread" @open="thread = $event" @start="thread = undefined" />
 			<div class="hub-ask-ai-conversation">

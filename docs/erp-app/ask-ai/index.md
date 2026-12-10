@@ -19,7 +19,7 @@ not in the page.
 | --- | --- |
 | `hub_erp/public/js/ask_ai.js` (`app_include_js` and `web_include_js`) | The button in each place, the shortcut, the panel and its header, the side panel or full page, the page it is about, and what the browser remembers. It loads the chat the first time the panel opens: with `frappe.require` on the Desk, and with a script tag on the website, which has no `frappe.require` |
 | `hub_erp/public/css/ask_ai.css` (`app_include_css` and `web_include_css`) | The panel's place and width, the full page, the narrower page (`--hub-page-right`), the hidden button |
-| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full})`, which returns `setFull` and `destroy`), `AskAiChat.vue` (the picker and the chat), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
+| `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full, page})`, which returns `setFull`, `setPage` and `destroy`), `AskAiChat.vue` (the picker and the chat), `page_context.js` (the page as AG-UI context), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
 | `hub_erp/ask_ai/` | The routes to Agno (`api.py`), the body a run takes (`types/run_input.py`) and the site setup step (`setup.py`) |
 
 ## More
@@ -28,6 +28,8 @@ not in the page.
 - [The agent in Agno](agno.md): how to turn it on, one run from the browser to Agno and the ERP, the old chats,
   failures, and limits
 - [Who may ask](roles.md): the Ask AI roles of each AI Agent record, and the check on each call
+- [The page the agent is told](page-context.md): the DocType and record name that go with each question, and how the agent
+  reads them
 - [The old chats](old-chats.md): how the full page lists and opens a person's chats, and keeps people apart
 - [The stream and the server](stream.md): what each open chat holds in gunicorn, and the limits nginx and gunicorn set
 - [CopilotKit](copilotkit.md): the package, the license, the agents, no telemetry, the shadow root and the build's stand-in
@@ -38,10 +40,11 @@ not in the page.
 
 - `hub_erp/public/js/__tests__/ask_ai.test.js`: the button on each Desk page, on the apps screen and on the website, and
   none for a person with no agent; open and close, a new try after the chat failed to load, the shortcut, what is
-  remembered; the full page when expanded, on a small screen and without the Desk; the "About" line.
+  remembered; the full page when expanded, on a small screen and without the Desk; the "About" line; the page the chat is
+  given and how it follows the person.
 - `frontend/src/pages/ask_ai/main.test.js`: the chat says "Not connected yet", answers in the browser with no `fetch` or
   `XMLHttpRequest`, shows no license warning, and follows the dark theme; on a connected site it calls the route for the
-  picked agent and shows the streamed answer; the picker; the old chats on the full page. The routes' own tests are in
+  picked agent and shows the streamed answer; the page that goes with each run; the picker; the old chats on the full page. The routes' own tests are in
   [The agent in Agno](agno.md#tests).
 - `browser-check/ask_ai.check.mjs`: the built chat in Chrome on the framework's own Desk stylesheet and layout, in light,
   dark and with a theme: the page ends where the panel starts, the button is hidden while it is open, no error where
