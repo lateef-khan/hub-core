@@ -4,7 +4,7 @@ import { createLink } from "./drawing_link.js";
 /**
  * Mounts the pane in `host`. `options`: `grid` (what the grid's mount returned: `store` and `watch`), `view` (the
  * answer of `hub_erp.exploded_view.api.get_view`), `mountViewer` (`hub_erp.exploded_view.mount`), and what the viewer takes
- * as it is: `partInfo`, `itemUrl`, `translate`, `locale`; and `onClose`, called by the close button in the viewer's header.
+ * as it is: `partInfo`, `itemUrl`, `openButton`, `translate`, `locale`; and `onClose`, called by the close button in the viewer's header.
  * The links' notes show on the drawing. Returns `{viewer, destroy()}`.
  */
 export function mountDrawingPane(host, { grid, view, mountViewer, onClose, translate = (text) => text, ...viewerOptions }) {

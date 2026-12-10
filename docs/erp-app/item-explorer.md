@@ -46,7 +46,8 @@ does not use the framework's UI.
   of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
   is a plain button, several are a group of buttons, one for each, and the one in the pane is marked. The button opens the viewer (`hub_erp.exploded_view.mount`,
   see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the viewer's header row
-  has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
+  has the same close button and a link to the full-page viewer. A company app that sets `hub_erp_hide_drawing_open_item = True`
+  hides the part card's "Open the Item" button here (see [Feature keys](company-hooks-features.md)). A blue "This BOM has a drawing" hint stands beside the
   button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
   default BOM has a drawing (and a BOM line whose sub-BOM has one) has a drawing icon after its BOM pill: a click chooses
   that BOM and opens its first drawing (`Row.drawing`, set by `exploded_view.parts.boms_with_drawing` for the whole page in

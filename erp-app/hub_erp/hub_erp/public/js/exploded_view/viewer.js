@@ -25,6 +25,7 @@ const CARD_GAP = 10;
  * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form); with no address the panel has no button
  *   to it;
  * - `openLabel`: the label of the part card's button to the first part's page (default "Open the Item");
+ * - `openButton`: `false` leaves that button out of the part card (default: it is there);
  * - `lineView(line)`: the block of one BOM line in the part card, in place of the Desk one (code, quantity, price, stock):
  *   `{node, show(info)}`. `show` is called with the line's entry of the `partInfo` answer (undefined when the call failed);
  * - `headButtons`: nodes put at the end of the header row, after the search;
@@ -316,7 +317,7 @@ export function mountViewer(host, options) {
 		} else {
 			children.push(sheet);
 			const url = itemUrl(first.item_code);
-			if (url) children.push(h("div", { class: "ev-actions" }, h("a", { class: "btn btn-default btn-sm", href: url }, options.openLabel || t("Open the Item"))));
+			if (url && options.openButton !== false) children.push(h("div", { class: "ev-actions" }, h("a", { class: "btn btn-default btn-sm", href: url }, options.openLabel || t("Open the Item"))));
 		}
 		setSide(children);
 		if (lines.length) fillSheet(sheet, lines);
