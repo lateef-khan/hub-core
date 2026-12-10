@@ -1188,6 +1188,46 @@ for key in AGNO_ERP_MCP_URL AGNO_JWT_VERIFICATION_KEY AGNO_OTEL_ENDPOINT; do
 done
 rm -f -- erpnext/.agent-keys.secrets.env */.secrets.env */.agno.secrets.env
 
+step "just agents: new writes an agent or a workflow and its test into the ERP app, test runs them with no network"
+just --list agents >/dev/null
+app_dir=erpnext/image/acme_custom
+if output="$(just agents new acme_custom order-reader 2>&1)"; then fail "just agents new wrote into an app that is not there"; fi
+[[ "$output" == *"erpnext/image/acme_custom/acme_custom/ is missing"* ]] || fail "the refusal does not name the app's folder: $output"
+mkdir -p "$app_dir/acme_custom"
+printf '[project]\nname = "acme_custom"\n' > "$app_dir/pyproject.toml"
+if output="$(just agents new acme_custom Order-Reader 2>&1)"; then fail "just agents new took a name with capitals"; fi
+if output="$(just agents new acme_custom order-reader team 2>&1)"; then fail "just agents new took the kind team"; fi
+output="$(just agents new acme_custom order-reader)"
+agent_dir="$app_dir/acme_custom/agents/order_reader"
+for file in "$app_dir/acme_custom/agents/__init__.py" "$agent_dir/__init__.py" "$agent_dir/__tests__/test_order_reader.py"; do
+    [ -f "$file" ] || fail "just agents new did not write $file"
+done
+{ grep -qxF 'AGENT = Agent(' "$agent_dir/__init__.py" && grep -qF 'id="order-reader",' "$agent_dir/__init__.py" \
+    && grep -qF 'model=company_model(),' "$agent_dir/__init__.py"; } || fail "the new agent: $(cat "$agent_dir/__init__.py")"
+{ grep -qF 'from acme_custom.agents.order_reader import AGENT' "$agent_dir/__tests__/test_order_reader.py" \
+    && grep -qF 'with fake_model("Done.") as model' "$agent_dir/__tests__/test_order_reader.py"; } \
+    || fail "the new agent's test: $(cat "$agent_dir/__tests__/test_order_reader.py")"
+[[ "$output" == *'{"name": "order-reader", "module": "acme_custom.agents.order_reader", "kind": "agent"},'* ]] \
+    || fail "just agents new does not print the hooks entry: $output"
+[[ "$output" == *'addopts = "--ignore-glob=*/agents/*"'* ]] || fail "just agents new does not ask for the pytest setting: $output"
+if output="$(just agents new acme_custom order-reader 2>&1)"; then fail "just agents new wrote over an agent"; fi
+printf '[tool.pytest.ini_options]\naddopts = "--ignore-glob=*/agents/*"\n' >> "$app_dir/pyproject.toml"
+output="$(just agents new acme_custom mail-drafter workflow)"
+{ grep -qxF 'WORKFLOW = Workflow(' "$app_dir/acme_custom/agents/mail_drafter/__init__.py" \
+    && grep -qF 'id="mail-drafter",' "$app_dir/acme_custom/agents/mail_drafter/__init__.py"; } \
+    || fail "the new workflow: $(cat "$app_dir/acme_custom/agents/mail_drafter/__init__.py")"
+[[ "$output" == *'"kind": "workflow"},'* ]] || fail "just agents new does not print the workflow's entry: $output"
+python3 -m py_compile "$app_dir"/acme_custom/agents/*/__init__.py "$app_dir"/acme_custom/agents/*/__tests__/test_*.py
+: > "$work/agents.log"
+PATH="$agno_bin:$PATH" FAKE_DOCKER_LOG="$work/agents.log" just agents test acme_custom >/dev/null
+agents_run="$(grep '^run ' "$work/agents.log")"
+for part in '--rm --network none ' \
+    "--volume $PWD/$app_dir/acme_custom/agents:/srv/agno/apps/acme_custom/agents:ro " \
+    ' ghcr.io/acme/acme-erpnext-agno:local python -m unittest acme_custom.agents.mail_drafter.__tests__.test_mail_drafter acme_custom.agents.order_reader.__tests__.test_order_reader'; do
+    [[ "$agents_run" == *"$part"* ]] || fail "just agents test lacks $part: $agents_run"
+done
+rm -rf -- "$app_dir"
+
 step "A stack with only the tunnel and monitoring"
 small="$work/small"
 mkdir "$small"
@@ -1203,7 +1243,7 @@ copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data '
 cd "$small"
 [ "$(just --evaluate HUB_IMAGE_REGISTRY)" = registry.example.test:5000/small ] || fail "the small stack's HUB_IMAGE_REGISTRY"
 [ "$(just --evaluate HUB_IMAGE_KEEP)" = 5 ] || fail "the small stack's HUB_IMAGE_KEEP"
-for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext hub/agno agno; do
+for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext hub/agno agno hub/agents; do
     [ ! -e "$path" ] || fail "the small stack got $path, of an app it did not pick"
 done
 ! grep -q '^CHATWOOT_' hub/secrets/hub.example.env || fail "the small stack's example has Chatwoot's keys"
