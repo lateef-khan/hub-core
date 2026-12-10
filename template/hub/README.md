@@ -20,7 +20,7 @@ touches them again.
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
+| `erpnext/site.sh`, `build.sh`, `install_apps.py` and `package-overrides.toml` (the apps' Python packages), `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
@@ -515,9 +515,8 @@ makes its prod database URL. A stack that runs already:
    ```
 
    Copier also keeps the company's `erpnext/image/Dockerfile`. If it still installs `apps/hub_erp` with
-   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Replace the two `pip install` lines
-   after `COPY --from=hub-erp` with the line in Hub Core's `docs/erp-app/install.md`, which installs hub_erp's
-   own Python packages.
+   `--no-deps`, the ERP image has no `agno` package and every agent run fails. Install the apps with the ops kit's
+   recipe, as Hub Core's `docs/erp-app/upgrading.md` says.
 
 3. Run `just secrets tidy dev` and `just secrets tidy prod` to add the `AGNO_` keys. In
    `secrets/prod.env`, set `AGNO_DATABASE_URL` to `postgres://agno:<openssl rand -hex 24>@postgres:5432/agno`.

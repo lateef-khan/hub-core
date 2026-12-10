@@ -21,13 +21,11 @@ RUN chromium-headless-shell --version
 ARG ERPNEXT_S3_COMMIT=771987448064412332c809cc7ce2a2782a752987
 RUN mkdir apps/erpnext_s3_integration \
     && curl -fsSL "https://github.com/Solufy-ERPNext-Apps/erpnext_s3_integration/archive/${ERPNEXT_S3_COMMIT}.tar.gz" \
-        | tar -xz --strip-components=1 -C apps/erpnext_s3_integration \
-    && ./env/bin/pip install --no-cache-dir -e apps/erpnext_s3_integration
+        | tar -xz --strip-components=1 -C apps/erpnext_s3_integration
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
-RUN ./env/bin/pip list --format=freeze --exclude-editable > /tmp/installed.txt \
-    && ./env/bin/pip install --no-cache-dir -c /tmp/installed.txt -e apps/hub_erp \
-    && rm /tmp/installed.txt
+RUN --mount=type=bind,from=hub-erpnext,target=/opt/hub-erpnext \
+    ./env/bin/python /opt/hub-erpnext/install_apps.py apps/erpnext_s3_integration apps/hub_erp
 
 RUN ls -1 apps > sites/apps.txt \
     && ln -s /home/frappe/frappe-bench/assets sites/assets \
