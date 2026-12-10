@@ -865,7 +865,6 @@ defineExpose({ query });
 }
 .ip-dialog .item-explorer-drawing .ev-viewer {
 	--ev-height: min(52vh, 480px);
-	grid-template-columns: minmax(0, 1fr) 220px;
 }
 .ip-totals {
 	margin-top: var(--margin-sm);
@@ -876,25 +875,6 @@ defineExpose({ query });
 }
 .item-explorer-drawing .ev-viewer {
 	--ev-height: max(520px, calc(100dvh - 235px));
-	grid-template-columns: minmax(0, 1fr) 280px;
-}
-.ie-drawing-head {
-	display: flex;
-	align-items: center;
-	gap: var(--margin-sm);
-	margin-bottom: var(--margin-sm);
-}
-.ie-drawing-head strong {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.ie-drawing-note {
-	min-height: 2.6em;
-	margin-bottom: var(--margin-sm);
-	font-size: var(--text-sm);
 }
 @media (max-width: 1100px) {
 	.item-explorer-split {
