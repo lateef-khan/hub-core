@@ -508,6 +508,7 @@ extend_bootinfo = [
 	"hub_erp.layout_menu.groups.extend_boot",
 	"hub_erp.search.boot.extend_boot",
 	"hub_erp.ask_first.questions.extend_boot",
+	"hub_erp.item_explorer.boot.extend_boot",
 ]
 
 layout_menu_groups = {"Sales Order": "hub_erp.shipping.layouts.point_tab_groups"}

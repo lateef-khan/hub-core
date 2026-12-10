@@ -54,6 +54,21 @@ describe("mountViewer", () => {
 		expect(viewer.selected()).toBe(null);
 	});
 
+	it("has the button to the part's page on the part card", () => {
+		viewer = mountViewer(host, { view: VIEW });
+		viewer.select("37");
+		const open = host.querySelector("aside .ev-actions a");
+		expect(open.textContent).toBe("Open the Item");
+		expect(open.getAttribute("href")).toBe("/app/item/YT101-037");
+	});
+
+	it("leaves the button to the part's page out when openButton is false", () => {
+		viewer = mountViewer(host, { view: VIEW, openButton: false });
+		viewer.select("37");
+		expect(host.querySelector("aside").textContent).toContain("Motor hood");
+		expect(host.querySelector("aside .ev-actions")).toBeNull();
+	});
+
 	it("shows a note on the drawing", () => {
 		viewer = mountViewer(host, { view: VIEW });
 		viewer.note("YT101-020 has no callout on this drawing.");
