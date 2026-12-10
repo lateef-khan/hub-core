@@ -5,8 +5,11 @@ host. The ERP checks the person first and signs a pass for one run. Then the bro
 the ERP's own nginx, and Agno streams the answer straight back. The ERP's server is busy for milliseconds, not for the
 whole answer.
 
-Agno is a service of the ERP app, in the ERP's own compose project. The backend and the workers (for the
-[agent runs](../../agno/erp-jobs.md)) reach it at `http://agno:7777` on the project's own network. The backend is not on
+Agno is a service of the ERP app, in the ERP's own compose project. The backend, the frontend's nginx and the
+workers (for the [agent runs](../../agno/erp-jobs.md)) reach it at `http://agno:7777` on the project's small internal
+`agno` network. Agno is not on the project's default network, so it cannot reach the ERP's database or its Redis. It
+reaches the ERP only through the ERP's web address, `http://erpnext:8080` on the edge network, with each agent's own
+key. The backend is not on
 the shared edge network, so no other app and not the tunnel can reach its port. Gunicorn trusts every caller's forwarded
 headers (`FORWARDED_ALLOW_IPS: "*"`). Only the ERP's own containers and Agno reach its port. That is accepted because
 Agno runs Hub Core's image and the company's own agents.

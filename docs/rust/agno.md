@@ -39,7 +39,8 @@ client.sessions().delete(&session).await?;
 - **A workflow step that failed** fails the run, also inside a Condition, a Router, a Loop or a Parallel. Agno's
   default runs a failed step again, skips it and ends well, as [the ERP's Agno client](../agno/erp-client.md) found.
 - **The wait.** When `wait` runs out, or the run waits for a person's yes (`RunPaused`), the client cancels the run
-  and fails. A streamed run also stops when its connection closes.
+  and fails. When the caller drops the run's future first (a timeout of its own, a hang-up), the client cancels
+  the run in the background.
 - **Telemetry.** `with_trace_context` sends the caller's W3C `traceparent` with each run, as the
   `open-webui` crate does, so Agno's trace of the run joins the caller's.
 - Nothing is tried again, so a run never starts twice. A call that is not a run has 30 seconds; a run's stream may
