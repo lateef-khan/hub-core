@@ -8,6 +8,9 @@ the image reads.
 - `AGNO_JWT_VERIFICATION_KEY`: Set by `just erpnext setup`. The ERP site's public key: every caller signs in
   to Agno with a run note the site signed, and Agno checks it with this key. It is no secret. Agno does not
   start without it: `just erpnext up`, `prod-up` and `prod-update` name this key.
+- `AGNO_PROGRAM_JWT_VERIFICATION_KEY`: Optional. The public half of `OPENWEBUI_HUB_AGNO_KEY`, one OpenSSH line:
+  Agno and the ERP check the chat's and the phone's run notes with it
+  ([docs/rust/agno-switch.md](../rust/agno-switch.md)). It is no secret. Empty: only the ERP signs in to Agno.
 - `AGNO_DATABASE_URL`: Generated in prod. Agno's role, password and database on the shared server in
   `postgres/`. Dev: empty for `postgres://agno:agno@postgres:5432/agno`.
 - `AGNO_ERP_MCP_URL`: Optional. The ERP's MCP endpoint that `erp_tools()` reaches. Empty:

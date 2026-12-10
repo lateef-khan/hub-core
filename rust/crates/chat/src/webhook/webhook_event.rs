@@ -23,7 +23,7 @@ impl WebhookEvent {
     }
 
     /// The job this event is, when it is a visitor writing in one of the chats' inboxes in a
-    /// conversation the bot still holds. The job carries the model of that inbox's chat.
+    /// conversation the bot still holds. The job carries who answers that inbox.
     ///
     /// The one agent bot is also in the phone's inbox, whose incoming messages are not visitors.
     /// Chatwoot also sends a bot the messages written after a person took the conversation over;
@@ -49,13 +49,14 @@ impl WebhookEvent {
             conversation: conversation.id,
             message: message.id?,
             question: question.to_owned(),
-            model: chat.model.clone(),
+            answerer: chat.answerer.clone(),
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use hub_settings::Answerer;
     use serde_json::{Value, json};
 
     use super::WebhookEvent;
@@ -67,18 +68,31 @@ mod tests {
     const WEBSITE_INBOX: u64 = 3;
     const SHOP_INBOX: u64 = 4;
 
-    /// The chats the company lists: two inboxes, each with its own model.
+    /// The chats the company lists: two inboxes, one answered by an Open WebUI model and one by
+    /// an Agno agent.
     fn chats() -> Vec<ChatInbox> {
         vec![
             ChatInbox {
                 inbox: WEBSITE_INBOX,
-                model: "guest".to_owned(),
+                answerer: guest(),
             },
             ChatInbox {
                 inbox: SHOP_INBOX,
-                model: "shop-guest".to_owned(),
+                answerer: shop_agent(),
             },
         ]
+    }
+
+    fn guest() -> Answerer {
+        Answerer::OpenWebUi {
+            model: "guest".to_owned(),
+        }
+    }
+
+    fn shop_agent() -> Answerer {
+        Answerer::Agno {
+            agent: "shop-helper".to_owned(),
+        }
     }
 
     /// A `message_created` webhook in the shape of Chatwoot's message webhook data: the inbox
@@ -103,24 +117,24 @@ mod tests {
         WebhookEvent::read(event.to_string().as_bytes()).visitor_message(&chats())
     }
 
-    fn visitor_job(model: &str) -> Job {
+    fn visitor_job(answerer: Answerer) -> Job {
         Job {
             conversation: 24,
             message: 101,
             question: "Do you have a console for the X100?".to_owned(),
-            model: model.to_owned(),
+            answerer,
         }
     }
 
     #[test]
-    fn a_visitor_is_answered_by_the_model_of_their_inbox() {
+    fn a_visitor_is_answered_by_who_answers_their_inbox() {
         assert_eq!(
             job_of(&visitor_event(WEBSITE_INBOX)),
-            Some(visitor_job("guest"))
+            Some(visitor_job(guest()))
         );
         assert_eq!(
             job_of(&visitor_event(SHOP_INBOX)),
-            Some(visitor_job("shop-guest"))
+            Some(visitor_job(shop_agent()))
         );
     }
 
@@ -135,7 +149,7 @@ mod tests {
         let mut event = visitor_event(SHOP_INBOX);
         event.as_object_mut().unwrap().remove("inbox");
 
-        assert_eq!(job_of(&event), Some(visitor_job("shop-guest")));
+        assert_eq!(job_of(&event), Some(visitor_job(shop_agent())));
     }
 
     #[test]

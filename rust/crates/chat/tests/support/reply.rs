@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use open_webui::Error;
+use chat::assistant::AssistantError;
 
 /// What the fake does for one `ask`.
 pub struct Reply {
     pub delay: Duration,
-    pub result: Result<String, Error>,
+    pub result: Result<String, AssistantError>,
 }
 
 impl Reply {
@@ -23,7 +23,7 @@ impl Reply {
         }
     }
 
-    pub fn failing(error: Error) -> Self {
+    pub fn failing(error: AssistantError) -> Self {
         Self {
             delay: Duration::ZERO,
             result: Err(error),

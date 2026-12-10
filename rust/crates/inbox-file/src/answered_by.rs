@@ -5,6 +5,7 @@ pub enum AnsweredBy {
     Staff,
     /// The phone writes its calls there, and the call log copies the calls there.
     Phone,
-    /// The chat feature answers there with this Open WebUI model.
+    /// The chat feature answers there with this Open WebUI model, or with the agent of the Hub's
+    /// AgentOS that `agno:<agent>` names.
     Chat { model: String },
 }

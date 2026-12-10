@@ -1,12 +1,14 @@
-// figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
 use std::time::Duration;
 
+use agno::{AgnoClient, RunKey};
 use chat::ChatFeature;
 use figment::Jail;
 use hub_host::{ChatRule, HostContext, Mount, StartError};
+use hub_settings::SettingsError;
 use open_webui::OpenWebUiClient;
+use secrecy::SecretString;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -17,9 +19,34 @@ const CHATWOOT_INBOXES: &str = r#"{"payload": [
     {"id": 8, "name": "Phone", "channel_type": "Channel::Api"}
 ]}"#;
 
-/// Starts the feature with the inbox file `inboxes`, the settings `vars`, and a Chatwoot that has
-/// the inboxes above.
+/// RFC 8032 section 7.1, test 1: the secret key in PKCS#8 PEM.
+const KEY_PEM: &str = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\n-----END PRIVATE KEY-----\n";
+
+fn no_agno() -> Result<AgnoClient, SettingsError> {
+    Err(SettingsError::Missing {
+        name: "OPENWEBUI_HUB_AGNO_URL".into(),
+    })
+}
+
+fn agno() -> Result<AgnoClient, SettingsError> {
+    let key = RunKey::from_pem(&SecretString::from(KEY_PEM)).unwrap();
+    Ok(AgnoClient::new(
+        Url::parse("http://agno.invalid").unwrap(),
+        key,
+    ))
+}
+
+/// Starts the feature with the inbox file `inboxes`, the settings `vars`, no Agno, and a Chatwoot
+/// that has the inboxes above.
 fn start(inboxes: &str, vars: &[(&str, &str)]) -> Result<Mount, StartError> {
+    start_with(inboxes, vars, &no_agno())
+}
+
+fn start_with(
+    inboxes: &str,
+    vars: &[(&str, &str)],
+    agno: &Result<AgnoClient, SettingsError>,
+) -> Result<Mount, StartError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -52,7 +79,11 @@ fn start(inboxes: &str, vars: &[(&str, &str)]) -> Result<Mount, StartError> {
             Url::parse("http://open-webui.invalid").unwrap(),
             "sk-hub".to_owned().into(),
         );
-        mount = Some(runtime.block_on(ChatFeature::start(&HostContext::default(), &client)));
+        mount = Some(runtime.block_on(ChatFeature::start(
+            &HostContext::default(),
+            &client,
+            agno.clone(),
+        )));
         Ok(())
     });
     mount.unwrap()
@@ -100,5 +131,33 @@ fn a_chat_inbox_chatwoot_does_not_have_yet_is_named_in_health() {
         note.as_deref()
             .is_some_and(|note| note.contains("'WhatsApp'")),
         "{note:?}"
+    );
+}
+
+const AGNO_CHAT: &str =
+    "Website\twebsite\tchat agno:helper\thttps://www.example.com\nPhone\tapi\tphone\n";
+
+#[test]
+fn an_inbox_answered_by_an_agno_agent_needs_agno_and_names_its_setting() {
+    let error = start(AGNO_CHAT, &[]).unwrap_err();
+
+    assert!(
+        matches!(&error, StartError::Off(reason) if reason.contains("OPENWEBUI_HUB_AGNO_URL")),
+        "{error}"
+    );
+    assert!(start_with(AGNO_CHAT, &[], &agno()).is_ok());
+}
+
+#[test]
+fn agno_with_no_agent_names_the_inbox() {
+    let error = start(
+        "Website\twebsite\tchat agno:\thttps://www.example.com\n",
+        &[],
+    )
+    .unwrap_err();
+
+    assert!(
+        matches!(&error, StartError::Off(reason) if reason.contains("Website") && reason.contains("agno:<agent>")),
+        "{error}"
     );
 }

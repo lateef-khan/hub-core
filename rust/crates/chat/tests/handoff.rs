@@ -8,7 +8,7 @@ use serde_json::json;
 use support::{BOT_TOKEN, FakeAssistant, Reply, STAFF_TOKEN, World, fixture, message_event};
 
 async fn world() -> World {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
+    let fake = FakeAssistant::default().with_session(24, "chat-24");
     let world = World::start(fake).await;
     world
         .mount(
@@ -32,7 +32,7 @@ fn request_human_args() -> serde_json::Value {
     })
 }
 
-// A Saturday: the code does not check the hours, the model does.
+/// A Saturday: the code does not check the hours, the model does.
 #[tokio::test]
 async fn the_handoff_promises_a_reply_whatever_the_day() {
     let world = world().await;
@@ -128,10 +128,10 @@ async fn the_handoff_sets_team_fields_status_and_note_in_order_as_the_right_iden
     );
 }
 
-// A person replying matters more than a team Chatwoot refuses.
+/// A person replying matters more than a team Chatwoot refuses.
 #[tokio::test]
 async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
+    let fake = FakeAssistant::default().with_session(24, "chat-24");
     let world = World::start(fake).await;
     world
         .mount(
@@ -177,7 +177,7 @@ async fn a_team_chatwoot_refuses_does_not_stop_the_handoff() {
     );
 }
 
-// A blank note stops the hand-off before anything changes, and the model is told to write it.
+/// A blank note stops the hand-off before anything changes, and the model is told to write it.
 #[tokio::test]
 async fn a_blank_note_hands_nobody_over_and_tells_the_model_to_write_it() {
     let world = world().await;
@@ -199,7 +199,7 @@ async fn a_blank_note_hands_nobody_over_and_tells_the_model_to_write_it() {
 
 #[tokio::test]
 async fn a_conversation_that_cannot_be_opened_tells_the_model_the_tool_failed() {
-    let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
+    let fake = FakeAssistant::default().with_session(24, "chat-24");
     let world = World::start(fake).await;
     world
         .mount("POST", "conversations/24/toggle_status", 500, "{}")
@@ -251,8 +251,8 @@ async fn list_teams_and_list_contact_fields_give_what_the_model_picks_by() {
 #[tokio::test]
 async fn an_unknown_tool_is_named_back_and_a_foreign_chat_is_refused() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
-        .with_chat("some staff chat", "chat-staff");
+        .with_session(24, "chat-24")
+        .with_foreign_session("chat-staff");
     let world = World::start(fake).await;
 
     let unknown = world.tool("chat-24", "launch_rocket", json!({})).await;
@@ -264,12 +264,12 @@ async fn an_unknown_tool_is_named_back_and_a_foreign_chat_is_refused() {
     assert_eq!(missing, "The tool failed.");
 }
 
-// The visitor writes again while the first answer is still being made, and that answer hands the
-// conversation to staff: the second message is for the person now, not for the bot.
+/// The visitor writes again while the first answer is still being made, and that answer hands the
+/// conversation to staff: the second message is for the person now, not for the bot.
 #[tokio::test]
 async fn a_message_queued_before_the_handoff_gets_no_bot_answer() {
     let fake = FakeAssistant::default()
-        .with_chat("chatwoot:24", "chat-24")
+        .with_session(24, "chat-24")
         .script(vec![Reply::slow(
             "A person will reply here.",
             Duration::from_millis(300),

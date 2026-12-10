@@ -1,9 +1,10 @@
 use chatwoot::models::{Message, MessageType};
-use open_webui::models::SeedMessage;
 
-/// What a new chat starts from: the visitor's messages as `user`, and ours and staff's as
-/// `assistant`. Private notes, activity lines and empty messages are left out.
-pub fn seed_from(messages: &[Message]) -> Vec<SeedMessage> {
+use crate::assistant::SeedLine;
+
+/// What a new session knows: the visitor's messages, and ours and staff's. Private notes,
+/// activity lines and empty messages are left out.
+pub fn seed_from(messages: &[Message]) -> Vec<SeedLine> {
     messages
         .iter()
         .filter(|message| !message.private)
@@ -13,8 +14,8 @@ pub fn seed_from(messages: &[Message]) -> Vec<SeedMessage> {
                 .as_deref()
                 .filter(|content| !content.trim().is_empty())?;
             match message.message_type {
-                MessageType::Incoming => Some(SeedMessage::user(content)),
-                MessageType::Outgoing => Some(SeedMessage::assistant(content)),
+                MessageType::Incoming => Some(SeedLine::Visitor(content.to_owned())),
+                MessageType::Outgoing => Some(SeedLine::Team(content.to_owned())),
                 MessageType::Activity | MessageType::Template => None,
             }
         })
@@ -23,10 +24,10 @@ pub fn seed_from(messages: &[Message]) -> Vec<SeedMessage> {
 
 #[cfg(test)]
 mod tests {
-    use open_webui::models::SeedMessage;
     use serde_json::json;
 
     use super::seed_from;
+    use crate::assistant::SeedLine;
 
     fn messages(rows: serde_json::Value) -> Vec<chatwoot::models::Message> {
         serde_json::from_value(rows).unwrap()
@@ -40,7 +41,7 @@ mod tests {
     }
 
     #[test]
-    fn the_visitor_is_user_and_the_team_is_assistant() {
+    fn the_visitor_and_the_team_are_kept_apart() {
         let rows = messages(json!([
             row(1, 0, "Hi, my console is dark.", false),
             row(2, 1, "Is it plugged in?", false),
@@ -52,8 +53,8 @@ mod tests {
         assert_eq!(
             seed_from(&rows),
             vec![
-                SeedMessage::user("Hi, my console is dark."),
-                SeedMessage::assistant("Is it plugged in?"),
+                SeedLine::Visitor("Hi, my console is dark.".to_owned()),
+                SeedLine::Team("Is it plugged in?".to_owned()),
             ]
         );
     }

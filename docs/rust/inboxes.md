@@ -11,7 +11,7 @@ One inbox per line, the columns separated by tabs. A line that starts with `#` a
 |---|---|
 | name | The inbox's name in Chatwoot. Each name once in the file, and once in Chatwoot |
 | channel | `api`, `website` or `existing` (below) |
-| who answers it | `staff`, `phone` or `chat <model>` (below) |
+| who answers it | `staff`, `phone`, `chat <model>` or `chat agno:<agent>` (below) |
 | site address | For a `website` inbox only: the address of the site that shows the widget |
 
 ```
@@ -43,7 +43,8 @@ can take its conversations. After that, who is in it is the company's to decide.
 - `staff`: only staff. No feature of the program writes there.
 - `phone`: the phone writes its calls there, and the call log copies the calls there. One inbox at most.
 - `chat <model>`: the [chat](chat.md) feature answers there with that Open WebUI model, until it hands the
-  conversation to staff. The channel does not matter: the feature answers any incoming message in a
+  conversation to staff. `chat agno:<agent>` answers with that agent of the Hub's AgentOS instead
+  ([agno-switch](agno-switch.md)). The channel does not matter: the feature answers any incoming message in a
   pending conversation of the inbox.
 
 Setup connects the agent bot to the `phone` inbox when the phone or the call log is on, and to each `chat`

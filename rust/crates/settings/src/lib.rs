@@ -1,8 +1,10 @@
 //! Settings for every Hub program, read from the environment.
 
+mod answerer;
 mod settings_error;
 pub mod telemetry;
 
+pub use answerer::Answerer;
 pub use settings_error::SettingsError;
 
 use figment::providers::{Env, Serialized};
