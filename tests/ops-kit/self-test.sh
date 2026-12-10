@@ -654,7 +654,7 @@ frappe_branch="$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' hub/erpnext/build.sh)"
 
 : > "$log"
 HUB_CORE_LOCAL=1 fake just erpnext _build dev
-[ "$(count '^build ')" = 3 ] || fail "a missing base image must give three docker builds, the base, the ERP and Agno: $(cat "$log")"
+[ "$(count '^build ')" = 4 ] || fail "a missing base image must give four docker builds, the base, the ERP, Hub Core's Agno and Agno: $(cat "$log")"
 grep -qF -- "image inspect $base" "$log" || fail "the base image is not <registry>/<stack>-erpnext-frappe:base-<hash>: $(cat "$log")"
 base_build="$(grep -E '^build --no-cache ' "$log")"
 for part in "--build-arg FRAPPE_BRANCH=$frappe_branch" '--secret id=apps_json,src=apps.json' "--tag $base"; do
@@ -672,10 +672,12 @@ for part in '--build-context erp=docker-image://ghcr.io/acme/acme-erpnext:local'
 done
 { [ "$(line_of '^build --build-context frappe=')" -lt "$(line_of '^build --build-context erp=')" ]; } \
     || fail "the Agno image is built after the ERP image it reads: $(cat "$log")"
+{ [ "$(line_of '^build --provenance=false --sbom=false --tag ghcr.io/lateef-khan/hub-agno:0.0.1 ')" -lt "$(line_of '^build --build-context erp=')" ]; } \
+    || fail "HUB_CORE_LOCAL=1 builds Hub Core's Agno image before the Agno image that starts from it: $(cat "$log")"
 
 : > "$log"
 HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev
-[ "$(count '^build ')" = 2 ] || fail "an existing base image must give two docker builds, the ERP and Agno: $(cat "$log")"
+[ "$(count '^build ')" = 3 ] || fail "an existing base image must give three docker builds, the ERP, Hub Core's Agno and Agno: $(cat "$log")"
 
 : > "$log"
 HUB_CORE_LOCAL=1 fake just chatwoot _build dev
@@ -1004,7 +1006,7 @@ grep -qF -- '--request DELETE https://api.github.com/orgs/acme/packages/containe
 grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry API is called without the token"
 
 : > "$log"; : > "$curl_log"
-env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-erpnext-agno:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
 { [ "$(count '^build ')" = 0 ] && [ "$(count '^push ')" = 0 ]; } || fail "a re-run of a release must change nothing in the registry: $(cat "$log")"
 
 : > "$log"; : > "$curl_log"
@@ -1018,7 +1020,7 @@ grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/
 printf 'ARG HUB_CORE_VERSION\nFROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}\n' > postgres/Dockerfile
 ids_for "$releases" > "$work/api/acme-postgres.json"
 : > "$log"; : > "$curl_log"
-env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-erpnext-agno:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
 pg_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-postgres:0.0.1$')"
 company_login="$(line_of '^login ghcr.io --username ci-user ')"
 pg_build="$(line_of '^build .*--tag ghcr.io/acme/acme-postgres:2026.11.1 ')"
@@ -1148,7 +1150,7 @@ hub/secrets/set.sh prod AGNO_OTEL_ENDPOINT http://erp-otlp:4318
 printf '\n_agno-config:\n    {{prod}} config --format json | jq -c %s\n' \
     "'[.name, .services.agno.image, .services.agno.pull_policy, ([.networks[.services.agno.networks | keys[]].name] | sort), (.services.agno.ports // []), .services.agno.logging.options, (.services.agno.environment | [.JWT_VERIFICATION_KEY, .AGNO_DATABASE_URL, .OTEL_EXPORTER_OTLP_ENDPOINT, .OTEL_SERVICE_NAME])]'" >> erpnext/justfile
 agno_url="$(grep -m1 '^AGNO_DATABASE_URL=' secrets/prod.env | cut -d= -f2-)"
-expected='["acme-erpnext-prod","ghcr.io/acme/acme-erpnext-agno:local","never",["acme-db","acme-edge","acme-erpnext-prod_default"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://erp-otlp:4318","agno"]]'
+expected='["acme-erpnext-prod","ghcr.io/acme/acme-erpnext-agno:local","never",["acme-db","acme-edge","acme-erpnext-prod_agno"],[],{"max-file":"3","max-size":"10m"},["'"$agno_key"'","'"$agno_url"'","http://erp-otlp:4318","agno"]]'
 [ "$(just erpnext _agno-config)" = "$expected" ] || fail "Agno's production compose settings: $(just erpnext _agno-config)"
 grep -qxP 'AGNO_DATABASE_URL\tpostgres://agno:agno@postgres:5432/agno' postgres/databases.tsv \
     || fail "postgres/databases.tsv has no row for Agno: $(cat postgres/databases.tsv)"

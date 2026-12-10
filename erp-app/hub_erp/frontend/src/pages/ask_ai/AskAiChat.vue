@@ -49,14 +49,11 @@ const labels = props.connected
 			chatDisclaimerText: __("The assistant is not set up yet. What you type stays in this browser tab."),
 		};
 
-function startChat() {
-	thread.value = undefined;
-	fresh.value += 1;
-}
-
-function pick(name) {
+function startChat(name) {
+	chatAgents[name].setMessages([]);
 	picked.value = name;
 	thread.value = undefined;
+	fresh.value += 1;
 }
 </script>
 
@@ -64,11 +61,11 @@ function pick(name) {
 	<CopilotKitProvider :self-managed-agents="chatAgents" :enable-inspector="false">
 		<PageContext v-if="connected && page" :page="page" />
 		<div class="hub-ask-ai-layout" :class="{ 'hub-ask-ai-layout-full': showOldChats }">
-			<OldChats v-if="showOldChats" :agent="picked" :active="thread" @open="thread = $event" @start="startChat" />
+			<OldChats v-if="showOldChats" :agent="picked" :active="thread" @open="thread = $event" @start="startChat(picked)" />
 			<div class="hub-ask-ai-conversation">
 				<label v-if="agents.length > 1" class="hub-ask-ai-agent-picker">
 					<span>{{ __("Agent") }}</span>
-					<select :value="picked" @change="pick($event.target.value)">
+					<select :value="picked" @change="startChat($event.target.value)">
 						<option v-for="agent in agents" :key="agent.name" :value="agent.name">{{ agent.title }}</option>
 					</select>
 				</label>
