@@ -19,6 +19,12 @@ from hub_erp.external_api.agno.types.agno_error import AgnoError
 JOB = "acme_custom.jobs.mail.run"
 
 
+class Record(dict):
+	"""Stands in for the framework's `_dict` that `get_value(..., as_dict=True)` returns."""
+
+	__getattr__ = dict.get
+
+
 @pytest.fixture(scope="module")
 def lab(tmp_path_factory):
 	agent_os = LabAgentOS(tmp_path_factory.mktemp("agno"))
@@ -63,7 +69,7 @@ class Site:
 		if record is None:
 			return None
 
-		return SimpleNamespace(**{field: record.get(field) for field in fields})
+		return Record({field: record.get(field) for field in fields})
 
 
 @pytest.fixture

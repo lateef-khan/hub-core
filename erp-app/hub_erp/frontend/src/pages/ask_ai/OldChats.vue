@@ -19,10 +19,14 @@ const failure = ref("");
 watch(() => props.agent, load, { immediate: true });
 
 async function load() {
+	const agent = props.agent;
 	try {
-		chats.value = await read("hub:ask-ai", OLD_CHATS, { agent: props.agent }, { silent: true, type: "GET" });
+		const answer = await read("hub:ask-ai", OLD_CHATS, { agent }, { silent: true, type: "GET" });
+		if (agent !== props.agent) return;
+		chats.value = answer;
 		failure.value = "";
 	} catch (error) {
+		if (agent !== props.agent) return;
 		chats.value = [];
 		failure.value = serverReason(error) || __("Your old chats could not be loaded.");
 	}

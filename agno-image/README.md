@@ -38,7 +38,8 @@ Telemetry is off in two places, because Agno sends usage events unless both are 
 The company's agents live in its ERP app, and the ERP lists them in `hub_erp_agents`
 ([docs/erp-app/ai-agents.md](../docs/erp-app/ai-agents.md)). The AgentOS reads two things:
 
-- `/srv/agno/agents.json`: the entries of `hub_erp_agents`, each whole with its `app`. The ERP checked them.
+- `/srv/agno/agents.json`: the entries of `hub_erp_agents`, each whole with its `app`. The ERP checked them (`chat` is
+  on one agent at most).
   `test/agents.json` is an example, and the ERP app's tests check it against the ERP's own shape. No file: an
   AgentOS with no agent.
 - `/srv/agno/apps/<app>/agents/`: the `agents` package of each app, with an empty `/srv/agno/apps/<app>/__init__.py`,
@@ -83,7 +84,6 @@ with `-` as `_` (`ERPNEXT_AGENT_AUTH_MAIL_DRAFTER`). It stops, naming what is wr
 
 - `agents.json` has a field the ERP does not write, one name twice, or two names that give one key variable
   (`mail-drafter` and `mail_drafter`);
-- `chat` is on a workflow, or on two entries;
 - a module does not set `AGENT` or `WORKFLOW` as its kind says (and `ITEMS` with `items`), or an id is not the
   entry's name (`<name>-items` for `ITEMS`);
 - an entry's agent or team has a keyed toolkit that another entry's import made: it would send that entry's key;

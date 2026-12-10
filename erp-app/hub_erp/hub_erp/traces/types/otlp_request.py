@@ -7,6 +7,7 @@ from pydantic.alias_generators import to_camel
 TRACE_ID = re.compile(r"[0-9a-fA-F]{32}", re.ASCII)
 SPAN_ID = re.compile(r"[0-9a-fA-F]{16}", re.ASCII)
 DIGITS = re.compile(r"\d{1,20}", re.ASCII)
+TIME_END = 2**63 - 1
 
 
 def _id(form: re.Pattern) -> BeforeValidator:
@@ -28,10 +29,11 @@ def _optional_span_id(value: object) -> str:
 
 
 def _unix_nano(value: object) -> int:
-	"""OTLP JSON writes a 64-bit integer as a text of digits; a number is taken too."""
-	if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+	"""OTLP JSON writes a 64-bit integer as a text of digits; a number is taken too. The DuckDB flattens
+	keep it as a signed 64-bit TIMESTAMP_NS, so a time from TIME_END on is refused."""
+	if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < TIME_END:
 		return value
-	if isinstance(value, str) and DIGITS.fullmatch(value) and int(value) < 2**64:
+	if isinstance(value, str) and DIGITS.fullmatch(value) and int(value) < TIME_END:
 		return int(value)
 	raise ValueError("a time is a count of nanoseconds since 1970")
 
