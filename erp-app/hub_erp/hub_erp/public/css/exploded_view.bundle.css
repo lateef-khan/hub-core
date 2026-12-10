@@ -350,6 +350,8 @@
 	display: none;
 }
 .ev-viewer:not(.ev-editor) .ev-side {
+	align-self: start;
+	max-height: 100%;
 	animation: ev-card-fade 0.25s ease-out;
 }
 @container ev-viewer (max-width: 899px) {
@@ -668,6 +670,7 @@
 	}
 	.ev-viewer:not(.ev-editor) .ev-side {
 		position: static;
+		align-self: stretch;
 		width: auto;
 		max-height: none;
 		box-shadow: none;
