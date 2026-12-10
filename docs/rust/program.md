@@ -19,7 +19,7 @@ come over Open WebUI's live socket, which takes a sign-in token and not a key (i
 that presents a key and sends it nothing), so the program signs in with the password at every connect and
 keeps no token. A start whose sign-in does not work shows in `/health`, naming the variable. One sweep, every ten minutes, deletes the idle chats of both: the titles
 `chatwoot:<conversation>` and `call:<key>` keep them apart, and each running feature gives the sweep
-its rule (the idle time). A phone call's chat is also deleted when the call ends.
+its rule (the idle time). A phone call's chat is also deleted when the call ends. With the Agno settings, a second sweep does the same for the Agno sessions ([agno-switch](agno-switch.md)).
 
 ## Jobs
 
@@ -28,6 +28,7 @@ All are run by the host.
 | Job | Feature | Runs |
 |---|---|---|
 | `hub.chat-sweep` | the program | for ever, every 10 minutes |
+| `agno.chat-sweep` | the program, only with the Agno settings ([agno-switch](agno-switch.md)) | for ever, every 10 minutes |
 | `calls.event-reader` | calls | for ever |
 | `calls.call-log`, `calls.catch-up` | calls, only with `OPENWEBUI_CALLS_ENABLED=true` | for ever; the catch-up every `CATCH_UP_EVERY` |
 | `calls.channel-keeper` | calls, only with the public address, secret and nickname | for ever, every 10 minutes |
