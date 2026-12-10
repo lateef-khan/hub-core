@@ -1,3 +1,10 @@
+from hub_erp import __version__
+
+
+def _asset(path):
+	return f"/assets/hub_erp/{path}?v={__version__}"
+
+
 app_name = "hub_erp"
 app_title = "Hub ERP"
 app_publisher = "Hub Core"
@@ -474,17 +481,17 @@ override_doctype_class = {
 web_include_js = [
 	"/shop_script_messages.js",
 	"hub_data.bundle.js",
-	"/assets/hub_erp/js/shop_grid_view.js",
-	"/assets/hub_erp/js/address_autocomplete.js",
-	"/assets/hub_erp/js/state_select.js",
-	"/assets/hub_erp/js/guest_checkout.js",
-	"/assets/hub_erp/js/cart_address_state.js",
-	"/assets/hub_erp/js/shop_drawing_cards.js",
+	_asset("js/shop_grid_view.js"),
+	_asset("js/address_autocomplete.js"),
+	_asset("js/state_select.js"),
+	_asset("js/guest_checkout.js"),
+	_asset("js/cart_address_state.js"),
+	_asset("js/shop_drawing_cards.js"),
 	"shop_grid.bundle.js",
-	"/assets/hub_erp/js/search/search_box.js",
-	"/assets/hub_erp/js/shop_finished_good_filter.js",
+	_asset("js/search/search_box.js"),
+	_asset("js/shop_finished_good_filter.js"),
 	"map_tiles.bundle.js",
-	"/assets/hub_erp/js/ask_ai.js",
+	_asset("js/ask_ai.js"),
 ]
 webform_include_js = {"Address": "public/js/address_web_form.js"}
 website_route_rules = [
@@ -496,10 +503,10 @@ page_renderer = [
 	"hub_erp.front_door.sign_in_page.CompanySignInPage",
 ]
 web_include_css = [
-	"/assets/hub_erp/css/shop_finished_good_filter.css",
-	"/assets/hub_erp/css/shop_grid.css",
+	_asset("css/shop_finished_good_filter.css"),
+	_asset("css/shop_grid.css"),
 	"/hub_web_theme.css",
-	"/assets/hub_erp/css/ask_ai.css",
+	_asset("css/ask_ai.css"),
 ]
 
 extend_bootinfo = [
@@ -534,29 +541,29 @@ extend_doctype_class = {
 code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup", "System"]}
 
 app_include_css = [
-	"/assets/hub_erp/css/hub_page.css",
+	_asset("css/hub_page.css"),
 	"/hub_desk_theme.css",
-	"/assets/hub_erp/css/ask_ai.css",
+	_asset("css/ask_ai.css"),
 ]
 app_include_js = [
 	"hub_data.bundle.js",
-	"/assets/hub_erp/js/search/search_box.js",
-	"/assets/hub_erp/js/sign_out_fan_out.js",
-	"/assets/hub_erp/js/hide_frappe_links.js",
-	"/assets/hub_erp/js/payment_schedule_dialog.js",
-	"/assets/hub_erp/js/typed_attachments.js",
-	"/assets/hub_erp/js/scan_to_open.js",
-	"/assets/hub_erp/js/scan_camera_button.js",
-	"/assets/hub_erp/js/phone_control.js",
-	"/assets/hub_erp/js/state_box.js",
-	"/assets/hub_erp/js/state_forms.js",
+	_asset("js/search/search_box.js"),
+	_asset("js/sign_out_fan_out.js"),
+	_asset("js/hide_frappe_links.js"),
+	_asset("js/payment_schedule_dialog.js"),
+	_asset("js/typed_attachments.js"),
+	_asset("js/scan_to_open.js"),
+	_asset("js/scan_camera_button.js"),
+	_asset("js/phone_control.js"),
+	_asset("js/state_box.js"),
+	_asset("js/state_forms.js"),
 	"tree_picker.bundle.js",
-	"/assets/hub_erp/js/address_autocomplete.js",
+	_asset("js/address_autocomplete.js"),
 	"address_map_view.bundle.js",
 	"map_tiles.bundle.js",
 	"item_explorer_bom_box.bundle.js",
-	"/assets/hub_erp/js/layout_menu_groups.js",
-	"/assets/hub_erp/js/ask_ai.js",
+	_asset("js/layout_menu_groups.js"),
+	_asset("js/ask_ai.js"),
 ]
 
 before_request = [

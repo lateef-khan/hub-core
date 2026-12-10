@@ -36,6 +36,7 @@ WORKFLOW_ANSWER_SECONDS = 300
 CANCEL_SECONDS = 20.0
 STARTED = ("PENDING", "RUNNING")
 SESSION_SCOPES = ["sessions:read", "sessions:delete"]
+PAGE_REFERENCE_START = "<additional context>"
 
 
 def _call[T](make: Callable[[], Awaitable[T]]) -> T:
@@ -237,7 +238,11 @@ class AgnoChats:
 		)
 
 		return [
-			OldChat(id=session.session_id, title=session.session_name, updated=session.updated_at)
+			OldChat(
+				id=session.session_id,
+				title=_without_reference(session.session_name),
+				updated=session.updated_at,
+			)
 			for session in page.data
 			if session.user_id == self.person and session.agent_id == self.agent_id
 		]
@@ -257,12 +262,21 @@ class AgnoChats:
 		return _shown(thread, session.chat_history or [])
 
 
+def _without_reference(text: str) -> str:
+	"""A question as the person asked it. Agno stores the question with the page reference added to its end."""
+	return text.split(PAGE_REFERENCE_START, 1)[0].rstrip()
+
+
 def _shown(thread: str, history: list[dict]) -> list[ChatMessage]:
-	"""The messages a person sees again: a question or an answer with text. Agno also keeps the system message, the
-	tool calls and their results."""
+	"""The messages a person sees again: a question or an answer with text, without the page reference Agno added to
+	the question. Agno also keeps the system message, the tool calls and their results."""
 	shown = []
 
 	for index, message in enumerate(history):
+		content = message.get("content")
+		if message.get("role") == "user" and isinstance(content, str):
+			message = {**message, "content": _without_reference(content)}
+
 		try:
 			shown.append(
 				ChatMessage.model_validate({**message, "id": message.get("id") or f"{thread}-{index}"})

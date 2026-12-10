@@ -254,7 +254,7 @@
 .ev-zoom {
 	position: absolute;
 	z-index: 3;
-	right: calc(var(--ev-inset, 0px) + 10px);
+	right: 10px;
 	bottom: 10px;
 	display: flex;
 	flex-direction: column;
@@ -364,7 +364,7 @@
 		top: 10px;
 		right: 10px;
 		width: min(270px, calc(100% - 20px));
-		max-height: calc(100% - 20px);
+		max-height: calc(100% - 116px);
 		box-shadow: var(--shadow-md);
 		animation-name: ev-card-slide;
 		animation-duration: 0.28s;

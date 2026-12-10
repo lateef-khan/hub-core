@@ -10,7 +10,7 @@ The button, the side panel, the full page, the agent picker and the old chats of
   window), so it covers nothing: the framework's body is a flex row with `padding: 0 !important`, so `ask_ai.css` gives
   `.main-section` a right margin. A part of a page fixed to the right edge of the window, like the Traces page's drawer,
   sets `right: var(--hub-page-right, 0px)`, which `ask_ai.css` makes the panel's width while it is open.
-- **The full page.** The panel covers the window, and the page under it does not scroll. The expand button in the header
+- **The full page.** The panel covers the window, the Desk's sidebar and its icon rail too (it is above the sidebar's layer), and the page under it does not scroll. The expand button in the header
   turns the side panel into the full page and back. It is the only way the chat opens on a small screen (under 768
   pixels) and for a person without the Desk; there the expand button is hidden. The browser remembers whether the panel
   was open and whether it was expanded (`localStorage`, `hub_erp.ask_ai.open` and `hub_erp.ask_ai.full`).

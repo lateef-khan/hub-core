@@ -17,7 +17,7 @@ not in the page.
 
 | Where | What |
 | --- | --- |
-| `hub_erp/public/js/ask_ai.js` (`app_include_js` and `web_include_js`) | The button in each place, the shortcut, the panel and its header, the side panel or full page, the page it is about, and what the browser remembers. It loads the chat the first time the panel opens: with `frappe.require` on the Desk, and with a script tag on the website, which has no `frappe.require` |
+| `hub_erp/public/js/ask_ai.js` (`app_include_js` and `web_include_js`, at an address with the app's version: `/assets/hub_erp/js/ask_ai.js?v=<version>`, so a browser fetches the new file after an upgrade) | The button in each place, the shortcut, the panel and its header, the side panel or full page, the page it is about, and what the browser remembers. It loads the chat the first time the panel opens: with `frappe.require` on the Desk, and with a script tag on the website, which has no `frappe.require` |
 | `hub_erp/public/css/ask_ai.css` (`app_include_css` and `web_include_css`) | The panel's place and width, the full page, the narrower page (`--hub-page-right`), the hidden button |
 | `frontend/src/pages/ask_ai/` | The chat, a [UI-kit build](../frappe-ui-pages/index.md) loaded as `/assets/hub_erp/frontend/ask_ai/ask_ai.js`: `main.js` (`hub_erp.ask_ai.mount(host, {agents, connected, full, page})`, which returns `setFull`, `setPage` and `destroy`), `AskAiChat.vue` (the picker and the chat), `page_context.js` (the page as AG-UI context), `OldChats.vue`, `ask_ai_agent.js`, `offline_agent.js`, `panel.css`, `theme.css`, `aliases.mjs`, `no_diagrams.js` |
 | `hub_erp/ask_ai/` | The routes (`api.py`: the agents, the start of a run, the old chats) and the site setup step (`setup.py`) |
