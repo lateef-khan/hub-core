@@ -67,7 +67,7 @@ impl Stats {
             notes.push(
                 "A caller shows only the last 4 digits of their number, and never a name.".into(),
             );
-            kept.sort_by(|a, b| b.start_time.cmp(&a.start_time));
+            kept.sort_by_key(|visit| std::cmp::Reverse(visit.start_time));
             kept.iter()
                 .skip(offset)
                 .take(limit)
