@@ -28,3 +28,8 @@ calls `get_site_sidebar_layer` and `save_site_sidebar`. The ERP's rows are never
 ERP update reaches the site as it always did. A row the layer already holds is left where it is, hidden or
 moved, so a second run writes nothing. When the ERP no longer has the row a placement follows, the rows go at
 the end of that sidebar. On a framework without sidebar layers the step does nothing.
+
+The step also takes out of that layer each row that was added (`added`) and whose DocType, Page, Report or Workspace the site no
+longer has, every time it runs. Such a row opens nothing, so no working row of a company or a person is touched, and a screen
+Hub Core stops shipping leaves the sidebar by itself. A row that came with the ERP, a row that opens an address and a row whose
+target is there stay.

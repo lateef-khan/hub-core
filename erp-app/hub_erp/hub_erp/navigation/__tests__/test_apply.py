@@ -193,3 +193,56 @@ def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
 
 	assert set(PLACEMENTS) == {STOCK, QUALITY, SETUP, ACCOUNTS, INTEGRATIONS, SYSTEM}
 	assert screens - NOT_IN_A_MENU <= placed
+
+
+def added_row(link_type, link_to, label=None):
+	return {"type": "Link", "link_type": link_type, "link_to": link_to, "label": label or link_to, "added": 1}
+
+
+def site_has(*targets):
+	return lambda link_type, link_to: (link_type, link_to) in targets
+
+
+def test_an_added_row_whose_screen_the_site_no_longer_has_is_taken_out():
+	arrangement = sidebar(*SYSTEM_SIDEBAR)
+	arrangement.insert(4, added_row("DocType", "AI Job Settings", "AI Jobs"))
+
+	dropped = module.drop_dead_rows(arrangement, site_has())
+
+	assert dropped == ["AI Jobs"]
+	assert "AI Job Settings" not in names(arrangement)
+	assert len(arrangement) == len(SYSTEM_SIDEBAR)
+
+
+def test_an_added_row_whose_screen_is_there_stays():
+	arrangement = [added_row("DocType", "Warranty Claim"), added_row("Page", "traces")]
+
+	assert (
+		module.drop_dead_rows(arrangement, site_has(("DocType", "Warranty Claim"), ("Page", "traces"))) == []
+	)
+	assert names(arrangement) == ["Warranty Claim", "traces"]
+
+
+def test_a_row_of_the_erps_own_layer_stays_even_when_its_screen_is_gone():
+	arrangement = sidebar(("Link", "DocType", "Gone Settings", 0))
+
+	assert module.drop_dead_rows(arrangement, site_has()) == []
+	assert names(arrangement) == ["Gone Settings"]
+
+
+def test_a_row_that_opens_an_address_and_a_section_stay():
+	url_row = {"type": "Link", "link_type": "URL", "link_to": "https://example.com", "added": 1}
+	section = {"type": "Section Break", "link_type": None, "link_to": None, "added": 1}
+	arrangement = [url_row, section]
+
+	assert module.drop_dead_rows(arrangement, site_has()) == []
+	assert arrangement == [url_row, section]
+
+
+def test_a_second_run_takes_out_nothing():
+	arrangement = [added_row("DocType", "AI Job Settings"), added_row("DocType", "AI Agent")]
+	exists = site_has(("DocType", "AI Agent"))
+	module.drop_dead_rows(arrangement, exists)
+
+	assert module.drop_dead_rows(arrangement, exists) == []
+	assert names(arrangement) == ["AI Agent"]
