@@ -1,10 +1,10 @@
 /* License: MIT */
-/* The Exploded View viewer. It takes every colour, radius and shadow from the site's theme variables (the framework's Desk and the
-   shop both define them), so the viewer follows the theme. The drawing itself is white paper. */
 .ev-viewer {
-	--ev-gap: 12px;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 340px;
+	--ev-gap: 10px;
+	container: ev-viewer / inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-gap);
 	height: var(--ev-height, max(520px, calc(100dvh - 190px)));
 	min-height: 0;
 	color: var(--text-color);
@@ -17,58 +17,63 @@
 .ev-viewer *::after {
 	box-sizing: border-box;
 }
-.ev-main {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ev-gap);
-	min-width: 0;
-	min-height: 0;
-	padding: 0 var(--ev-gap) 0 0;
-}
 .ev-head {
 	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	flex-wrap: wrap;
+	align-items: center;
 	gap: var(--ev-gap);
+	min-width: 0;
 }
 .ev-title {
-	font-size: var(--text-2xl, 1.5rem);
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--text-lg, 1rem);
 	font-weight: 600;
+	line-height: 1.3;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	color: var(--heading-color);
-	line-height: 1.2;
+	cursor: default;
 }
-.ev-title small {
-	font-size: var(--text-md, 0.9rem);
+.ev-count {
 	font-weight: 400;
 	color: var(--text-muted);
 }
 .ev-tools {
 	display: flex;
+	flex: none;
 	gap: 6px;
-}
-.ev-tool {
-	display: grid;
-	place-items: center;
-	width: 34px;
-	height: 34px;
-	padding: 0;
-	font-size: 16px;
 }
 .ev-search {
 	position: relative;
-	width: min(340px, 100%);
+	flex: 1;
+	min-width: 120px;
+	max-width: 340px;
+	margin-left: auto;
+}
+.ev-search::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 10px;
+	width: 14px;
+	height: 14px;
+	background: var(--text-muted);
+	transform: translateY(-50%);
+	pointer-events: none;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='black' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m9.5 9.5 3 3'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .ev-search input {
 	width: 100%;
-	height: 34px;
-	padding: 0 12px;
+	height: 32px;
+	padding: 0 10px 0 30px;
 	color: var(--text-color);
 	background: var(--control-bg);
-	border: 1px solid var(--border-color);
+	border: 1px solid transparent;
 	border-radius: var(--radius);
 }
 .ev-search input:focus {
+	background: var(--fg-color);
 	border-color: var(--primary);
 	outline: none;
 	box-shadow: var(--focus-default, none);
@@ -122,11 +127,20 @@
 	color: var(--text-muted);
 	cursor: default;
 }
-
-/* The stage: the drawing and the hotspots move together inside .ev-world, which the camera scales. */
+.ev-body {
+	position: relative;
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	gap: 12px;
+	min-height: 0;
+}
+.ev-viewer.ev-side-open .ev-body {
+	grid-template-columns: minmax(0, 1fr) 320px;
+}
 .ev-stage {
 	position: relative;
-	flex: 1;
 	min-height: 0;
 	overflow: hidden;
 	touch-action: none;
@@ -237,26 +251,57 @@
 		opacity: 0;
 	}
 }
-.ev-badges {
+.ev-zoom {
 	position: absolute;
-	z-index: 2;
-	top: 12px;
-	left: 14px;
+	z-index: 3;
+	right: calc(var(--ev-inset, 0px) + 10px);
+	bottom: 10px;
 	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	pointer-events: none;
-}
-.ev-badge {
-	padding: 5px 9px;
-	font-size: var(--text-xs, 0.75rem);
-	color: var(--text-muted);
+	flex-direction: column;
+	overflow: hidden;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
 	border-radius: var(--radius);
+	box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
-.ev-badge strong {
+.ev-zoom button {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	font-size: 15px;
+	line-height: 1;
+	color: var(--text-muted);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+.ev-zoom button + button {
+	border-top: 1px solid var(--border-color);
+}
+.ev-zoom button:hover {
 	color: var(--heading-color);
+	background: var(--bg-color);
+}
+.ev-stage-note {
+	position: absolute;
+	z-index: 3;
+	bottom: 12px;
+	left: calc((100% - var(--ev-inset, 0px)) / 2);
+	max-width: calc(100% - var(--ev-inset, 0px) - 96px);
+	padding: 5px 12px;
+	font-size: var(--text-sm, 0.8rem);
+	line-height: 1.4;
+	text-align: center;
+	color: var(--fg-color);
+	background: var(--text-color);
+	border-radius: 14px;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+.ev-stage-note[hidden] {
+	display: none;
 }
 .ev-tip {
 	position: absolute;
@@ -275,15 +320,6 @@
 .ev-tip.show {
 	opacity: 1;
 }
-.ev-hint {
-	position: absolute;
-	z-index: 2;
-	left: 14px;
-	bottom: 10px;
-	font-size: var(--text-xs, 0.75rem);
-	color: var(--text-light);
-	pointer-events: none;
-}
 .ev-loading {
 	position: absolute;
 	z-index: 3;
@@ -299,17 +335,95 @@
 	color: var(--text-color);
 }
 
-/* The panel. */
 .ev-side {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 12px;
 	min-height: 0;
-	padding: 20px;
+	padding: 16px;
 	overflow: auto;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
 	border-radius: var(--radius-lg);
+}
+.ev-viewer:not(.ev-side-open) .ev-side {
+	display: none;
+}
+.ev-viewer:not(.ev-editor) .ev-side {
+	animation: ev-card-fade 0.25s ease-out;
+}
+@container ev-viewer (max-width: 899px) {
+	.ev-viewer.ev-side-open:not(.ev-editor) .ev-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ev-viewer:not(.ev-editor) .ev-side {
+		position: absolute;
+		z-index: 4;
+		top: 10px;
+		right: 10px;
+		width: min(270px, calc(100% - 20px));
+		max-height: calc(100% - 20px);
+		box-shadow: var(--shadow-md);
+		animation-name: ev-card-slide;
+		animation-duration: 0.28s;
+		animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+	}
+}
+@keyframes ev-card-fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes ev-card-slide {
+	from {
+		opacity: 0;
+		transform: translateX(30px);
+	}
+}
+.ev-card-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+.ev-callout {
+	display: grid;
+	flex: none;
+	place-items: center;
+	min-width: 30px;
+	height: 26px;
+	padding: 0 7px;
+	font-size: var(--text-md, 0.9rem);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: var(--primary);
+	background: color-mix(in srgb, var(--primary) 12%, var(--fg-color));
+	border-radius: var(--radius);
+}
+.ev-card-name {
+	flex: 1;
+	min-width: 0;
+	padding-top: 2px;
+	font-size: var(--text-lg, 1rem);
+	font-weight: 600;
+	line-height: 1.3;
+	color: var(--heading-color);
+}
+.ev-close {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	font-size: 17px;
+	line-height: 1;
+	color: var(--text-muted);
+	background: none;
+	border: 0;
+	border-radius: var(--radius);
+	cursor: pointer;
+}
+.ev-close:hover {
+	color: var(--heading-color);
+	background: var(--bg-color);
 }
 .ev-eyebrow {
 	font-size: var(--text-xs, 0.75rem);
@@ -356,11 +470,9 @@
 .ev-live {
 	align-self: flex-start;
 }
-/* While the stock loads, the spinner takes the place of the pill's dot. */
 .ev-live:has(.ev-spinner)::before {
 	display: none;
 }
-/* The small ring that turns while the part's stock is on its way. */
 .ev-spinner {
 	display: inline-block;
 	width: 0.8em;
@@ -413,22 +525,24 @@
 	gap: 8px;
 	margin-top: auto;
 }
+.ev-actions .btn {
+	width: 100%;
+}
 .ev-line-action {
 	width: 100%;
 	margin-top: 8px;
 }
 
-/* The hotspot editor (editor.js), in the Desk form. Its buttons and inputs are Desk's own (btn, form-control); this is only
-   what the editor draws on the drawing and how the pane is sized. In the form the pane takes the shape of the page, so the whole
-   drawing fills it from the top (--ev-aspect is the page's width over its height, set by the viewer). */
 .ev-host-form .ev-viewer {
 	height: auto;
 	min-height: 360px;
 }
-/* Only the shape of the page sets the height. The side panel takes the height of the row and scrolls, so a change in what it
-   shows never resizes the stage (and so never moves the camera). */
-.ev-host-form .ev-stage {
+.ev-host-form .ev-body {
 	flex: none;
+	grid-template-rows: auto;
+}
+.ev-host-form .ev-stage {
+	align-self: start;
 	aspect-ratio: var(--ev-aspect, 4 / 3);
 	max-height: max(360px, calc(100dvh - 240px));
 	min-height: 240px;
@@ -436,17 +550,12 @@
 .ev-host-form .ev-side {
 	contain: size;
 }
-/* The form's column is narrow when the Desk sidebars are open, so there the side panel goes under the drawing. */
 .ev-host-form {
-	container-type: inline-size;
+	container: ev-form / inline-size;
 }
-@container (max-width: 700px) {
-	.ev-host-form .ev-viewer {
-		display: flex;
-		flex-direction: column;
-	}
-	.ev-host-form .ev-main {
-		padding: 0 0 var(--ev-gap);
+@container ev-form (max-width: 700px) {
+	.ev-host-form .ev-viewer.ev-side-open .ev-body {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.ev-host-form .ev-side {
 		contain: none;
@@ -546,31 +655,30 @@
 
 @media (max-width: 760px) {
 	.ev-viewer {
-		display: flex;
-		flex-direction: column;
 		height: auto;
 	}
-	.ev-main {
+	.ev-body {
+		display: flex;
+		flex-direction: column;
+	}
+	.ev-viewer:not(.ev-editor) .ev-stage {
+		flex: none;
 		height: 66dvh;
 		min-height: 420px;
-		padding: 0 0 var(--ev-gap);
+	}
+	.ev-viewer:not(.ev-editor) .ev-side {
+		position: static;
+		width: auto;
+		max-height: none;
+		box-shadow: none;
 	}
 	.ev-host-form .ev-side {
 		contain: none;
 	}
 	.ev-search {
-		width: 100%;
-	}
-	.ev-hint {
-		display: none;
-	}
-	.ev-side {
-		min-height: 320px;
+		max-width: none;
 	}
 }
-/* The shop's drawing page of a finished good (www/parts_diagram.html, js/exploded_view/shop_page.js): the viewer with a buy panel.
-   On a phone the drawing fills the screen and the panel is a bottom sheet under it, open while a callout is picked (the host
-   has ev-open): the stage gets shorter, so the viewer frames the callout in what is left. */
 .parts-diagram-title small {
 	font-size: 0.55em;
 	font-weight: 400;
@@ -591,11 +699,6 @@
 	color: var(--fg-color);
 	background: var(--primary);
 	border-color: var(--primary);
-}
-.pd-help {
-	display: none;
-	margin-bottom: 8px;
-	color: var(--text-muted);
 }
 .pd-back {
 	margin-top: 16px;
@@ -632,37 +735,28 @@
 	width: 100%;
 }
 @media (max-width: 760px) {
-	/* A short heading, so the drawing and the sheet's price and button fit on the first screen. */
 	.parts-diagram-title {
 		margin: 0 0 8px;
 		font-size: 1.5rem;
-	}
-	.pd-help {
-		display: block;
 	}
 	.ev-host-shop .ev-viewer {
 		height: calc(100dvh - 150px);
 		min-height: 420px;
 	}
-	.ev-host-shop .ev-main {
+	.ev-host-shop .ev-viewer .ev-stage {
 		flex: 1;
 		height: auto;
 		min-height: 0;
 	}
-	/* The page's heading names the finished good, so the drawing's title goes, and the search and the tools share one row. */
 	.ev-host-shop .ev-title {
 		display: none;
 	}
-	.ev-host-shop .ev-head {
-		flex-wrap: nowrap;
-		align-items: center;
-	}
 	.ev-host-shop .ev-search {
-		flex: 1;
-		width: auto;
 		min-width: 0;
+		margin-left: 0;
 	}
-	.ev-host-shop .ev-side {
+	.ev-host-shop .ev-viewer .ev-side {
+		display: flex;
 		flex: none;
 		min-height: 0;
 		max-height: 0;
@@ -673,8 +767,7 @@
 		box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
 		transition: max-height 0.3s ease, padding 0.3s ease;
 	}
-	/* The sheet's grip. */
-	.ev-host-shop .ev-side::before {
+	.ev-host-shop .ev-viewer .ev-side::before {
 		content: "";
 		flex: none;
 		align-self: center;
@@ -684,7 +777,7 @@
 		background: var(--border-color);
 		border-radius: 2px;
 	}
-	.ev-host-shop.ev-open .ev-side {
+	.ev-host-shop.ev-open .ev-viewer .ev-side {
 		max-height: 45dvh;
 		padding: 20px;
 		overflow: auto;
@@ -699,7 +792,10 @@
 	}
 	.ev-veil,
 	.ev-hit,
-	.ev-host-shop .ev-side {
+	.ev-host-shop .ev-viewer .ev-side {
 		transition: none;
+	}
+	.ev-viewer:not(.ev-editor) .ev-side {
+		animation: none;
 	}
 }

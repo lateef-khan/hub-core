@@ -211,7 +211,7 @@ To mount it elsewhere: `hub_erp.exploded_view.createEditor({spots, callouts, onC
 
 The Desk page **Exploded View** (`/app/exploded-view-viewer/<Exploded View>`, and `?callout=<number>` to fly to a callout)
 shows the drawing with a box at every callout. A click on a box, a search hit, or the ‹ › buttons (for a number drawn in
-several places) flies the camera to the callout and fills the side panel with the BOM lines that carry the number:
+several places) flies the camera to the callout and opens the part card with the BOM lines that carry the number:
 name, part code (a link to the Item), quantity in the machine, and the ERP's price and stock. It is for the roles that
 may read an Exploded View. Where it opens from:
 
@@ -219,6 +219,14 @@ may read an Exploded View. Where it opens from:
 - the **Item** form: "See it on the drawing", when a drawing's BOM has the Item with a callout number that the drawing
   has a hotspot for. It opens the viewer at that callout, and is a list when the part is on more than one drawing;
 - the **BOM** form: "Open the drawing", for the drawing whose BOM it is.
+
+**Layout.** One header row: the drawing's name with its counts ("342 callouts · 155 parts"; with a BOM, the name's tooltip
+says "Drawing … · BOM …"), then the search. The zoom buttons (+, −, ⤢ for the whole drawing) sit in the drawing's bottom-right
+corner, and their tooltips name the keys and the drag. Until a callout is picked the drawing takes the whole width. The part
+card shows only while a callout is picked. Its head is the callout number and the part's name, and its × (or Esc) goes back to
+the whole drawing. When the viewer is 900 pixels wide or more, the card takes a column of its own beside the drawing. When it is
+narrower, the card floats over the drawing's right edge, and the camera frames the part in the part of the drawing still in view.
+When no BOM Item field holds the callout number (Exploded View Settings), a short dark note on the drawing says so.
 
 **Camera.** `{centre, scale}` in PDF points. `flyTo` is the one transition for every move: it starts from where the camera
 is now (even mid-flight), follows the smooth zoom path of van Wijk and Nuij (the one d3-zoom uses, so position and scale
@@ -252,9 +260,9 @@ view's `turn`, as the PDF is.
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
 `get_view`, `partInfo(itemCodes)` a promise of `get_part_info`'s answer, and `edit` the hotspot editor (see above). It returns `select(callout)`, `reset()`, `setHotspots(rows, keep)`, `camera()`,
-`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The shop's
-page also gives `lineView(line)` (its block for each BOM line: `{node, show(info)}`), `openLabel` (the label of the button to the
-first part's page; with no `itemUrl` address there is no button) and `source` (the panel's last line when nothing is picked). The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
+`refreshActions()`, `note(text)` (a short line on the drawing, "" for none), `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes, and `headButtons` (nodes) go at the end of the header row. The shop's
+page also gives `lineView(line)` (its block for each BOM line: `{node, show(info)}`) and `openLabel` (the label of the button to the
+first part's page; with no `itemUrl` address there is no button). The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the part card; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
 and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
 and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and the framework's
 `--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
@@ -297,7 +305,7 @@ the finished good (the list with the finished good ticked), and "All parts for t
 
 The page is the viewer (`parts_diagram.bundle.js`, `public/js/exploded_view/shop_page.js`) with a buy panel in place of the Desk
 one. On a phone the drawing fills the screen. A picked number opens the panel as a bottom sheet under the drawing, and the
-drawing gets shorter and keeps the callout in view. "Whole drawing" closes the sheet.
+drawing gets shorter and keeps the callout in view. The sheet's × closes it.
 
 **The buy panel** follows Webshop's rules (`public/js/exploded_view/shop_panel.js`), so it never sells what the part's page would not:
 

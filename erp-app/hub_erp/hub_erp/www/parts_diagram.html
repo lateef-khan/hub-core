@@ -1,6 +1,5 @@
 {% extends "templates/web.html" %}
 {# License: MIT #}
-{# The shop's drawing page of a finished good (parts_diagram.py). The viewer and the buy panel are parts_diagram.bundle.js. #}
 
 {% block title %}{{ _("Parts diagram · {0}").format(finished_good_name) }}{% endblock %}
 
@@ -19,7 +18,6 @@
 		{% endfor %}
 	</nav>
 	{% endif %}
-	<p class="pd-help">{{ _("Tap a number on the drawing to see the part and buy it.") }}</p>
 	<div id="parts-diagram" class="ev-host ev-host-shop"></div>
 	<p class="pd-back"><a href="{{ parts_url }}">{{ _("All parts for this finished good") }} &rsaquo;</a></p>
 </div>

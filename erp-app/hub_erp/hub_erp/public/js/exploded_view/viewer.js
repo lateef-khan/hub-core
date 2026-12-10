@@ -1,8 +1,5 @@
 // License: MIT
-// The cinematic 2D viewer of an Exploded View: the drawing, a hotspot at each callout, a camera that flies to a callout,
-// search, and a side panel with the callout's parts. It is plain DOM with no framework and no framework call of its own,
-// so Desk and the shop can both mount it. See `mountViewer`.
-import { clamp, frame, limits, overview, toDrawing, zoomAt } from "./camera.js";
+import { clamp, frame, overview, toDrawing, zoomAt } from "./camera.js";
 import { openDrawing } from "./drawing.js";
 import { h, svg } from "./dom.js";
 import { createFlight } from "./flight.js";
@@ -12,15 +9,12 @@ import { priceText, quantityText, stockStatus } from "./panel.js";
 import { buildIndex, search } from "./search.js";
 import { moveToPaper, normalizeTurn, regionToView, toPaper, turnedPage, turnTransform } from "./turn.js";
 
-// How long the camera must be still before the sharp picture is drawn, and the margin it is drawn with (of the stage).
 export const SETTLE_MS = 250;
 const SHARP_MARGIN = 0.15;
-// A drag shorter than this many pixels is a click.
 const DRAG_PX = 5;
-// The box of a hotspot is drawn this many points larger, so a small callout is easier to hit.
 const HIT_PAD = 2.2;
-// The stock pill's colour; any other stock (out, or all promised) is red.
 const PILL_COLOURS = { in: "green", unknown: "gray" };
+const CARD_GAP = 10;
 
 /**
  * Mounts the viewer in `host`. `options`:
@@ -30,21 +24,23 @@ const PILL_COLOURS = { in: "green", unknown: "gray" };
  * - `partInfo(itemCodes)`: a promise of the answer of `get_part_info` for the codes (price and stock);
  * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form); with no address the panel has no button
  *   to it;
- * - `openLabel`: the label of the panel's button to the first part's page (default "Open the Item");
- * - `lineView(line)`: the block of one BOM line in the panel, in place of the Desk one (code, quantity, price, stock):
+ * - `openLabel`: the label of the part card's button to the first part's page (default "Open the Item");
+ * - `lineView(line)`: the block of one BOM line in the part card, in place of the Desk one (code, quantity, price, stock):
  *   `{node, show(info)}`. `show` is called with the line's entry of the `partInfo` answer (undefined when the call failed);
- * - `source`: the last line of the panel when no callout is selected (default "Drawing … · BOM …");
+ * - `headButtons`: nodes put at the end of the header row, after the search;
  * - `callout`: a callout number to fly to once the drawing is up;
  * - `onSelect(callout|null)`: called when the selection changes;
- * - `lineAction`: a button under each BOM line of the panel, `{label, doneLabel, isDone(line), run(line)}`. `run` is called
+ * - `lineAction`: a button under each BOM line of the part card, `{label, doneLabel, isDone(line), run(line)}`. `run` is called
  *   with the line when the button is pressed; the button reads `doneLabel` and is off while `isDone(line)` is true;
  * - `translate(text)`: the translation of a message, `{0}` marks a value (default: as is);
  * - `locale`: the language for numbers and prices;
  * - `edit`: the hotspot editor (`createEditor` in editor.js). With it the viewer lets the editor take pointer gestures on
- *   the drawing and keys, fill the side panel and the tool row, and draw its handles; the hotspots can then be replaced
- *   with `setHotspots`.
- * Returns `{select(callout, place), reset(), camera(), refreshActions(), whenReady, destroy()}`. `whenReady` resolves when the drawing is
- * on the stage (or rejects with why it could not be).
+ *   the drawing and keys, fill the side panel and a tool row in the header, and draw its handles; the hotspots can then be
+ *   replaced with `setHotspots`.
+ * The part card shows only while a callout is picked; with the editor its panel shows all the time.
+ * Returns `{select(callout, place), reset(), note(text), camera(), refreshActions(), whenReady, destroy()}`. `note` shows a
+ * short line on the drawing ("" for none). `whenReady` resolves when the drawing is on the stage (or rejects with why it
+ * could not be).
  */
 export function mountViewer(host, options) {
 	const { view } = options;
@@ -60,8 +56,10 @@ export function mountViewer(host, options) {
 	const listen = (target, type, fn, extra = {}) => target.addEventListener(type, fn, { ...extra, signal: abort.signal });
 	const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-	// ---- the page ----
-	const title = h("div", { class: "ev-title" }, view.title || view.item, h("small", {}, ""));
+	const titleName = view.title || view.item || "";
+	const count = h("span", { class: "ev-count" });
+	const title = h("div", { class: "ev-title" }, h("span", { class: "ev-title-name" }, titleName), count);
+	if (view.bom) title.title = t("Drawing {0} · BOM {1}", view.title || view.name, view.bom);
 	const input = h("input", {
 		type: "search",
 		placeholder: t("Search a callout, part code or name"),
@@ -71,35 +69,34 @@ export function mountViewer(host, options) {
 		"aria-label": t("Search a callout, part code or name"),
 	});
 	const results = h("div", { class: "ev-results", role: "listbox" });
-	const zoomIn = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Zoom in"), title: t("Zoom in") }, "+");
-	const zoomOut = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Zoom out"), title: t("Zoom out") }, "−");
-	const resetButton = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc)") }, "⤢");
-	const tools = h("div", { class: "ev-tools" }, zoomOut, zoomIn, resetButton);
+	const zoomIn = h("button", { type: "button", "aria-label": t("Zoom in"), title: t("Zoom in (+, or scroll)") }, "+");
+	const zoomOut = h("button", { type: "button", "aria-label": t("Zoom out"), title: t("Zoom out (−, or scroll)") }, "−");
+	const resetButton = h("button", { type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc). Drag to move.") }, "⤢");
+	const editTools = editor ? h("div", { class: "ev-tools" }) : null;
 	const world = h("div", { class: "ev-world" });
 	const overlay = svg("svg", { class: "ev-overlay" });
-	const state = h("div", { class: "ev-badge" });
 	const tip = h("div", { class: "ev-tip" });
 	const loading = h("div", { class: "ev-loading", role: "status" }, t("Drawing the page…"));
-	const stage = h("div", { class: "ev-stage" }, world, h("div", { class: "ev-badges" }, state), tip, loading, h("div", { class: "ev-hint" }, t("Drag to move · scroll to zoom · Esc for the whole drawing")));
+	const stageNote = h("div", { class: "ev-stage-note", role: "status", hidden: true });
+	const stage = h("div", { class: "ev-stage" }, world, tip, loading, h("div", { class: "ev-zoom" }, zoomIn, zoomOut, resetButton), stageNote);
 	const side = h("aside", { class: "ev-side" });
 	const root = h(
 		"div",
-		{ class: "ev-viewer", tabindex: "-1" },
-		h(
-			"div",
-			{ class: "ev-main" },
-			h("div", { class: "ev-head" }, title, h("div", { class: "ev-search" }, input, results), tools),
-			stage
-		),
-		side
+		{ class: editor ? "ev-viewer ev-editor" : "ev-viewer", tabindex: "-1" },
+		h("div", { class: "ev-head" }, title, h("div", { class: "ev-search" }, input, results), editTools, ...(options.headButtons || [])),
+		h("div", { class: "ev-body" }, stage, side)
 	);
 	host.replaceChildren(root);
-	// The page's shape, for a style that sizes the stage to it (the form's editor).
+	const setupNote = view.callout_field || editor ? "" : t("The site has not chosen the BOM Item field that holds the callout number (Exploded View Settings), so no callout has parts.");
+	let ownNote = "";
+	function showNote() {
+		const text = ownNote || setupNote;
+		stageNote.textContent = text;
+		stageNote.hidden = !text;
+	}
+	showNote();
 	const shape = () => root.style.setProperty("--ev-aspect", `${page.width} / ${page.height}`);
 
-	// ---- the camera ----
-	// The camera, the stage and the picture are in the space of the page turned upright (`page`). The hotspots, and what the
-	// editor changes, are in the page's own space (`paper`). `turn` says how one becomes the other.
 	const turn = normalizeTurn(view.turn);
 	let paper = { width: view.page_width, height: view.page_height };
 	let page = turnedPage(turn, paper);
@@ -113,7 +110,6 @@ export function mountViewer(host, options) {
 	let destroyed = false;
 
 	const bounds = () => ({ stage: box, page });
-	// The camera that frames a hotspot, and the page point under a stage pixel.
 	const framing = (hotspot) => frame(regionToView(turn, paper, hotspot.region), box, page);
 	const paperPoint = (sx, sy) => toPaper(turn, paper)(...toDrawing(camera, box, sx, sy));
 	const flight = createFlight({
@@ -128,7 +124,13 @@ export function mountViewer(host, options) {
 
 	function measure() {
 		const rect = stage.getBoundingClientRect();
-		box = { width: rect.width, height: rect.height };
+		let covered = 0;
+		if (root.classList.contains("ev-side-open") && getComputedStyle(side).position === "absolute") {
+			covered = Math.max(0, rect.right - side.getBoundingClientRect().left + CARD_GAP);
+		}
+		const width = covered ? Math.max(rect.width - covered, rect.width / 3) : rect.width;
+		stage.style.setProperty("--ev-inset", `${rect.width - width}px`);
+		box = { width, height: rect.height };
 	}
 
 	function apply(next) {
@@ -138,16 +140,6 @@ export function mountViewer(host, options) {
 		dropSharp();
 		clearTimeout(settleTimer);
 		settleTimer = setTimeout(sharpen, SETTLE_MS);
-		showState();
-	}
-
-	// "Callout 37 · 3.2×": what is selected and how far in the camera is, as a multiple of the whole drawing.
-	function showState() {
-		const zoom = box.width ? camera.k / limits(box, page).fit : 1;
-		state.replaceChildren(
-			h("strong", {}, selected ? t("Callout {0}", selected.callout) : t("Whole drawing")),
-			` · ${zoom.toFixed(1)}×`
-		);
 	}
 
 	function set(next) {
@@ -155,8 +147,6 @@ export function mountViewer(host, options) {
 		apply(clamp(next, box, page));
 	}
 
-	// While the camera moves only the motion picture shows. When it has been still a moment, the part the stage shows is
-	// drawn at the size it is shown and laid over it.
 	function dropSharp() {
 		if (sharp) {
 			sharp.task?.cancel();
@@ -169,7 +159,6 @@ export function mountViewer(host, options) {
 		if (destroyed || !drawing || !box.width) return;
 		const dpr = window.devicePixelRatio || 1;
 		const pxPerPt = camera.k * dpr;
-		// The motion picture already has this many pixels per point; no need to draw more.
 		if (pxPerPt <= drawing.motionScale * 1.05) return;
 		const [left, top] = toDrawing(camera, box, 0, 0);
 		const [right, bottom] = toDrawing(camera, box, box.width, box.height);
@@ -185,12 +174,10 @@ export function mountViewer(host, options) {
 				overlay.before(canvas);
 				mine.canvas = canvas;
 			},
-			() => {} // cancelled: the camera moved on
+			() => {}
 		);
 	}
 
-	// ---- the overlay: a box at each callout, and what the selection draws ----
-	// Everything below is drawn in the page's own space, inside one group that turns it to the page the camera sees.
 	const sheet = svg("g", {}, overlay);
 	function layOverlay() {
 		overlay.setAttribute("viewBox", `0 0 ${page.width} ${page.height}`);
@@ -204,12 +191,9 @@ export function mountViewer(host, options) {
 	const veil = svg("path", { class: "ev-veil" }, sheet);
 	const hitLayer = svg("g", {}, sheet);
 	const selectionLayer = svg("g", { class: "ev-selection" }, sheet);
-	// The editor draws its handles in a layer above the rest. The box of a hotspot is drawn as it is saved when editing.
 	const editLayer = editor ? svg("g", { class: "ev-edit" }, sheet) : null;
 	const pad = editor ? 0 : HIT_PAD;
 
-	// Takes the view's hotspots (the `hotspots` of `get_view`): the boxes on the drawing, the search index and the groups of
-	// places of one callout.
 	function load(rows) {
 		({ hotspots, byCallout } = prepare({ hotspots: rows }));
 		index = buildIndex(byCallout);
@@ -219,7 +203,7 @@ export function mountViewer(host, options) {
 			const at = hasBox(b) ? { x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad } : {};
 			hotspot.rect = svg("rect", { class: "ev-hit", ...at, rx: 1.6, "data-index": hotspot.index }, hitLayer);
 		}
-		title.querySelector("small").textContent = ` ${t("{0} callouts on {1} parts", hotspots.length, byCallout.size)}`;
+		count.textContent = ` · ${t("{0} callouts", hotspots.length)} · ${t("{0} parts", byCallout.size)}`;
 	}
 	load(view.hotspots);
 
@@ -240,8 +224,6 @@ export function mountViewer(host, options) {
 			svg("circle", { class: "ev-anchor", cx: ax, cy: ay, r: 1.6 }, selectionLayer);
 		}
 		svg("circle", { class: "ev-ring", cx, cy, r: Math.max(hotspot.box.w, hotspot.box.h) / 2 + 3 }, selectionLayer);
-		// De-emphasise the rest of the drawing: a veil with a hole around the part's area. Not while editing: the editor
-		// needs to see all of it.
 		if (editor) return;
 		const r = hotspot.region;
 		const m = 14;
@@ -249,39 +231,26 @@ export function mountViewer(host, options) {
 		veil.classList.add("on");
 	}
 
-	// `fly` false keeps the camera where it is: the editor selects a box it has just been given without moving the drawing.
 	function select(hotspot, { fly = true } = {}) {
 		selected = hotspot;
 		drawSelection(hotspot);
-		// A stage with no size (its tab is hidden) has no camera; the resize that shows it puts the camera on the selection.
-		if (hotspot) {
-			if (fly && box.width) flight.flyTo(framing(hotspot));
-			showPart(hotspot);
-		} else {
-			if (fly && box.width) flight.flyTo(overview(box, page));
-			showOverview();
-		}
-		showState();
+		if (hotspot) showPart(hotspot);
+		else showOverview();
+		measure();
+		if (fly && box.width) flight.flyTo(hotspot ? framing(hotspot) : overview(box, page));
 		editor?.selected(hotspot);
 		options.onSelect?.(hotspot ? hotspot.callout : null);
 	}
 
-	// Replaces the hotspots (the editor does, after every change). `keep` is the index of the hotspot to stay selected, or
-	// null. The camera, the side panel and `onSelect` are left alone.
 	function setHotspots(rows, keep = null) {
 		load(rows);
 		selected = keep !== null && hotspots[keep] ? hotspots[keep] : null;
 		drawSelection(selected);
-		showState();
 	}
 
-	// ---- the side panel ----
 	let infoRequest = 0;
-	// The line action buttons now in the panel, with their lines.
 	let actions = [];
 
-	// Sets a line action button to what `isDone` says. The caller calls it when the thing the action changes is changed
-	// elsewhere (`refreshActions`).
 	function paintAction({ line, button }) {
 		const done = Boolean(options.lineAction.isDone(line));
 		button.textContent = done ? options.lineAction.doneLabel : options.lineAction.label;
@@ -302,39 +271,35 @@ export function mountViewer(host, options) {
 		return button;
 	}
 
+	function setSide(nodes) {
+		root.classList.toggle("ev-side-open", nodes.length > 0);
+		side.replaceChildren(...nodes);
+	}
+
 	function showOverview() {
 		infoRequest++;
 		actions = [];
-		const own = editor?.panel(null);
-		if (own) return side.replaceChildren(...own);
-		const counted = view.callout_field ? "" : t("The site has not chosen the BOM Item field that holds the callout number (Exploded View Settings), so no callout has parts.");
-		side.replaceChildren(
-			h("div", { class: "ev-eyebrow" }, t("Select a callout")),
-			h("div", { class: "ev-name" }, t("Find a spare part")),
-			h("div", { class: "ev-desc" }, t("Click a number on the drawing, or search by callout number, part code or name.")),
-			counted && h("div", { class: "ev-note" }, counted),
-			h("div", { class: "ev-source" }, options.source ?? t("Drawing {0} · BOM {1}", view.title || view.name, view.bom || "–"))
-		);
+		setSide(editor?.panel(null) || []);
 	}
 
 	function showPart(hotspot) {
 		actions = [];
 		const own = editor?.panel(hotspot);
-		if (own) return side.replaceChildren(...own);
+		if (own) return setSide(own);
 		const lines = hotspot.lines;
 		const places = byCallout.get(hotspot.callout);
 		const place = places.indexOf(hotspot) + 1;
 		const sheet = h("div", { class: "ev-sheet" });
-		const children = [h("div", { class: "ev-eyebrow" }, t("Callout {0}", hotspot.callout))];
-		if (!lines.length) {
-			children.push(
-				h("div", { class: "ev-name" }, t("Not on the BOM")),
-				h("div", { class: "ev-desc" }, view.callout_field ? t("No line of BOM {0} has callout number {1}.", view.bom || "–", hotspot.callout) : t("No BOM field is chosen for the callout number."))
-			);
-		} else {
-			const first = lines[0];
-			children.push(h("div", { class: "ev-name" }, first.item_name || first.item_code), sheet);
-		}
+		const first = lines[0];
+		const children = [
+			h(
+				"div",
+				{ class: "ev-card-head" },
+				h("span", { class: "ev-callout" }, hotspot.callout),
+				h("div", { class: "ev-card-name" }, first ? first.item_name || first.item_code : t("Not on the BOM")),
+				h("button", { type: "button", class: "ev-close", "aria-label": t("Close"), title: t("Close (Esc)"), onclick: () => select(null) }, "×")
+			),
+		];
 		if (places.length > 1) {
 			children.push(
 				h(
@@ -346,20 +311,17 @@ export function mountViewer(host, options) {
 				)
 			);
 		}
-		children.push(
-			h(
-				"div",
-				{ class: "ev-actions" },
-				lines.length > 0 && itemUrl(lines[0].item_code) && h("a", { class: "btn btn-primary btn-sm", href: itemUrl(lines[0].item_code) }, options.openLabel || t("Open the Item")),
-				h("button", { type: "button", class: "btn btn-default btn-sm", onclick: () => select(null) }, t("Whole drawing"))
-			)
-		);
-		side.replaceChildren(...children);
+		if (!lines.length) {
+			children.push(h("div", { class: "ev-desc" }, view.callout_field ? t("No line of BOM {0} has callout number {1}.", view.bom || "–", hotspot.callout) : t("No BOM field is chosen for the callout number.")));
+		} else {
+			children.push(sheet);
+			const url = itemUrl(first.item_code);
+			if (url) children.push(h("div", { class: "ev-actions" }, h("a", { class: "btn btn-default btn-sm", href: url }, options.openLabel || t("Open the Item"))));
+		}
+		setSide(children);
 		if (lines.length) fillSheet(sheet, lines);
 	}
 
-	// One block per BOM line: its name, code and quantity at once, and the ERP's price and stock when they arrive. An answer
-	// for a callout the user has left is dropped.
 	function fillSheet(sheet, lines) {
 		const ticket = ++infoRequest;
 		if (options.lineView) return fillOwnSheet(sheet, lines, ticket);
@@ -396,7 +358,6 @@ export function mountViewer(host, options) {
 		);
 	}
 
-	// The same with the caller's block for each line (`lineView`).
 	function fillOwnSheet(sheet, lines, ticket) {
 		const views = lines.map((line) => options.lineView(line));
 		sheet.replaceChildren(
@@ -413,7 +374,6 @@ export function mountViewer(host, options) {
 		return h("div", { class: "ev-row" }, h("span", {}, label), h("span", {}, value));
 	}
 
-	// ---- search ----
 	let hits = [];
 	let cursor = 0;
 
@@ -473,24 +433,27 @@ export function mountViewer(host, options) {
 	});
 	listen(input, "blur", () => setTimeout(closeResults, 120));
 
-	// ---- input: click, drag, wheel, pinch, keys ----
 	const pointers = new Map();
 	let downAt = null;
 	let moved = false;
 	let pinch = null;
-	// The id of the pointer whose gesture the editor has taken (a box being drawn, moved or resized), or null.
 	let grab = null;
 	const local = (event) => {
 		const rect = stage.getBoundingClientRect();
 		return [event.clientX - rect.left, event.clientY - rect.top];
 	};
 
-	listen(stage, "pointerdown", (event) => {
+	const capture = (pointerId) => {
 		try {
-			stage.setPointerCapture(event.pointerId);
+			stage.setPointerCapture(pointerId);
+			return true;
 		} catch {
-			// a synthetic pointer cannot be captured
+			return false;
 		}
+	};
+
+	listen(stage, "pointerdown", (event) => {
+		capture(event.pointerId);
 		root.focus({ preventScroll: true });
 		if (grab !== null) return;
 		pointers.set(event.pointerId, local(event));
@@ -599,10 +562,10 @@ export function mountViewer(host, options) {
 		}
 	});
 
-	// ---- start ----
 	const observer = new ResizeObserver(() => {
+		const before = box;
 		measure();
-		if (!box.width) return;
+		if (!box.width || (box.width === before.width && box.height === before.height)) return;
 		if (selected) flight.flyTo(framing(selected), { instant: true });
 		else set(overview(box, page));
 	});
@@ -611,14 +574,14 @@ export function mountViewer(host, options) {
 	editor?.attach({
 		stage,
 		layer: editLayer,
-		toolbar: tools,
+		toolbar: editTools,
 		page: () => paper,
 		paperMove: (dx, dy) => moveToPaper(turn, dx, dy),
 		camera: () => camera,
 		hotspots: () => hotspots,
 		select,
 		setHotspots,
-		setSide: (nodes) => side.replaceChildren(...nodes.filter((node) => node !== null && node !== undefined && node !== false)),
+		setSide: (nodes) => setSide(nodes.filter((node) => node !== null && node !== undefined && node !== false)),
 		focus: () => root.focus({ preventScroll: true }),
 		busy: (on) => stage.classList.toggle("editing", on),
 		preview: (hotspot, b) => {
@@ -638,7 +601,6 @@ export function mountViewer(host, options) {
 			const opened = await openDrawing(view);
 			if (destroyed) return opened.destroy();
 			drawing = opened;
-			// The world is the record's page in points, turned upright; the motion picture is scaled to it.
 			paper = { width: opened.width, height: opened.height };
 			page = opened.shown;
 			shape();
@@ -671,6 +633,10 @@ export function mountViewer(host, options) {
 			return Boolean(places);
 		},
 		reset: () => select(null),
+		note: (text) => {
+			ownNote = text || "";
+			showNote();
+		},
 		refreshActions: () => actions.forEach(paintAction),
 		setHotspots,
 		camera: () => ({ ...camera }),

@@ -45,7 +45,7 @@ does not use the framework's UI.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
   of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
   is a plain button, several are a group of buttons, one for each, and the one in the pane is marked. The button opens the viewer (`hub_erp.exploded_view.mount`,
-  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's header
+  see [The viewer](exploded-view.md#the-viewer)) beside the grid and the same button closes it again (a group has **Hide drawing**); the viewer's header row
   has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
   button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
   default BOM has a drawing (and a BOM line whose sub-BOM has one) has a drawing icon after its BOM pill: a click chooses
@@ -57,12 +57,12 @@ does not use the framework's UI.
   in `public/js/item_explorer/drawing_link.js`, the DOM in `drawing_pane.js`.
   - *Click a callout:* the grid rows of that callout's lines are highlighted (blue, with a bar on the left) and the grid
     scrolls to the first. A row that is not loaded yet is looked for: the grid reads the next pages until it comes. When it
-    has all its rows and none is the part (text under a column heading, or an Item Group, hides it), the note above the drawing says so.
+    has all its rows and none is the part (text under a column heading, or an Item Group, hides it), a note on the drawing says so.
     When a next page fails to load, the grid stops looking and the note says the same.
   - *Tick a row:* the drawing flies to the row's callout and the row stays where it is. A row that has no callout on this
     drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
     several places, the drawing flies to the first.
-  - *Add from the drawing:* the panel's **Add to Picked** under each BOM line puts the part in the Picked tray, with
+  - *Add from the drawing:* the part card's **Add to Picked** under each BOM line puts the part in the Picked tray, with
     the line's BOM quantity in the part's stock UOM, as a tick on its row would; the button then reads
     **Picked** and is off, also after the tray takes the part out (it turns on again). The part's row shows the tick.
   The pane needs the right to read Exploded Views; without it the button and the icons never show.
