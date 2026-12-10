@@ -14,6 +14,9 @@ The package is `@copilotkit/vue` (pinned in `frontend/package.json`), its `v2` e
   under its name, and `CopilotChat` names the picked one. On a connected site each is an `AskAiAgent`
   (`ask_ai_agent.js`), AG-UI's `HttpAgent` to Agno, with the run and the note the ERP's start route gave ([The agent in Agno](agno.md)); on any other site an
   `OfflineAgent` (`offline_agent.js`), which answers in the browser.
+- **The page.** `PageContext` (`page_context.js`) is a part with no look, inside the provider, that calls CopilotKit's
+  `useAgentContext` with the page the panel gives it. CopilotKit adds each entry to the `context` of every run of every
+  agent, and takes it away when the page is empty or the panel closes. It is only a reference ([The agent in Agno](page-context.md)).
 - **An old chat.** Given a `threadId`, `CopilotChat` connects the agent to that thread. `AskAiAgent.connect` reads the
   chat from the ERP and gives it as AG-UI's `MESSAGES_SNAPSHOT` ([The old chats](old-chats.md)). With no `threadId`
   the chat is a new one, and nothing is read.

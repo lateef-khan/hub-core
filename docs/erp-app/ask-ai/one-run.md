@@ -14,7 +14,8 @@ How one question of the [Ask AI chat](index.md) reaches an agent in [Agno](agno.
    [run note](../ai-agent-rights/run-note.md) for the person, the agent, the thread and that run. It answers with the
    run id, the note and the address `/ask-ai/<agent>`.
 2. **The browser posts the run.** AG-UI's `HttpAgent` posts the AG-UI run to `/ask-ai/<agent>` with
-   `Authorization: Bearer <note>`. The body has the route's run id, the thread, no tool and no user. There is no
+   `Authorization: Bearer <note>`. The body has the route's run id, the thread, no tool and no user, and the
+   page's `context` ([The page the agent is told](page-context.md)), which goes to Agno as it is. There is no
    CopilotKit runtime.
 3. **nginx passes it on.** The ERP's nginx (`hub/erpnext/nginx/hub-nginx-entrypoint.sh`) sends a POST to
    `/ask-ai/<agent>` to Agno's AG-UI route, `http://agno:7777/ask/<agent>/agui`, with no buffering and without the

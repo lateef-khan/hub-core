@@ -66,5 +66,5 @@ What a streamed answer holds in gunicorn and nginx, as a test site measured it: 
   person's chats with the agent, shows a chat's questions and answers, and refuses another person's chat.
 - `hub_erp/ask_ai/__tests__/test_setup.py`: the setup step.
 - `frontend/src/pages/ask_ai/main.test.js`: the connected chat's start and run and its streamed answer, the start
-  route's refusal, Agno's refusal, a stopped answer, a broken stream.
+  route's refusal, Agno's refusal, a stopped answer, a broken stream, and the page that goes with each run.
 - `agno-image/test/`: the image side ([agno-image/README.md](../../../agno-image/README.md)).

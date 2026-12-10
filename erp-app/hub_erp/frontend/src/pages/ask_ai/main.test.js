@@ -26,8 +26,8 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-async function open({ agents = [HELPER], connected = false, full = false } = {}) {
-	chat = window.hub_erp.ask_ai.mount(host, { agents, connected, full });
+async function open({ agents = [HELPER], connected = false, full = false, page } = {}) {
+	chat = window.hub_erp.ask_ai.mount(host, { agents, connected, full, page });
 	await flushPromises();
 	return host.shadowRoot;
 }
@@ -166,6 +166,57 @@ describe("the Ask AI chat on a connected site", () => {
 
 		expect(root.textContent).toContain("Two orders");
 		expect(root.textContent).toContain("The assistant could not answer. Try again in a minute.");
+	});
+});
+
+describe("the page the person has open", () => {
+	const PAGE = "The ERP page the person has open";
+
+	beforeEach(() => {
+		window.frappe = { csrf_token: "csrf-1" };
+		site(() => agnoAnswer("Two orders are late."));
+	});
+
+	const sentContext = (run = 0) => JSON.parse(fetch.mock.calls.filter(([url]) => url !== START)[run][1].body).context;
+
+	it("goes with the run as AG-UI's context: the record's DocType and name", async () => {
+		const root = await open({ connected: true, page: "Sales Order SO-0123" });
+
+		await send(root, "Is this late?");
+
+		expect(sentContext()).toEqual([{ description: PAGE, value: "Sales Order SO-0123" }]);
+	});
+
+	it("follows the person to the next page, for the next run", async () => {
+		const root = await open({ connected: true, page: "Sales Order SO-0123" });
+		await send(root, "Is this late?");
+
+		chat.setPage("Customer CUST-0001");
+		await settle();
+		await send(root, "And this one?");
+
+		expect(sentContext(0)).toEqual([{ description: PAGE, value: "Sales Order SO-0123" }]);
+		expect(sentContext(1)).toEqual([{ description: PAGE, value: "Customer CUST-0001" }]);
+	});
+
+	it("is not sent once the person leaves for a page that has none", async () => {
+		const root = await open({ connected: true, page: "Sales Order SO-0123" });
+
+		chat.setPage("");
+		await settle();
+		await send(root, "What can you do?");
+
+		expect(sentContext()).toEqual([]);
+	});
+
+	it("starts with none when the chat opens on a page that has none, and takes the next page", async () => {
+		const root = await open({ connected: true });
+
+		chat.setPage("new Sales Order");
+		await settle();
+		await send(root, "Help me fill this in.");
+
+		expect(sentContext()).toEqual([{ description: PAGE, value: "new Sales Order" }]);
 	});
 });
 

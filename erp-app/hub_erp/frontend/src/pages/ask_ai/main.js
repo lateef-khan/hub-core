@@ -9,7 +9,7 @@ import themeStyles from "./theme.css?raw";
 window.hub_erp = window.hub_erp || {};
 window.hub_erp.ask_ai = { mount };
 
-function mount(host, { agents, connected, full }) {
+function mount(host, { agents, connected, full, page = "" }) {
 	const root = host.shadowRoot || host.attachShadow({ mode: "open" });
 	const style = document.createElement("style");
 	style.textContent = `${copilotStyles}\n${themeStyles}\n${panelStyles}`;
@@ -22,13 +22,16 @@ function mount(host, { agents, connected, full }) {
 	const watcher = new MutationObserver(followTheme);
 	watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-	const shown = reactive({ full });
-	const app = createApp({ render: () => h(AskAiChat, { agents, connected, full: shown.full }) });
+	const shown = reactive({ full, page });
+	const app = createApp({ render: () => h(AskAiChat, { agents, connected, full: shown.full, page: shown.page }) });
 	app.mount(surface);
 
 	return {
 		setFull: (value) => {
 			shown.full = value;
+		},
+		setPage: (value) => {
+			shown.page = value;
 		},
 		destroy: () => {
 			watcher.disconnect();
