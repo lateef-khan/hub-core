@@ -174,6 +174,9 @@ AG-UI route. So a note can also run another agent through Agno's REST routes, wh
 passes on only the AG-UI route); that agent's ERP calls fail, because the note names the agent it was made for. A run note may not list agents or sessions (403). The chat's
 old chats use a note with only `sessions:read`, and the ERP asks for the person's own sessions.
 
+Each agent served over AG-UI names a new chat by its first question as the person typed it, without the page
+reference Agno adds to it ([docs/erp-app/ask-ai/old-chats.md](../docs/erp-app/ask-ai/old-chats.md)).
+
 ## Commands
 
 An import reads no key, so three commands need no database server, no ERP key, no ERP and no network:

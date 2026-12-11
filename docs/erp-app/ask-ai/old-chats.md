@@ -12,6 +12,11 @@ The Hub's AgentOS has Agno's user isolation off, so a note may read any session.
 asks Agno for the person's own sessions with that agent (`user_id`, `component_id`), and `AgnoChats` drops any answer
 that names another person or agent. The browser never names the person.
 
-Agno stores each question with the page reference (`<additional context>`, see [the page reference](page-context.md)) added
-to its end. `AgnoChats` takes that block out of every chat's title and of every question it hands on, so the person sees the
-question as they asked it. The agent still gets the reference.
+Agno stores each question with the page reference (`<additional context>`, see [the page reference](page-context.md))
+added to its end, and it names a chat with no name by that stored first question. So the Hub's AgentOS names each new
+chat by its first question as the person typed it: `name_chat` (`agno-image/app/company_agents.py`), a pre-hook of each
+agent it serves over AG-UI, puts that question in Agno's own chat name before the run. A later question keeps the name.
+`AgnoChats.list` shows Agno's chat name as the title, with no extra call. `AgnoChats.messages` reads the chat's runs
+(`GET /sessions/{id}/runs`, one call): each question is the run's input as the person typed it, which Agno keeps apart
+from the question it sent, and each answer is the run's assistant message with text. The agent still gets the reference
+with every question.

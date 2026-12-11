@@ -15,6 +15,8 @@ from agno.db.base import BaseDb
 from agno.os import AgentOS
 from agno.os.authz import Authorization
 from agno.os.interfaces.agui import AGUI
+from agno.run.agent import RunInput
+from agno.session import AgentSession
 from agno.team import Team
 from agno.workflow import Condition, Loop, Parallel, Router, Step, Steps, Workflow
 from agno.workflow.types import OnError
@@ -256,6 +258,29 @@ def give_agent_keys(company: CompanyAgents, environ: Mapping[str, str]) -> None:
 		toolkit.key = environ[key_variable(toolkit.key_name, toolkit.agent_id)].strip()
 
 
+def with_chat_name(agent: Agent) -> Agent:
+	"""Return the agent, which now names each new chat by its first question (`name_chat`)."""
+	if name_chat not in (agent.pre_hooks or []):
+		agent.pre_hooks = [*(agent.pre_hooks or []), name_chat]
+
+	return agent
+
+
+def name_chat(run_input: RunInput, session: AgentSession) -> None:
+	"""Give a chat with no name the question as the person typed it, as Agno's own chat name. Agno adds the page
+	reference to the question it stores, and its chat list shows a chat with no name by that question."""
+	question = run_input.input_content
+
+	if not isinstance(question, str) or not question.strip():
+		return
+
+	if session.session_data is None:
+		session.session_data = {}
+
+	if not session.session_data.get("session_name"):
+		session.session_data["session_name"] = question.strip()
+
+
 def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys: list[str]) -> AgentOS:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by a signed run note.
 
@@ -270,7 +295,7 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 		db=db,
 		agents=company.agents,
 		workflows=company.workflows,
-		interfaces=[AGUI(agent=agent, prefix=f"/ask/{agent.id}") for agent in company.agents],
+		interfaces=[AGUI(agent=with_chat_name(agent), prefix=f"/ask/{agent.id}") for agent in company.agents],
 		authorization=Authorization(
 			verification_keys=verification_keys,
 			algorithm=RUN_NOTE_ALGORITHM,

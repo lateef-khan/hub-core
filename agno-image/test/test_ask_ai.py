@@ -5,18 +5,27 @@ and passes each request's note on with that agent's ERP calls. The note's claims
 (https://docs.ag-ui.com/concepts/agents)."""
 
 import asyncio
+import http.server
 import json
+import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import ClassVar
 
 import jwt
 import pytest
+from ag_ui.core import RunAgentInput
+from agno.agent import Agent as AgnoAgent
+from agno.db.in_memory import InMemoryDb
+from agno.models.openai.like import OpenAILike
+from agno.os.interfaces.agui.router import run_entity
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
 from app.ask_runs import check_ask_runs
-from app.company_agents import build_agent_os, load
+from app.company_agents import CompanyAgents, build_agent_os, load
 from app.run_note import keep_run_note, verification_keys
 from hub_agno import RUN_NOTE, erp_tools
 
@@ -294,3 +303,82 @@ def test_a_note_no_key_signed_gets_agnos_own_401_at_the_ag_ui_route() -> None:
 	)
 
 	assert ask(app, run_body(), run_note(key=OTHER_KEY)).status_code == 401
+
+
+class StreamingModel(http.server.BaseHTTPRequestHandler):
+	"""An OpenAI-compatible model that streams one answer, as an AG-UI run asks, and keeps each question it got."""
+
+	questions: ClassVar[list[str]] = []
+
+	def do_POST(self) -> None:
+		request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+		self.questions.append(
+			next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
+		)
+		chunk = {
+			"id": "fake",
+			"object": "chat.completion.chunk",
+			"created": 0,
+			"model": request["model"],
+			"choices": [
+				{"index": 0, "delta": {"role": "assistant", "content": "Done."}, "finish_reason": "stop"}
+			],
+		}
+		self.send_response(200)
+		self.send_header("Content-Type", "text/event-stream")
+		self.send_header("Connection", "close")
+		self.end_headers()
+		self.wfile.write(f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode())
+		self.close_connection = True
+
+	def log_message(self, format: str, *args: object) -> None:
+		"""Print no line for each call."""
+
+
+@pytest.fixture
+def chat_agent() -> Iterator[AgnoAgent]:
+	StreamingModel.questions = []
+	server = http.server.HTTPServer(("127.0.0.1", 0), StreamingModel)
+	threading.Thread(target=server.serve_forever, daemon=True).start()
+	agent = AgnoAgent(
+		id="test-agent",
+		model=OpenAILike(base_url=f"http://127.0.0.1:{server.server_port}/v1", api_key="fake", id="fake"),
+		db=InMemoryDb(),
+	)
+	build_agent_os(CompanyAgents([agent], [], []), db=None, verification_keys=[public_line(ERP_KEY)])
+
+	try:
+		yield agent
+	finally:
+		server.shutdown()
+		server.server_close()
+
+
+def ag_ui_ask(agent: AgnoAgent, run_id: str, question: str) -> None:
+	page = {
+		"description": "The page the person has open",
+		"value": json.dumps({"doctype": "Item", "name": "ITEM-1"}),
+	}
+	run = RunAgentInput.model_validate_json(
+		run_body(runId=run_id, messages=[{"id": run_id, "role": "user", "content": question}], context=[page])
+	)
+
+	async def events() -> None:
+		async for _event in run_entity(agent, run, user_id="alice@example.com"):
+			pass
+
+	asyncio.run(events())
+
+
+def test_a_new_chat_is_named_by_its_first_question_as_typed_and_each_question_still_gets_the_page(
+	chat_agent: AgnoAgent,
+) -> None:
+	ag_ui_ask(chat_agent, "run-1", "Which orders are late?")
+	ag_ui_ask(chat_agent, "run-2", "And the early ones?")
+
+	assert chat_agent.get_session_name("thread-1") == "Which orders are late?"
+	assert [question.split("\n")[0] for question in StreamingModel.questions] == [
+		"Which orders are late?",
+		"And the early ones?",
+	]
+	assert all('"name": "ITEM-1"' in question for question in StreamingModel.questions)
