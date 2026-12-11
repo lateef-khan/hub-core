@@ -2,4 +2,4 @@
 reason = "hub_erp's nightly Traces ship writes each day's Parquet file with it (hub_erp/traces/parquet.py), and production already runs the framework on this version."
 
 [python-dateutil]
-reason = "The ERP's holidays package needs 4, so the framework image already has 4.0.0, over the framework's own ~=2.9 pin. botocore, which the S3 app's boto3 brings, asks for <3, and production runs it on 4.0.0."
+reason = "The ERP's holidays package needs 4 from holidays 0.110, so a framework image built with it has 4.0.0, over the framework's own ~=2.9 pin. botocore, which the S3 app's boto3 brings, asks for <3. A framework image with an older holidays has 2.9.0.post0 and does not need it."
