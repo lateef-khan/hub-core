@@ -46,9 +46,9 @@ RUN --mount=type=bind,from=hub-erpnext,target=/opt/hub-erpnext \
      already had (its own `python-dateutil` pin) does not count;
    - an override with no reason, or one that no app pins and the image does not have.
 
-When the build passes, it prints each override, its version and its reason. An override that every installed
-package allows does not stop the build: the image does not need it, and the build prints one line that says so. A
-company's framework image can be older or newer than Hub Core's, so one override list fits them all.
+When the build passes, it prints each override it used, its version and its reason. An override that every
+installed package allows does not stop the build: the image does not need it, so the build skips it and says
+nothing. A company's framework image can be older or newer than Hub Core's, so one override list fits them all.
 
 ## Add or drop an override
 

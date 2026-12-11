@@ -220,9 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     for name, pin in sorted(pins.items()):
-        if name in spare:
-            print(f"install_apps: {name} {pin} needs no override here: every installed package allows it.")
-        else:
+        if name not in spare:
             print(f"install_apps: {name} {pin}, over the framework's version: {overrides[name]}")
     return 0
 
