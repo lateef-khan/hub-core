@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // The Customer list as the framework builds it when it runs the list script's onload, with the one search box of a list
-// (search/list_search.js), which a list script fills with `hub_list_search.set_text`. A company that keeps the Customer list on
-// its filter boxes has no such box (`has_box: false`).
+// (search/list_search.js), which a list script fills with `hub_list_search.set_text`. A company that does not name the Customer list in
+// `hub_erp_list_search_box` has no such box (`has_box: false`).
 function loadList({ desk_origin, framed = false, has_box = true } = {}) {
 	const erpnext_onload = vi.fn();
 	const parent = { postMessage: vi.fn() };
@@ -92,7 +92,7 @@ describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 	it.each([
 		["the list is not framed", { framed: false, desk_origin: DESK }],
 		["the site has no Desk address", { framed: true, desk_origin: undefined }],
-		["the list keeps its filter boxes", { framed: true, desk_origin: DESK, has_box: false }],
+		["the company does not turn the box on for Customer", { framed: true, desk_origin: DESK, has_box: false }],
 	])("does not listen when %s", (_name, options) => {
 		const { listeners, parent } = loadList(options);
 		expect(listeners).toHaveLength(0);

@@ -22,17 +22,17 @@ MIN_CHARS = 3
 MOST_FOUND = 500
 # The documents of each DocType whose name starts with the text.
 NAME_PAGE = 50
-# The DocTypes whose list keeps its filter row, as a company app names them in its hooks.py
-# (`hub_erp_list_filter_boxes = ["Sales Order"]`).
-FILTER_BOXES_HOOK = "hub_erp_list_filter_boxes"
+# The DocTypes whose list gets the box, as a company app names them in its hooks.py
+# (`hub_erp_list_search_box = ["Customer", "Sales Order"]`).
+SEARCH_BOX_HOOK = "hub_erp_list_search_box"
 
 
 def lists_with_box() -> list[str]:
-	"""The DocTypes whose list shows the search box in place of its filter row: those Global Search Settings turn on, but for
-	the ones an app keeps on their filter boxes (`FILTER_BOXES_HOOK`)."""
-	kept = set(frappe.get_hooks(FILTER_BOXES_HOOK))
+	"""The DocTypes whose list shows the search box in place of its filter row: those an app names (`SEARCH_BOX_HOOK`) that
+	Global Search Settings turn on. With no app naming a DocType, no list has the box."""
+	named = set(frappe.get_hooks(SEARCH_BOX_HOOK))
 
-	return [doctype for doctype in get_doctypes_for_global_search() if doctype not in kept]
+	return [doctype for doctype in get_doctypes_for_global_search() if doctype in named]
 
 
 @frappe.whitelist()

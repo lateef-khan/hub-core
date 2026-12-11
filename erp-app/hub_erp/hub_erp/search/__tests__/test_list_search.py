@@ -56,7 +56,7 @@ def site():
 	)
 	site.metas["Item"] = meta(field("item_name", "Data"))
 	site.metas["Issue"] = meta(field("customer", "Link", "Customer"))
-	site.hooks = {}
+	site.hooks = {list_search.SEARCH_BOX_HOOK: ["Customer", "Contact"]}
 	site.can_read = set(TURNED_ON) | {"Issue"}
 	site.timed_out = False
 	with (
@@ -259,18 +259,20 @@ def test_the_end_of_a_number_finds_nothing(site):
 	assert list_search.find("Customer", "0142")["names"] == []
 
 
-def test_every_list_that_global_search_settings_turn_on_has_the_box_but_those_a_company_keeps_on_filter_boxes(
-	site,
-):
-	site.hooks[list_search.FILTER_BOXES_HOOK] = ["Sales Order"]
+def test_with_no_app_naming_a_list_no_list_has_the_box(site):
+	site.hooks = {}
 
-	assert list_search.lists_with_box() == ["Customer", "Contact", "Item"]
+	assert list_search.lists_with_box() == []
+
+
+def test_a_list_has_the_box_when_an_app_names_it_and_global_search_settings_turn_it_on(site):
+	site.hooks[list_search.SEARCH_BOX_HOOK] = ["Customer", "Sales Order", "Issue"]
+
+	assert list_search.lists_with_box() == ["Customer", "Sales Order"]
 
 
 @pytest.mark.parametrize("doctype", ["Issue", "Sales Order"])
 def test_a_list_with_no_search_box_is_refused(site, doctype):
-	site.hooks[list_search.FILTER_BOXES_HOOK] = ["Sales Order"]
-
 	with pytest.raises(PermissionError):
 		list_search.find(doctype, "dana")
 
