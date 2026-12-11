@@ -38,7 +38,9 @@ read in parts.
 - `call_stats`: counts and talk time, as totals or in rows by day, week, month, weekday, hour, staff line,
   company line or direction. At most 92 days. Staff-to-staff calls are left out unless asked for.
 - `queue_stats`: per call queue, offered, answered, abandoned and other_left, the answer rate and the wait.
-  Rows per queue, or per queue and day or hour. At most 92 days.
+  Rows per queue, or per queue and day or hour. At most 92 days. Answers in parts with a cursor
+  ([counts.md](counts.md#queue_stats-in-parts)). For the numbers of GoTo's own queue board, `queue_callers` is
+  faster.
 - `list_calls`: single calls, newest first, at most 7 days and 200 calls per answer, with a cursor.
 - `phone_directory`: staff lines, company numbers and queues, read at most once an hour.
 - `queue_callers`: the Queue caller board. Rows per queue, per day or per hour of each day, every queue
@@ -53,7 +55,7 @@ What each count means, and the queue cache: [counts.md](counts.md). What the num
 ## Limits and privacy
 
 - Every GoTo request of the feature waits its turn: at most 5 a second, half of what GoTo allows a key, so
-  the call log keeps room. The Contact Center reports allow far fewer ([contact-center.md](contact-center.md#limits)).
+  the call log keeps room. Asks that run at the same time share these 5. The Contact Center reports allow far fewer ([contact-center.md](contact-center.md#limits)).
 - No tool takes an outside number. `list_calls` and `queue_callers` show an outside number only by its last 4
   digits (`•••0142`, or `hidden`); no tool shows a caller-id name, a staff email or a GoTo user key. Company
   numbers, staff line and agent names, extensions, and queue names are shown in full.

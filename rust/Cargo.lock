@@ -1338,10 +1338,12 @@ name = "goto-mcp"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "calls",
  "chrono",
  "chrono-tz",
  "figment",
+ "futures-util",
  "goto",
  "governor",
  "hub-host",

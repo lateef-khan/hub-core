@@ -7,6 +7,8 @@ mod call_tally;
 mod contact_center_reports;
 mod queue_caller_tally;
 mod queue_callers;
+mod queue_stats;
+mod queue_stats_cursor;
 mod queue_tally;
 mod stats_error;
 mod summary_call;
@@ -15,8 +17,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use calls::Clock;
-use chrono::{DateTime, Months, NaiveDate, NaiveTime, TimeDelta, Timelike, Utc};
+use chrono::{DateTime, Months, NaiveDate, NaiveTime, TimeDelta, Utc};
 use chrono_tz::Tz;
+use futures_util::future::join_all;
 use goto::models::ConversationScope;
 use goto::{GoToClient, SummaryFilters};
 use itertools::Itertools;
@@ -26,8 +29,7 @@ use crate::limiter::Limiter;
 use crate::queue_cache::{QueueCache, QueueVisit};
 use crate::tools::{
     CallGroupBy, CallStatsAnswer, CallStatsAsk, CallStatsRow, Direction, ListCallsAnswer,
-    ListCallsAsk, ListedCall, PhoneDirectory, QueueGroupBy, QueueStatsAnswer, QueueStatsAsk,
-    QueueStatsRow,
+    ListCallsAsk, ListedCall, PhoneDirectory,
 };
 use crate::utils::call_groups::call_groups;
 use crate::utils::local_days::{day_range, local_moment, moment};
@@ -39,6 +41,7 @@ use crate::utils::windows::windows;
 pub(crate) use agent_tally::AgentTally;
 pub(crate) use call_tally::CallTally;
 pub(crate) use queue_caller_tally::QueueCallerTally;
+use queue_stats_cursor::QueueStatsCursor;
 pub(crate) use queue_tally::QueueTally;
 pub use stats_error::StatsError;
 pub(crate) use summary_call::SummaryCall;
@@ -52,9 +55,15 @@ const LONGEST_LIST_DAYS: i64 = 7;
 pub const HISTORY_MONTHS: u32 = 13;
 /// A stop for a page marker that never runs out: 50,000 calls per window.
 const MAX_PAGES: usize = 50;
-/// The most detailed reports one `queue_stats` ask reads from GoTo, about a minute at 5 a
+/// The most detailed reports one `agent_stats` ask reads from GoTo, about a minute at 5 a
 /// second. The background job fills the cache with the rest of the recent calls.
 const REPORT_READS_PER_ASK: usize = 300;
+/// How long one `queue_stats` ask reads reports before it answers with what it has. The caller's
+/// side cuts a tool call at about 125 seconds (`docs/rust/goto-mcp/counts.md`).
+const ASK_BUDGET: TimeDelta = TimeDelta::seconds(60);
+/// Reports read at the same time. Each still waits its turn at the limiter, so this only keeps
+/// GoTo's answer time from slowing the reads below the limiter's rate.
+const READS_AT_ONCE: usize = 5;
 /// GoTo lists a call only once it ends, and the call log waits up to two and a half minutes
 /// for a late report; this much of the newest calls may still be missing.
 const RECENT: TimeDelta = TimeDelta::minutes(15);
@@ -166,67 +175,6 @@ impl Stats {
         })
     }
 
-    pub async fn queue_stats(&self, ask: QueueStatsAsk) -> Result<QueueStatsAnswer, StatsError> {
-        let (start, end) = day_range(&ask.from, &ask.to, self.zone).map_err(StatsError::Ask)?;
-        self.check_range(start, end, LONGEST_REPORT_DAYS)?;
-        let list = self
-            .read_calls(start, end, Some(ConversationScope::External))
-            .await?;
-        let inbound: Vec<&SummaryCall> = list
-            .calls
-            .iter()
-            .filter(|call| call.direction == Direction::Inbound)
-            .collect();
-
-        let mut notes = self.list_notes(&list, end);
-        let visits = self.queue_visits(&inbound, &mut notes).await?;
-
-        let wanted = ask
-            .queue
-            .as_deref()
-            .map(str::trim)
-            .filter(|wanted| !wanted.is_empty());
-        let rows = inbound
-            .iter()
-            .flat_map(|call| {
-                let local = call.created.with_timezone(&self.zone);
-                let period = match ask.group_by {
-                    QueueGroupBy::Queue => None,
-                    QueueGroupBy::QueueDay => Some((0, local.format("%Y-%m-%d").to_string())),
-                    QueueGroupBy::QueueHour => {
-                        Some((local.hour(), format!("{:02}:00", local.hour())))
-                    }
-                };
-                visits
-                    .get(&call.id)
-                    .into_iter()
-                    .flatten()
-                    .map(move |visit| ((visit.name().to_owned(), period.clone()), visit))
-            })
-            .filter(|(_, visit)| {
-                wanted.is_none_or(|wanted| {
-                    visit.name().eq_ignore_ascii_case(wanted)
-                        || visit.queue_id.as_deref() == Some(wanted)
-                })
-            })
-            .into_group_map()
-            .into_iter()
-            .sorted_by(|(a, _), (b, _)| a.cmp(b))
-            .map(|((queue, period), visits)| QueueStatsRow {
-                queue,
-                period: period.map(|(_, name)| name),
-                counts: visits.into_iter().collect::<QueueTally>().counts(),
-            })
-            .collect();
-
-        notes.push("A call that went through two queues counts in each. Only inbound calls from outside the company are read.".into());
-        Ok(QueueStatsAnswer {
-            time_zone: self.zone.name().into(),
-            rows,
-            notes,
-        })
-    }
-
     pub async fn list_calls(&self, ask: ListCallsAsk) -> Result<ListCallsAnswer, StatsError> {
         let start = moment(&ask.from, "from", self.zone, false).map_err(StatsError::Ask)?;
         let end = moment(&ask.to, "to", self.zone, true).map_err(StatsError::Ask)?;
@@ -292,12 +240,15 @@ impl Stats {
     }
 
     /// Fills the cache with the queues of the inbound calls between `start` and `end` it does
-    /// not hold yet.
-    pub async fn fill_cache(
+    /// not hold yet, until `deadline`. Each read also waits its turn at `pace` when given. Gives
+    /// whether every call was read.
+    pub(crate) async fn fill_cache(
         &self,
         start: DateTime<Utc>,
         end: DateTime<Utc>,
-    ) -> Result<(), StatsError> {
+        deadline: DateTime<Utc>,
+        pace: Option<&Limiter>,
+    ) -> Result<bool, StatsError> {
         let list = self
             .read_calls(start, end, Some(ConversationScope::External))
             .await?;
@@ -306,8 +257,10 @@ impl Stats {
             .iter()
             .filter(|call| call.direction == Direction::Inbound)
             .collect();
-        self.queue_visits(&inbound, &mut Vec::new()).await?;
-        Ok(())
+        let (_, covered) = self
+            .queue_visits(&inbound, deadline, pace, &mut Vec::new())
+            .await?;
+        Ok(covered == inbound.len())
     }
 
     fn listed(
@@ -339,60 +292,80 @@ impl Stats {
         }
     }
 
-    /// The queues of every call of `calls`: from the cache, else from each call's detailed report,
-    /// at most [`REPORT_READS_PER_ASK`] of them. A report read is kept in the cache.
+    /// The queues of the calls of `calls`, in order: from the cache, else from each call's
+    /// detailed report, [`READS_AT_ONCE`] at a time, until `deadline`. At least one round of
+    /// reads is done, so a repeat ask always gets further. A report read is kept in the cache.
+    /// Gives the queues and how many calls from the front of `calls` they cover.
     async fn queue_visits(
         &self,
         calls: &[&SummaryCall],
+        deadline: DateTime<Utc>,
+        pace: Option<&Limiter>,
         notes: &mut Vec<String>,
-    ) -> Result<HashMap<String, Vec<QueueVisit>>, StatsError> {
+    ) -> Result<(HashMap<String, Vec<QueueVisit>>, usize), StatsError> {
         let cached = self.cached_visits(&ids(calls), notes).await;
         if cached.is_none() {
             notes.push("So every call's report is read from GoTo, which is slow.".into());
         }
         let mut keeping = self.cache.as_ref().filter(|_| cached.is_some());
         let mut visits = cached.unwrap_or_default();
-        let (mut read, mut not_ready, mut not_read, mut unreadable) = (0, 0, 0, 0);
-        let missing: Vec<&SummaryCall> = calls
-            .iter()
-            .copied()
-            .filter(|call| !visits.contains_key(&call.id))
-            .collect();
-        for call in missing {
-            if read == REPORT_READS_PER_ASK {
-                not_read += 1;
-                continue;
-            }
-            read += 1;
-            self.limiter.until_ready().await;
-            let report = match self.goto.call_reports().get(&call.id).await {
-                Ok(Some(report)) => report,
-                Ok(None) => {
-                    not_ready += 1;
-                    continue;
-                }
-                Err(error @ (goto::Error::Malformed(_) | goto::Error::Json(_))) => {
-                    tracing::warn!(%error, "GoTo sent a call report that could not be read");
-                    unreadable += 1;
-                    continue;
-                }
-                Err(error) => return Err(error.into()),
-            };
-            let call_visits: Vec<QueueVisit> = report.queues.iter().map(QueueVisit::from).collect();
-            if let Some(cache) = keeping
-                && let Err(error) = keep_report(cache, call, &call_visits, &report).await
+
+        let (mut covered, mut rounds, mut not_ready, mut unreadable) = (0, 0, 0, 0);
+        loop {
+            while calls
+                .get(covered)
+                .is_some_and(|call| visits.contains_key(&call.id))
             {
-                tracing::warn!(%error, "the queue cache could not keep a call");
-                notes.push(format!(
-                    "The queue cache did not keep the calls read now: {error}."
-                ));
-                keeping = None;
+                covered += 1;
             }
-            visits.insert(call.id.clone(), call_visits);
+            if covered == calls.len() || (rounds > 0 && (self.clock)() >= deadline) {
+                break;
+            }
+            rounds += 1;
+
+            let round: Vec<usize> = (covered..calls.len())
+                .filter(|&index| !visits.contains_key(&calls[index].id))
+                .take(READS_AT_ONCE)
+                .collect();
+            let reports = join_all(round.iter().map(|&index| async move {
+                if let Some(pace) = pace {
+                    pace.until_ready().await;
+                }
+                self.limiter.until_ready().await;
+                self.goto.call_reports().get(&calls[index].id).await
+            }))
+            .await;
+            for (&index, report) in round.iter().zip(reports) {
+                let call = calls[index];
+                let report = match report {
+                    Ok(Some(report)) => report,
+                    Ok(None) => {
+                        not_ready += 1;
+                        continue;
+                    }
+                    Err(error @ (goto::Error::Malformed(_) | goto::Error::Json(_))) => {
+                        tracing::warn!(%error, "GoTo sent a call report that could not be read");
+                        unreadable += 1;
+                        continue;
+                    }
+                    Err(error) => return Err(error.into()),
+                };
+                let call_visits: Vec<QueueVisit> =
+                    report.queues.iter().map(QueueVisit::from).collect();
+                if let Some(cache) = keeping
+                    && let Err(error) = keep_report(cache, call, &call_visits, &report).await
+                {
+                    tracing::warn!(%error, "the queue cache could not keep a call");
+                    notes.push(format!(
+                        "The queue cache did not keep the calls read now: {error}."
+                    ));
+                    keeping = None;
+                }
+                visits.insert(call.id.clone(), call_visits);
+            }
+            covered = round.last().map_or(covered, |last| last + 1);
         }
-        if not_read > 0 {
-            notes.push(format!("{not_read} of {} inbound calls were not counted: one ask reads at most {REPORT_READS_PER_ASK} call reports from GoTo. Ask again to read more of them.", calls.len()));
-        }
+
         if not_ready > 0 {
             notes.push(format!(
                 "GoTo had no report yet for {not_ready} calls, so they are not counted."
@@ -403,7 +376,7 @@ impl Stats {
                 "GoTo sent a report that could not be read for {unreadable} calls, so they are not counted."
             ));
         }
-        Ok(visits)
+        Ok((visits, covered))
     }
 
     /// The queues the cache holds for `ids`; `None`, and the reason in `notes`, when there is

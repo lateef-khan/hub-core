@@ -45,7 +45,7 @@ impl GoToMcpServer {
     }
 
     #[tool(
-        description = "Counts the calls of each GoTo call queue over whole days: offered, answered, abandoned (the caller hung up while waiting) and other_left, with the answer rate and the wait. Optionally per day or per hour. Exact counts from each call's detailed report. A long range not read before can take a minute. Read notes and tell the person what they say.",
+        description = "Counts the calls of each GoTo call queue over whole days from each call's detailed report: offered, answered, abandoned (the caller hung up while waiting) and other_left, with the answer rate and the wait. Optionally per day or per hour. One call answers within about a minute. If complete is false, call again with next_cursor (and the same from, to, group_by and queue) and add the parts together: add the counts, take answer_rate as answered / offered of the sums and the largest wait_seconds_max. Ask once with no queue filter rather than once per queue: parallel calls share one GoTo budget and each gets slower. For GoTo's own Queue caller board (callers, handled, abandoned, outflowed), queue_callers is faster. Read notes and tell the person what they say.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -81,7 +81,7 @@ impl GoToMcpServer {
     }
 
     #[tool(
-        description = "The numbers of GoTo's Queue caller board, from its Contact Center Analytics, over whole days: per queue, per day or per hour, the callers, handled, abandoned and outflowed, the waits, the speed of answer and the service level. list_callers also lists each caller, newest first, with only the last 4 digits of their number. At most 92 days. Read notes and tell the person what they say.",
+        description = "The numbers of GoTo's Queue caller board, from its Contact Center Analytics, over whole days: per queue, per day or per hour, the callers, handled, abandoned and outflowed, the waits, the speed of answer and the service level. list_callers also lists each caller, newest first, with only the last 4 digits of their number. At most 92 days. Faster than queue_stats; ask once with no queue filter rather than once per queue, since GoTo allows only about 10 of these reads a minute. Read notes and tell the person what they say.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
