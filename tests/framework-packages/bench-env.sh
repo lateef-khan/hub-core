@@ -28,4 +28,4 @@ while read -r url _; do
     uv pip install --python "$work/env/bin/python" "$work/apps/${url##*/}"
 done < <(jq -r '.[] | "\(.url) \(.branch)"' "${company[0]}/apps.json")
 
-"$work/env/bin/python" "${kit[0]}/install_apps.py" "$work/apps/erpnext_s3_integration" "$repo/erp-app/hub_erp"
+"$work/env/bin/python" "${kit[0]}/install_apps.py" --fail-unneeded "$work/apps/erpnext_s3_integration" "$repo/erp-app/hub_erp"

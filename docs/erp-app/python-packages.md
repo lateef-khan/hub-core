@@ -24,7 +24,7 @@ The list today:
 | Package | Version | Why |
 | --- | --- | --- |
 | `duckdb` | 2.0.1, `hub_erp`'s pin | The framework pins `~=1.4.3`. `hub_erp`'s nightly Traces ship writes each day's Parquet file with it ([Traces shipping](traces-shipping.md)), and production already runs the framework on 2.0.1 |
-| `python-dateutil` | 4.0.0, the framework image's | The ERP's `holidays` needs 4, so the framework image has it over the framework's own `~=2.9`. The S3 app's `boto3` brings `botocore`, which asks for `<3`. Production runs it on 4.0.0 |
+| `python-dateutil` | the framework image's: 4.0.0 when it has `holidays` 0.110 or later | `holidays` 0.110 needs 4, so a framework image built with it has 4.0.0, over the framework's own `~=2.9`. The S3 app's `boto3` brings `botocore`, which asks for `<3`. A framework image with an older `holidays` has 2.9.0.post0 and does not need the override |
 
 ## The recipe
 
@@ -44,10 +44,11 @@ RUN --mount=type=bind,from=hub-erpnext,target=/opt/hub-erpnext \
    - an override that is not at its version;
    - a requirement that the install broke, unless it is on an overridden package. A clash that the framework image
      already had (its own `python-dateutil` pin) does not count;
-   - an override that no installed package needs any more;
    - an override with no reason, or one that no app pins and the image does not have.
 
-When the build passes, it prints each override, its version and its reason.
+When the build passes, it prints each override, its version and its reason. An override that every installed
+package allows does not stop the build: the image does not need it, and the build prints one line that says so. A
+company's framework image can be older or newer than Hub Core's, so one override list fits them all.
 
 ## Add or drop an override
 
@@ -66,8 +67,9 @@ When the build passes, it prints each override, its version and its reason.
    `test_duckdb.py` does for duckdb. The `framework-packages` CI job runs it on the override's version
    ([CI](../ci/index.md)).
 
-**Drop one** when the framework allows the version. The build stops with "Every installed package allows `<package>`
-`<version>` now", so a framework bump in Hub Core fails its CI until the line is deleted. Delete the line and its test.
+**Drop one** when the framework allows the version. Hub Core's CI runs the recipe with `--fail-unneeded`, so there
+it stops with "Every installed package allows `<package>` `<version>` now", and a framework bump in Hub Core fails
+its CI until the line is deleted. Delete the line and its test.
 Nothing else changes.
 
 A company takes a change to the list with `just hub-core-bump <version>`, like every file of the ops kit.
@@ -76,7 +78,8 @@ A company takes a change to the list with `just hub-core-bump <version>`, like e
 
 The `framework-packages` job builds the same set in a virtual environment, from the ops kit's pins
 (`tests/framework-packages/bench-env.sh`). It installs the framework, then each app of `apps.json`, one by one as the
-framework image's build does, then runs the recipe on the S3 app and `hub_erp`. Then it runs:
+framework image's build does, then runs the recipe on the S3 app and `hub_erp`, with `--fail-unneeded`. Then it
+runs:
 
 - `test_install_apps.py`: the recipe's checks, on the package sets of a real build;
 - `test_duckdb.py`: the framework's own DuckDB code (the DuckDB Sync of a DocType, "Sync In Batches", and the read

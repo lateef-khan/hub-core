@@ -140,19 +140,17 @@ def problems(
         if now is None or now.version != pin:
             found.append(f"{name} is {now.version if now else 'not installed'}, but the apps pin {pin}.")
 
-    after_clashes = clashes(after)
-    for package, requirement, version in sorted(after_clashes - clashes(before)):
+    for package, requirement, version in sorted(clashes(after) - clashes(before)):
         if canonicalize_name(Requirement(requirement).name) not in overrides:
             found.append(f"{package} {after[package].version} needs {requirement}, but {version} is installed.")
 
-    still_needed = {canonicalize_name(Requirement(requirement).name) for _, requirement, _ in after_clashes}
-    for name in sorted(set(pins) - still_needed):
-        found.append(
-            f"Every installed package allows {name} {pins[name]} now, so it needs no override. "
-            f"Delete it from {OVERRIDES.name}."
-        )
-
     return found
+
+
+def unneeded(after: dict[str, Package], pins: dict[str, str]) -> list[str]:
+    """Return each override that every installed package allows, so this image does not need it."""
+    still_needed = {canonicalize_name(Requirement(requirement).name) for _, requirement, _ in clashes(after)}
+    return sorted(set(pins) - still_needed)
 
 
 def install(apps: list[Path], before: dict[str, Package], pins: dict[str, str]) -> None:
@@ -192,15 +190,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("apps", nargs="+", type=Path, help="an app's folder, the one with its pyproject.toml")
     parser.add_argument("--overrides", type=Path, default=OVERRIDES)
+    parser.add_argument(
+        "--fail-unneeded",
+        action="store_true",
+        help="stop when an override is not needed, so Hub Core's own list stays short",
+    )
     args = parser.parse_args(argv)
 
     overrides, found = read_overrides(args.overrides)
     before = installed()
     pins, pin_problems = override_versions(overrides, {app.name: app_requirements(app) for app in args.apps}, before)
     found += pin_problems
+    spare = []
     if not found:
         install(args.apps, before, pins)
-        found = problems(before, installed(), pins, overrides)
+        after = installed()
+        found = problems(before, after, pins, overrides)
+        spare = unneeded(after, pins)
+        if args.fail_unneeded:
+            found += [
+                f"Every installed package allows {name} {pins[name]} now, so it needs no override. "
+                f"Delete it from {OVERRIDES.name}."
+                for name in spare
+            ]
 
     for problem in found:
         print(f"install_apps: {problem}", file=sys.stderr)
@@ -208,7 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     for name, pin in sorted(pins.items()):
-        print(f"install_apps: {name} {pin}, over the framework's version: {overrides[name]}")
+        if name in spare:
+            print(f"install_apps: {name} {pin} needs no override here: every installed package allows it.")
+        else:
+            print(f"install_apps: {name} {pin}, over the framework's version: {overrides[name]}")
     return 0
 
 

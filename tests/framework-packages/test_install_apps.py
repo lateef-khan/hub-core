@@ -69,13 +69,12 @@ def test_an_app_requirement_the_install_broke_stops_the_build():
     ]
 
 
-def test_an_override_the_framework_allows_now_stops_the_build():
+def test_an_override_the_framework_allows_now_is_not_needed_and_does_not_stop_the_build():
     framework = FRAMEWORK._replace(requires=("duckdb>=1.4.3", "python-dateutil~=2.9.0.post0"))
+    before, after = BEFORE | {"frappe": framework}, AFTER | {"frappe": framework}
 
-    assert install_apps.problems(BEFORE | {"frappe": framework}, AFTER | {"frappe": framework}, PINS, OVERRIDES) == [
-        "Every installed package allows duckdb 2.0.1 now, so it needs no override. "
-        "Delete it from package-overrides.toml."
-    ]
+    assert install_apps.problems(before, after, PINS, OVERRIDES) == []
+    assert install_apps.unneeded(after, PINS) == ["duckdb"]
 
 
 @pytest.mark.parametrize("entry", ["[duckdb]\n", '[duckdb]\nreason = " "\n', 'duckdb = "2.0.1"\n'])
