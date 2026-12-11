@@ -1,6 +1,6 @@
 # Register a serial
 
-**Register a serial** opens the Register dialog. It is also on the Customer form, with no case (see [Customer 360](../customer-360.md)).
+**Register a serial** opens the Register dialog. It is also on the Customer form, with no case (see [Customer 360](../customer-360/summary.md)).
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
 and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
@@ -16,7 +16,7 @@ no value for any other field.
   the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
 
 - The Item list is `registration.registrable_items`. It finds the text anywhere in an Item's code or name through the Item
-  rule's index (Item Search Index, see [Search](../../search.md#items)), from the third character; when the index cannot
+  rule's index (Item Search Index, see [Search](../../search/items.md#items)), from the third character; when the index cannot
   answer, it reads the Item table for the text. A disabled Item or a template, which the index leaves out, is found by the start of its code,
   and is then dropped, as it is not registrable. A new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,

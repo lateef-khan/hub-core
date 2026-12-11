@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the Customer 360 summary's and search's calls on a real ERP site: the search that picks a customer, the summary's data for a
+"""Checks of the Customer 360 summary's calls on a real ERP site: the summary's data for a
 customer with no units and for one with open work, the draft each step makes, and what a user with fewer roles sees.
 
 They need a bench, so they are skipped where the framework is not installed (the CI runs the other tests with
@@ -24,7 +24,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
-from frappe.utils.global_search import sync_global_search
 
 from hub_erp.service import claims, coverage, customer_360, customer_summary
 from hub_erp.service.__tests__.test_live_claims import (
@@ -38,7 +37,6 @@ from hub_erp.service.__tests__.test_live_claims import (
 )
 from hub_erp.service.rma import actions
 
-PHONE = "+1 415 555 0987"
 CHAT = "https://chat.example.com/c/42"
 
 
@@ -217,69 +215,8 @@ class TestCustomer360Live(IntegrationTestCase):
 		self.assertEqual(result["now"]["cases"], 0)
 		self.assertIsNone(result["chat_url"])
 
-	def test_a_guest_gets_no_data_and_finds_no_one(self):
+	def test_a_guest_gets_no_data(self):
 		world = make_world("Guest")
 		with as_user("Guest"):
 			with self.assertRaises(frappe.PermissionError):
 				customer_360.get(world.customer)
-			self.assertEqual(customer_360.find("C360"), [])
-
-	# --- the search ---
-
-	def test_a_customer_is_found_by_part_of_the_name(self):
-		world = make_world("Findable Name")
-		# The words search reads Global Search, which only the scheduler fills, and a test site runs no scheduler.
-		sync_global_search()
-		found = customer_360.find("Findable")
-		self.assertEqual((found[0]["customer"], found[0]["kind"]), (world.customer, "Customer"))
-
-	def test_a_customer_is_found_by_the_phone_of_its_contact_typed_any_way_with_its_country_code(self):
-		world = make_world("Phone")
-		frappe.get_doc(
-			{
-				"doctype": "Contact",
-				"first_name": "Phone",
-				"phone_nos": [{"phone": PHONE, "is_primary_mobile_no": 1}],
-				"links": [{"link_doctype": "Customer", "link_name": world.customer}],
-			}
-		).insert()
-
-		for typed in ("+14155550987", "+1 (415) 555-0987"):
-			found = customer_360.find(typed)
-			self.assertEqual([row["customer"] for row in found if row["kind"] == "Contact"], [world.customer])
-
-	def test_a_customer_is_found_by_the_serial_no_of_a_unit_and_by_the_number_of_a_case(self):
-		world = make_world("Numbers")
-		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
-		by_unit = [row for row in customer_360.find(world.covered) if row["kind"] == "Serial No"]
-		by_case = [row for row in customer_360.find(issue.name) if row["kind"] == "Issue"]
-		self.assertEqual(
-			[(row["customer"], row["match"]) for row in by_unit], [(world.customer, world.covered)]
-		)
-		self.assertEqual([(row["customer"], row["match"]) for row in by_case], [(world.customer, issue.name)])
-		self.assertEqual(by_unit[0]["customer_name"], world.customer)
-
-	def test_a_search_finds_nothing_for_text_that_names_no_one(self):
-		self.assertEqual(customer_360.find("zzzz-no-such-thing"), [])
-		self.assertEqual(customer_360.find("s"), [])
-
-	def test_a_user_who_may_not_read_customers_is_shown_the_customers_id(self):
-		world = make_world("Support")
-		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
-		# Support Team alone cannot read Customer or Serial No (the ERP's rights), but reads Issue.
-		support = "c360-support@example.com"
-		if not frappe.db.exists("User", support):
-			frappe.get_doc(
-				{
-					"doctype": "User",
-					"email": support,
-					"first_name": "Support",
-					"send_welcome_email": 0,
-					"roles": [{"role": "Support Team"}],
-				}
-			).insert()
-		with as_user(support):
-			by_case = [row for row in customer_360.find(issue.name) if row["kind"] == "Issue"]
-		self.assertEqual(
-			[(row["customer"], row["customer_name"]) for row in by_case], [(world.customer,) * 2]
-		)

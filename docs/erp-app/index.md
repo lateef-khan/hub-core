@@ -19,7 +19,7 @@ has its own folder.
 - [State / Province](state-province.md): Every state or province is a drop-down of the country's states that shows the name and keeps the code (`TX`), from ISO 3166-2 in the ERP's Code List, checked again on every save
 - [External API clients](external-api.md): Python clients of Hub Core's mail server and of an Open WebUI agent
 - [Partner API addresses](partner-api.md): `/api/ext/<name>/v<N>/<job>`, the web server's short address for a company's versioned API method, and how to add one
-- [Search](search.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
+- [Search](search/index.md): One search rule per DocType, one engine for every Link box and search box, and how to add a DocType
 - [Ask AI chat](ask-ai/index.md)
 
 ## Site setup

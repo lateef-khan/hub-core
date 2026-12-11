@@ -1,5 +1,5 @@
 // License: MIT
-// The one search box of the Desk and the shop (docs/erp-app/search.md). `hub_erp.search.box` ties a text box to a search: it waits for a
+// The one search box of the Desk and the shop (docs/erp-app/search/who-asks.md). `hub_erp.search.box` ties a text box to a search: it waits for a
 // pause in typing, asks only when the text is long enough, sends at once on Enter, and shows only the answer to the newest text, so a
 // slow answer to an old text never replaces a newer one. The fewest characters of a DocType are its search rule's, in the boot
 // (`hub_erp_search`, search/boot.py).

@@ -24,7 +24,7 @@ hooks of [The visit](visit.md). The page says "job"; the ERP keeps "visit" and t
   is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and a chip for each component of the unit's coverage on the claim's Issue Date (what the claim says; a visit with no claim has no
   chip). A tap opens the job; the link is a real address, so a long press opens it in a tab. The one search box (customer, serial or claim) is
   `search` of the call: the start of the job's number, serial, claim or customer, or of a word of the customer's name (the Task search rule,
-  [Search](../search.md)); the middle of a serial or claim finds nothing. The tab and the search are in the address.
+  [Search](../search/rules.md)); the middle of a serial or claim finds nothing. The tab and the search are in the address.
 - **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the list is the shared virtual list
   (see [the UI-kit pages](../frappe-ui-pages/shared-list.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)), which draws the cards on screen and loads the next page
   before the user reaches the end. Read-only.

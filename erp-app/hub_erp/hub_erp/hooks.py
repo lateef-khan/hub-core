@@ -544,10 +544,12 @@ app_include_css = [
 	_asset("css/hub_page.css"),
 	"/hub_desk_theme.css",
 	_asset("css/ask_ai.css"),
+	_asset("css/list_search.css"),
 ]
 app_include_js = [
 	"hub_data.bundle.js",
 	_asset("js/search/search_box.js"),
+	_asset("js/search/list_search.js"),
 	_asset("js/sign_out_fan_out.js"),
 	_asset("js/hide_frappe_links.js"),
 	_asset("js/payment_schedule_dialog.js"),
@@ -587,6 +589,9 @@ before_job = [
 has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
 permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
 auth_hooks = ["hub_erp.ai_agents.run_note.check_request"]
+
+# The one search box of a list also finds the customers of a phone number, typed any way (search/list_search.py).
+hub_erp_list_search_parts = {"Customer": ["hub_erp.service.customer_360.customers_by_phone"]}
 
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 

@@ -1,5 +1,5 @@
 # License: MIT
-"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/erp-app/search.md).
+"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/erp-app/search/how-it-finds.md).
 
 `find` asks each part of the rule in turn, and each part is one condition on the DocType's own table:
 
@@ -156,6 +156,23 @@ def words_condition(doctype: str, table, text: str):
 
 	The index holds the words of the document, and the labels of its values too (`Customer Name : Jane`), so the label's
 	words match as well. Global Search is filled up to 15 minutes after a save."""
+	asked = asked_words(text)
+	if asked is None:
+		return None
+
+	hits = frappe.qb.Table(GLOBAL_SEARCH)
+
+	return table["name"].isin(
+		frappe.qb.from_(hits)
+		.select(hits["name"])
+		.where(hits["doctype"] == doctype)
+		.where(Match(hits["content"]).Against(asked))
+	)
+
+
+def asked_words(text: str) -> str | None:
+	"""The words of `text` that Global Search's FULLTEXT index is asked for (`words_condition`), for `AGAINST ('+<words>*' IN
+	BOOLEAN MODE)`: `jane* +gmail`. None when `text` has no word."""
 	words = words_of(text)
 	if not words:
 		return None
@@ -163,15 +180,9 @@ def words_condition(doctype: str, table, text: str):
 	asked = [word for word in words if len(word) >= INDEXED_WORD and word not in STOPWORDS] or [
 		max(words, key=len)
 	]
-	hits = frappe.qb.Table(GLOBAL_SEARCH)
 
 	# The framework's `Match` writes `AGAINST ('+<text>*' IN BOOLEAN MODE)`, so the words go in joined by `* +`.
-	return table["name"].isin(
-		frappe.qb.from_(hits)
-		.select(hits["name"])
-		.where(hits["doctype"] == doctype)
-		.where(Match(hits["content"]).Against("* +".join(asked)))
-	)
+	return "* +".join(asked)
 
 
 def link_condition(table, field: str, linked: str, text: str, ignore_permissions: bool = False):

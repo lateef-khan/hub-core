@@ -7,7 +7,7 @@ from unittest import mock
 import pytest
 
 from hub_erp.search import engine
-from hub_erp.search.__tests__.fake_site import Condition, QueryBuilder, Row, full_text_match, holds_filter
+from hub_erp.search.__tests__.fake_site import Condition, Row, holds_filter
 from hub_erp.service import customer_360 as module
 
 F85 = "F85-JA-0001"
@@ -55,12 +55,9 @@ def site():
 	index = []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(engine, "frappe", frappe),
-		mock.patch.object(engine, "Match", full_text_match),
 		mock.patch.object(module, "global_search") as global_search,
 		mock.patch.object(module, "home_region", return_value="US"),
 		mock.patch.object(module, "customer_summary") as customer_summary,
-		mock.patch.object(module, "cstr", side_effect=lambda value: "" if value is None else str(value)),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value)),
 	):
 		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None: (
@@ -71,8 +68,6 @@ def site():
 		global_search.search.side_effect = lambda text, start=0, limit=20, doctype="": whole_word_hits(
 			index, text, limit, doctype, denied
 		)
-		frappe.db.sql.side_effect = lambda query, values, as_dict=False: stored_contents(index, *values)
-		frappe.qb = QueryBuilder(lambda table: index if table == "__global_search" else [])
 		customer_summary.contact_of.return_value = {"name": JANE}
 		customer_summary.count_of.side_effect = lambda doctype, filters: counts.get(doctype, len(units))
 		customer_summary.units_of.side_effect = lambda customer, hidden, limit, start: (
@@ -113,15 +108,6 @@ def whole_word_hits(index, text, limit, doctype, denied):
 		if hit["doctype"] == doctype
 		and any(word.startswith(text.lower()) for word in re.split(r"\W+", hit["content"].lower()))
 	][:limit]
-
-
-def stored_contents(index, doctype, names):
-	"""What MariaDB answers to `select name, content from __global_search where doctype = %s and name in %s`."""
-	return [
-		{"name": hit["name"], "content": hit["content"]}
-		for hit in index
-		if hit["doctype"] == doctype and hit["name"] in names
-	]
 
 
 def rows_of(page):
@@ -309,74 +295,6 @@ def test_there_is_no_chat_when_no_case_has_a_conversation_or_the_cases_are_unrea
 	assert module.get(JANE)["chat_url"] is None
 
 
-# --- the search ------------------------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("query", ["", " ", "J", None])
-def test_a_search_too_short_finds_nothing_and_asks_nothing(site, query):
-	assert module.find(query) == []
-	site.frappe.get_list.assert_not_called()
-
-
-def customer_row(name="Jane Alvarez", mobile="+1 512 555 0142", email="jane@example.com"):
-	return Row(name=name, customer_name=name, mobile_no=mobile, email_id=email)
-
-
-def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_email(site):
-	site.lists["Customer"] = [customer_row()]
-	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"]]
-	[found] = module.find("jane")
-	assert found == {
-		"customer": "Jane Alvarez",
-		"customer_name": "Jane Alvarez",
-		"kind": "Customer",
-		"match": "+1 512 555 0142 · jane@example.com",
-	}
-
-
-def test_a_serial_no_or_an_order_number_finds_the_owner(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	site.lists["Serial No"] = [Row(name=F85, customer="Jane Alvarez")]
-	site.lists["Sales Order"] = [Row(name="SAL-ORD-2026-00007", customer="Peak Fitness Gym")]
-	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"], ["Peak Fitness Gym", "Peak"]]
-	assert [(row["customer_name"], row["kind"], row["match"]) for row in module.find("2026")] == [
-		("Jane Alvarez", "Serial No", F85),
-		("Peak", "Sales Order", "SAL-ORD-2026-00007"),
-	]
-
-
-def test_the_same_customer_is_listed_once_for_each_thing_that_points_at_it(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	site.lists["Serial No"] = [Row(name=F85, customer="Jane Alvarez")] * 2
-	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"]]
-	assert [row["match"] for row in module.find("F85")] == [F85]
-
-
-def test_a_doctype_the_caller_may_not_read_is_skipped_and_the_customers_name_falls_back_to_its_id(site):
-	site.denied.update({"Customer", "Sales Order"})
-	site.lists["Serial No"] = [Row(name=F85, customer="CUST-0001")]
-	assert [(row["customer_name"], row["kind"]) for row in module.find("F85")] == [("CUST-0001", "Serial No")]
-	asked = [call.args[0] for call in site.frappe.get_list.call_args_list]
-	assert "Customer" not in asked and "Sales Order" not in asked
-
-
-def test_a_search_stops_asking_once_it_has_enough_customers(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	site.lists["Customer"] = [customer_row(f"Customer {n}") for n in range(module.FIND_LIMIT)]
-	site.lists["Customer names"] = [[f"Customer {n}", f"Customer {n}"] for n in range(module.FIND_LIMIT)]
-	assert len(module.find("Customer")) == module.FIND_LIMIT
-	assert [call.args[0] for call in site.frappe.get_list.call_args_list] == ["Customer", "Customer"]
-
-
-def test_a_search_gives_at_most_two_hundred_customers(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	rows = [customer_row(f"Customer {n}") for n in range(205)]
-	site.lists["Customer"] = rows
-	site.lists["Customer names"] = [[row.name, row.name] for row in rows]
-
-	assert len(module.find("Customer")) == 200
-
-
 # --- the search by a phone number ------------------------------------------------------------------------------------
 
 PEAK = "Peak Fitness Gym"
@@ -480,8 +398,16 @@ def numbers(site):
 	return site
 
 
+# The most the Customer list's search asks the phone part for (`search/list_search.py` `MOST_FOUND`).
+MOST_FOUND = 500
+
+
+def found(query):
+	return module.customers_by_phone(query, MOST_FOUND)
+
+
 def customers_found(query):
-	return sorted({row["customer"] for row in module.find(query)})
+	return sorted({customer for customer, _why in found(query)})
 
 
 @pytest.mark.parametrize(
@@ -490,13 +416,11 @@ def customers_found(query):
 def test_a_whole_number_typed_any_way_finds_the_customer_of_a_contact_that_is_not_its_primary_contact(
 	numbers, typed
 ):
-	assert customers_found(typed) == [PEAK]
-	[row] = module.find(typed)
-	assert (row["customer_name"], row["kind"], row["match"]) == (PEAK, "Contact", "Sam Lee")
+	assert found(typed) == [(PEAK, {"doctype": "Contact", "name": "Sam Lee"})]
 
 
 def test_a_whole_number_is_an_exact_match_on_the_phone_rows_and_never_asks_global_search(numbers):
-	module.find("(512) 555-0142")
+	found("(512) 555-0142")
 	[asked] = [call for call in numbers.frappe.get_all.call_args_list if call.args[0] == "Contact Phone"]
 	assert asked.kwargs["or_filters"] == [
 		["phone", "=", "+1-5125550142"],
@@ -543,8 +467,7 @@ def test_the_start_of_a_number_typed_with_spaces_is_read_by_its_digits(numbers):
 
 def test_the_start_of_a_number_finds_the_customer_that_holds_it_without_a_contact(numbers):
 	numbers.saved("Customer", "Mesa Gym", ["+1-4155550111"])
-	[row] = [row for row in module.find("4155550") if row["kind"] == "Customer"]
-	assert row["customer"] == "Mesa Gym"
+	assert ("Mesa Gym", {"value": "4155550"}) in found("4155550")
 
 
 @pytest.mark.parametrize("query", ["5550", "0142", "555-0142"])
@@ -554,15 +477,14 @@ def test_the_middle_and_the_end_of_a_number_find_nothing(numbers, query):
 
 @pytest.mark.parametrize("query", ["F85", "123", "ab12345", "jane 5125550142"])
 def test_few_digits_or_a_number_with_letters_is_not_searched_as_a_phone(numbers, query):
-	module.customers_by_phone(query, module.FIND_LIMIT)
+	found(query)
 	numbers.global_search.search.assert_not_called()
 	assert not [call for call in numbers.frappe.get_all.call_args_list if call.args[0] == "Contact Phone"]
 
 
 def test_a_customer_saved_since_the_last_index_sync_is_found_by_the_contact_row_at_once(numbers):
 	numbers.saved("Contact", "Rio Park", ["+1-4155550111"], synced=False, customers_of=[HARBOR])
-	[row] = [row for row in module.find("+1 415 555 0111") if row["match"] == "Rio Park"]
-	assert (row["customer"], row["kind"]) == (HARBOR, "Contact")
+	assert (HARBOR, {"doctype": "Contact", "name": "Rio Park"}) in found("+1 415 555 0111")
 
 
 def test_a_contact_of_a_supplier_only_finds_no_customer(numbers):
@@ -583,134 +505,3 @@ def test_a_caller_who_may_not_read_contacts_finds_no_customer_by_a_contacts_numb
 def test_a_caller_who_may_not_read_customers_finds_nothing_by_a_number(numbers):
 	numbers.denied.add("Customer")
 	assert customers_found("+15125550142") == []
-
-
-# --- the search by the start of a name, and by the words of a customer ---------------------------------------------------
-
-
-def prefix_lists(site, doctype, names):
-	"""`site.lists[doctype]`: the units or documents of `names`, each with an owner, as the database reads `name like 'text%'`."""
-
-	def rows(kwargs):
-		held = (Row(name=name, customer=owner) for name, owner in names)
-		return [row for row in held if passes(row, kwargs)]
-
-	site.lists[doctype] = rows
-
-
-def test_a_serial_no_is_found_from_the_start_of_its_number_in_the_order_of_its_primary_key(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	prefix_lists(site, "Serial No", [(F85, "Jane Alvarez"), (E35, "Peak Fitness Gym")])
-	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"]]
-	assert [(row["customer"], row["match"]) for row in module.find("F85")] == [("Jane Alvarez", F85)]
-	asked = [call for call in site.frappe.get_list.call_args_list if call.args[0] == "Serial No"]
-	assert asked[0].kwargs["order_by"] == "name asc"
-
-
-def test_the_middle_of_a_serial_no_no_longer_finds_it(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	prefix_lists(site, "Serial No", [(F85, "Jane Alvarez")])
-	assert module.find("85-JA") == []
-
-
-GMAIL_CUSTOMERS = 250
-
-
-def customer_content(name, *fields):
-	"""The content of a Customer in Global Search: `Label : value` of each field, joined by " ||| "."""
-	return " ||| ".join([f"Customer Name : {name}", *fields])
-
-
-@pytest.fixture
-def named_customers(site):
-	"""Customers in the Global Search index, with their content as the framework writes it."""
-	site.frappe.get_meta.return_value.has_field.return_value = True
-	contents = {
-		JANE: customer_content(
-			JANE,
-			"Mobile No : +1 512 555 0142",
-			"Email Id : jane@example.com",
-			"Phone Digits : 15125550142 5125550142",
-		),
-		"Jane Smith": customer_content("Jane Smith", "Email Id : js@example.org"),
-		"Peak Fitness Gym": customer_content("Peak Fitness Gym", "Email Id : desk@peak.example"),
-		"Austin Fitness": customer_content("Austin Fitness", "Mobile No : +1 512 555 0100"),
-		"Austin Mobile Gym Service": customer_content("Austin Mobile Gym Service"),
-		"Best Fitness Equipment": customer_content("Best Fitness Equipment"),
-		"Bestway Fitness": customer_content("Bestway Fitness"),
-		"Bestway Rowing": customer_content("Bestway Rowing"),
-	}
-	site.index += [
-		{"doctype": "Customer", "name": name, "content": content} for name, content in contents.items()
-	]
-	hidden = set()
-	site.lists["Customer"] = readable_customers({name: {} for name in contents}, hidden)
-	site.lists["Customer names"] = lambda kwargs: [[name, name] for name in contents]
-	site.hidden_customers = hidden
-	return site
-
-
-@pytest.mark.parametrize(
-	("query", "customers"),
-	[
-		("jane", [JANE, "Jane Smith"]),
-		("alv", [JANE]),
-		("Peak gym", ["Peak Fitness Gym"]),
-		("jane alvarez", [JANE]),
-		("desk@peak.example", ["Peak Fitness Gym"]),
-		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
-		("austin service", ["Austin Mobile Gym Service"]),
-		# "best" is a MyISAM stopword, so the query asks only "+fitness*": every customer with a word that starts "fitness".
-		("best fitness", ["Austin Fitness", "Best Fitness Equipment", "Bestway Fitness", "Peak Fitness Gym"]),
-	],
-)
-def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(
-	named_customers, query, customers
-):
-	assert customers_found(query) == sorted(customers)
-
-
-def test_the_middle_of_a_word_does_not_find_a_customer(named_customers):
-	assert module.find("varez") == []
-
-
-def test_a_customer_found_by_a_word_shows_the_value_that_matched(named_customers):
-	[row] = module.find("desk@peak.example")
-	assert (row["customer_name"], row["kind"], row["match"]) == (
-		"Peak Fitness Gym",
-		"Customer",
-		"desk@peak.example",
-	)
-
-
-def test_a_caller_who_may_not_read_customers_finds_none_by_a_word(named_customers):
-	named_customers.denied.add("Customer")
-	assert module.find("jane") == []
-
-
-def test_a_customer_the_caller_may_not_read_is_not_found_by_a_word(named_customers):
-	named_customers.hidden_customers.add("Jane Smith")
-	assert customers_found("jane") == [JANE]
-
-
-def test_a_full_email_finds_its_customer_among_many_with_the_same_mail_domain(named_customers):
-	named_customers.index[:0] = [
-		{
-			"doctype": "Customer",
-			"name": f"Gmail {n}",
-			"content": customer_content(f"Gmail {n}", f"Email Id : person{n}@gmail.com"),
-		}
-		for n in range(GMAIL_CUSTOMERS)
-	]
-	named_customers.index.append(
-		{
-			"doctype": "Customer",
-			"name": "Jane Doe",
-			"content": customer_content("Jane Doe", "Email Id : jane.doe@gmail.com"),
-		}
-	)
-	named_customers.lists["Customer"] = readable_customers(
-		{hit["name"]: {} for hit in named_customers.index}, set()
-	)
-	[row] = module.find("jane.doe@gmail.com")
-	assert (row["customer"], row["match"]) == ("Jane Doe", "jane.doe@gmail.com")

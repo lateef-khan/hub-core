@@ -1,5 +1,5 @@
 # License: MIT
-"""The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/erp-app/search.md).
+"""The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/erp-app/search/rules.md).
 
 A company app adds a rule, or replaces one of Hub Core's, with a function under `hub_erp_search_rules` in its hooks.py that
 returns its rules. A rule for a DocType that already has one replaces it, so the last installed app's wins. A Link box with no

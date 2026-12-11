@@ -1,5 +1,5 @@
 # License: MIT
-"""The search engine for Hub Core's own screens: pickers, lists and explorers (docs/erp-app/search.md).
+"""The search engine for Hub Core's own screens: pickers, lists and explorers (docs/erp-app/search/who-asks.md).
 
 `find` answers with the same rule as the Link boxes (`link_query`), as dicts, with the caller's own rights. A screen sends its
 scope as filters.

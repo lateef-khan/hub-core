@@ -1,0 +1,38 @@
+/* License: MIT */
+/* The one search box of a list (public/js/search/list_search.js): the filter row's own boxes are hidden and the box takes their
+   place. The Filters button stays. */
+.hub-list-search .standard-filter-section > :not(.hub-list-search-box),
+.hub-list-search .mobile-id-filter > :not(.hub-list-search-box),
+.hub-list-search .filter-toggle {
+	display: none !important;
+}
+
+.hub-list-search .standard-filter-section {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.hub-list-search-box {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: 36rem;
+}
+
+.hub-list-search .mobile-id-filter .hub-list-search-box {
+	max-width: none;
+}
+
+/* The line under a found row that says what found it: the UI kit app draws its text. It starts under the row's title, past
+   the row's checkbox. */
+.hub-list-search-why {
+	padding: 0 var(--padding-md) var(--padding-xs) 2.6rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hub-list-search-note {
+	padding: var(--padding-xs) var(--padding-md);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
