@@ -6,7 +6,6 @@ import { runDeskScript } from "./desk_script.js";
 // its filter boxes has no such box (`has_box: false`).
 function loadList({ desk_origin, framed = false, has_box = true } = {}) {
 	const erpnext_onload = vi.fn();
-	// The page's window: framed, its `top` is another window and `parent` is Chatwoot's; not framed, its `top` is itself.
 	const parent = { postMessage: vi.fn() };
 	const window = { open: vi.fn(), parent, top: parent };
 	window.self = framed ? window : (window.top = window);
@@ -24,7 +23,6 @@ function loadList({ desk_origin, framed = false, has_box = true } = {}) {
 	const listview = has_box ? { hub_list_search: { set_text: (text) => searched.push(text) } } : {};
 	const open_list = () => loaded.frappe.listview_settings.Customer.onload(listview);
 	open_list();
-	// A message as the browser delivers it: from `source` at `origin`, with `data` as Chatwoot sends it (a JSON string).
 	const receive = (data, { source = parent, origin = desk_origin } = {}) => {
 		for (const listener of [...listeners]) listener({ source, origin, data: typeof data === "string" ? data : JSON.stringify(data) });
 	};

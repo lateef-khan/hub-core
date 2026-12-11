@@ -132,7 +132,6 @@ def global_search_hits(text: str, doctypes: list[str]) -> tuple[dict[str, dict[s
 	if asked is None:
 		return {}, False
 
-	# The rows are read again below with the caller's rights: a DocType's own read (`matching`) keeps only theirs.
 	try:
 		rows = frappe.db.sql(
 			"""set statement max_statement_time=1 for
@@ -192,7 +191,6 @@ def pointed_at(
 		if pointer.child is None or not rows:
 			continue
 
-		# A child row is read with its parent's rights: its parents are the source documents read above.
 		filters = [
 			[pointer.child, "parenttype", "=", source],
 			[pointer.child, "parent", "in", [row.name for row in rows]],

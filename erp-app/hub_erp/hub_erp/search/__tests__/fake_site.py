@@ -300,17 +300,6 @@ class FakeSite:
 	def has_permission(self, doctype, ptype="read", *_args, **_kwargs):
 		return doctype not in self.denied
 
-	def global_search_values(self, query, values, as_dict=False):
-		"""The answer to `select name, content from __global_search where doctype = %s and name in %s`: the rows of those
-		documents."""
-		doctype, names = values
-
-		return [
-			{"name": hit["name"], "content": hit["content"]}
-			for hit in self.index
-			if hit["doctype"] == doctype and hit["name"] in names
-		]
-
 	@contextmanager
 	def serving(self, *modules):
 		"""Each of `modules` reads this site through its `frappe`."""
@@ -318,7 +307,6 @@ class FakeSite:
 		frappe.get_list.side_effect = self.get_list
 		frappe.get_all.side_effect = self.get_all
 		frappe.has_permission.side_effect = self.has_permission
-		frappe.db.sql.side_effect = self.global_search_values
 		frappe.qb = QueryBuilder(self.rows_of)
 		frappe.get_meta.side_effect = lambda doctype: self.metas.get(doctype, Meta({}))
 		frappe.PermissionError = PermissionError

@@ -26,8 +26,6 @@
 	ListView.prototype.setup_filter_area = function () {
 		if (!(facts().lists || []).includes(this.doctype)) return setup_filter_area.call(this);
 
-		// The framework puts a saved or linked filter into the filter row's box of its field. The row is hidden here, so the
-		// filters are set only once the box has sent every filter to the Filters button.
 		const filters = this.filters || [];
 		this.filters = [];
 		setup_filter_area.call(this);
@@ -47,13 +45,11 @@
 		const $input = $box.find("input").attr("aria-label", __("Search"));
 		const $note = $('<div class="hub-list-search-note">').hide().prependTo(listview.$frappe_list);
 		const why_lines = lines_of(listview);
-		// The answer of the newest search, or null while the box asks nothing.
 		let found = null;
 
 		listview.page.page_form.addClass("hub-list-search");
 		area.set_standard_filter = (filters) => ({ non_standard_filters: filters, promise: Promise.resolve() });
 		area.get_standard_filters = () => [];
-		// The box stands where the framework puts the ID box: in the filter row, or above the list on a phone.
 		area.place_id_filter = () => {
 			const phone = window.matchMedia("(max-width: 767.98px)").matches && area.$mobile_id_filter;
 			const target = phone ? area.$mobile_id_filter : area.standard_filters_wrapper;
@@ -75,12 +71,9 @@
 		const filters_of = listview.get_filters_for_args.bind(listview);
 		listview.get_filters_for_args = () => {
 			const filters = filters_of();
-			// A search that found nothing is [""]: no document has a blank name.
 			return found ? [...filters, [doctype, "name", "in", found.names.length ? found.names : [""]]] : filters;
 		};
 
-		// The framework writes the list's filters into the page's address (and a saved layout's mark) from the same filters. The
-		// search is not a filter: a reload must not turn the names it found into one.
 		const search_params_of = listview.get_search_params.bind(listview);
 		listview.get_search_params = () => {
 			const shown = found;
@@ -109,7 +102,6 @@
 			});
 		};
 
-		// The framework clears the filters when the list opens from a link with its own: the search goes with them.
 		const clear = area.clear.bind(area);
 		area.clear = (...args) => {
 			searching.cancel();
@@ -119,7 +111,6 @@
 			return clear(...args);
 		};
 
-		// A list script fills the box (the Customer list, from the Chatwoot conversation's number).
 		listview.hub_list_search = {
 			set_text: (text) => {
 				$input.val(text);
@@ -128,8 +119,6 @@
 		};
 	}
 
-	// The app that draws the lines of the rows on screen: `draw(why)` takes down the app of the rows before, loads the part once
-	// and mounts one app for the rows that have a line. A draw that the part's load outlives is dropped.
 	function lines_of(listview) {
 		const $host = $('<div class="hub-list-search-why-app">').hide().appendTo(listview.$frappe_list);
 		let app = null;
@@ -147,7 +136,6 @@
 				listview.$result.find(".list-row-container").each((_index, container) => {
 					const name = $(container).find(".list-row-checkbox").attr("data-name");
 					if (!why[name]) return;
-					// `hub-ui` is the class the UI kit's styles are written under (frontend/src/shared/mount.js).
 					const target = $(`<div class="${WHY} hub-ui">`).appendTo(container)[0];
 					rows.push({ target, reasons: why[name] });
 				});

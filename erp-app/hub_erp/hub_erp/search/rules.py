@@ -20,7 +20,6 @@ REQUEST_KEY = "hub_erp_search_rules"
 HUB_CORE_RULES = (
 	# A serial is found by the start of its number only. The model and the customer are shown under it (`search_fields`).
 	SearchRule("Serial No"),
-	# The Customer list's search box asks for two characters at least: its search reads eight DocTypes.
 	SearchRule("Customer", fields_prefix=("customer_name",), words=True, min_chars=2),
 	SearchRule("Issue", fields_prefix=("customer",), words=True),
 	SearchRule("Warranty Claim", fields_prefix=("customer", "serial_no"), words=True),

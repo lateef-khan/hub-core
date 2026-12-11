@@ -21,7 +21,6 @@ class ListView {
 		this.data = [];
 	}
 
-	// The framework takes the rows down and draws a row for each document read, with its checkbox that names it.
 	render_list() {
 		this.$result.find(".list-row-container").remove();
 		for (const doc of this.data) {
@@ -70,7 +69,6 @@ class ListView {
 		return `No ${this.doctype} found`;
 	}
 
-	// The filters the framework writes into the page's address, from the same filters it reads the list with.
 	get_search_params() {
 		return this.get_filters_for_args().map(([, field, operator, value]) => `${field} ${operator} ${value}`);
 	}
@@ -78,7 +76,6 @@ class ListView {
 
 function openList(doctype, { answer = { names: [], why: {}, too_many: false }, filters = [], phone = false } = {}) {
 	const server = vi.fn(() => Promise.resolve(answer));
-	// The UI kit part that draws what found each row (frontend/src/pages/list_search_why/): each app it mounts, live or destroyed.
 	const apps = [];
 	const list_search_why = {
 		mount: vi.fn((host, rows) => {
@@ -88,7 +85,6 @@ function openList(doctype, { answer = { names: [], why: {}, too_many: false }, f
 		}),
 	};
 	const window = { matchMedia: () => ({ matches: phone }) };
-	// The script wraps the class's own method, so each list opens on a class of its own.
 	const ListViewOfTest = class extends ListView {};
 	const loaded = runDeskScript(["search/search_box.js", "search/list_search.js"], {
 		globals: { $, document, window, __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_all, n) => args[n]) },
@@ -109,7 +105,6 @@ function openList(doctype, { answer = { names: [], why: {}, too_many: false }, f
 		await settle();
 	};
 
-	// The framework reads the documents the filters give, then draws them.
 	const refresh = async (names) => {
 		listview.data = names.map((name) => ({ name }));
 		listview.render_list();
@@ -207,7 +202,6 @@ describe("the one search box of a list", () => {
 		await search("dana");
 		await refresh(["Dana Whitfield", "Pat Kim"]);
 		expect(apps).toHaveLength(1);
-		// The line of Dana Whitfield's row is under that row.
 		expect(apps[0].rows.map((row) => [$(row.target).closest(".list-row-container").find("a").text(), row.reasons])).toEqual([
 			["Dana Whitfield", dana],
 		]);
