@@ -1,9 +1,9 @@
 // License: MIT
 // The ship queue's three bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
-// "Print pick sheets" for orders in Ready, "Reserve stock" for orders in Back ordered, and with "Allow part shipments"
-// also for partly reserved orders in Ready, and "Hand over" for a Pickup point's orders in Ready for pickup
-// (shipping/actions.py). In a fulfillment point's tab the list
-// filters on the point of the order's lines; the actions then work on that point's lines only.
+// "Print pick sheets" for orders in Ready, and again for orders in Picking (their open sheet, nothing changed);
+// "Reserve stock" for orders in Back ordered, and with "Allow part shipments" also for partly reserved orders in
+// Ready; and "Hand over" for a Pickup point's orders in Ready for pickup (shipping/actions.py). In a fulfillment
+// point's tab the list filters on the point of the order's lines; the actions then work on that point's lines only.
 // The framework loads this after the ERP's own list script, so the ERP's onload and its actions run first and stay.
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
@@ -75,11 +75,27 @@
 				if (!message) return;
 
 				listview.refresh();
-				const notes = message.delivery_notes;
-				const lines = [
-					__("{0} pick sheets made.", [notes.length]),
-					...not_done(message, __("not in Ready")),
-				];
+				const notes = message.pick_sheets.map((row) => row.delivery_note);
+				const esc = frappe.utils.escape_html;
+				const orders = (reprint) =>
+					[
+						...new Set(
+							message.pick_sheets.filter((row) => row.reprint === reprint).map((row) => row.order)
+						),
+					]
+						.map(esc)
+						.join(", ");
+				const lines = [__("{0} pick sheets made.", [message.delivery_notes.length])];
+				if (message.delivery_notes.length) lines.push(__("New: {0}", [orders(false)]));
+				if (message.reprinted.length) {
+					lines.push(
+						__("{0} pick sheets printed again, nothing changed: {1}", [
+							message.reprinted.length,
+							orders(true),
+						])
+					);
+				}
+				lines.push(...not_done(message, __("not in Ready or Picking")));
 				if (!notes.length) {
 					frappe.msgprint({ title: __("Print pick sheets"), message: lines.join("<br>") });
 					return;

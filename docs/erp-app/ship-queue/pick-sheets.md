@@ -23,6 +23,11 @@ sets its default print format on Delivery Note. The PDF is made with Print Setti
 Hub Core sets to Chrome once (see [Site defaults](../site-defaults.md)). The orders move to Picking. Pick and pack,
 scan the parts and the tracking (below): the note submits by itself, the order moves to Shipped, and the ERP uses up
 the reservation.
+**Print again.** Tick an order in Picking (with orders in Ready or alone) and press Print pick sheets: its open pick
+sheet goes into the same PDF, in queue order, as it is. Nothing is made or changed: no new note, the same stage, the
+same stock and reservations. The message names the orders that got a new sheet and those printed again. An order in
+Picking with no open draft note, or more than one, is skipped with that reason. Orders in later stages (Ready for
+pickup, With partner, Shipped) are skipped as before.
 The ERP version 16 refuses a Pick List for an order that has reserved stock (`create_pick_list` and the Pick List's
 `before_submit`), so the pick sheet is the draft Delivery Note.
 A pick sheet has the order's number, so its form and the Delivery Note list call it **Pick sheet**, not "Draft"

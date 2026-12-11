@@ -712,3 +712,63 @@ def test_a_note_erpnext_refuses_is_rolled_back_and_the_work_is_not_collected(han
 	assert result["failed"] == [{"order": "SO-1", "error": "Order SO-1 must be paid first"}]
 	assert result["handed_over"] == []
 	frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)
+
+
+@pytest.fixture
+def reprint_site(site, erpnext):
+	"""SO-1 is in Picking with its pick sheet DN-SO-1, SO-2 is in Ready, SO-3 is Shipped. Draft notes are named in
+	`state["drafts"]`."""
+	frappe, state = site
+	selling, _reservation = erpnext
+	selling.make_delivery_note.side_effect = lambda name, kwargs: delivery_note(name)
+	state["stages"].update({"SO-1": "Picking", "SO-3": "Shipped"})
+	state["drafts"] = {"SO-1": ["DN-SO-1"]}
+
+	def get_all(doctype, **kwargs):
+		filters = kwargs["filters"]
+		if doctype == "Sales Order":
+			return [row for row in state["orders"] if row.name in filters["name"][1]]
+		if doctype == "Delivery Note Item":
+			order = filters["against_sales_order"]
+			return [Row(parent=note, so_detail=f"{order}-line-1") for note in state["drafts"].get(order, [])]
+		if doctype == "Delivery Note":
+			return list(filters["name"][1])
+		return order_lines(kwargs)
+
+	frappe.get_all.side_effect = get_all
+	return frappe, state, selling
+
+
+def test_a_picking_work_reprints_its_pick_sheet_and_a_ready_work_gets_a_new_one_in_queue_order(reprint_site):
+	_frappe, _state, selling = reprint_site
+	result = module.make_pick_sheets(["SO-1", "SO-2", "SO-3"])
+
+	# SO-2 has priority, so it comes first; only SO-2 gets a new note.
+	assert result["delivery_notes"] == ["DN-SO-2"]
+	assert result["reprinted"] == ["DN-SO-1"]
+	assert result["pick_sheets"] == [
+		{"order": "SO-2", "delivery_note": "DN-SO-2", "reprint": False},
+		{"order": "SO-1", "delivery_note": "DN-SO-1", "reprint": True},
+	]
+	assert [call.args[0] for call in selling.make_delivery_note.call_args_list] == ["SO-2"]
+	assert result["skipped"] == [{"order": "SO-3", "stage": "Shipped", "reason": ""}]
+
+
+def test_a_reprint_writes_nothing(reprint_site):
+	frappe, _state, selling = reprint_site
+	module.make_pick_sheets(["SO-1"])
+	selling.make_delivery_note.assert_not_called()
+	frappe.db.set_value.assert_not_called()
+	frappe.db.savepoint.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("drafts", "reason"),
+	[([], "no open pick sheet found"), (["DN-A", "DN-B"], "more than one open pick sheet")],
+)
+def test_a_picking_work_without_exactly_one_pick_sheet_is_skipped(reprint_site, drafts, reason):
+	_frappe, state, _selling = reprint_site
+	state["drafts"]["SO-1"] = drafts
+	result = module.make_pick_sheets(["SO-1"])
+	assert result["reprinted"] == []
+	assert result["skipped"] == [{"order": "SO-1", "stage": "Picking", "reason": reason}]
