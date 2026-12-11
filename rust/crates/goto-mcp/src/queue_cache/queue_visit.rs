@@ -12,12 +12,12 @@ pub(crate) struct QueueVisit {
 }
 
 impl QueueVisit {
-    /// How a report names the queue.
+    /// How a report names the queue, without the spaces around it.
     pub(crate) fn name(&self) -> &str {
         self.queue
             .as_deref()
             .or(self.queue_id.as_deref())
-            .unwrap_or("unnamed queue")
+            .map_or("unnamed queue", str::trim)
     }
 }
 

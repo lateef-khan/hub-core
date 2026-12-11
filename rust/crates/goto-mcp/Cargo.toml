@@ -9,9 +9,11 @@ publish.workspace = true
 
 [dependencies]
 axum.workspace = true
+base64.workspace = true
 calls = { path = "../calls" }
 chrono = { workspace = true, features = ["clock", "serde"] }
 chrono-tz = { workspace = true, features = ["serde"] }
+futures-util.workspace = true
 goto.workspace = true
 governor = "0.10"
 hub-host.workspace = true

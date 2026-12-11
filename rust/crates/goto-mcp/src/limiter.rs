@@ -14,8 +14,16 @@ const PER_SECOND: NonZeroU32 = NonZeroU32::new(5).unwrap();
 const CONTACT_CENTER_PER_MINUTE: NonZeroU32 = NonZeroU32::new(10).unwrap();
 const CONTACT_CENTER_BURST: NonZeroU32 = NonZeroU32::new(8).unwrap();
 
+/// The background walk over older calls takes at most this share of [`PER_SECOND`], so asks keep
+/// the rest.
+const WALK_PER_SECOND: NonZeroU32 = NonZeroU32::new(1).unwrap();
+
 pub(crate) fn limiter() -> Limiter {
     RateLimiter::direct(Quota::per_second(PER_SECOND))
+}
+
+pub(crate) fn walk_limiter() -> Limiter {
+    RateLimiter::direct(Quota::per_second(WALK_PER_SECOND))
 }
 
 pub(crate) fn contact_center_limiter() -> Limiter {

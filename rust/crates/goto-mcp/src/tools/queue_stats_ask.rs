@@ -14,4 +14,7 @@ pub struct QueueStatsAsk {
     pub group_by: QueueGroupBy,
     /// Only this queue, by its name from `phone_directory`.
     pub queue: Option<String>,
+    /// Leave empty on the first call. Pass `next_cursor` from the last answer to continue, with
+    /// the same `from`, `to`, `group_by` and `queue`.
+    pub cursor: Option<String>,
 }

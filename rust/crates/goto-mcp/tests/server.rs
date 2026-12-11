@@ -5,11 +5,12 @@
 //! and their expected numbers are the ones GoTo's admin center exported for that day.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use chrono_tz::Tz;
 use goto::{Endpoints, GoToClient, GoToCredentials};
 use goto_mcp::server::router;
@@ -20,7 +21,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use url::Url;
 use wiremock::matchers::{body_partial_json, method, path, path_regex, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{Mock, MockServer, Respond, ResponseTemplate};
 
 const TOKEN: &str = "s3cret";
 
@@ -84,6 +85,16 @@ fn app_on_2026_12_10(server: &MockServer) -> Router {
 }
 
 fn app_with(server: &MockServer, zone: Tz, token: Option<&str>, now: &str) -> Router {
+    let now: DateTime<Utc> = now.parse().unwrap();
+    app_with_clock(server, zone, token, Arc::new(move || now))
+}
+
+fn app_with_clock(
+    server: &MockServer,
+    zone: Tz,
+    token: Option<&str>,
+    clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
+) -> Router {
     let base = Url::parse(&server.uri()).unwrap();
     let goto = GoToClient::with_endpoints(
         GoToCredentials {
@@ -99,8 +110,7 @@ fn app_with(server: &MockServer, zone: Tz, token: Option<&str>, now: &str) -> Ro
             web_calls: base,
         },
     );
-    let now: DateTime<Utc> = now.parse().unwrap();
-    let stats = Stats::new(goto, None, zone, Arc::new(move || now));
+    let stats = Stats::new(goto, None, zone, clock);
     router(
         Arc::new(stats),
         HttpOptions {
@@ -432,12 +442,219 @@ async fn queue_stats_reads_each_inbound_calls_report_without_the_cache() {
             },
         ])
     );
+    assert_eq!(answer["complete"], true);
     let notes = answer["notes"].to_string();
     assert!(notes.contains("The queue cache is off"), "{notes}");
     assert!(
         notes.contains("GoTo had no report yet for 1 calls"),
         "{notes}"
     );
+}
+
+/// A GoTo whose call reports each take 25 seconds of the clock `seconds` counts, so an ask
+/// passes its one-minute budget after one round of reads.
+struct SlowReports {
+    seconds: Arc<AtomicI64>,
+}
+
+impl Respond for SlowReports {
+    fn respond(&self, request: &wiremock::Request) -> ResponseTemplate {
+        self.seconds.fetch_add(25, Ordering::SeqCst);
+        let report = if request.url.path().contains("/abandoned-") {
+            "report_queue_abandon"
+        } else {
+            "report_answered"
+        };
+        reply(fixture(report))
+    }
+}
+
+/// 12 inbound calls on 2026-09-30: 4 whose report says the caller left Sales, and 8 that
+/// Service - Premium answered.
+async fn mount_twelve_queue_calls(server: &MockServer, seconds: &Arc<AtomicI64>) {
+    let mut page: Value = serde_json::from_str(&fixture("report_summaries_page1")).unwrap();
+    let inbound = page["items"][0].clone();
+    let items: Vec<Value> = (0..12)
+        .map(|n| {
+            let mut item = inbound.clone();
+            let kind = if n % 3 == 0 { "abandoned" } else { "answered" };
+            item["conversationSpaceId"] = json!(format!("{kind}-{n:02}"));
+            item["callCreated"] = json!(format!("2026-09-30T15:{n:02}:00Z"));
+            item
+        })
+        .collect();
+    page["items"] = json!(items);
+    page["nextPageMarker"] = Value::Null;
+    mount_calls(server, page.to_string(), String::new()).await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/call-events-report/v1/reports/"))
+        .respond_with(SlowReports {
+            seconds: seconds.clone(),
+        })
+        .mount(server)
+        .await;
+}
+
+/// The app with a clock that stands at 2026-10-01 12:00 UTC plus `seconds`.
+fn app_on_moving_clock(server: &MockServer, seconds: &Arc<AtomicI64>) -> Router {
+    let start: DateTime<Utc> = "2026-10-01T12:00:00Z".parse().unwrap();
+    let seconds = seconds.clone();
+    app_with_clock(
+        server,
+        chrono_tz::UTC,
+        None,
+        Arc::new(move || start + TimeDelta::seconds(seconds.load(Ordering::SeqCst))),
+    )
+}
+
+/// `(queue, offered, answered, abandoned, other_left)` of each row.
+fn queue_counts(rows: &Value) -> Vec<(String, u64, u64, u64, u64)> {
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let count = |field: &str| row[field].as_u64().unwrap();
+            (
+                row["queue"].as_str().unwrap().to_owned(),
+                count("offered"),
+                count("answered"),
+                count("abandoned"),
+                count("other_left"),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn queue_stats_answers_in_parts_that_add_up_to_every_call() {
+    let server = goto().await;
+    let seconds = Arc::new(AtomicI64::new(0));
+    mount_twelve_queue_calls(&server, &seconds).await;
+    let ask = json!({ "from": "2026-09-30", "to": "2026-09-30" });
+
+    let mut parts = vec![
+        call(
+            app_on_moving_clock(&server, &seconds),
+            "queue_stats",
+            ask.clone(),
+        )
+        .await,
+    ];
+    while parts.last().unwrap()["complete"] == false {
+        let mut next = ask.clone();
+        next["cursor"] = parts.last().unwrap()["next_cursor"].clone();
+        parts.push(call(app_on_moving_clock(&server, &seconds), "queue_stats", next).await);
+    }
+
+    assert_eq!(parts.len(), 3);
+    let first = parts[0]["notes"][0].as_str().unwrap();
+    let cursor = parts[0]["next_cursor"].as_str().unwrap();
+    assert_eq!(
+        first,
+        format!(
+            "Partial: 5 of 12 calls counted. Call queue_stats again with cursor={cursor} to continue."
+        )
+    );
+    let mut sums: Vec<(String, u64, u64, u64, u64)> = Vec::new();
+    for part in &parts {
+        for (queue, offered, answered, abandoned, other_left) in queue_counts(&part["rows"]) {
+            match sums.iter_mut().find(|sum| sum.0 == queue) {
+                Some(sum) => {
+                    sum.1 += offered;
+                    sum.2 += answered;
+                    sum.3 += abandoned;
+                    sum.4 += other_left;
+                }
+                None => sums.push((queue, offered, answered, abandoned, other_left)),
+            }
+        }
+    }
+    sums.sort();
+    let every_call = [
+        ("Sales".to_owned(), 4, 0, 4, 0),
+        ("Service - Premium".to_owned(), 8, 8, 0, 0),
+    ];
+    assert_eq!(sums, every_call);
+    let whole = call(app(&server, chrono_tz::UTC), "queue_stats", ask).await;
+    assert_eq!(whole["complete"], true);
+    assert_eq!(queue_counts(&whole["rows"]), every_call);
+}
+
+#[tokio::test]
+async fn a_queue_stats_cursor_given_with_another_ask_is_refused() {
+    let server = goto().await;
+    let seconds = Arc::new(AtomicI64::new(0));
+    mount_twelve_queue_calls(&server, &seconds).await;
+    let first = call(
+        app_on_moving_clock(&server, &seconds),
+        "queue_stats",
+        json!({ "from": "2026-09-30", "to": "2026-09-30" }),
+    )
+    .await;
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "queue_stats", "arguments": {
+            "from": "2026-09-30", "to": "2026-09-30", "queue": "Sales", "cursor": first["next_cursor"],
+        } },
+    });
+
+    let (_, answer) = post(app(&server, chrono_tz::UTC), None, body).await;
+
+    assert_eq!(
+        answer["error"]["message"],
+        "This cursor belongs to another ask. Give the same from, to, group_by and queue as the ask that gave it, or leave cursor out to start again."
+    );
+}
+
+#[tokio::test]
+async fn a_queue_named_with_spaces_around_it_matches_and_shows_without_them() {
+    let server = goto().await;
+    mount_recorded_calls(&server).await;
+    let report = fixture("report_answered").replace(
+        r#""queueName": "Service - Premium""#,
+        r#""queueName": "Service - Premium ""#,
+    );
+    Mock::given(method("GET"))
+        .and(path_regex("^/call-events-report/v1/reports/"))
+        .respond_with(reply(report))
+        .mount(&server)
+        .await;
+
+    let answer = call(
+        app(&server, chrono_tz::UTC),
+        "queue_stats",
+        json!({ "from": "2026-09-30", "to": "2026-09-30", "queue": "service - premium" }),
+    )
+    .await;
+
+    assert_eq!(answer["rows"][0]["queue"], "Service - Premium");
+    assert_eq!(answer["rows"][0]["offered"], 4);
+}
+
+#[tokio::test]
+async fn queue_stats_declares_its_cursor_and_the_shape_of_its_answer() {
+    let server = goto().await;
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+
+    let (_, answer) = post(app(&server, chrono_tz::UTC), None, body).await;
+
+    let tool = answer["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "queue_stats")
+        .unwrap();
+    assert_eq!(
+        tool["inputSchema"]["properties"]["cursor"]["type"],
+        json!(["string", "null"])
+    );
+    let answer_fields = &tool["outputSchema"]["properties"];
+    assert_eq!(answer_fields["complete"]["type"], "boolean");
+    assert_eq!(
+        answer_fields["next_cursor"]["type"],
+        json!(["string", "null"])
+    );
+    assert_eq!(answer_fields["rows"]["type"], "array");
 }
 
 #[tokio::test]

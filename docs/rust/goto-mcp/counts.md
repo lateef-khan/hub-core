@@ -26,11 +26,14 @@ What `call_stats`, `queue_stats` and `list_calls` count, and the queue cache beh
 
 The queue of a call is only in its detailed report, one GoTo request per call. A report never changes once
 the call ends, so the feature keeps each call's queues, and the missed rings of a queue call, in its database.
-The tables are in `rust/crates/goto-mcp/migrations/`. One ask of `queue_stats` or `agent_stats` reads
-at most 300 reports the cache does not hold, and keeps them; `notes` says how many were left. The job
-`goto-mcp.queue-cache` runs as soon as the feature starts and then every 10 minutes: it makes the
-tables that are missing, reads the last two hours' calls, and deletes calls older than 13 months, the history
-GoTo keeps. The start never waits for the database, and `/health` names a database that does not answer.
+The tables are in `rust/crates/goto-mcp/migrations/`. One ask of `agent_stats` reads at most 300 reports
+the cache does not hold, and keeps them; `notes` says how many were left. Each report `queue_stats` reads is
+kept too. The job `goto-mcp.queue-cache` runs as soon as the feature starts and then every 10 minutes: it
+makes the tables that are missing, reads the last two hours' calls, and deletes calls older than 13 months,
+the history GoTo keeps. In each pass it also walks back one day at a time over the last 92 days, for up to 5
+minutes and at most 1 report a second, so asks keep 4 of the 5 a second. A day it did not finish is read
+again in the next pass. When it reaches 92 days back, the cache holds every call `queue_stats` can ask for;
+the walk rests for a day and then starts again from the newest day, to fill what a pass missed. The start never waits for the database, and `/health` names a database that does not answer.
 Without the database, or when it does not answer, `queue_stats` reads every report from GoTo, and `notes` says
 so.
 
@@ -39,3 +42,20 @@ company that has it already adds the row by hand:
 `OPENWEBUI_GOTO_MCP_DATABASE_URL	postgres://goto_mcp:goto_mcp@postgres:5432/goto_mcp`
 (a tab between the two). In prod, `just secrets init` makes the URL; an existing `secrets/prod.env` needs it
 added with a new password.
+
+## queue_stats in parts
+
+A person's Claude cuts a tool call at about 125 seconds (measured on 2026-12-11: every longer call ended
+at 125.0 s with "Bad Gateway"). So one `queue_stats` ask reads reports for at most about 60 seconds, 5 at
+a time, then answers with what it counted. It counts the inbound calls in the order they started.
+
+- `complete` is true when every call of the range is counted.
+- When it is false, `next_cursor` holds the place, and the first note says
+  "Partial: N of M calls counted. Call queue_stats again with cursor=... to continue." The next ask, with
+  the same `from`, `to`, `group_by` and `queue` and that `cursor`, counts the calls after it. A cursor given
+  with another ask is refused.
+- Each part's rows count only its own calls. The caller adds the parts: the counts add up, `answer_rate` is
+  answered / offered of the sums, and `wait_seconds_max` is the largest.
+- This works without the cache too: the cursor, not the cache, holds the place. With the cache, the calls
+  of earlier asks and of the background walk are counted without a GoTo request, so most ranges answer in
+  one part.
