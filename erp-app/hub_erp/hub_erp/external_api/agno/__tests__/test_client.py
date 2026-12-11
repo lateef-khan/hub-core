@@ -167,8 +167,12 @@ def test_an_agentos_that_is_down_fails_the_call_as_an_outside_service_error():
 AGNO_TIME_STEP_SECONDS = 1.1
 
 
-def chat_as(lab: LabAgentOS, person: str, question: str) -> str:
-	"""Ask `helper` as `person`, as the Ask AI chat does, and return the chat's thread."""
+PAGE = {"The page the person has open": {"doctype": "Sales Order", "name": "SO-1001"}}
+
+
+def chat_as(lab: LabAgentOS, person: str, question: str, page: dict | None = None) -> str:
+	"""Ask `helper` as `person`, with the page they have open if any, as the Ask AI chat does, and return the chat's
+	thread."""
 	thread = f"thread-{person}-{time.monotonic_ns()}"
 	note = run_note.make_note(
 		LAB_KEY, person=person, agent="helper", thread=thread, now=time.time(), scopes=["agents:helper:run"]
@@ -176,7 +180,12 @@ def chat_as(lab: LabAgentOS, person: str, question: str) -> str:
 	runs = client.AgentOSClient(lab.url, timeout=30)
 	client._call(
 		lambda: runs.run_agent(
-			"helper", question, session_id=thread, headers={"Authorization": f"Bearer {note}"}
+			"helper",
+			question,
+			session_id=thread,
+			headers={"Authorization": f"Bearer {note}"},
+			dependencies=page,
+			add_dependencies_to_context=page is not None,
 		)
 	)
 	return thread
@@ -207,8 +216,8 @@ def test_a_person_has_no_old_chats_with_an_agent_they_never_asked(lab):
 	assert chats_of(lab, "carol@example.com", agent="writer").list(limit=10) == []
 
 
-def test_an_old_chat_shows_the_persons_questions_and_the_agents_answers(lab):
-	thread = chat_as(lab, "dave@example.com", "Where is order 1001?")
+def test_an_old_chat_shows_the_persons_questions_as_typed_and_the_agents_answers(lab):
+	thread = chat_as(lab, "dave@example.com", "Where is order 1001?", PAGE)
 
 	messages = chats_of(lab, "dave@example.com").messages(thread)
 

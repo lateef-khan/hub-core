@@ -22,6 +22,7 @@ import httpx
 from agno.client import AgentOSClient
 from agno.db.base import SessionType
 from agno.exceptions import RemoteServerUnavailableError
+from agno.os.schema import RunSchema
 from agno.utils.http import aclose_default_clients
 from pydantic import BaseModel, ValidationError
 
@@ -36,7 +37,6 @@ WORKFLOW_ANSWER_SECONDS = 300
 CANCEL_SECONDS = 20.0
 STARTED = ("PENDING", "RUNNING")
 SESSION_SCOPES = ["sessions:read", "sessions:delete"]
-PAGE_REFERENCE_START = "<additional context>"
 
 
 def _call[T](make: Callable[[], Awaitable[T]]) -> T:
@@ -240,7 +240,7 @@ class AgnoChats:
 		return [
 			OldChat(
 				id=session.session_id,
-				title=_without_reference(session.session_name),
+				title=session.session_name,
 				updated=session.updated_at,
 			)
 			for session in page.data
@@ -248,35 +248,37 @@ class AgnoChats:
 		]
 
 	def messages(self, thread: str) -> list[ChatMessage]:
-		"""The person's questions and the agent's answers in the chat `thread`. A chat of another person or another
-		agent is refused."""
-		session = _call(
-			lambda: self.client.get_session(
+		"""The person's questions, as they typed them, and the agent's answers in the chat `thread`. A chat of another
+		person or another agent is refused."""
+		runs = _call(
+			lambda: self.client.get_session_runs(
 				thread, session_type=SessionType.AGENT, user_id=self.person, headers=self.headers
 			)
 		)
 
-		if session.user_id != self.person or session.agent_id != self.agent_id:
+		if any(run.user_id != self.person or run.agent_id != self.agent_id for run in runs):
 			raise AgnoError(f"the chat {thread} is not the person's chat with {self.agent_id}")
 
-		return _shown(thread, session.chat_history or [])
+		return _shown(thread, runs)
 
 
-def _without_reference(text: str) -> str:
-	"""A question as the person asked it. Agno stores the question with the page reference added to its end."""
-	return text.split(PAGE_REFERENCE_START, 1)[0].rstrip()
+def _shown(thread: str, runs: list[RunSchema]) -> list[ChatMessage]:
+	"""The messages a person sees again: each run's question as Agno saved it before it added the page reference, and
+	the run's answers with text. Agno also keeps the system message, the tool calls, their results and the messages
+	of earlier runs that it sent again."""
+	history = []
 
+	for run in runs:
+		history.append({"role": "user", "content": run.run_input})
+		history += [
+			message
+			for message in run.messages or []
+			if message.get("role") == "assistant" and not message.get("from_history")
+		]
 
-def _shown(thread: str, history: list[dict]) -> list[ChatMessage]:
-	"""The messages a person sees again: a question or an answer with text, without the page reference Agno added to
-	the question. Agno also keeps the system message, the tool calls and their results."""
 	shown = []
 
 	for index, message in enumerate(history):
-		content = message.get("content")
-		if message.get("role") == "user" and isinstance(content, str):
-			message = {**message, "content": _without_reference(content)}
-
 		try:
 			shown.append(
 				ChatMessage.model_validate({**message, "id": message.get("id") or f"{thread}-{index}"})
