@@ -4,10 +4,8 @@
 Each run makes what is missing and leaves the rest; a second run changes nothing. It does nothing on a site without the ERP,
 whose DocTypes these are.
 
-- Serial No `customer`: "which units does this customer own" (the Customer form's summary, `customer_360.machines_page`) and
-  the Customer list's number search would read the whole table, as the ERP has no index on it.
-- Contact Phone `phone`: the Customer list's search finds a whole number by an exact match on that column
-  (`customer_360.customers_by_phone`).
+- Serial No `customer`: "which units does this customer own" (the Customer form's summary, `customer_360.machines_page`)
+  would read the whole table, as the ERP has no index on it.
 - Task `serial_no` and `customer`: the Task rule finds a visit by the start of each (Field Service, the contractor portal,
   the contractor's money pages).
 - The ERP's Item Search Index (Global Defaults, "Enable Item Search Index"): the Item rule finds an Item through it, and
@@ -32,7 +30,6 @@ PROPERTY = "search_index"
 # The fields indexed by a Property Setter: (DocType, field).
 INDEXED_BY_SETTER = (
 	("Serial No", "customer"),
-	("Contact Phone", "phone"),
 	("Task", "serial_no"),
 	("Task", "customer"),
 )

@@ -6,7 +6,7 @@
 | The Item searches | Item Explorer's Item and Item Name boxes, Register a serial's Item list, the BOM picker and the shop's search: each holds `engine.index_names_query` in its read, a sub-query of the Item names the rule's index finds (and the templates and disabled Items whose code starts with the text), or, when the index cannot answer, the Items whose code or name holds the text, read from the Item table. The database applies the caller's own filters, rights and page to the whole question, so the Item fallback is the engine's alone. See [Items](items.md#items). |
 | The tree picker | `tree_picker/api.py` `rows` with typed text: the search that replaces the framework's `search_widget` (the router, see [One door](#one-door)), with the field's filters and the form's DocType, as the Link box's list asks it. The picker shows the first 50 rows it finds with the groups above them (see [Tree picker](../tree-picker.md#loading-and-search)). |
 | Hub Core's screens | `search/api.py` `find` (whitelisted): the same rule, as dicts. Text shorter than the rule's `min_chars` finds nothing. At most 500 rows a call. |
-| A list's one search box | `search/list_search.py` `find`: Global Search's words and the start of the id, then one step to the documents that the found ones point at; on the Customer list, a phone number too (`customers_by_phone`). See [List search](list-search.md). |
+| A list's one search box | `search/list_search.py` `find`: Global Search's words and the start of the id, then one step to the documents that the found ones point at; a phone number typed any way is asked as its stored national number. See [List search](list-search.md). |
 
 ## One door
 

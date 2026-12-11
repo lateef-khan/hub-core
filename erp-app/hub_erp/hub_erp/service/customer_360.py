@@ -1,7 +1,6 @@
 # License: MIT
 """The calls of the Customer 360 summary at the top of the Customer form (`public/js/customer.js`): `get(customer)`,
-`machines_page` and `history_page` give everything the summary shows for one customer. `customers_by_phone` is the Customer
-list's search part for a phone number (`hub_erp_list_search_parts` in hooks.py, `search/list_search.py`).
+`machines_page` and `history_page` give everything the summary shows for one customer.
 
 The summary does not read everything up front, since a customer can own thousands of units. `get` gives what the first
 paint needs:
@@ -25,10 +24,9 @@ The summary never saves anything: a step opens a draft in its form (`claims.make
 """
 
 import frappe
-from frappe.utils import cint, global_search
+from frappe.utils import cint
 
 from hub_erp.service import customer_history, customer_summary
-from hub_erp.shared.phone import home_region, normalize
 
 CUSTOMER = customer_summary.CUSTOMER
 SERIAL_NO = customer_summary.SERIAL_NO
@@ -37,7 +35,6 @@ WARRANTY_CLAIM = customer_summary.WARRANTY_CLAIM
 RMA = customer_summary.RMA
 TASK = customer_summary.TASK
 SALES_ORDER = "Sales Order"
-CONTACT = "Contact"
 RMA_ITEM = "RMA Item"
 
 ORDER_DONE = ("Completed", "Cancelled", "Closed")
@@ -49,9 +46,6 @@ PAGE_MAX = 100
 
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
-
-# A phone number is searched from `MIN_DIGITS` digits on, by the start of its national number (`customers_by_phone`).
-MIN_DIGITS = 4
 
 
 @frappe.whitelist()
@@ -286,83 +280,3 @@ def chat_url_of(customer: str) -> str | None:
 		limit=1,
 	)
 	return rows[0].conversation_url if rows else None
-
-
-def customers_by_phone(text: str, limit: int) -> list[tuple[str, dict]]:
-	"""The customers of a phone number, each with what found it (the Contact that holds the number, or the digits), which `phone/hook.py` stores in one form (`+1-5125550142`) in every Contact's phone rows.
-
-	- A whole number, typed any way (`(512) 555-0142`, `5125550142`, Chatwoot's `+15125550142`; a number with no country code is
-	  read in the country of System Settings): an exact match on the phone rows, which the `search_index` of `Contact Phone`
-	  `phone` reads (`contacts_with_number`), then the Customers that link to those Contacts.
-	- The start of a number, four digits or more: Global Search finds the Customers and the Contacts with a number that starts with
-	  these digits, as it holds the national number of each as one word (`5125550142`). The middle and the end of a number are not
-	  found: `0142` finds nothing. Global Search is filled up to 15 minutes after a save.
-
-	A Customer the caller may not read is left out, and so is a Contact the caller may not read."""
-	digits = "".join(char for char in text if char.isdigit())
-	if (
-		any(char.isalpha() for char in text)
-		or len(digits) < MIN_DIGITS
-		or not frappe.has_permission(CUSTOMER, "read")
-	):
-		return []
-
-	stored = normalize(text, home_region())
-	if stored:
-		return customers_of_contacts(contacts_with_number(stored, limit))[:limit]
-
-	found = [
-		(hit["name"], {"value": digits})
-		for hit in global_search.search(digits, limit=limit, doctype=CUSTOMER)
-	]
-	contacts = [hit["name"] for hit in global_search.search(digits, limit=limit, doctype=CONTACT)]
-	return (found + customers_of_contacts(contacts))[:limit]
-
-
-def contacts_with_number(stored: str, limit: int) -> list[str]:
-	"""The Contacts, readable by the caller, with `stored` in a row of their phone table: exactly, or with an extension
-	(`+1-5125550142` finds `+1-5125550142,204`)."""
-	if not frappe.has_permission(CONTACT, "read"):
-		return []
-	parents = {
-		row.parent
-		for row in frappe.get_all(
-			"Contact Phone",
-			filters={"parenttype": CONTACT},
-			or_filters=[["phone", "=", stored], ["phone", "like", f"{stored},%"]],
-			fields=["parent"],
-			limit=limit,
-		)
-	}
-	if not parents:
-		return []
-
-	return [
-		row.name
-		for row in frappe.get_list(
-			CONTACT, filters={"name": ("in", list(parents))}, fields=["name"], limit=limit
-		)
-	]
-
-
-def customers_of_contacts(contacts: list[str]) -> list[tuple[str, dict]]:
-	"""The Customers that link to each of `contacts` (Dynamic Link, `link_doctype` Customer) and that the caller may read."""
-	if not contacts:
-		return []
-	links = frappe.get_all(
-		"Dynamic Link",
-		filters={"parenttype": CONTACT, "parent": ("in", contacts), "link_doctype": CUSTOMER},
-		fields=["parent", "link_name"],
-	)
-	readable = {
-		row.name
-		for row in frappe.get_list(
-			CUSTOMER, filters={"name": ("in", list({link.link_name for link in links}))}, fields=["name"]
-		)
-	}
-
-	return [
-		(link.link_name, {"doctype": CONTACT, "name": link.parent})
-		for link in links
-		if link.link_name in readable
-	]

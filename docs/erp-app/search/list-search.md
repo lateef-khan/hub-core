@@ -30,8 +30,7 @@ placeholder and no hint. The **Filter** button, its count and its **x** stay, an
    DocType Global Search Settings turn on that the caller may read, with a Link field to the list's DocType or a Dynamic
    Link field, on the document or on a row of one of its child tables. A Dynamic Link counts only when its type field
    names the list's DocType. Each found document of such a DocType gives the document it points at.
-4. **The company's parts** (`hub_erp_list_search_parts`, below) add more.
-5. Every DocType is read with the caller's rights, and the found names are read once more with them, so no name the caller
+4. Every DocType is read with the caller's rights, and the found names are read once more with them, so no name the caller
    may not read leaves the server. A child row is read with the rights of its parent, which was read with the caller's.
 
 **The caps.** At 500 documents found, the search stops and says "too many". Past 1 s, Global Search gives nothing, so no row
@@ -47,9 +46,20 @@ searched, and followed inward, with no code.
 - Only one step: a Serial No that names a customer finds the Customer, but it does not find a Sales Order of that
   customer. A serial no on the Sales Order list finds nothing when no Sales Order points at it.
 
-## The hooks
+## A phone number
 
-Both go in a company app's `hooks.py`. No DocType field, setting or Property Setter.
+Every number is stored in one form, `+1-5125550142` ([Phone numbers](../phone.md)), and Global Search holds it as the
+words `1` and `5125550142`. Text with no letter that is a valid number, typed any way (`(512) 555-0142`, `5125550142`,
+Chatwoot's `+15125550142`; with no country code it is read in the country of System Settings), is asked as its national
+number, `5125550142`. Any other text is asked as typed, so the start of a number, 4 digits or more (`512555`), finds every
+number that starts with it. The end of a number (`0142`) finds nothing. A Contact found is followed like any other
+document: through its links to the Customer, or to any list it links to.
+
+A new or changed number shows within 15 minutes: Global Search syncs its queue every 15 minutes.
+
+## The hook
+
+It goes in a company app's `hooks.py`. No DocType field, setting or Property Setter.
 
 - **`hub_erp_list_filter_boxes`**: the DocTypes whose list keeps its filter row and gets no box.
 
@@ -59,14 +69,6 @@ Both go in a company app's `hooks.py`. No DocType field, setting or Property Set
 
   `list_search.lists_with_box()` reads it with `frappe.get_hooks`. The boot gives the lists with the box to the page
   (`frappe.boot.hub_erp_search.lists`, `search/boot.py`).
-- **`hub_erp_list_search_parts`**: more ways to find a list's documents, by DocType. Each is a function `(text, most)` that
-  gives `(name, why)` pairs, `why` as `{"value": ...}` or `{"doctype": ..., "name": ...}`. Hub Core's own: the Customer list
-  finds the customers of a phone number typed any way (`service/customer_360.customers_by_phone`, see
-  [the Customer list's search](../service/customer-360/search.md)).
-
-  ```python
-  hub_erp_list_search_parts = {"Customer": ["hub_erp.service.customer_360.customers_by_phone"]}
-  ```
 
 ## The code
 

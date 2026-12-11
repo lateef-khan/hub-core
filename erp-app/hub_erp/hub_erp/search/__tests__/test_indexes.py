@@ -25,20 +25,17 @@ def site():
 def test_each_searched_field_is_indexed_through_a_property_setter_and_its_column_brought_up_to_it(site):
 	assert module.apply_search_indexes() == [
 		"Serial No customer index",
-		"Contact Phone phone index",
 		"Task serial_no index",
 		"Task customer index",
 	]
 
 	assert site.make_property_setter.call_args_list == [
 		mock.call("Serial No", "customer", "search_index", 1, "Check"),
-		mock.call("Contact Phone", "phone", "search_index", 1, "Check"),
 		mock.call("Task", "serial_no", "search_index", 1, "Check"),
 		mock.call("Task", "customer", "search_index", 1, "Check"),
 	]
 	assert site.frappe.db.updatedb.call_args_list == [
 		mock.call("Serial No"),
-		mock.call("Contact Phone"),
 		mock.call("Task"),
 		mock.call("Task"),
 	]

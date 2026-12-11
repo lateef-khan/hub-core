@@ -590,9 +590,6 @@ has_permission = {"*": "hub_erp.ai_agents.own_rights.has_permission"}
 permission_query_conditions = {"*": "hub_erp.ai_agents.own_rights.permission_query_conditions"}
 auth_hooks = ["hub_erp.ai_agents.run_note.check_request"]
 
-# The one search box of a list also finds the customers of a phone number, typed any way (search/list_search.py).
-hub_erp_list_search_parts = {"Customer": ["hub_erp.service.customer_360.customers_by_phone"]}
-
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 
 hub_erp_tracking_providers = {

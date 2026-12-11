@@ -27,7 +27,6 @@ missing and leaves the rest.
 | Index | How | Read by |
 | --- | --- | --- |
 | Serial No `customer` | Property Setter (`search_index`) | a customer's units |
-| Contact Phone `phone` | Property Setter (`search_index`) | a whole phone number in the Customer list's search box |
 | Task `serial_no`, Task `customer` | Property Setter (`search_index`) | the Task rule |
 | The ERP's Item Search Index | Global Defaults > "Enable Item Search Index", turned on once a site; a later choice is kept | the Item rule, and the ERP's Item boxes |
 

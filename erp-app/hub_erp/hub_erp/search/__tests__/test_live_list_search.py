@@ -23,6 +23,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: the framework is not installed")
 
 from frappe.tests import IntegrationTestCase
+from frappe.utils import global_search
 
 from hub_erp.search import list_search
 from hub_erp.search.__tests__.test_live_engine import insert, sync_global_search
@@ -85,6 +86,29 @@ class TestListSearchLive(IntegrationTestCase):
 				"too_many": False,
 			},
 		)
+
+	def test_a_phone_number_typed_as_chatwoot_sends_it_finds_the_customer_of_the_saved_contact_that_holds_it(
+		self,
+	):
+		customer = frappe.get_doc(
+			{"doctype": "Customer", "customer_name": f"{MARK} Phone Customer", "customer_type": "Company"}
+		).insert()
+		holder = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": f"{MARK} Phone",
+				"phone_nos": [{"phone": "(415) 555-0987", "is_primary_mobile_no": 1}],
+				"links": [{"link_doctype": "Customer", "link_name": customer.name}],
+			}
+		).insert()
+		global_search.sync_global_search()
+
+		for typed in ("+14155550987", "(415) 555-0987", "4155550987"):
+			answer = list_search.find("Customer", typed)
+			self.assertIn(customer.name, answer["names"], typed)
+			self.assertEqual(
+				answer["why"][customer.name], [{"doctype": "Contact", "name": holder.name}], typed
+			)
 
 	def test_a_word_in_more_than_500_global_search_rows_stops_at_500_and_says_there_are_too_many(self):
 		names = [f"{MARK}-M-{number:03}" for number in range(600)]

@@ -10,7 +10,6 @@ import pytest
 
 from hub_erp.search import engine, list_search
 from hub_erp.search.__tests__.fake_site import FakeSite, Field, full_text_match
-from hub_erp.shared import company_hooks
 
 # The DocTypes Global Search Settings turn on, in their order.
 TURNED_ON = ["Customer", "Sales Order", "Contact", "Item"]
@@ -57,9 +56,10 @@ def site():
 	site.can_read = set(TURNED_ON) | {"Issue"}
 	site.timed_out = False
 	with (
-		site.serving(engine, list_search, company_hooks) as frappe,
+		site.serving(engine, list_search) as frappe,
 		mock.patch.object(list_search, "get_doctypes_for_global_search", side_effect=lambda: list(TURNED_ON)),
 		mock.patch.object(list_search, "cstr", side_effect=lambda value: "" if value is None else str(value)),
+		mock.patch.object(list_search, "home_region", return_value="US"),
 	):
 		frappe.get_hooks.side_effect = lambda key: site.hooks.get(key, [])
 		frappe.get_user.return_value.get_can_read.side_effect = lambda: list(site.can_read)
@@ -80,9 +80,9 @@ def sales_order(site, name, customer, *words):
 	site.indexed("Sales Order", name, f"Customer : {customer}", *words)
 
 
-def contact(site, name, *links):
+def contact(site, name, *links, numbers=()):
 	site.add("Contact", name, first_name=name)
-	site.indexed("Contact", name, f"First Name : {name}")
+	site.indexed("Contact", name, f"First Name : {name}", *(f"Number : {number}" for number in numbers))
 	for link_doctype, link_name in links:
 		site.add(
 			"Dynamic Link",
@@ -200,12 +200,9 @@ def test_a_search_that_reads_500_global_search_rows_says_there_are_too_many(site
 def test_a_search_that_finds_more_than_500_documents_stops_at_500_and_says_there_are_too_many(site):
 	for n in range(600):
 		site.add("Customer", f"CUST-{n:04}", customer_name=f"Customer {n}")
-	site.hooks[list_search.PARTS_HOOK] = {"Customer": ["company.phone_part"]}
-	site.outside["company.phone_part"] = lambda text, most: [
-		(f"CUST-{n:04}", {"value": text}) for n in range(600)
-	]
+	contact(site, "Front Desk", *(("Customer", f"CUST-{n:04}") for n in range(600)))
 
-	answer = list_search.find("Customer", "5125550142")
+	answer = list_search.find("Customer", "front desk")
 
 	assert answer["too_many"] is True
 	assert len(answer["names"]) == list_search.MOST_FOUND
@@ -218,16 +215,44 @@ def test_a_search_past_the_time_cap_shows_no_rows_from_words_and_says_there_are_
 	assert list_search.find("Customer", "dana") == {"names": [], "why": {}, "too_many": True}
 
 
-def test_a_company_part_finds_more_customers_with_what_found_them(site):
+@pytest.mark.parametrize("typed", ["(512) 555-0142", "5125550142", "+15125550142", "+1 512 555 0142"])
+def test_a_phone_number_typed_any_way_finds_the_customer_of_the_contact_that_holds_it(site, typed):
 	customer(site, "CUST-0001", "Dana Whitfield")
-	site.hooks[list_search.PARTS_HOOK] = {"Customer": ["company.phone_part"]}
-	site.outside["company.phone_part"] = lambda text, most: [
-		("CUST-0001", {"doctype": "Contact", "name": "Morgan Reyes"})
-	]
+	customer(site, "CUST-0002", "Pat Kim")
+	contact(site, "Morgan Reyes", ("Customer", "CUST-0001"), numbers=["+1-5125550142"])
+	contact(site, "Sam Lee", ("Customer", "CUST-0002"), numbers=["+1-5125550199"])
 
-	assert list_search.find("Customer", "+15125550142")["why"] == {
-		"CUST-0001": [{"doctype": "Contact", "name": "Morgan Reyes"}]
+	assert list_search.find("Customer", typed) == {
+		"names": ["CUST-0001"],
+		"why": {"CUST-0001": [{"doctype": "Contact", "name": "Morgan Reyes"}]},
+		"too_many": False,
 	}
+
+
+def test_a_phone_number_finds_the_contact_on_the_contact_list_and_says_which_number_matched(site):
+	contact(site, "Morgan Reyes", numbers=["+1-5125550142"])
+
+	assert list_search.find("Contact", "(512) 555-0142")["why"] == {
+		"Morgan Reyes": [{"value": "+1-5125550142"}]
+	}
+
+
+def test_the_start_of_a_number_finds_every_contact_whose_number_starts_with_it(site):
+	customer(site, "CUST-0001", "Dana Whitfield")
+	customer(site, "CUST-0002", "Pat Kim")
+	customer(site, "CUST-0003", "Northside Dealer")
+	contact(site, "Morgan Reyes", ("Customer", "CUST-0001"), numbers=["+1-5125550142"])
+	contact(site, "Sam Lee", ("Customer", "CUST-0002"), numbers=["+1-5125550199"])
+	contact(site, "Jo Park", ("Customer", "CUST-0003"), numbers=["+1-3035550100"])
+
+	assert list_search.find("Customer", "512555")["names"] == ["CUST-0001", "CUST-0002"]
+
+
+def test_the_end_of_a_number_finds_nothing(site):
+	customer(site, "CUST-0001", "Dana Whitfield")
+	contact(site, "Morgan Reyes", ("Customer", "CUST-0001"), numbers=["+1-5125550142"])
+
+	assert list_search.find("Customer", "0142")["names"] == []
 
 
 def test_every_list_that_global_search_settings_turn_on_has_the_box_but_those_a_company_keeps_on_filter_boxes(

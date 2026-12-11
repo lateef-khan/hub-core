@@ -14,7 +14,7 @@ from frappe.utils import cstr
 
 from hub_erp.search import engine
 from hub_erp.search.types.pointer import Pointer
-from hub_erp.shared.company_hooks import hook_map
+from hub_erp.shared.phone import home_region, normalize
 
 # The fewest characters a search asks with: two letters cost up to 6 s on a site of 3.8 million Global Search rows.
 MIN_CHARS = 3
@@ -25,9 +25,6 @@ NAME_PAGE = 50
 # The DocTypes whose list keeps its filter row, as a company app names them in its hooks.py
 # (`hub_erp_list_filter_boxes = ["Sales Order"]`).
 FILTER_BOXES_HOOK = "hub_erp_list_filter_boxes"
-# The functions that find more of a list's documents, by the list's DocType (`{"Customer": ["dotted.path"]}`): each takes
-# the text and the most it may find, and returns `(name, why)` pairs.
-PARTS_HOOK = "hub_erp_list_search_parts"
 
 
 def lists_with_box() -> list[str]:
@@ -51,9 +48,10 @@ def find(doctype: str, text: str) -> dict:
 		return {"names": [], "why": {}, "too_many": False}
 
 	pointers = pointers_to(doctype)
-	hits, too_many = global_search_hits(text, [doctype, *{pointer.source for pointer in pointers}])
+	words = searched_words(text)
+	hits, too_many = global_search_hits(words, [doctype, *{pointer.source for pointer in pointers}])
 	found: dict[str, list[dict]] = {}
-	for name, why in found_pairs(doctype, text, hits, pointers):
+	for name, why in found_pairs(doctype, text, words, hits, pointers):
 		if name not in found and len(found) == MOST_FOUND:
 			too_many = True
 			break
@@ -75,15 +73,14 @@ def find(doctype: str, text: str) -> dict:
 
 
 def found_pairs(
-	doctype: str, text: str, hits: dict[str, dict[str, str]], pointers: list[Pointer]
+	doctype: str, text: str, words: str, hits: dict[str, dict[str, str]], pointers: list[Pointer]
 ) -> Iterator[tuple[str, dict | None]]:
 	"""Each document of `doctype` that the search finds, with what found it: its own name or words first, then the documents
-	that point at it, then the company's parts (`PARTS_HOOK`)."""
-	words = engine.words_of(text)
+	that point at it. `words` is what Global Search was asked for (`searched_words`)."""
 	own = hits.get(doctype, {})
 	for row in matching(doctype, text, own, ["name"]):
 		content = own.get(row.name)
-		yield row.name, ({"value": engine.shown_value(content, words)} if content else None)
+		yield row.name, ({"value": engine.shown_value(content, engine.words_of(words))} if content else None)
 
 	by_source: dict[str, list[Pointer]] = {}
 	for pointer in pointers:
@@ -91,8 +88,17 @@ def found_pairs(
 	for source, its in by_source.items():
 		yield from pointed_at(doctype, text, source, hits.get(source, {}), its)
 
-	for part in hook_map(PARTS_HOOK).get(doctype, []):
-		yield from frappe.get_attr(part)(text, MOST_FOUND)
+
+def searched_words(text: str) -> str:
+	"""What Global Search is asked for: `text`, or for a phone number the national number of its stored form, which
+	Global Search holds as one word (`+1-5125550142` is `+1` and `5125550142`, see `shared/phone.py`). A number typed
+	any way, `(512) 555-0142` or Chatwoot's `+15125550142`, is read in the country of System Settings when it has no
+	country code. Text with a letter, or that is no valid number (the start of a number, `512555`), is asked as typed."""
+	if any(char.isalpha() for char in text):
+		return text
+
+	stored = normalize(text, home_region())
+	return stored.split("-", 1)[1].split(",")[0] if stored else text
 
 
 def pointers_to(doctype: str) -> list[Pointer]:
