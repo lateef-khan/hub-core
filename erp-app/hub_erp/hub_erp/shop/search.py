@@ -4,7 +4,7 @@
 Webshop finds a part by `like %term%` on its code, name and long description, which reads the whole table
 (webshop/webshop/product_data_engine/query.py:200-221, `build_search_filters`). These two calls stand in for
 Webshop's (`override_whitelisted_methods` in hooks.py). They find the parts through the Item rule's index (the ERP's
-Item Search Index, docs/erp-app/search.md), the code or the name anywhere, the middle of a word too, and nothing else; when the
+Item Search Index, docs/erp-app/search/items.md), the code or the name anywhere, the middle of a word too, and nothing else; when the
 index cannot answer, the Item table is read for the text. A text shorter than three characters finds no part. The
 listing keeps the typed text in Webshop's arguments, and the `ProductQuery` that `listing.py` installs turns it into
 the Item rule's condition on the Website Items (`found_parts.py`), so Webshop lists those parts, by their Website Item

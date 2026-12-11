@@ -1,7 +1,6 @@
 # License: MIT
-"""The calls of the Customer 360 summary at the top of the Customer form (`public/js/customer.js`) and of the search box of the
-Customer list (`public/js/customer_list.js`): `find(query)` picks the customers; `get(customer)`, `machines_page` and
-`history_page` give everything the summary shows for one.
+"""The calls of the Customer 360 summary at the top of the Customer form (`public/js/customer.js`): `get(customer)`,
+`machines_page` and `history_page` give everything the summary shows for one customer.
 
 The summary does not read everything up front, since a customer can own thousands of units. `get` gives what the first
 paint needs:
@@ -25,12 +24,9 @@ The summary never saves anything: a step opens a draft in its form (`claims.make
 """
 
 import frappe
-from frappe.utils import cint, cstr, global_search
+from frappe.utils import cint
 
-from hub_erp.search import engine
-from hub_erp.search.rules import rule_of
 from hub_erp.service import customer_history, customer_summary
-from hub_erp.shared.phone import home_region, normalize
 
 CUSTOMER = customer_summary.CUSTOMER
 SERIAL_NO = customer_summary.SERIAL_NO
@@ -39,7 +35,6 @@ WARRANTY_CLAIM = customer_summary.WARRANTY_CLAIM
 RMA = customer_summary.RMA
 TASK = customer_summary.TASK
 SALES_ORDER = "Sales Order"
-CONTACT = "Contact"
 RMA_ITEM = "RMA Item"
 
 ORDER_DONE = ("Completed", "Cancelled", "Closed")
@@ -51,14 +46,6 @@ PAGE_MAX = 100
 
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
-
-# A phone number is searched from `MIN_DIGITS` digits on, by the start of its national number (`customers_by_phone`). The
-# fewest characters of any search are the Customer search rule's (`search/rules.py`).
-MIN_DIGITS = 4
-# The most rows the search gives: enough that the Customer list does not cut a long list of matches.
-FIND_LIMIT = 200
-# The documents whose number a person may type, from its start, to find the customer. Each has a `customer` field.
-FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISSUE, WARRANTY_CLAIM, RMA)
 
 
 @frappe.whitelist()
@@ -293,167 +280,3 @@ def chat_url_of(customer: str) -> str | None:
 		limit=1,
 	)
 	return rows[0].conversation_url if rows else None
-
-
-@frappe.whitelist()
-def find(query: str) -> list[dict]:
-	"""The customers that a typed name, phone number, email, serial no or order number points at, as
-	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
-	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped. Each part is a part of a search rule (`search/engine.py`) and
-	reads an index: a customer's id and a serial no or document number from their start, the words of a customer's name and
-	email through Global Search, and a phone number through the one stored form of every number (`customers_by_phone`): a whole
-	number by an exact match on the Contact's phone row, the start of a number through Global Search, a Contact hit being the
-	Customers that link to it (kind `Contact`). At most `FIND_LIMIT` rows come back."""
-	text = cstr(query).strip()
-	if len(text) < rule_of(CUSTOMER).min_chars:
-		return []
-	found = customers_matching(text, FIND_LIMIT)
-	for by_index in (customers_by_words, customers_by_phone):
-		if len(found) < FIND_LIMIT:
-			found += by_index(text, FIND_LIMIT - len(found))
-	for doctype in FOUND_BY_NUMBER:
-		if len(found) >= FIND_LIMIT:
-			break
-		found += documents_matching(doctype, text, FIND_LIMIT)
-	return named(found)[:FIND_LIMIT]
-
-
-def customers_matching(text: str, limit: int) -> list[dict]:
-	"""The customers whose id starts with `text`, read by the id's index (the Customer rule's number)."""
-	rows = engine.by_number(
-		CUSTOMER, text, fields=["name", "customer_name", "mobile_no", "email_id"], limit=limit
-	)
-	return [
-		{
-			"customer": row["name"],
-			"customer_name": row["customer_name"],
-			"kind": CUSTOMER,
-			"match": " · ".join(part for part in (row["mobile_no"], row["email_id"]) if part),
-		}
-		for row in rows
-	]
-
-
-def customers_by_words(text: str, limit: int) -> list[dict]:
-	"""The customers whose Global Search text (customer name, alias, tax id, mobile no, email and the rest) has every word of
-	`text` of four letters or more at the start of a word, each with the value that shows it (the Customer rule's words,
-	`engine.words_matching`). Text with no letter is a number, which `customers_by_phone` searches."""
-	if not any(char.isalpha() for char in text):
-		return []
-
-	return [
-		{"customer": row["name"], "customer_name": None, "kind": CUSTOMER, "match": value}
-		for row, value in engine.words_matching(CUSTOMER, text, limit=limit)
-	]
-
-
-def customers_by_phone(text: str, limit: int) -> list[dict]:
-	"""The customers of a phone number, which `phone/hook.py` stores in one form (`+1-5125550142`) in every Contact's phone rows.
-
-	- A whole number, typed any way (`(512) 555-0142`, `5125550142`, Chatwoot's `+15125550142`; a number with no country code is
-	  read in the country of System Settings): an exact match on the phone rows, which the `search_index` of `Contact Phone`
-	  `phone` reads (`contacts_with_number`), then the Customers that link to those Contacts.
-	- The start of a number, four digits or more: Global Search finds the Customers and the Contacts with a number that starts with
-	  these digits, as it holds the national number of each as one word (`5125550142`). The middle and the end of a number are not
-	  found: `0142` finds nothing. Global Search is filled up to 15 minutes after a save.
-
-	A Customer the caller may not read is left out, and so is a Contact the caller may not read."""
-	digits = "".join(char for char in text if char.isdigit())
-	if (
-		any(char.isalpha() for char in text)
-		or len(digits) < MIN_DIGITS
-		or not frappe.has_permission(CUSTOMER, "read")
-	):
-		return []
-
-	stored = normalize(text, home_region())
-	if stored:
-		return customers_of_contacts(contacts_with_number(stored, limit))[:limit]
-
-	found = [
-		{"customer": hit["name"], "customer_name": None, "kind": CUSTOMER, "match": digits}
-		for hit in global_search.search(digits, limit=limit, doctype=CUSTOMER)
-	]
-	contacts = [hit["name"] for hit in global_search.search(digits, limit=limit, doctype=CONTACT)]
-	return (found + customers_of_contacts(contacts))[:limit]
-
-
-def contacts_with_number(stored: str, limit: int) -> list[str]:
-	"""The Contacts, readable by the caller, with `stored` in a row of their phone table: exactly, or with an extension
-	(`+1-5125550142` finds `+1-5125550142,204`)."""
-	if not frappe.has_permission(CONTACT, "read"):
-		return []
-	parents = {
-		row.parent
-		for row in frappe.get_all(
-			"Contact Phone",
-			filters={"parenttype": CONTACT},
-			or_filters=[["phone", "=", stored], ["phone", "like", f"{stored},%"]],
-			fields=["parent"],
-			limit=limit,
-		)
-	}
-	if not parents:
-		return []
-
-	return [
-		row.name
-		for row in frappe.get_list(
-			CONTACT, filters={"name": ("in", list(parents))}, fields=["name"], limit=limit
-		)
-	]
-
-
-def customers_of_contacts(contacts: list[str]) -> list[dict]:
-	"""The Customers that link to each of `contacts` (Dynamic Link, `link_doctype` Customer) and that the caller may read."""
-	if not contacts:
-		return []
-	links = frappe.get_all(
-		"Dynamic Link",
-		filters={"parenttype": CONTACT, "parent": ("in", contacts), "link_doctype": CUSTOMER},
-		fields=["parent", "link_name"],
-	)
-	readable = {
-		row.name
-		for row in frappe.get_list(
-			CUSTOMER, filters={"name": ("in", list({link.link_name for link in links}))}, fields=["name"]
-		)
-	}
-
-	return [
-		{"customer": link.link_name, "customer_name": None, "kind": CONTACT, "match": link.parent}
-		for link in links
-		if link.link_name in readable
-	]
-
-
-def documents_matching(doctype: str, text: str, limit: int) -> list[dict]:
-	"""The documents of `doctype` with a customer whose number starts with `text` (the DocType's rule's number)."""
-	rows = engine.by_number(
-		doctype,
-		text,
-		filters=[[doctype, "customer", "is", "set"]],
-		fields=["name", "customer"],
-		limit=limit,
-	)
-	return [
-		{"customer": row["customer"], "customer_name": None, "kind": doctype, "match": row["name"]}
-		for row in rows
-	]
-
-
-def named(found: list[dict]) -> list[dict]:
-	"""`found` without repeats, each with the customer's name when the caller may read Customer."""
-	unique = list({(row["customer"], row["kind"], row["match"]): row for row in found}.values())
-	if not unique or not frappe.has_permission(CUSTOMER, "read"):
-		return [{**row, "customer_name": row["customer_name"] or row["customer"]} for row in unique]
-	names = dict(
-		frappe.get_list(
-			CUSTOMER,
-			filters={"name": ("in", list({row["customer"] for row in unique}))},
-			fields=["name", "customer_name"],
-			as_list=True,
-		)
-	)
-	return [{**row, "customer_name": names.get(row["customer"]) or row["customer"]} for row in unique]

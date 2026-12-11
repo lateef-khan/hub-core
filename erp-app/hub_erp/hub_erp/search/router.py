@@ -1,5 +1,5 @@
 # License: MIT
-"""The one door of every Link box search (docs/erp-app/search.md, "One door").
+"""The one door of every Link box search (docs/erp-app/search/who-asks.md, "One door").
 
 A Link box asks the framework's `frappe.desk.search.search_link` over HTTP; the Advanced Search and Add Multiple dialogs ask
 `frappe.desk.search.search_widget`. hooks.py `override_whitelisted_methods` sends both calls here. The router only picks

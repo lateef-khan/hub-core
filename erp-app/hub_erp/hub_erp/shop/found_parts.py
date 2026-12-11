@@ -1,5 +1,5 @@
 # License: MIT
-"""The parts the shop's search finds: the Website Items whose Item the Item rule finds by the typed text (docs/erp-app/search.md)."""
+"""The parts the shop's search finds: the Website Items whose Item the Item rule finds by the typed text (docs/erp-app/search/items.md)."""
 
 import frappe
 

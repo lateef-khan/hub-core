@@ -1,5 +1,5 @@
 # License: MIT
-"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/erp-app/search.md).
+"""The one search engine: it finds the documents of a DocType by its search rule (`rules.py`, docs/erp-app/search/how-it-finds.md).
 
 `find` asks each part of the rule in turn, and each part is one condition on the DocType's own table:
 
@@ -156,6 +156,23 @@ def words_condition(doctype: str, table, text: str):
 
 	The index holds the words of the document, and the labels of its values too (`Customer Name : Jane`), so the label's
 	words match as well. Global Search is filled up to 15 minutes after a save."""
+	asked = asked_words(text)
+	if asked is None:
+		return None
+
+	hits = frappe.qb.Table(GLOBAL_SEARCH)
+
+	return table["name"].isin(
+		frappe.qb.from_(hits)
+		.select(hits["name"])
+		.where(hits["doctype"] == doctype)
+		.where(Match(hits["content"]).Against(asked))
+	)
+
+
+def asked_words(text: str) -> str | None:
+	"""The words of `text` that Global Search's FULLTEXT index is asked for (`words_condition`), for `AGAINST ('+<words>*' IN
+	BOOLEAN MODE)`: `jane* +gmail`. None when `text` has no word."""
 	words = words_of(text)
 	if not words:
 		return None
@@ -163,15 +180,8 @@ def words_condition(doctype: str, table, text: str):
 	asked = [word for word in words if len(word) >= INDEXED_WORD and word not in STOPWORDS] or [
 		max(words, key=len)
 	]
-	hits = frappe.qb.Table(GLOBAL_SEARCH)
 
-	# The framework's `Match` writes `AGAINST ('+<text>*' IN BOOLEAN MODE)`, so the words go in joined by `* +`.
-	return table["name"].isin(
-		frappe.qb.from_(hits)
-		.select(hits["name"])
-		.where(hits["doctype"] == doctype)
-		.where(Match(hits["content"]).Against("* +".join(asked)))
-	)
+	return "* +".join(asked)
 
 
 def link_condition(table, field: str, linked: str, text: str, ignore_permissions: bool = False):
@@ -313,32 +323,6 @@ def index_names_query(doctype: str, text: str, fields=None, *, rule: SearchRule 
 	condition = reduce(or_, conditions) if conditions else table["name"].isin([""])
 
 	return frappe.get_all(doctype, filters=[condition], fields=["name"], run=False)
-
-
-def words_matching(doctype: str, text: str, *, filters=(), limit: int, **read) -> list[tuple[dict, str]]:
-	"""The documents that Global Search's FULLTEXT index finds by the words of `text` (`words_condition`), in the caller's own
-	read with the caller's `filters` and a page of `limit`, each with the value to show for it: `(row, value)`. The value is
-	the one of the document's Global Search values (without the `Label : ` in front of it) that starts the most words, read
-	for the page's documents only."""
-	words = words_of(text)
-	condition = words_condition(doctype, frappe.qb.DocType(doctype), text)
-	if condition is None:
-		return []
-
-	rows = _read(doctype, filters=[*filters, condition], limit_page_length=limit, **read)
-	if not rows:
-		return []
-
-	contents = {
-		hit["name"]: hit["content"]
-		for hit in frappe.db.sql(
-			f"select name, content from `{GLOBAL_SEARCH}` where doctype = %s and name in %s",
-			(doctype, tuple(row["name"] for row in rows)),
-			as_dict=True,
-		)
-	}
-
-	return [(row, shown_value(contents.get(row["name"]), words)) for row in rows]
 
 
 def words_of(text: str) -> list[str]:

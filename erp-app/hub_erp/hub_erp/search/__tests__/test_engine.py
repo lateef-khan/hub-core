@@ -203,14 +203,6 @@ def test_a_part_is_not_asked_once_the_page_is_full(site):
 	assert len(site.reads) == 2
 
 
-def test_the_value_a_word_matched_comes_with_its_document(site):
-	customers(site)
-
-	[(row, value)] = engine.words_matching("Customer", "jane@example.com", limit=10)
-
-	assert (row["name"], value) == ("CUST-0001", "jane@example.com")
-
-
 def test_a_filtered_search_finds_its_document_past_the_first_global_search_rows(site):
 	for number in range(1, 8):
 		name = f"TASK-{number}"

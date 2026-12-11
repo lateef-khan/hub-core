@@ -544,10 +544,12 @@ app_include_css = [
 	_asset("css/hub_page.css"),
 	"/hub_desk_theme.css",
 	_asset("css/ask_ai.css"),
+	_asset("css/list_search.css"),
 ]
 app_include_js = [
 	"hub_data.bundle.js",
 	_asset("js/search/search_box.js"),
+	_asset("js/search/list_search.js"),
 	_asset("js/sign_out_fan_out.js"),
 	_asset("js/hide_frappe_links.js"),
 	_asset("js/payment_schedule_dialog.js"),

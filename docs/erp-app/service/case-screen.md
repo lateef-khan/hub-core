@@ -4,7 +4,7 @@ The agent's screen for one customer's report: a unit picker that offers only the
 tells the truth. No ERP field is hidden or changed.
 
 - **One call, for any screen.** The serial picker reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). The Customer
-  form's summary reads the contact and units with the same functions (`contact_of`, `units_of`, see [Service: the Customer summary and search](customer-360.md#service-the-customer-summary-and-search)), so the coverage of a unit
+  form's summary reads the contact and units with the same functions (`contact_of`, `units_of`, see [Service: the Customer summary and search](customer-360/summary.md)), so the coverage of a unit
   has one source. It returns:
 
   | Key | Is |

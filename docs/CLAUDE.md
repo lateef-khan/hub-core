@@ -4,7 +4,7 @@
   child a line or two and a link. Open only the pages the task needs.
 - One home per fact. Other docs link to that home; they do not repeat it.
 - A new doc gets its line in its parent `index.md` in the same change. Code, comments and other docs name a
-  doc by its path from the repository root (`docs/erp-app/search.md`).
+  doc by its path from the repository root (`docs/erp-app/search/index.md`).
 - When a doc is too long, turn it into a topic folder: `shop.md` becomes `shop/index.md`, which says what
   the topic is and links to smaller child files, one sub-topic each. Fix every link to the old file.
 

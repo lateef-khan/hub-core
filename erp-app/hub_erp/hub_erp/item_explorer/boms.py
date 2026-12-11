@@ -26,7 +26,7 @@ SEPARATOR = " · "
 VERSION_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 
 # `%(name)s` parameters only. The text finds a BOM by the start of its number, or by its Item, which the Item rule's index
-# finds anywhere in the code or the name (docs/erp-app/search.md). A day or a month (`2026-10`, `2026-10-15`) is the start of its
+# finds anywhere in the code or the name (docs/erp-app/search/items.md). A day or a month (`2026-10`, `2026-10-15`) is the start of its
 # Created time.
 SEARCH_QUERY = """
 SELECT `tabBOM`.name, `tabBOM`.item, `tabBOM`.item_name, `tabBOM`.creation, `tabBOM`.docstatus, `tabBOM`.is_default, `tabBOM`.is_active

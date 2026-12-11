@@ -1,5 +1,5 @@
 # License: MIT
-"""The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/erp-app/search.md).
+"""The search rules: Hub Core's, for stock and Hub Core DocTypes, and then each company app's (docs/erp-app/search/rules.md).
 
 A company app adds a rule, or replaces one of Hub Core's, with a function under `hub_erp_search_rules` in its hooks.py that
 returns its rules. A rule for a DocType that already has one replaces it, so the last installed app's wins. A Link box with no
@@ -20,7 +20,6 @@ REQUEST_KEY = "hub_erp_search_rules"
 HUB_CORE_RULES = (
 	# A serial is found by the start of its number only. The model and the customer are shown under it (`search_fields`).
 	SearchRule("Serial No"),
-	# The Customer list's search box asks for two characters at least: its search reads eight DocTypes.
 	SearchRule("Customer", fields_prefix=("customer_name",), words=True, min_chars=2),
 	SearchRule("Issue", fields_prefix=("customer",), words=True),
 	SearchRule("Warranty Claim", fields_prefix=("customer", "serial_no"), words=True),

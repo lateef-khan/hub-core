@@ -21,4 +21,4 @@ the bill. One file for each topic.
 - [The case path](case-path/index.md): How the records of one case link to each other
 - [Field Service](field-service.md): The page of the technician and of the contractor, `/field-service`
 - [A contractor's Purchase Orders and Purchase Invoices](contractor-money.md): the ERP's two portal rows, opening Hub Core's Vue pages for everyone who is shown them (a Supplier user, contractor or not, and a desk user)
-- [The Customer summary and search](customer-360.md): The Customer list's one search box, and the summary at the top of the Customer form
+- [The Customer summary and search](customer-360/index.md): The Customer list's one search box, and the summary at the top of the Customer form

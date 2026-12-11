@@ -57,9 +57,9 @@ shows as `0142` until the clean-up (below) rewrites it; and it loads the flags f
 
 ## Search
 
-[Customer 360](service/customer-360.md) and [the front door](service/front-door.md) read the one form: a whole number by an exact match on `Contact Phone.phone` (a `search_index`
-Property Setter, `search/indexes.py`), the start of a number through Global Search (an `in_global_search` Property Setter on the same field, `service/desk/search.py`). No hidden
-field is kept. Both Property Setters are made once on every install and migrate, so a company that changes one in Customize Form keeps its choice.
+[A list's one search box](search/list-search.md) reads the one form through Global Search (an `in_global_search` Property Setter on `Contact Phone.phone`,
+`service/desk/search.py`): a whole number typed any way is asked as its national number, and the start of a number as typed. No hidden
+field is kept. The Property Setter is made once on every install and migrate, so a company that changes it in Customize Form keeps its choice.
 
 ## What was checked in the ERP and the framework first
 

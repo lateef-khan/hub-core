@@ -11,7 +11,7 @@ Every tree loads the same way, whatever its size. One whitelisted call, `hub_erp
   (`next`): after the rows it read, not the rows it sent, as the field's filters may leave some out.
 - **A search.** Typed text always goes to the server, 150 ms after the last key; a search that a newer one replaces is stopped.
   The server asks the search engine, the same search as the Link box's own list (the framework's `search_widget`, or the app's that
-  replaces it, Hub Core's search router: see [Search](search.md#one-door)), for its first 50 rows (`SEARCH_LIMIT`), and sends
+  replaces it, Hub Core's search router: see [Search](search/who-asks.md#one-door)), for its first 50 rows (`SEARCH_LIMIT`), and sends
   them with the groups above them (the parent column, walked up). The groups open; the matches are marked.
 
 Every call goes through the shared data module (`public/js/data/`, see [Getting data](frappe-ui-pages/getting-data.md#getting-data)), with
