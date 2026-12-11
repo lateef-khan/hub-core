@@ -75,7 +75,6 @@
 				if (!message) return;
 
 				listview.refresh();
-				// New and reprinted sheets print together, in queue order.
 				const notes = message.pick_sheets.map((row) => row.delivery_note);
 				const esc = frappe.utils.escape_html;
 				const orders = (reprint) =>
