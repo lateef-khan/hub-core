@@ -740,7 +740,7 @@ def reprint_site(site, erpnext):
 
 
 def test_a_picking_work_reprints_its_pick_sheet_and_a_ready_work_gets_a_new_one_in_queue_order(reprint_site):
-	frappe, _state, selling = reprint_site
+	_frappe, _state, selling = reprint_site
 	result = module.make_pick_sheets(["SO-1", "SO-2", "SO-3"])
 
 	# SO-2 has priority, so it comes first; only SO-2 gets a new note.
