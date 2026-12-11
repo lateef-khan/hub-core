@@ -9,9 +9,12 @@ whose lines are all on one point has one work: the whole order.
   the ERP's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
   It carries only the work's lines. `pick_sheet` is the one place a work's note is made: a Partner point's send is
   the same note (`partner_send.py`). Its lines are in bin order, and it is marked for the part scan check (`scan.py`)
-  when the point has that step. The list then prints them all as
-  one PDF, in the Delivery Note's default print format, so a company changes what is printed there, not here. The
-  orders move to Picking.
+  when the point has that step. The orders move to Picking. A ticked work already in Picking gets its pick sheet
+  printed again: its one draft Delivery Note (`work_notes`), as it is. Nothing is made or written, so its stage, stock
+  and reservations stay; a work with no draft note, or more than one, is skipped. The list then prints the new and the
+  reprinted notes as one PDF, in queue order, in the Delivery Note's default print format, so a company changes what
+  is printed there, not here. A Partner point's work is never in Picking (it is With partner), so its send is never
+  reprinted here; a Pickup point's work in Picking is its pick sheet not yet packed, and it is.
 - "Reserve stock": for each ticked work in Back ordered, the ERP's own Sales Order reserve, one order at a time in
   queue order (priority first, then the oldest), so the first orders get the stock first. With "Allow part
   shipments" (`settings.py`) a partly reserved work in Ready (or With partner) gets its missing lines topped up too. With "Fill whole
@@ -51,6 +54,7 @@ from hub_erp.shipping.stage import (
 	BACK_ORDERED,
 	NOT_IN_QUEUE,
 	PARTNER,
+	PICKING,
 	PICKUP,
 	READY,
 	READY_FOR_PICKUP,
@@ -89,6 +93,8 @@ NO_FREE_STOCK = "no free stock"
 CANNOT_RESERVE = "a line cannot be reserved"
 ALL_RESERVED = "every line is reserved"
 NOTHING_WAITING = "no line waits for this stock"
+NO_PICK_SHEET = "no open pick sheet found"
+MANY_PICK_SHEETS = "more than one open pick sheet"
 
 
 def skipped(name: str, stage: str, reason: str = "") -> dict:
@@ -132,8 +138,10 @@ def order_points(name: str) -> list[str]:
 
 @frappe.whitelist(methods=["POST"])
 def make_pick_sheets(orders, point: str | None = None, answers=None) -> dict:
-	"""One draft Delivery Note per ticked work in Ready: of `point`, or of each point of the order. Returns the notes
-	made and the orders skipped or failed.
+	"""One draft Delivery Note per ticked work in Ready: of `point`, or of each point of the order. A work in Picking
+	gets its pick sheet printed again, with nothing made or changed. Returns the notes made (`delivery_notes`), the notes
+	printed again (`reprinted`), every note to print in queue order with its order (`pick_sheets`), and the orders
+	skipped or failed.
 
 	`answers` are the answers to the company's questions (`hub_erp_ask_first`, ask_first/): checked before anything is
 	made, and given to the company's own code while the notes are saved (`current_answers("make_pick_sheets")`)."""
@@ -144,27 +152,53 @@ def make_pick_sheets(orders, point: str | None = None, answers=None) -> dict:
 
 def _make_pick_sheets(orders, point: str | None) -> dict:
 	part_shipments = part_shipments_allowed()
-	result = {"delivery_notes": [], "skipped": [], "failed": []}
+	result = {"delivery_notes": [], "reprinted": [], "pick_sheets": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):
 		works = locked_works(name, "read", part_shipments)
 		if works is None:
 			result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
 			continue
 
-		ready = [work for work in ([point] if point is not None else works) if works.get(work) == READY]
-		if not ready:
+		chosen = [
+			work for work in ([point] if point is not None else works) if works.get(work) in (READY, PICKING)
+		]
+		if not chosen:
 			result["skipped"].append(skipped(name, stage_of(works, point)))
 			continue
 
-		for work in ready:
+		for work in chosen:
+			if works[work] == PICKING:
+				reprint(name, work, result)
+				continue
+
 			frappe.db.savepoint(SAVEPOINT)
 			try:
-				result["delivery_notes"].append(make_pick_sheet(name, work))
+				note = make_pick_sheet(name, work)
 			except frappe.ValidationError as error:
 				frappe.db.rollback(save_point=SAVEPOINT)
 				result["failed"].append(failed(name, error))
+				continue
+
+			result["delivery_notes"].append(note)
+			result["pick_sheets"].append({"order": name, "delivery_note": note, "reprint": False})
 
 	return result
+
+
+def reprint(name: str, point: str, result: dict) -> None:
+	"""Adds the pick sheet of the order's work on `point`, which is in Picking, to `result` to print again. Writes
+	nothing. A work with no draft note, or more than one, is skipped: which one to print is not ours to guess."""
+	notes = work_notes(name, point)
+	if len(notes) != 1:
+		result["skipped"].append(skipped(name, PICKING, MANY_PICK_SHEETS if notes else NO_PICK_SHEET))
+		return
+
+	note = notes[0]
+	if note in result["reprinted"]:
+		return
+
+	result["reprinted"].append(note)
+	result["pick_sheets"].append({"order": name, "delivery_note": note, "reprint": True})
 
 
 def make_pick_sheet(name: str, point: str = "") -> str:
@@ -286,6 +320,20 @@ def _hand_over_order(name: str, point: str | None, part_shipments: bool, result:
 
 def notes_to_hand_over(name: str, point: str) -> list[str]:
 	"""The draft Delivery Notes marked for hand-over that hold the order's lines on `point`."""
+	notes = work_notes(name, point)
+	if not notes:
+		return []
+
+	return sorted(
+		frappe.get_all(
+			DELIVERY_NOTE, filters={"name": ("in", notes), "docstatus": 0, HAND_OVER_FIELD: 1}, pluck="name"
+		)
+	)
+
+
+def work_notes(name: str, point: str) -> list[str]:
+	"""The draft Delivery Notes that hold the order's lines on `point`: a work's open pick sheet. The note's own
+	docstatus decides, as in `orders.draft_rows`."""
 	lines = {
 		row.name
 		for row in frappe.get_all(
@@ -305,9 +353,7 @@ def notes_to_hand_over(name: str, point: str) -> list[str]:
 		return []
 
 	return sorted(
-		frappe.get_all(
-			DELIVERY_NOTE, filters={"name": ("in", notes), "docstatus": 0, HAND_OVER_FIELD: 1}, pluck="name"
-		)
+		frappe.get_all(DELIVERY_NOTE, filters={"name": ("in", notes), "docstatus": 0}, pluck="name")
 	)
 
 
