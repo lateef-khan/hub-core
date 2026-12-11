@@ -38,6 +38,8 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		const { actions, server, msgprint, sandbox } = loadList({
 			"hub_erp.shipping.actions.make_pick_sheets": {
 				delivery_notes: ["DN-1"],
+				reprinted: [],
+				pick_sheets: [{ order: "SO-1", delivery_note: "DN-1", reprint: false }],
 				skipped: [{ order: "SO-2", stage: "Back ordered", reason: "" }],
 				failed: [],
 			},
@@ -46,13 +48,41 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		await settle();
 		expect(server.mock.calls[0][1]).toEqual({ orders: ["SO-1", "SO-2"], point: null });
 		const dialog = msgprint.mock.calls[0][0];
-		expect(dialog.message).toBe("{0} pick sheets made.<br>SO-2: not in Ready (Back ordered)");
+		expect(dialog.message).toBe("{0} pick sheets made.<br>New: {0}<br>SO-2: not in Ready or Picking (Back ordered)");
 		dialog.primary_action.action();
 		const url = new URL(sandbox.window.open.mock.calls[0][0], "https://erp.example");
 		expect(url.pathname).toBe("/api/method/frappe.utils.print_format.download_multi_pdf");
 		expect(url.searchParams.get("doctype")).toBe("Delivery Note");
 		expect(JSON.parse(url.searchParams.get("name"))).toEqual(["DN-1"]);
 		expect(url.searchParams.has("format")).toBe(false);
+	});
+
+	it("prints a sheet again with the new ones in one PDF, in queue order, and names both", async () => {
+		const { actions, msgprint, sandbox } = loadList(
+			{
+				"hub_erp.shipping.actions.make_pick_sheets": {
+					delivery_notes: ["DN-2"],
+					reprinted: ["DN-1"],
+					pick_sheets: [
+						{ order: "SO-2", delivery_note: "DN-2", reprint: false },
+						{ order: "SO-1", delivery_note: "DN-1", reprint: true },
+					],
+					skipped: [],
+					failed: [],
+				},
+			},
+			[],
+			{ __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_, idx) => args[idx]) }
+		);
+		actions["Print pick sheets"]();
+		await settle();
+		const dialog = msgprint.mock.calls[0][0];
+		expect(dialog.message).toBe(
+			"1 pick sheets made.<br>New: SO-2<br>1 pick sheets printed again, nothing changed: SO-1"
+		);
+		dialog.primary_action.action();
+		const url = new URL(sandbox.window.open.mock.calls[0][0], "https://erp.example");
+		expect(JSON.parse(url.searchParams.get("name"))).toEqual(["DN-2", "DN-1"]);
 	});
 
 	it("asks the company's questions of Print pick sheets first, and does nothing more when the box is closed", async () => {
@@ -124,7 +154,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 	});
 
 	it("in a fulfillment point's tab, works on that point's lines only", async () => {
-		const answer = { delivery_notes: [], reserved: [], skipped: [], failed: [] };
+		const answer = { delivery_notes: [], reprinted: [], pick_sheets: [], reserved: [], skipped: [], failed: [] };
 		const { actions, server } = loadList(
 			{
 				"hub_erp.shipping.actions.make_pick_sheets": answer,
