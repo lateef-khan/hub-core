@@ -1,6 +1,6 @@
 // License: MIT
-// The one search box of a list (docs/erp-app/search/list-search.md). On a list whose DocType Global Search Settings turn on, and
-// that no app keeps on its filter boxes (`hub_erp_list_filter_boxes`), the box takes the place of the filter row: it asks
+// The one search box of a list (docs/erp-app/search/list-search.md). On a list whose DocType an app names (`hub_erp_list_search_box`)
+// and Global Search Settings turn on, the box takes the place of the filter row: it asks
 // `hub_erp.search.list_search.find` and the list shows the documents it found, each with what found it. The Filters button
 // stays, and every filter goes to it, where it is counted and shown. The DocTypes come from the boot (search/boot.py).
 //

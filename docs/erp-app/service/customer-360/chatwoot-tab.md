@@ -1,6 +1,7 @@
 # The Customer list in a Chatwoot tab
 
-- **In a Chatwoot tab, the box is filled for you.** An admin can add the Customer list as a Chatwoot Dashboard App. Chatwoot then shows it as a tab
+- **In a Chatwoot tab, the box is filled for you.** This needs `Customer` in the company app's `hub_erp_list_search_box` hook
+  ([List search](../../search/list-search.md#the-hook)); without it the Customer list has no box and nothing is filled. An admin can add the Customer list as a Chatwoot Dashboard App. Chatwoot then shows it as a tab
   next to **Messages** in a conversation and sends it the conversation's contact. The list puts the contact's phone number in the box, so the list shows
   the customers of that number. No new page and no new field: it is the same list and the same box. How it works:
   - The list listens only when it is framed and `frappe.boot.hub_desk_origin` is set. That key is the origin of the site config `desk_url`

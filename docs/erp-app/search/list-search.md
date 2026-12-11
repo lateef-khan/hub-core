@@ -1,6 +1,7 @@
 # List search: one box on a list
 
-A list whose DocType Global Search Settings turn on has one search box in place of its filter row. The box is empty: no
+A list whose DocType a company app names in `hub_erp_list_search_box` and Global Search Settings turn on has one search box in
+place of its filter row. Any other list stays as the framework shows it, with its filter row. The box is empty: no
 placeholder and no hint. The **Filter** button, its count and its **x** stay, and every filter goes to it.
 
 ## What a person sees
@@ -61,13 +62,14 @@ A new or changed number shows within 15 minutes: Global Search syncs its queue e
 
 It goes in a company app's `hooks.py`. No DocType field, setting or Property Setter.
 
-- **`hub_erp_list_filter_boxes`**: the DocTypes whose list keeps its filter row and gets no box.
+- **`hub_erp_list_search_box`**: the DocTypes whose list gets the box. Hub Core names none, so with no company app
+  naming a DocType every list is as the framework shows it. A name that Global Search Settings do not turn on has no box.
 
   ```python
-  hub_erp_list_filter_boxes = ["Sales Order"]
+  hub_erp_list_search_box = ["Customer", "Sales Order"]
   ```
 
-  `list_search.lists_with_box()` reads it with `frappe.get_hooks`. The boot gives the lists with the box to the page
+  `list_search.lists_with_box()` reads it with `frappe.get_hooks`, which merges the lists of every app. The boot gives the lists with the box to the page
   (`frappe.boot.hub_erp_search.lists`, `search/boot.py`).
 
 ## The code
