@@ -25,13 +25,17 @@ def meta(*fields):
 	)
 
 
+class StatementTimeout(Exception):
+	"""MariaDB's error 1969, past `max_statement_time`, as the database driver raises it (`args[0]` is the code)."""
+
+
 def global_search_read(site, timed_out):
 	"""What MariaDB answers to the one read of Global Search: the rows of the DocTypes asked for whose content has a word
 	that starts with each `+word*`, at most the limit, in the table's order. Past the time cap it raises error 1969."""
 
 	def read(query, values, as_dict=False):
 		if timed_out:
-			raise Exception(1969, "Query execution was interrupted (max_statement_time exceeded)")
+			raise StatementTimeout(1969, "Query execution was interrupted (max_statement_time exceeded)")
 		against, doctypes, limit = values
 		match = full_text_match(Field("content")).Against(against.strip("+*"))
 		return [hit for hit in site.index if hit["doctype"] in doctypes and match.holds(hit)][:limit]

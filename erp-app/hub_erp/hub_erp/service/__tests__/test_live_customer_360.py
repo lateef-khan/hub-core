@@ -217,6 +217,5 @@ class TestCustomer360Live(IntegrationTestCase):
 
 	def test_a_guest_gets_no_data(self):
 		world = make_world("Guest")
-		with as_user("Guest"):
-			with self.assertRaises(frappe.PermissionError):
-				customer_360.get(world.customer)
+		with as_user("Guest"), self.assertRaises(frappe.PermissionError):
+			customer_360.get(world.customer)
