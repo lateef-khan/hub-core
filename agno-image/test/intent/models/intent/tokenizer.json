@@ -1,0 +1,33 @@
+{
+  "version": "1.0",
+  "truncation": null,
+  "padding": null,
+  "added_tokens": [],
+  "normalizer": {
+    "type": "Lowercase"
+  },
+  "pre_tokenizer": {
+    "type": "Whitespace"
+  },
+  "post_processor": null,
+  "decoder": null,
+  "model": {
+    "type": "WordLevel",
+    "vocab": {
+      "[UNK]": 0,
+      "case": 1,
+      "status": 2,
+      "repair": 3,
+      "broken": 4,
+      "belt": 5,
+      "part": 6,
+      "invoice": 7,
+      "buy": 8,
+      "someone": 9,
+      "person": 10,
+      "weather": 11,
+      "hello": 12
+    },
+    "unk_token": "[UNK]"
+  }
+}

@@ -188,6 +188,12 @@ An import reads no key, so three commands need no database server, no ERP key, n
 - `python -m app.check` imports every entry and builds the app, with a throwaway key and an in-memory database
   (Agno builds no app with no agent and no database), then prints one
   `agent <name>` or `workflow <name>` line each, the names the ERP calls.
+- `python -m app.intent_check <folder> [--models <dir>]` checks an intent router's folder (`intents.yaml`,
+  `templates/`, `docs/`, `prompt.md`, maybe `facts.yaml`) and prints each problem: a template that is missing or
+  uses a value nothing gives, a topic's doc or method that does not exist, a doc that names a tool its turn
+  does not give, a slot check the router may not call, or a kind of agent turn with over 6,000 words of docs.
+  With `--models` (the folder of `intent/` and maybe `yes_no/`), it also checks the models' labels. The engine
+  parts it checks are in `hub_agno/intent/`; nothing serves a router yet.
 
 A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.
 
@@ -226,7 +232,8 @@ each run's session, and each run's ERP call sends the job's note. The
 release workflow runs it before it pushes; CI on a pull request does not build the image.
 
 CI runs Ruff on the folder with the settings in `pyproject.toml`, and the unit tests of the loader and
-`hub_agno` (`test/test_*.py`) with `requirements.txt`. The Outlook mail tests run a fake of the mail server
+`hub_agno` (`test/test_*.py`, and `test/intent/` on a made-up company's router folder and two tiny models that
+`test/intent/models/make_models.py` writes) with `requirements.txt`. The Outlook mail tests run a fake of the mail server
 (`test/fake_mail_mcp.py`) on `127.0.0.1`:
 
 ```sh
@@ -245,8 +252,9 @@ cd agno-image && python -m pytest test
 
    `requirements.in` lists what the AgentOS needs: Agno's server with the extras `os`, `mcp` (the MCP client of
    `hub_agno`'s tools), `openai` (the client of `company_model`) and `agui` (the Ask AI agent's AG-UI interface); the
-   Postgres driver of its `PostgresDb`; and the OTLP/HTTP exporter of its traces, at the version of the
-   `opentelemetry-sdk` that `agno[os]` brings.
+   Postgres driver of its `PostgresDb`; the OTLP/HTTP exporter of its traces, at the version of the
+   `opentelemetry-sdk` that `agno[os]` brings; and the intent router's parts: ONNX Runtime, `tokenizers` and
+   `numpy` for its classifier (no torch), `jinja2` for its templates and `pyyaml` for its files.
 3. Change the `agno==` pin in `erp-app/hub_erp/pyproject.toml` to the same version: the ERP calls the AgentOS
    with Agno's own client, and CI's `scripts/check-agno-pin.sh` fails when the two differ.
 4. Build the image and run `test/test.sh`.
