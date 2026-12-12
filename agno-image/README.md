@@ -195,7 +195,8 @@ An import reads no key, so three commands need no database server, no ERP key, n
   does not give, a slot check the router may not call, or a kind of agent turn with over 6,000 words of docs.
   With `--models` (the folder of `intent/` and maybe `yes_no/`), it also checks the models' labels. The router
   is in `hub_agno/intent/`: `intent_router(name, folder, models)` runs the same check and builds the router's
-  workflow. Nothing serves a router yet.
+  workflow, and the loader serves its early route, `POST /workflows/<name>/intent`
+  ([docs/agno/intent-router.md](../docs/agno/intent-router.md)). Nothing calls a router yet.
 - `python -m app.intent_thresholds <folder> <model> <held_out.jsonl> [--write]` scores the sentences a model was not
   trained on with the router's own classifier, prints each intent's thresholds, and with `--write` puts them into
   the folder's `intents.yaml`. How a company trains and packs its models: `docs/agno/intent-models.md`.

@@ -12,6 +12,7 @@ from test_router import OWNER, SCORES, VOICE, parts, workflow_of
 from hub_agno.intent.prefetch import Prefetch
 from hub_agno.intent.router import IntentRouter
 from hub_agno.intent.types.caller import Caller
+from hub_agno.intent.types.intent_score import IntentScore
 from hub_agno.intent.types.router_parts import RouterParts
 from hub_agno.intent.types.score import Score
 
@@ -110,7 +111,7 @@ def test_an_intent_that_never_answers_from_a_template_starts_no_lookup() -> None
 
 	scored = asyncio.run(router.prefetch("call-1", "where is my repair", Caller(phone=OWNER_PHONE)))
 
-	assert scored == {"intent": "order_status", "score": 0.995, "slots": {}, "prefetching": False}
+	assert scored == IntentScore(intent="order_status", score=0.995, slots={}, prefetching=False)
 	assert erp.calls == []
 
 

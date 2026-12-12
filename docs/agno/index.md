@@ -58,6 +58,10 @@ What Hub Core has today:
   tools only, and that agent reads only what the person who asks may read. See
   [Ask AI: the agent in Agno](../erp-app/ask-ai/agno.md).
 
+- The intent router, `hub_agno.intent`: a classifier picks the intent of a caller's sentence, and the company's ERP
+  method and a template answer it. What a company writes, how the AgentOS serves it, and the HTTP contract of its
+  early `/intent` route and its run: [The intent router](intent-router.md).
+
 - The ERP runs an agent of `hub_erp_agents` on Agno by its name, with a job note, and the Runs On switch of its AI
   Agent record picks Open WebUI or Agno while the company moves: [The ERP runs an agent by name](erp-jobs.md). Its
   schedule, Run Now, items and last run: [The ERP's agent schedule](erp-schedule.md). The client under it, and the

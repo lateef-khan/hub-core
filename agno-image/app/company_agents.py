@@ -24,6 +24,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.types.manifest_entry import ManifestEntry
 from hub_agno.agent_key_tools import LOADING_ENTRY, AgentKeyTools
+from hub_agno.intent.interface import intent_interfaces
 from hub_agno.types.loading_entry import LoadingEntry
 
 HOME = Path(__file__).resolve().parent.parent
@@ -285,9 +286,10 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 	"""Return the Hub's AgentOS with the company's agents, telemetry off, signed in only by a signed run note.
 
 	Agno's own JWT check verifies every call but the public ones with `verification_keys`: the ERP's public key, and the
-	Hub program's when it is set. A caller that holds neither private key cannot run an agent. Each agent gets Agno's AG-UI route at
-	/ask/<name>/agui, so the ERP's Ask AI chat can talk to any of them. Agno connects every MCP toolkit it finds; a keyed toolkit that no entry's import made has no key,
-	so the build stops.
+	Hub program's when it is set. A caller that holds neither private key cannot run an agent. Each agent gets Agno's
+	AG-UI route at /ask/<name>/agui, so the ERP's Ask AI chat can talk to any of them. Each intent router gets its
+	/workflows/<name>/intent route (docs/agno/intent-router.md). Agno connects every MCP toolkit it finds; a keyed
+	toolkit that no entry's import made has no key, so the build stops.
 	"""
 	agent_os = AgentOS(
 		id=AGENT_OS_ID,
@@ -295,7 +297,10 @@ def build_agent_os(company: CompanyAgents, db: BaseDb | None, verification_keys:
 		db=db,
 		agents=company.agents,
 		workflows=company.workflows,
-		interfaces=[AGUI(agent=with_chat_name(agent), prefix=f"/ask/{agent.id}") for agent in company.agents],
+		interfaces=[
+			*(AGUI(agent=with_chat_name(agent), prefix=f"/ask/{agent.id}") for agent in company.agents),
+			*intent_interfaces(company.workflows),
+		],
 		authorization=Authorization(
 			verification_keys=verification_keys,
 			algorithm=RUN_NOTE_ALGORITHM,
