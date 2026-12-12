@@ -1275,6 +1275,47 @@ for part in '--rm --network none ' ':/srv/agno/agents.json:ro ' ':/srv/agno/apps
 done
 rm -rf -- "$app_dir"
 
+step "just agents: intent-train, intent-eval and intent-model-image take paths from where they run"
+mkdir -p intent-data/router intent-data/models/intent
+echo '{"text": "where is my order", "label": "order_status"}' > intent-data/examples.jsonl
+for file in model.onnx tokenizer.json head.json held_out.jsonl; do
+    echo "$file" > "intent-data/models/intent/$file"
+done
+if output="$(cd intent-data && just agents intent-train missing.jsonl out 2>&1)"; then
+    fail "just agents intent-train ran with no examples file"
+fi
+[[ "$output" == *"missing.jsonl is missing."* ]] || fail "intent-train does not name the missing file: $output"
+: > "$work/agents.log"
+(cd intent-data && PATH="$work/agents-bin:$PATH" FAKE_DOCKER_LOG="$work/agents.log" \
+    just agents intent-train examples.jsonl out 1 >/dev/null)
+grep -qxF "build --quiet --tag hub-intent-training:local $PWD/hub/agents/intent-training" "$work/agents.log" \
+    || fail "intent-train does not build the training image: $(cat "$work/agents.log")"
+train_run="$(grep '^run ' "$work/agents.log")"
+for part in '--rm --network none ' "--volume $PWD/intent-data/examples.jsonl:/in/examples.jsonl:ro " \
+    "--volume $PWD/intent-data/out:/out " ' hub-intent-training:local /in/examples.jsonl /out --iterations 1'; do
+    [[ "$train_run" == *"$part"* ]] || fail "just agents intent-train lacks $part: $train_run"
+done
+[ -d intent-data/out ] || fail "intent-train did not make its out folder"
+: > "$work/agents.log"
+PATH="$work/agents-bin:$PATH" FAKE_DOCKER_LOG="$work/agents.log" \
+    just agents intent-eval intent-data/router intent-data/models/intent write >/dev/null
+eval_run="$(grep '^run ' "$work/agents.log")"
+for part in '--rm --network none ' "--volume $PWD/intent-data/router:/in/folder:rw " \
+    "--volume $PWD/intent-data/models/intent:/in/model:ro " \
+    ' ghcr.io/acme/acme-erpnext-agno:local python -m app.intent_thresholds /in/folder /in/model /in/model/held_out.jsonl --write'; do
+    [[ "$eval_run" == *"$part"* ]] || fail "just agents intent-eval lacks $part: $eval_run"
+done
+: > "$work/agents.log"
+output="$(PATH="$work/agents-bin:$PATH" FAKE_DOCKER_LOG="$work/agents.log" \
+    just agents intent-model-image intent-data/router intent-data/models ghcr.io/acme/acme-intent-model:1)"
+grep -qF -- "--volume $PWD/intent-data/models:/in/models:ro ghcr.io/acme/acme-erpnext-agno:local python -m app.intent_check /in/folder --models /in/models" \
+    "$work/agents.log" || fail "intent-model-image does not check the models first: $(cat "$work/agents.log")"
+grep -qF -- 'build --quiet --provenance=false --sbom=false --tag ghcr.io/acme/acme-intent-model:1 --file - ' "$work/agents.log" \
+    || fail "intent-model-image does not build the image: $(cat "$work/agents.log")"
+[[ "$output" == *"Built ghcr.io/acme/acme-intent-model:1: /intent/head.json /intent/model.onnx /intent/tokenizer.json"$'\n'* ]] \
+    || fail "intent-model-image does not list the image's files: $output"
+rm -rf -- intent-data
+
 step "A stack with only the tunnel and monitoring"
 small="$work/small"
 mkdir "$small"
