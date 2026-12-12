@@ -66,3 +66,6 @@ What Hub Core has today:
 - A company's intent router reads two small classifier models of its own. `just agents intent-train`,
   `intent-eval` and `intent-model-image` train them, pick each intent's thresholds and pack them in a private
   model image: [A company's intent models](intent-models.md).
+
+- What each turn of a company's intent router reports, as a span and as a log line, and example alerts on them:
+  [The intent router's turns](router-turns.md).

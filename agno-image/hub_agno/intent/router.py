@@ -41,9 +41,9 @@ class IntentRouter:
 	def workflow(self, name: str) -> Workflow:
 		"""Return the router as the workflow `name`. It has no database: the AgentOS gives it its own."""
 		steps = {
-			"answer": streamed_step("answer", answer_turn, self.parts, self.turns),
-			"say": streamed_step("say", say_turn, self.parts, self.turns),
-			"agent": streamed_step("agent", agent_turn, self.parts, self.turns),
+			"answer": streamed_step("answer", answer_turn, self.parts, self.turns, name),
+			"say": streamed_step("say", say_turn, self.parts, self.turns, name),
+			"agent": streamed_step("agent", agent_turn, self.parts, self.turns, name),
 		}
 
 		async def select(step_input: StepInput, run_context: RunContext) -> list[Step]:

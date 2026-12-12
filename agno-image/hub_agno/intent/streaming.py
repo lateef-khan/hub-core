@@ -14,39 +14,54 @@ from agno.run.base import RunContext
 from agno.workflow import HumanReview, Step, StepInput, StepOutput
 
 from hub_agno.intent.selector import HISTORY
+from hub_agno.intent.types.caller import Caller
 from hub_agno.intent.types.router_parts import RouterParts
 from hub_agno.intent.types.turn import Turn
 from hub_agno.intent.types.turn_answer import TurnAnswer
+from hub_agno.intent.types.turn_record import TurnRecord
 
 Work = Callable[[RouterParts, Turn, RunContext], AsyncIterator[str | TurnAnswer]]
 
 
-def streamed_step(name: str, work: Work, parts: RouterParts, turns: dict[str, Turn]) -> Step:
-	"""Return the step `name` that answers the turn the selector kept in `turns` under the run's id."""
+def streamed_step(name: str, work: Work, parts: RouterParts, turns: dict[str, Turn], router: str) -> Step:
+	"""Return the step `name` of the workflow `router`. It answers the turn the selector kept in `turns` under the
+	run's id, and reports the turn, or its failure, to `parts.telemetry`."""
 
 	async def run(
 		step_input: StepInput, run_context: RunContext
 	) -> AsyncIterator[RunContentEvent | StepOutput]:
 		started = time.perf_counter()
+		span = parts.telemetry.start()
+		turn = turns.pop(run_context.run_id)
+		caller = Caller.from_state(run_context.session_state)
+		first_turn = not (run_context.session_state or {}).get("transcript")
 		first_words = None
 		answer = None
 
-		async for piece in work(parts, turns.pop(run_context.run_id), run_context):
-			if isinstance(piece, TurnAnswer):
-				answer = piece
-				continue
+		try:
+			async for piece in work(parts, turn, run_context):
+				if isinstance(piece, TurnAnswer):
+					answer = piece
+					continue
 
-			first_words = first_words if first_words is not None else time.perf_counter() - started
+				first_words = first_words if first_words is not None else time.perf_counter() - started
 
-			yield RunContentEvent(content=piece)
+				yield RunContentEvent(content=piece)
+		except Exception as error:
+			failure = TurnRecord.failed(
+				router, caller, turn, error, first_turn, first_words, time.perf_counter() - started
+			)
+			parts.telemetry.finish(span, failure)
+
+			raise
 
 		total = time.perf_counter() - started
 		first_words = first_words if first_words is not None else total
 		answer.seconds = {"first_words": round(first_words, 3), "total": round(total, 3)}
+		answer = recorded(run_context, step_input.get_input_as_string() or "", answer)
+		parts.telemetry.finish(span, TurnRecord.finished(router, caller, answer, first_turn))
 
-		yield StepOutput(
-			content=recorded(run_context, step_input.get_input_as_string() or "", answer).model_dump()
-		)
+		yield StepOutput(content=answer.model_dump())
 
 	run.__name__ = name
 

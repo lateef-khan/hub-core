@@ -61,6 +61,17 @@ OUTSIDE_ATTRIBUTES: frozenset[str] = frozenset(
 		"gen_ai.usage.output_tokens",
 		"gen_ai.tool.name",
 		"gen_ai.agent.name",
+		f"{PREFIX}router.name",
+		f"{PREFIX}router.channel",
+		f"{PREFIX}router.intent",
+		f"{PREFIX}router.score",
+		f"{PREFIX}router.route",
+		f"{PREFIX}router.first_turn",
+		f"{PREFIX}router.transfer.department",
+		f"{PREFIX}router.transfer.by",
+		f"{PREFIX}router.unclear",
+		f"{PREFIX}router.first_words_seconds",
+		f"{PREFIX}router.turn_seconds",
 	}
 )
 OUTSIDE_RESOURCE_PREFIXES = ("service.", "telemetry.sdk.")
