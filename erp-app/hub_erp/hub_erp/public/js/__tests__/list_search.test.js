@@ -5,16 +5,30 @@ import { runDeskScript } from "./desk_script.js";
 
 const $ = jQuery;
 const FIND = "hub_erp.search.list_search.find";
-// The boot as search/boot.py gives it: the lists that show the box, and the fewest characters it asks with.
 const BOOT = { lists: ["Customer", "Sales Order"], list_min_chars: 3 };
 
-// The framework's list (version 16, public/js/frappe/list/), as far as the box touches it: the filter row with its boxes, the Filters
-// button's filters, and the methods that read the filters, draw a row's subject and say there are no rows. A filter `=` on a field
-// of the row goes into the row's box, as the framework's `set_standard_filter` does; every other filter goes to the Filters button.
+const COUNT = "/api/method/frappe.desk.reportview.get_count";
+
+function countOf(records, requests) {
+	return vi.fn((doctype, { filters, limit }, cache) => {
+		requests.push(
+			cache
+				? { type: "GET", url: `${COUNT}?${new URLSearchParams({ doctype, filters: JSON.stringify(filters), limit })}` }
+				: { type: "POST", url: COUNT, body: { doctype, filters, limit } }
+		);
+		const kept = records.filter((record) =>
+			filters.every(([, field, operator, value]) => (operator === "in" ? value.includes(record[field]) : record[field] === value))
+		);
+		return Promise.resolve(limit ? Math.min(kept.length, limit) : kept.length);
+	});
+}
+
 class ListView {
-	constructor(doctype, filters = []) {
+	constructor(doctype, filters = [], db = null) {
 		this.doctype = doctype;
 		this.filters = filters;
+		this.db = db;
+		this.count_upper_bound = 1001;
 		this.page = { page_form: $('<div class="page-form">').appendTo(document.body) };
 		this.$frappe_list = $('<div class="frappe-list">').appendTo(document.body);
 		this.$result = $('<div class="result">').appendTo(this.$frappe_list);
@@ -72,10 +86,18 @@ class ListView {
 	get_search_params() {
 		return this.get_filters_for_args().map(([, field, operator, value]) => `${field} ${operator} ${value}`);
 	}
+
+	get_count_str() {
+		return this.db
+			.count(this.doctype, { filters: this.get_filters_for_args(), limit: this.count_upper_bound }, Boolean(this.count_upper_bound))
+			.then((total) => `${this.data.length} of ${total}`);
+	}
 }
 
-function openList(doctype, { answer = { names: [], why: {}, too_many: false }, filters = [], phone = false } = {}) {
+function openList(doctype, { answer = { names: [], why: {}, too_many: false }, filters = [], phone = false, records = [] } = {}) {
 	const server = vi.fn(() => Promise.resolve(answer));
+	const requests = [];
+	const db = { count: countOf(records, requests) };
 	const apps = [];
 	const list_search_why = {
 		mount: vi.fn((host, rows) => {
@@ -93,11 +115,12 @@ function openList(doctype, { answer = { names: [], why: {}, too_many: false }, f
 			boot: { hub_erp_search: BOOT },
 			ui: { empty_state: { html: ({ title, description }) => `${title}. ${description}` } },
 			require: vi.fn(() => Promise.resolve()),
+			db,
 		},
 		server,
 	});
 	loaded.hub_erp.list_search_why = list_search_why;
-	const listview = new ListViewOfTest(doctype, filters);
+	const listview = new ListViewOfTest(doctype, filters, db);
 	const setup = listview.setup_filter_area();
 	const input = () => listview.page.page_form.find(".hub-list-search-box input");
 	const search = async (text) => {
@@ -111,7 +134,7 @@ function openList(doctype, { answer = { names: [], why: {}, too_many: false }, f
 		await settle();
 	};
 
-	return { listview, server, input, search, setup, refresh, apps };
+	return { listview, server, input, search, setup, refresh, apps, requests };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -158,6 +181,55 @@ describe("the one search box of a list", () => {
 			["Sales Order", "name", "in", ["SO-0001", "SO-0007"]],
 		]);
 		expect(listview.filter_area.refresh_list_view).toHaveBeenCalled();
+	});
+
+	it.each([200, 500])(
+		"counts %i found names in the request's body, not its address, next to the Filters' filters",
+		async (found) => {
+			const names = Array.from({ length: found }, (_value, n) => `CUST-${String(n + 1).padStart(5, "0")}`);
+			const records = [
+				...names.map((name, n) => ({ name, status: n % 2 ? "Inactive" : "Active" })),
+				{ name: "CUST-99999", status: "Active" },
+			];
+			const answer = { names, why: {}, too_many: true };
+			const { listview, search, setup, requests } = openList("Customer", {
+				answer,
+				records,
+				filters: [["Customer", "status", "=", "Active"]],
+			});
+			await setup;
+			await search("john");
+			listview.data = names.slice(0, 20).map((name) => ({ name }));
+
+			expect(await listview.get_count_str()).toBe(`20 of ${found / 2}`);
+			expect(requests).toEqual([
+				{
+					type: "POST",
+					url: COUNT,
+					body: {
+						doctype: "Customer",
+						filters: [
+							["Customer", "status", "=", "Active"],
+							["Customer", "name", "in", names],
+						],
+						limit: 0,
+					},
+				},
+			]);
+			expect(listview.count_upper_bound).toBe(1001);
+		}
+	);
+
+	it("counts the list as the framework does when nothing is searched", async () => {
+		const records = [
+			{ name: "CUST-00001", status: "Active" },
+			{ name: "CUST-00002", status: "Inactive" },
+		];
+		const { listview, setup, requests } = openList("Customer", { records, filters: [["Customer", "status", "=", "Active"]] });
+		await setup;
+		expect(await listview.get_count_str()).toBe("0 of 1");
+		expect(requests.map(({ type }) => type)).toEqual(["GET"]);
+		expect(new URL(requests[0].url, "http://site").searchParams.get("limit")).toBe("1001");
 	});
 
 	it("keeps the documents it found out of the page's address, so a reload does not make them a filter", async () => {
