@@ -196,6 +196,9 @@ An import reads no key, so three commands need no database server, no ERP key, n
   With `--models` (the folder of `intent/` and maybe `yes_no/`), it also checks the models' labels. The router
   is in `hub_agno/intent/`: `intent_router(name, folder, models)` runs the same check and builds the router's
   workflow. Nothing serves a router yet.
+- `python -m app.intent_thresholds <folder> <model> <held_out.jsonl> [--write]` scores the sentences a model was not
+  trained on with the router's own classifier, prints each intent's thresholds, and with `--write` puts them into
+  the folder's `intents.yaml`. How a company trains and packs its models: `docs/agno/intent-models.md`.
 
 A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.
 

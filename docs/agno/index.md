@@ -62,3 +62,7 @@ What Hub Core has today:
   Agent record picks Open WebUI or Agno while the company moves: [The ERP runs an agent by name](erp-jobs.md). Its
   schedule, Run Now, items and last run: [The ERP's agent schedule](erp-schedule.md). The client under it, and the
   Agno traps it handles: [The ERP's Agno client](erp-client.md).
+
+- A company's intent router reads two small classifier models of its own. `just agents intent-train`,
+  `intent-eval` and `intent-model-image` train them, pick each intent's thresholds and pack them in a private
+  model image: [A company's intent models](intent-models.md).
