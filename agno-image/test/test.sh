@@ -13,6 +13,7 @@ database_url="postgres://agno:agno@$name-db:5432/agno"
 cleanup() {
     docker rm -f "$name" "$name-db" "$name-otlp" "$name-agents" "$name-model" "$name-erp" >/dev/null 2>&1 || true
     docker network rm "$name" >/dev/null 2>&1 || true
+    docker rmi "$name-company" "$name-erp" "ghcr.io/lateef-khan/hub-agno:$name" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -143,6 +144,43 @@ check="$(docker run --rm --network none "${agents_mount[@]}" "$image" python -m 
 [ "$check" = $'The AgentOS builds with 1 agents, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
     || fail "app.check must name each agent and workflow by its name: $check"
 pass "the app builds, and names test-agent and test-flow"
+
+step "Agents go in only as root"
+if output="$(docker run --rm --network none "$image" hub-agno-agents install /tmp 2>&1)"; then
+    fail "hub-agno-agents install ran as the agno user"
+fi
+[[ "$output" == *"runs as root"* ]] || fail "the refusal does not say install runs as root: $output"
+pass "install as agno stops, and says it runs as root"
+
+step "The company's Agno Dockerfile, as copier writes it, builds on the image from a fake ERP image's export"
+docker tag "$image" "ghcr.io/lateef-khan/hub-agno:$name"
+docker build --quiet --tag "$name-erp" --file - "$test_dir" >/dev/null <<DOCKERFILE
+FROM $image
+USER root
+RUN mkdir -p /home/agno/bench/env/bin /opt/fake-erp/hub_erp/ai_agents \
+    && ln -s /usr/local/bin/python /home/agno/bench/env/bin/python \
+    && touch /opt/fake-erp/hub_erp/__init__.py /opt/fake-erp/hub_erp/ai_agents/__init__.py
+COPY fake_erp_export.py /opt/fake-erp/hub_erp/ai_agents/export.py
+COPY agents.json /opt/fake-erp/fixtures/agents.json
+COPY apps/ /opt/fake-erp/fixtures/apps/
+ENV PYTHONPATH=/opt/fake-erp
+USER agno
+WORKDIR /home/agno/bench
+DOCKERFILE
+company_dir="$test_dir/../../template/{% if 'erpnext' in apps %}erpnext{% endif %}/{% if 'agno' in apps %}agno{% endif %}"
+docker build --quiet --provenance=false --sbom=false \
+    --build-context "erp=docker-image://$name-erp" \
+    --build-arg "HUB_CORE_VERSION=$name" \
+    --build-arg HUB_ERP_APPS=acme_custom \
+    --file "$company_dir/Dockerfile" \
+    --tag "$name-company" \
+    "$company_dir" >/dev/null \
+    || fail "the company's Agno Dockerfile does not build"
+check="$(docker run --rm --network none "$name-company" python -m app.check)"
+[ "$check" = $'The AgentOS builds with 1 agents, 1 workflows.\nagent test-agent\nworkflow test-flow' ] \
+    || fail "the company image must serve the exported agents: $check"
+[ "$(docker run --rm --network none "$name-company" id -un)" = agno ] || fail "the company image does not run as agno"
+pass "the build exported, installed and checked the agents; the image serves test-agent and test-flow as agno"
 
 step "A missing ERP key stops the start, and names it"
 if output="$(timeout 60 docker run --rm --network "$name" "${agents_mount[@]}" \

@@ -23,6 +23,20 @@ company's `erpnext/image/Dockerfile`, so change it once by hand:
 4. `just erpnext up`. The build stops and names each package whose version breaks the lists. Fit the company app's pin
    to the framework's range, or ask Hub Core for an override.
 
+## The company owns its Agno Dockerfile
+
+A stack with `agno` builds its Agno image from `erpnext/agno/Dockerfile`, the company's own file, no longer from
+`hub/erpnext/agno/Dockerfile`. The steps it runs live in the `hub-agno` image's `hub-agno-agents` script
+([agno-image/README.md](../../agno-image/README.md#the-build-script)), so the file stays a few lines. Once:
+
+1. `just hub-core-bump <version>`. Copier writes `erpnext/agno/Dockerfile` and deletes `hub/erpnext/agno/Dockerfile`.
+   Commit both.
+2. From then on copier never rewrites the file. Add the company's own lines to it, and make a Hub Core change to it
+   by hand when this page names one. The drift check no longer reads it. The version check does: it names a
+   `hub-agno` image at another tag than the pin.
+
+Without the file, the ERP build of a stack with `agno` stops and names it.
+
 ## Several issue types on a case
 
 A case (an Issue) has a Table MultiSelect "Issue Type" (`issue_types`) in place of the ERP's single `issue_type`, which is hidden

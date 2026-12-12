@@ -24,6 +24,7 @@ _skip_if_exists:
   - erpnext/apps.json
   - erpnext/image/Dockerfile
   - erpnext/image/.dockerignore
+  - erpnext/agno/Dockerfile
 
 stack_name:
   type: str
@@ -39,7 +40,7 @@ apps:
   multiselect: true
   help: >-
     The Hub Core apps this stack runs. Each gets hub/<app>/ and a starter <app>/ folder, except Agno,
-    which runs as a service of the ERP app, in hub/erpnext/agno/.
+    which runs as a service of the ERP app, in hub/erpnext/agno/, with its Dockerfile in erpnext/agno/.
   choices:
     PostgreSQL (the shared database server): postgres
     Chatwoot (the Desk): chatwoot

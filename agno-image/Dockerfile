@@ -21,6 +21,7 @@ RUN useradd --system --create-home --uid 10001 agno
 WORKDIR /srv/agno
 COPY app/ app/
 COPY hub_agno/ hub_agno/
+COPY --chmod=755 scripts/hub-agno-agents /usr/local/bin/hub-agno-agents
 USER agno
 
 EXPOSE 7777
