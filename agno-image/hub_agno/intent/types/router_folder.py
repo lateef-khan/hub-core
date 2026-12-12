@@ -1,11 +1,11 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
 from hub_agno.intent.docs_tree import DocsTree
-from hub_agno.intent.templates import Templates
+from hub_agno.intent.templates import CHANNELS, Templates
 from hub_agno.intent.types.folder_problems import FolderProblems
 from hub_agno.intent.types.intent_config import IntentConfig
 
@@ -33,7 +33,8 @@ def read_yaml(path: Path, shape: type | TypeAdapter) -> tuple[object, list[str]]
 @dataclass(frozen=True)
 class RouterFolder:
 	"""A company's intent router folder: intents.yaml, templates/, docs/, prompt.md, and maybe facts.yaml (the fact
-	name to its value, for the templates)."""
+	name to its value, for the templates) and `channel/<voice|text>.md` (the agent's rules for the caller's
+	channel, after prompt.md)."""
 
 	path: Path
 	config: IntentConfig
@@ -41,6 +42,7 @@ class RouterFolder:
 	docs: DocsTree
 	prompt: str
 	facts: Facts
+	channels: dict[str, str] = field(default_factory=dict)
 
 	@classmethod
 	def read(cls, path: Path) -> "RouterFolder":
@@ -69,4 +71,18 @@ class RouterFolder:
 		if problems:
 			raise FolderProblems(problems)
 
-		return cls(path, config, Templates(path / "templates"), docs, (path / "prompt.md").read_text(), facts)
+		channels = {
+			channel: (path / "channel" / f"{channel}.md").read_text()
+			for channel in CHANNELS
+			if (path / "channel" / f"{channel}.md").is_file()
+		}
+
+		return cls(
+			path,
+			config,
+			Templates(path / "templates"),
+			docs,
+			(path / "prompt.md").read_text(),
+			facts,
+			channels,
+		)

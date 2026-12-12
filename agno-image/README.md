@@ -189,11 +189,13 @@ An import reads no key, so three commands need no database server, no ERP key, n
   (Agno builds no app with no agent and no database), then prints one
   `agent <name>` or `workflow <name>` line each, the names the ERP calls.
 - `python -m app.intent_check <folder> [--models <dir>]` checks an intent router's folder (`intents.yaml`,
-  `templates/`, `docs/`, `prompt.md`, maybe `facts.yaml`) and prints each problem: a template that is missing or
+  `templates/`, `docs/`, `prompt.md`, maybe `facts.yaml`, `channel/voice.md` and `channel/text.md`) and prints each
+  problem: a template that is missing or
   uses a value nothing gives, a topic's doc or method that does not exist, a doc that names a tool its turn
   does not give, a slot check the router may not call, or a kind of agent turn with over 6,000 words of docs.
-  With `--models` (the folder of `intent/` and maybe `yes_no/`), it also checks the models' labels. The engine
-  parts it checks are in `hub_agno/intent/`; nothing serves a router yet.
+  With `--models` (the folder of `intent/` and maybe `yes_no/`), it also checks the models' labels. The router
+  is in `hub_agno/intent/`: `intent_router(name, folder, models)` runs the same check and builds the router's
+  workflow. Nothing serves a router yet.
 
 A company stack runs them, and its agents' tests, with `just agents check` and `just agents test`.
 

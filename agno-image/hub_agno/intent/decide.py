@@ -6,17 +6,9 @@ from hub_agno.intent.types.route import Route
 
 
 def decide(intent: Intent | None, score: float, caller: Caller) -> Route:
-	"""Answer from the template only when the score reaches answer_at and this caller may use the intent; from
-	ask_from up, ask "did you mean" first; else the agent. Who may see which record is the ERP method's own check."""
-	if intent is None or intent.answer_at is None:
-		return Route.AGENT
-
-	if intent.audience == "staff" and (
-		caller.audience != "staff" or (intent.roles and not set(intent.roles) & set(caller.roles))
-	):
-		return Route.AGENT
-
-	if intent.audience == "customer" and caller.audience != "customer":
+	"""Answer from the template only when the score reaches answer_at and the intent is for this caller; from
+	ask_from up, ask "did you mean" first; else the agent."""
+	if intent is None or intent.answer_at is None or not intent.is_for(caller):
 		return Route.AGENT
 
 	if score >= intent.answer_at:
