@@ -352,8 +352,7 @@ def test_a_question_wins_over_a_transfer_in_the_same_turn() -> None:
 
 	(answer,) = turns(parts(agent=replying(AgentReply(ASKS, transfer=move))), "the weather is nice")
 
-	assert (answer["text"], answer["data"]["transfer_dropped"]) == (ASKS, "operator")
-	assert "action" not in answer["data"]
+	assert (answer["text"], answer["data"]) == (ASKS, {"transfer_dropped": "operator", "unclear": True})
 
 
 def test_the_agents_transfer_goes_through() -> None:
@@ -372,7 +371,7 @@ def test_after_hours_the_router_asks_before_the_agents_transfer() -> None:
 	first, second = turns(parts(agent=agent, open_now=closed_now), "the weather is nice", "yes please")
 
 	assert first["text"] == "Our service team is closed right now. Would you still like to be transferred?"
-	assert "action" not in first["data"]
+	assert first["data"] == {"ask": "transfer", "department": "service"}
 	assert (second["text"], second["data"]["action"], second["data"]["note"]) == (
 		"I will connect you with our service team now.",
 		"transfer",
@@ -438,7 +437,7 @@ def test_after_hours_an_unclear_call_asks_before_the_queue() -> None:
 	)
 
 	assert closed["text"] == "Our operator team is closed right now. Would you still like to be transferred?"
-	assert "action" not in closed["data"]
+	assert closed["data"] == {"said": "no_match_transfer", "ask": "transfer", "department": "operator"}
 	assert (transferred["data"]["department"], transferred["data"]["note"]) == (
 		"operator",
 		"Caller said: the weather is nice / the weather is still nice",
