@@ -50,7 +50,8 @@ They follow [the allow-list](traces.md#the-allow-list):
   keys that name a kind, a piece of code or a count: the HTTP method, route, status code and body size; the
   database system, operation and collection; the messaging system, operation and destination; the RPC system,
   service and method; `error.type`, `code.function.name`, and the GenAI operation, provider, models, token counts,
-  tool and agent names. A full URL, a query, a message body or a user is never on it.
+  tool and agent names, and the `hub_core.router.*` keys of the intent router's turns
+  ([The router's turns](../agno/router-turns.md)). A full URL, a query, a message body or a user is never on it.
 - **Values:** a text, a number or a yes/no. A text is cut to 128 characters, and one that holds an email address
   is dropped. An array, a map or bytes is dropped.
 - **Name:** cleaned as a value; one that is refused is `unnamed span`.

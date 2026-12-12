@@ -1,8 +1,9 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from hub_agno.intent.prefetch import Prefetch
+from hub_agno.intent.telemetry import TurnTelemetry
 from hub_agno.intent.templates import Templates
 from hub_agno.intent.types.agent_ask import AgentAsk
 from hub_agno.intent.types.agent_reply import AgentReply
@@ -24,6 +25,7 @@ class RouterParts:
 	while it works, then its AgentReply. `note` writes the private note of a transfer from the caller's words and the
 	department. `open_now` says whether a department takes a transfer now; None: transfers never check the hours.
 	`yes_no` reads the answer to a yes or no question; None: the intent model's own `yes` and `no` labels.
+	`telemetry` reports each turn as a span and a log line.
 	"""
 
 	config: IntentConfig
@@ -36,3 +38,4 @@ class RouterParts:
 	prefetch: Prefetch
 	open_now: OpenNow | None = None
 	yes_no: Callable[[str], Score] | None = None
+	telemetry: TurnTelemetry = field(default_factory=TurnTelemetry)
