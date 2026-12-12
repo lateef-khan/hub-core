@@ -5,8 +5,6 @@ The run's session id is the call or the chat. The channel sends `session_state =
 session keeps the open question and the call so far between sentences.
 """
 
-from typing import Any
-
 from agno.run.base import RunContext
 from agno.workflow import Router, StepInput, Workflow
 from agno.workflow.step import Step
@@ -27,6 +25,7 @@ from hub_agno.intent.steps.say import say_turn
 from hub_agno.intent.streaming import streamed_step
 from hub_agno.intent.transfer import transfer_to
 from hub_agno.intent.types.caller import Caller
+from hub_agno.intent.types.intent_score import IntentScore
 from hub_agno.intent.types.router_parts import RouterParts
 from hub_agno.intent.types.turn import Turn
 
@@ -37,29 +36,30 @@ class IntentRouter:
 	def __init__(self, parts: RouterParts) -> None:
 		self.parts = parts
 		self.turns: dict[str, Turn] = {}
-
-	def workflow(self, name: str) -> Workflow:
-		"""Return the router as the workflow `name`. It has no database: the AgentOS gives it its own."""
-		steps = {
-			"answer": streamed_step("answer", answer_turn, self.parts, self.turns),
-			"say": streamed_step("say", say_turn, self.parts, self.turns),
-			"agent": streamed_step("agent", agent_turn, self.parts, self.turns),
+		self.steps = {
+			"answer": streamed_step("answer", answer_turn, parts, self.turns),
+			"say": streamed_step("say", say_turn, parts, self.turns),
+			"agent": streamed_step("agent", agent_turn, parts, self.turns),
 		}
 
-		async def select(step_input: StepInput, run_context: RunContext) -> list[Step]:
-			state = run_context.session_state if run_context.session_state is not None else {}
-			turn = await pick(
-				self.parts, step_input.get_input_as_string() or "", state, run_context.session_id
-			)
-			self.turns[run_context.run_id] = turn
-
-			return [steps[turn.step]]
-
+	def workflow(self, name: str) -> Workflow:
+		"""Return the router as the workflow `name`. It has no database: the AgentOS gives it its own. Its one step is
+		a Router whose selector is this router's `select`, which `router_of` reads back."""
 		return Workflow(
-			id=name, name=name, steps=[Router(name="intent", choices=list(steps.values()), selector=select)]
+			id=name,
+			name=name,
+			steps=[Router(name="intent", choices=list(self.steps.values()), selector=self.select)],
 		)
 
-	async def prefetch(self, call: str, text: str, caller: Caller) -> dict[str, Any]:
+	async def select(self, step_input: StepInput, run_context: RunContext) -> list[Step]:
+		"""Pick the step that answers the run's sentence, and keep the turn for it under the run's id."""
+		state = run_context.session_state if run_context.session_state is not None else {}
+		turn = await pick(self.parts, step_input.get_input_as_string() or "", state, run_context.session_id)
+		self.turns[run_context.run_id] = turn
+
+		return [self.steps[turn.step]]
+
+	async def prefetch(self, call: str, text: str, caller: Caller) -> IntentScore:
 		"""Score the words so far and start the lookups the turn may need: at the intent's prefetch_at, its method and
 		a transfer's note, and the checks of other intents' signal slots. Return what the words scored."""
 		parts = self.parts
@@ -99,4 +99,4 @@ class IntentRouter:
 				lambda method=method, value=value: check(parts, method, value),
 			)
 
-		return {"intent": score.label, "score": score.score, "slots": slots, "prefetching": started}
+		return IntentScore(intent=score.label, score=score.score, slots=slots, prefetching=started)
