@@ -1,18 +1,4 @@
 // License: MIT
-// The one search box of a list (docs/erp-app/search/list-search.md). On a list whose DocType an app names (`hub_erp_list_search_box`)
-// and Global Search Settings turn on, the box takes the place of the filter row: it asks
-// `hub_erp.search.list_search.find` and the list shows the documents it found, each with what found it. The Filters button
-// stays, and every filter goes to it, where it is counted and shown. The DocTypes come from the boot (search/boot.py).
-//
-// One function of the framework version 16 is wrapped for every list: `frappe.views.ListView.prototype.setup_filter_area`
-// (public/js/frappe/list/base_list.js). The list's own methods that read filters, write them into the page's address, draw the
-// rows and say there are no rows are wrapped on the list itself.
-//
-// What found each row is drawn with the framework's UI kit (frontend/src/pages/list_search_why/, built into
-// public/frontend/list_search_why/): after the rows are drawn, each found row gets an empty line under it, and one app puts each
-// row's text into its line. The app of the rows before is taken down first, so a refresh leaves no app behind. The line makes the
-// row taller: the framework draws only the rows on screen (with rows of one height) from 2,000 rows on, and a search finds 500 at
-// most.
 (() => {
 	const ListView = frappe.views?.ListView;
 	if (!ListView) return;
@@ -82,6 +68,18 @@
 				return search_params_of();
 			} finally {
 				found = shown;
+			}
+		};
+
+		const count_str_of = listview.get_count_str.bind(listview);
+		listview.get_count_str = () => {
+			if (!found) return count_str_of();
+			const bound = listview.count_upper_bound;
+			listview.count_upper_bound = 0;
+			try {
+				return count_str_of();
+			} finally {
+				listview.count_upper_bound = bound;
 			}
 		};
 
