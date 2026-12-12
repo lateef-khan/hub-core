@@ -1,0 +1,95 @@
+fallback_label: other
+no_match_limit: 1
+topics:
+  calls:
+    docs: [calls]
+    tools: [transfer]
+    always: true
+  service:
+    docs: [service]
+    tools: [search, transfer]
+    methods: [acme_custom.parts.part_price, acme_custom.machines.machines_by_phone]
+  orders:
+    docs: [orders]
+    tools: [transfer]
+    methods: [acme_custom.orders.case_status, acme_custom.invoices.invoice]
+fallback_topics: [service, orders]
+intents:
+  order_status:
+    topics: [orders]
+    audience: customer
+    call: acme_custom.orders.case_status
+    args: {number: slot.order_no, phone: caller.phone, last_name: slot.last_name}
+    gives: [found, case, status]
+    slots:
+      order_no:
+        pattern: \b(\d{6}-\d)\b
+        check: acme_custom.orders.is_case
+    prefetch_at: 0.5
+    answer_at: 0.99
+    ask_from: 0.5
+    topic: a service case
+    signals: [order_no]
+  service_repair:
+    topics: [service]
+    audience: customer
+    transfer: true
+    department: service
+    prefetch_cards: true
+    prefetch_at: 0.5
+    answer_at: 0.95
+    ask_from: 0.5
+    topic: a problem with your machine
+  parts:
+    topics: [service]
+    call: acme_custom.parts.part_price
+    args: {part: text}
+    gives: [found, part, part_no, price]
+    department: service
+    prefetch_at: 0.5
+    answer_at: 0.99
+    ask_from: 0.5
+    topic: a part
+  invoice:
+    topics: [orders]
+    audience: customer
+    call: acme_custom.invoices.invoice
+    args: {number: slot.invoice_no, phone: caller.phone, last_name: slot.last_name}
+    gives: [found, invoice_no, total]
+    slots:
+      invoice_no: \b(\d{7})\b
+    department: accounting
+    prefetch_at: 0.5
+    answer_at: 0.99
+    ask_from: 0.5
+    topic: an invoice
+  sales:
+    audience: customer
+    transfer: true
+    department: sales
+    prefetch_at: 0.5
+    answer_at: 0.5
+  talk_to_person:
+    audience: customer
+    transfer: true
+    person: true
+    prefetch_at: 0.5
+    answer_at: 0.5
+transfer_default: operator
+transfer_words:
+  - match: \bzenith\b
+    department: zenith
+agent_methods:
+  acme_custom.machines.machines_by_phone: [phone]
+  acme_custom.orders.is_case: []
+office_hours:
+  default:
+    time_zone: America/Chicago
+    week: {mon: 08:00-17:00, tue: 08:00-17:00, wed: 08:00-17:00, thu: 08:00-17:00, fri: 08:00-17:00}
+    closed:
+      - {date: '2026-11-26', name: Thanksgiving}
+  zenith:
+    time_zone: America/Denver
+    week: {mon: 07:00-17:00, tue: 07:00-17:00, wed: 07:00-17:00, thu: 07:00-17:00, fri: 07:00-17:00}
+    closed:
+      - {date: '2026-11-26', name: Thanksgiving}
