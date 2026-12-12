@@ -1,5 +1,3 @@
-# Ruff's settings for the app, the same as the ERP app's (erp-app/hub_erp/pyproject.toml). The image installs
-# requirements.txt, not this file.
 [tool.ruff]
 line-length = 110
 target-version = "py313"
@@ -9,5 +7,8 @@ quote-style = "double"
 indent-style = "tab"
 
 [tool.ruff.lint.per-file-ignores]
+"hub_agno/intent/erp_methods.py" = ["BLE001"]
+"hub_agno/intent/notes.py" = ["BLE001"]
+"hub_agno/intent/prefetch.py" = ["BLE001"]
 "hub_agno/mcp_call.py" = ["BLE001"]
 "hub_agno/tools/outlook_mail.py" = ["BLE001"]

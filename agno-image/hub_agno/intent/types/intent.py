@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from hub_agno.intent.types.caller import Caller
 from hub_agno.intent.types.slot import Slot
 
 ARG_SOURCE = re.compile(r"slot\.\w+|caller\.phone|text")
@@ -80,6 +81,15 @@ class Intent(BaseModel):
 				raise ValueError(f"argument {name!r}: {source!r} is not slot.<name>, caller.phone or text")
 
 		return args
+
+	def is_for(self, caller: Caller) -> bool:
+		"""Return whether this caller may use the intent. Who may see which record is the ERP method's own check."""
+		if self.audience == "staff":
+			return caller.audience == "staff" and (
+				not self.roles or bool(set(self.roles) & set(caller.roles))
+			)
+
+		return self.audience == "any" or caller.audience == "customer"
 
 	def asked_slots(self) -> set[str]:
 		"""Return the slots this intent passes to its method, which may ask the caller for any of them."""
