@@ -7,10 +7,11 @@ Each page holds one topic. Open only the one you need.
 
 | Page | What it holds |
 |---|---|
-| [program](program.md) | The ports and routes, the `hub` account, the jobs, what happens when something fails, and the shared `OPENWEBUI_HUB_*` settings |
+| [program](program.md) | The ports and routes, the `hub` account, the jobs, and the shared `OPENWEBUI_HUB_*` settings |
+| [failures](failures.md) | What happens when something fails: a feature that is off, a job that panics, a panic in a request or a call, `/health`, and the stop on SIGTERM |
 | [inboxes](inboxes.md) | The company's inbox file: the channels, who answers each inbox, and how the features find them |
 | [chat](chat.md) | Chat settings and the chat hand-off |
-| [phone](phone.md) | Phone settings, the warm-up, the handoff note door, and the clock tool |
+| [phone](phone/index.md) | Phone settings, transfers, the warm-up, how a call ends, the handoff note door, and the clock tool |
 | [kb](kb.md) | Knowledge search settings and `kb.yaml` |
 | [calls](calls.md) | The call log and GoTo settings |
 | [goto-mcp](goto-mcp/index.md) | The GoTo MCP server, its call report tools for Claude: settings, what each count means, the queue cache, the Access app and how a person connects |

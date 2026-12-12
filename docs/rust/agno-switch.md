@@ -10,7 +10,7 @@ names an Agno agent.
 | Where | Open WebUI (default) | Agno |
 | --- | --- | --- |
 | A chat inbox: who answers it, in `chatwoot/inboxes.tsv` ([inboxes](inboxes.md)) | `chat <model>` | `chat agno:<agent>` |
-| The phone line: `OPENWEBUI_PHONE_MODEL` ([phone](phone.md)) | `<model>` | `agno:<agent>` |
+| The phone line: `OPENWEBUI_PHONE_MODEL` ([phone](phone/settings.md)) | `<model>` | `agno:<agent>` |
 
 `<agent>` is the entry name of the agent in the ERP's `hub_erp_agents`. A value with no agent (`agno:`) stops the
 feature and names the inbox or the setting. A change needs a restart of the program, as any change of the inbox file

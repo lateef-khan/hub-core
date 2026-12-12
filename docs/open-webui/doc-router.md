@@ -10,7 +10,7 @@ Setup turns it on for every model, like every Hub Core filter. It routes only an
 ## One turn
 
 1. It reads the newest user message. It does nothing for an empty message or for the phone's warm-up message
-   (`Warm-up: the call has started.`, [docs/rust/phone.md](../rust/phone.md)).
+   (`Warm-up: the call has started.`, [docs/rust/phone/warm-up.md](../rust/phone/warm-up.md)).
 2. It finds the docs it may ask about. These are the docs the person may read (Open WebUI's group check), whose
    head names tools this agent has ([doc-heads](doc-heads.md)). It leaves out four kinds of doc:
    - a pinned doc;

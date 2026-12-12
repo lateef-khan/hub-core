@@ -17,17 +17,11 @@ from pydantic import BaseModel, Field
 try:
     import litellm
 except ImportError:
-    # Open WebUI installs LiteLLM from `requirements:` above before it loads this file. The doc check
-    # (hub/open-webui/docs_check.py) loads this file only for its head rules, without LiteLLM.
     litellm = None
 
 log = logging.getLogger(__name__)
 
-# What Hub Core's phone program sends at call start (docs/rust/phone.md). No caller has spoken yet,
-# so there is nothing to route.
 WARM_UP = "Warm-up: the call has started."
-# What the id of a pinned doc starts with (docs/open-webui/doc-heads.md). A pinned doc is in the
-# agent's prompt already, so the router never asks about one.
 PINNED = "core-"
 
 
@@ -202,7 +196,6 @@ class OpenWebUITools:
         return names
 
     async def _refresh(self, model_id: str, model: dict) -> None:
-        # Runs in the background, so nothing else sees its error. The old names stay until one works.
         try:
             await self._fetch(model_id, model)
         except Exception as error:
@@ -323,9 +316,6 @@ class LiteLLMDecisions:
 
 class Filter:
     class Valves(BaseModel):
-        # Open WebUI v0.13.3 sorts filters by this (backend/open_webui/utils/filter.py,
-        # resolve_filter_pipeline.get_priority). It builds Valves(**(saved valves or {})), so with no
-        # saved valves this default -1 sorts the router before the filters at 0.
         priority: int = Field(
             default=-1, description="Runs before the other Filters, so it routes on the person's own words"
         )
@@ -342,15 +332,11 @@ class Filter:
 
     def __init__(self, docs=None, decisions=None, tools=None, environ=None, models=None):
         self.valves = self.Valves()
-        # Where the docs, the agents' tools and models, the decisions and the settings come from. Tests
-        # hand in fakes.
         self._docs = docs or OpenWebUIDocs()
         self._tools = tools or OpenWebUITools()
         self._models = models or OpenWebUIModels()
         self._decisions = decisions or LiteLLMDecisions()
         self._environ = os.environ if environ is None else environ
-        # Open WebUI makes the filter when it loads this file (at start, or at the first model list or
-        # chat), inside its event loop: warm up then, so a chat's first turn finds things ready.
         try:
             self._warming = asyncio.get_running_loop().create_task(self.warm())
         except RuntimeError:
@@ -375,7 +361,6 @@ class Filter:
         log.info("doc router: warmed %d agents in %.2fs", len(models), time.perf_counter() - started)
 
     async def inlet(self, body: dict, __user__: dict | None = None, __model__: dict | None = None) -> dict:
-        # An inlet that raises fails the whole turn. Without a pick the model reads docs itself.
         model = __model__ or {}
         started = time.perf_counter()
         messages = body.get("messages")
