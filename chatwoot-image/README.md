@@ -134,7 +134,7 @@ in Chatwoot only when that feature is on. Each feature's settings are on its own
   program's `POST /chat/chatwoot` route on the private port. With a bot in the inbox, Chatwoot starts
   each new conversation `pending`. The chats answer only a `pending` conversation, so a conversation a
   person took over is left to them.
-- **Phone** ([`phone`](../docs/rust/phone.md)) writes each call into the inbox the file says `phone`
+- **Phone** ([`phone`](../docs/rust/phone/index.md)) writes each call into the inbox the file says `phone`
   for. It finds or makes the caller's contact and conversation there.
 - **Call log** ([`calls`](../docs/rust/calls.md)) copies ended calls into the same inbox.
 - **Staff sign-in** ([`desk`](../docs/rust/desk.md)) puts each person it links into every inbox the
