@@ -44,8 +44,10 @@ def test_a_router_that_asks_yes_or_no_needs_the_yes_no_model(tmp_path: Path) -> 
 	shutil.copytree(MODELS / "intent", tmp_path / "intent")
 
 	assert problems(RouterFolder.read(FOLDER), RouterModels.load(tmp_path)) == [
-		"office_hours or ask_from is set, so the router may ask yes or no; there is no yes_no model with the labels"
-		" yes and no"
+		(
+			"office_hours or ask_from is set, so the router may ask yes or no; there is no yes_no model with the labels"
+			" yes and no"
+		)
 	]
 
 
@@ -62,8 +64,10 @@ def test_missing_templates_and_values_nothing_gives(copy: Path) -> None:
 		"office_hours is set, so a transfer may ask first; there is no closed_ask.j2",
 		"template no_match_transfer.j2 uses 'topic', but no fact, slot or method gives it",
 		"intent 'invoice' passes slot.last_name to its method, which may ask for it; there is no ask_last_name.j2",
-		"intent 'order_status' passes slot.last_name to its method, which may ask for it; there is no"
-		" ask_last_name.j2",
+		(
+			"intent 'order_status' passes slot.last_name to its method, which may ask for it; there is no"
+			" ask_last_name.j2"
+		),
 		"template sales.j2 uses 'team', but no fact, slot or method gives it",
 		"template service_repair.text.j2 does not parse: Expected an expression, got 'end of statement block' (line 1)",
 	]
@@ -80,17 +84,27 @@ def test_topics_name_docs_methods_and_tools_the_agent_has(copy: Path) -> None:
 
 	assert problems(RouterFolder.read(copy)) == [
 		"topic 'orders' names the doc 'refunds', but the docs tree has no such doc",
-		"topic 'service' names the method 'acme_custom.secret.salaries'; no intent calls it and agent_methods has"
-		" no such method",
-		"a turn with no intent gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
-		" search, transfer",
+		(
+			"topic 'service' names the method 'acme_custom.secret.salaries'; no intent calls it and agent_methods has"
+			" no such method"
+		),
+		(
+			"a turn with no intent gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
+			" search, transfer"
+		),
 		"intent 'invoice' gives the agent the doc orders, which names the tool 'search'; the turn's tools are transfer",
-		"intent 'invoice' gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
-		" transfer",
-		"intent 'order_status' gives the agent the doc orders, which names the tool 'search'; the turn's tools are"
-		" transfer",
-		"intent 'order_status' gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
-		" transfer",
+		(
+			"intent 'invoice' gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
+			" transfer"
+		),
+		(
+			"intent 'order_status' gives the agent the doc orders, which names the tool 'search'; the turn's tools are"
+			" transfer"
+		),
+		(
+			"intent 'order_status' gives the agent the doc orders, which names the tool 'end_call'; the turn's tools are"
+			" transfer"
+		),
 		"the doc orders names the tool 'end_call'; the agent's tools are search, transfer",
 	]
 
@@ -117,8 +131,10 @@ def test_an_intents_own_settings_that_do_not_fit(copy: Path) -> None:
 
 	assert problems(RouterFolder.read(copy)) == [
 		"intent 'invoice' has ask_from but no topic for did_you_mean.j2",
-		"intent 'order_status': the slot 'order_no' checks with 'acme_custom.orders.all_cases'; no intent calls it"
-		" and agent_methods has no such method",
+		(
+			"intent 'order_status': the slot 'order_no' checks with 'acme_custom.orders.all_cases'; no intent calls it"
+			" and agent_methods has no such method"
+		),
 		"intent 'sales': prefetch_at is above answer_at",
 		"intent 'sales' has the signal 'x', but no slot of that name",
 		"intent 'sales' has signals but no ask_from: a signal asks 'did you mean'",
@@ -146,8 +162,10 @@ def test_the_command_prints_each_problem_of_a_bad_intents_file(
 
 	out = capsys.readouterr()
 	assert out.err.splitlines() == [
-		f"{copy}: intents.yaml: intents.invoice.slots.invoice_no.pattern: Value error, '\\\\d{{7}}' has 0 groups; a"
-		" slot's regex has exactly one",
+		(
+			f"{copy}: intents.yaml: intents.invoice.slots.invoice_no.pattern: Value error, '\\\\d{{7}}' has 0 groups; a"
+			" slot's regex has exactly one"
+		),
 		f"{copy}: intents.yaml: intents.sales.answer_after: Extra inputs are not permitted",
 		f"{copy}: facts.yaml: phone.str: Input should be a valid string",
 		f"{copy}: facts.yaml: phone.int: Input should be a valid integer",

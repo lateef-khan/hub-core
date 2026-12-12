@@ -23,7 +23,7 @@ OFFICE_HOURS_TEMPLATES = ("closed_ask", "confirm_again", "confirm_no", "transfer
 TEMPLATE_VALUES = {
 	"did_you_mean": {"topic"},
 	"no_match_transfer": {"department"},
-	**dict.fromkeys(OFFICE_HOURS_TEMPLATES, {"department"}),
+	**{key: {"department"} for key in OFFICE_HOURS_TEMPLATES},
 }
 
 
