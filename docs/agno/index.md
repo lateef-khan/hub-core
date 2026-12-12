@@ -18,12 +18,15 @@ What Hub Core has today:
   start it after the ERP is up, with each agent's ERP key. How to turn it on, how to move from the old `agno` app
   and how to write an agent are in `template/hub/README.md`, "Agno".
 
-- The company's Agno image, built with the ERP's. After the ERP image, `hub/erpnext/build.sh` runs
-  `python -m hub_erp.ai_agents.export` in it with no network (`erp-app/hub_erp/hub_erp/ai_agents/export.py`). It
-  reads `hub_erp_agents` from each app of `site_apps`, checks the entries as setup does, and writes `agents.json`,
-  each such app's `agents` package (without `__tests__`) and the `agents` optional group of its `pyproject.toml`.
-  `hub/erpnext/agno/Dockerfile` puts them on `hub-agno` at the pin, installs that group with the image's lock as
-  constraints, then runs `python -m app.import_check` and `python -m app.check` with no network. The image is
+- The company's Agno image, built with the ERP's. After the ERP image, `hub/erpnext/build.sh` builds the company's
+  own `erpnext/agno/Dockerfile`, which copier writes once and then leaves to the company. Its few lines call
+  `hub-agno-agents`, the script in `hub-agno` that holds the real steps
+  ([agno-image/README.md](../../agno-image/README.md), "The build script"). In the new ERP image, with no network,
+  it runs `python -m hub_erp.ai_agents.export` (`erp-app/hub_erp/hub_erp/ai_agents/export.py`). That reads
+  `hub_erp_agents` from each app of `site_apps`, checks the entries as setup does, and writes `agents.json`, each
+  such app's `agents` package (without `__tests__`) and the `agents` optional group of its `pyproject.toml`. Then
+  it puts them on `hub-agno` at the pin, installs that group with the image's lock as constraints, and runs
+  `python -m app.import_check` and `python -m app.check` with no network. The image is
   `<image_registry>/<stack>-erpnext-agno:<release>`; `just images-release` pushes it next to the ERP image, so one
   release deploys both and the ERP's list and Agno's code always match.
 

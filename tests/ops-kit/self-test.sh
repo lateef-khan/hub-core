@@ -667,7 +667,7 @@ done
 agno_build="$(grep -E '^build --build-context erp=' "$log")"
 for part in '--build-context erp=docker-image://ghcr.io/acme/acme-erpnext:local' '--build-arg HUB_CORE_VERSION=0.0.1' \
     '--build-arg HUB_ERP_APPS=erpnext crm payments webshop erpnext_s3_integration hub_erp' \
-    '--file ../hub/erpnext/agno/Dockerfile --tag ghcr.io/acme/acme-erpnext-agno:local ../hub/erpnext/agno'; do
+    '--file agno/Dockerfile --tag ghcr.io/acme/acme-erpnext-agno:local agno'; do
     [[ "$agno_build" == *"$part"* ]] || fail "the Agno build lacks $part: $agno_build"
 done
 { [ "$(line_of '^build --build-context frappe=')" -lt "$(line_of '^build --build-context erp=')" ]; } \
@@ -678,6 +678,15 @@ done
 : > "$log"
 HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev
 [ "$(count '^build ')" = 3 ] || fail "an existing base image must give three docker builds, the ERP, Hub Core's Agno and Agno: $(cat "$log")"
+
+mv erpnext/agno/Dockerfile "$work/agno-dockerfile"
+: > "$log"
+if output="$(HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev 2>&1)"; then
+    fail "the ERP build of a stack with Agno passed without erpnext/agno/Dockerfile"
+fi
+[[ "$output" == *"erpnext/agno/Dockerfile is missing"* ]] || fail "the failed build does not name erpnext/agno/Dockerfile: $output"
+[ "$(count '^build --build-context erp=')" = 0 ] || fail "the Agno image was built without the company's Dockerfile: $(cat "$log")"
+mv "$work/agno-dockerfile" erpnext/agno/Dockerfile
 
 : > "$log"
 HUB_CORE_LOCAL=1 fake just chatwoot _build dev
@@ -1106,6 +1115,7 @@ echo "# Acme's own line." >> justfile
 echo "BRAND_TAGLINE=Acme's own key" >> brand/brand.env
 echo "# Acme's own team." >> chatwoot/desk-teams.tsv
 echo "# Acme's own step." >> .github/workflows/deploy.yml
+echo "COPY --from=ghcr.io/acme/acme-models:1 / /srv/agno/models/" >> erpnext/agno/Dockerfile
 commit "$acme" "the company's edits"
 owned() { git ls-files | grep -v -e '^hub/' -e '^\.copier-answers\.yml$' | sort | xargs sha256sum; }
 owned > "$work/owned-before"
@@ -1116,6 +1126,7 @@ echo "# A line the v0.0.2 starter has." >> "$tpl/template/justfile.jinja"
 echo "# A line the v0.0.2 starter has." >> "$tpl/template/brand/brand.env.jinja"
 echo "# A line the v0.0.2 starter has." >> "$tpl/template/{% if 'postgres' in apps %}postgres{% endif %}/justfile"
 echo "# A line the v0.0.2 starter has." >> "$tpl/template/{% if 'chatwoot' in apps %}chatwoot{% endif %}/compose.override.yaml"
+echo "# A line the v0.0.2 starter has." >> "$tpl/template/{% if 'erpnext' in apps %}erpnext{% endif %}/{% if 'agno' in apps %}agno{% endif %}/Dockerfile"
 commit "$tpl" "v0.0.2"
 git -C "$tpl" tag v0.0.2
 
@@ -1139,6 +1150,9 @@ git checkout --quiet -- justfile
 echo 'FROM ghcr.io/lateef-khan/hub-chatwoot:0.0.1 AS pinned' >> chatwoot/Dockerfile
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-chatwoot image at another tag"; fi
 git checkout --quiet -- chatwoot/Dockerfile
+echo 'FROM ghcr.io/lateef-khan/hub-agno:0.0.1 AS pinned' >> erpnext/agno/Dockerfile
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a hub-agno image at another tag"; fi
+git checkout --quiet -- erpnext/agno/Dockerfile
 
 step "Agno is a service of the ERP app: its own image, the ERP's public key, its agents' keys, the inside networks"
 if output="$(just erpnext _agno prod 2>&1)"; then fail "Agno started without the ERP's public key"; fi

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+home=/srv/agno
+
+usage() {
+    echo "usage: hub-agno-agents export <empty folder> <apps> | install <folder> | check" >&2
+    exit 2
+}
+
+die() {
+    echo "hub-agno-agents: $*" >&2
+    exit 1
+}
+
+export_agents() {
+    [ "$#" = 2 ] || usage
+    [ -x env/bin/python ] || die "export runs in the ERP image, in the bench folder: there is no env/bin/python in $PWD."
+    env/bin/python -m hub_erp.ai_agents.export "$1" --apps "$2"
+}
+
+install_agents() {
+    [ "$#" = 1 ] || usage
+    local from="$1"
+    [ "$(id -u)" = 0 ] || die "install writes the image's packages, so it runs as root: put USER root before it, and USER agno after it."
+    [ -f "$from/agents.json" ] && [ -d "$from/apps" ] && [ -f "$from/requirements.txt" ] \
+        || die "$from is not what export writes: it needs agents.json, apps/ and requirements.txt."
+    [ ! -e "$home/agents.json" ] && [ ! -e "$home/apps" ] || die "the image has its agents already. Run install once."
+
+    cp -R "$from/apps" "$home/apps"
+    cp "$from/agents.json" "$home/agents.json"
+    chmod -R a+rX,go-w "$home/apps" "$home/agents.json"
+
+    if [ -s "$from/requirements.txt" ]; then
+        pip install --no-cache-dir --root-user-action=ignore -r "$from/requirements.txt" -c "$home/requirements.txt"
+    fi
+}
+
+check_agents() {
+    [ "$#" = 0 ] || usage
+    cd "$home"
+    python -m app.import_check
+    python -m app.check
+}
+
+[ "$#" -ge 1 ] || usage
+command="$1"
+shift
+case "$command" in
+    export) export_agents "$@" ;;
+    install) install_agents "$@" ;;
+    check) check_agents "$@" ;;
+    *) usage ;;
+esac

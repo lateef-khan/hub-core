@@ -25,7 +25,7 @@ images-release version:
             chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-chatwoot:$hub_core_version") ;;
             erpnext)
                 hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version")
-                if [ -f hub/erpnext/agno/Dockerfile ]; then
+                if [ -f hub/erpnext/agno/compose.yaml ]; then
                     hub_core_images+=("ghcr.io/lateef-khan/hub-agno:$hub_core_version")
                 fi
                 ;;
@@ -102,7 +102,7 @@ _images-release version:
         echo "== $app"
         image="$(cd "$app" && HUB_IMAGE_TAG="$version" just --evaluate HUB_APP_IMAGE)"
         agno_image=""
-        if [ "$app" = erpnext ] && [ -f hub/erpnext/agno/Dockerfile ]; then
+        if [ "$app" = erpnext ] && [ -f hub/erpnext/agno/compose.yaml ]; then
             agno_image="$(cd erpnext && HUB_IMAGE_TAG="$version" just --evaluate HUB_AGNO_IMAGE)"
         fi
 
@@ -214,7 +214,7 @@ _images-release version:
             bases+=("$base_tag")
             clean_up "$STACK_NAME-erpnext-frappe" 0 '^base-' "$(jq -cn '$ARGS.positional' --args "${bases[@]}")"
 
-            if [ -f hub/erpnext/agno/Dockerfile ]; then
+            if [ -f hub/erpnext/agno/compose.yaml ]; then
                 clean_up "$STACK_NAME-erpnext-agno" "{{registry_keep}}" "$release_pattern" "$(jq -cn --arg tag "$version" '[$tag]')"
             fi
         fi

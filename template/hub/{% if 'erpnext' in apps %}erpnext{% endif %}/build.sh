@@ -45,8 +45,12 @@ docker build \
     --tag "$HUB_APP_IMAGE" \
     image
 
-if [ -f ../hub/erpnext/agno/Dockerfile ]; then
+if [ -f ../hub/erpnext/agno/compose.yaml ]; then
     : "${HUB_AGNO_IMAGE:?run it through the erpnext recipes}" "${HUB_ERP_APPS:?run it through the erpnext recipes}"
+    if [ ! -f agno/Dockerfile ]; then
+        echo "The stack runs Agno, but erpnext/agno/Dockerfile is missing. Copier writes it once, then it is the company's file: Hub Core's docs/erp-app/upgrading.md has the starter." >&2
+        exit 1
+    fi
     if [ "${HUB_CORE_SOURCE:-registry}" = local ]; then
         docker build --provenance=false --sbom=false \
             --tag "ghcr.io/lateef-khan/hub-agno:${HUB_CORE_VERSION:?run it through the erpnext recipes}" \
@@ -59,7 +63,7 @@ if [ -f ../hub/erpnext/agno/Dockerfile ]; then
         --build-arg "HUB_ERP_APPS=$HUB_ERP_APPS" \
         --provenance=false \
         --sbom=false \
-        --file ../hub/erpnext/agno/Dockerfile \
+        --file agno/Dockerfile \
         --tag "$HUB_AGNO_IMAGE" \
-        ../hub/erpnext/agno
+        agno
 fi

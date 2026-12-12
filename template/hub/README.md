@@ -20,11 +20,11 @@ touches them again.
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv`, `chatwoot/inboxes.tsv` |
-| `erpnext/site.sh`, `build.sh`, `install_apps.py` and `package-overrides.toml` (the apps' Python packages), `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's framework app |
+| `erpnext/site.sh`, `build.sh`, `install_apps.py` and `package-overrides.toml` (the apps' Python packages), `nginx/`, `dev/`, `otel.alloy`, `profiles.sh`: the ERP and its Alloy | `erpnext/apps.json`, `erpnext/image/Dockerfile`, `erpnext/agno/Dockerfile` and the company's framework app |
 | `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `ms365-mail-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `filters/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and filters, and its skills |
 | `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
-| `erpnext/agno/`: Agno's AgentOS, a service of the ERP app: its `Dockerfile` and `compose*.yaml` | The agents, in the company's ERP app: its `agents` package and `hub_erp_agents` |
+| `erpnext/agno/`: Agno's AgentOS, a service of the ERP app: its `compose*.yaml` | The agents, in the company's ERP app: its `agents` package and `hub_erp_agents` |
 | `monitoring/monitoring.just`, `compose.yaml`, `config.alloy`, `env.sh`, `profiles.sh`, `grafana-load.sh`, `dashboards/`, `alerts/`: the server monitoring | `monitoring/compose.override.yaml` |
 | `ci/check-drift.sh`, `ci/check-version.sh`, `ci/data_calls.mjs`, `ci/check-names.py`: the kit checks, and the check of the names rule in `conventions/naming.md` | |
 | `conventions/`: the shared code conventions. The company's root `CLAUDE.md` must import `hub/conventions/index.md` | `docs/conventions/`: the company's own rules, which add to the shared ones |
@@ -474,8 +474,10 @@ project, from the files in `hub/erpnext/agno/`. It is off until the company pick
 `postgres`. There is no `agno` app folder and no `just agno`: `just erpnext` runs it.
 
 - **Its image is the company's, built with the ERP's.** After the ERP image, `hub/erpnext/build.sh` builds
-  `<image_registry>/<stack>-erpnext-agno:<tag>` from `hub/erpnext/agno/Dockerfile`: Hub Core's `hub-agno` image at
-  the pin, plus the agents of the company's ERP apps. In the new ERP image, with no network, the build runs
+  `<image_registry>/<stack>-erpnext-agno:<tag>` from `erpnext/agno/Dockerfile`: Hub Core's `hub-agno` image at
+  the pin, plus the agents of the company's ERP apps. Copier writes that file once; then it is the company's, a few
+  lines that call the image's `hub-agno-agents` script (Hub Core's `agno-image/README.md`), and the company may add
+  its own. In the new ERP image, with no network, the build runs
   `python -m hub_erp.ai_agents.export`, which reads `hub_erp_agents` from each app of `site_apps` and takes each such
   app's `agents` package and the `agents` group of its `pyproject.toml`. It installs that group with Hub Core's Agno
   lock as constraints, so an agent cannot move Agno's pins. Then, with no network, it checks the agents' imports and
@@ -508,8 +510,8 @@ makes its prod database URL. A stack that runs already:
      --data 'apps=["postgres", "chatwoot", "erpnext", "open-webui", "agno", "cloudflared"]'
    ```
 
-2. Copier writes `hub/erpnext/agno/` and `hub/agents/`. It never rewrites the company's own files, so add this row
-   (tab-separated) to `postgres/databases.tsv` yourself:
+2. Copier writes `hub/erpnext/agno/`, `erpnext/agno/Dockerfile` and `hub/agents/`. It never rewrites the
+   company's own files, so add this row (tab-separated) to `postgres/databases.tsv` yourself:
 
    ```text
    AGNO_DATABASE_URL	postgres://agno:agno@postgres:5432/agno

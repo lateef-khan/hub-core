@@ -206,6 +206,22 @@ each import of `frappe`, `erpnext`, `hub_erp`, the app's own code outside its `a
 or a package the image does not have, and fails. A name built at run time it cannot see: that import fails at
 `python -m app.check`.
 
+## The build script
+
+A company's Agno image is its own `erpnext/agno/Dockerfile`, which copier writes once and then leaves to the
+company, as for the ERP's `erpnext/image/Dockerfile`. The real steps live here, in `scripts/hub-agno-agents`, on the
+`PATH` of the image, so a Hub Core release changes them and the company file stays a few lines that call it:
+
+- `hub-agno-agents export <empty folder> "<apps>"` runs in the ERP image, from the bench folder, with the script
+  mounted from this image. It runs the ERP's `python -m hub_erp.ai_agents.export` for those apps.
+- `hub-agno-agents install <folder>` takes that folder: `agents.json` and `apps/` go to `/srv/agno/`, read-only to
+  the `agno` user, and the packages of `requirements.txt` install with `/srv/agno/requirements.txt` as
+  constraints. It writes the image's packages, so it runs as root, once.
+- `hub-agno-agents check` runs `python -m app.import_check` and `python -m app.check`. The company file runs it
+  with no network, as `agno`.
+
+The company adds its own lines around them, for example `COPY --from=<its model image> / /srv/agno/models/<name>/`.
+
 ## Build and test
 
 ```sh
@@ -223,7 +239,10 @@ at `/v1/traces` with the Basic sign-in. Then it mounts `test/agents.json` and `t
 an inner agent with its own `erp_tools`, with a fake model (`test/fake_model.py`) and a fake ERP
 (`test/fake_erp_mcp.py`) at `ERP_MCP_URL` and `ERP_URL`, whose model servers are a server that is down, then the fake
 model. It checks that `app.agent_keys` lists both entries, `app.import_check`
-passes and `app.check` passes and names `test-agent` and `test-flow`, all on no network; that a missing ERP key stops
+passes and `app.check` passes and names `test-agent` and `test-flow`, all on no network; that
+`hub-agno-agents install` stops when it does not run as root; that the company's starter Agno Dockerfile from the
+template builds on the image, from a fake ERP image whose export (`test/fake_erp_export.py`) writes the test agents,
+and serves them as `agno`; that a missing ERP key stops
 the start and names it; and that an AG-UI run at `/ask/test-agent/agui` is 401 with no note, and with the note
 streams the ERP tool's answer, after Agno read the model servers with its own key and went past the server that is down, the model is offered only `get_document`, every ERP call sends its entry's key, and the
 tool call sends the note. With a
